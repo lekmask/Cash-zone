@@ -1,0 +1,181 @@
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  font-family: Arial, sans-serif;
+  color: #ffffff;
+  background: #080c16;
+}
+
+body {
+  min-height: 100vh;
+  background: #080c16;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.app {
+  max-width: 600px;
+  min-height: 100vh;
+  margin: auto;
+  padding: 20px 18px 100px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 35px;
+}
+
+.logo {
+  font-size: 23px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.logo span {
+  color: #f5c542;
+}
+
+.profile {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #30394c;
+  border-radius: 50%;
+  background: #151d2d;
+  color: white;
+  font-size: 19px;
+}
+
+.welcome {
+  margin-bottom: 25px;
+}
+
+.welcome p:first-child {
+  color: #9ba8bd;
+  font-size: 12px;
+  letter-spacing: 3px;
+}
+
+.welcome h1 {
+  color: #f5c542;
+  font-size: 35px;
+  margin: 8px 0;
+}
+
+.welcome p:last-child {
+  color: #aab4c5;
+  font-size: 14px;
+}
+
+.balance {
+  padding: 25px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #1d2b45, #111827);
+  border: 1px solid #39465b;
+  margin-bottom: 35px;
+}
+
+.balance p {
+  color: #aab4c5;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+.balance h2 {
+  font-size: 38px;
+  margin: 15px 0 5px;
+  color: #f5c542;
+}
+
+.balance small {
+  color: #9ba8bd;
+}
+
+.balance button {
+  display: block;
+  width: 100%;
+  margin-top: 20px;
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  background: #f5c542;
+  color: #111827;
+  font-weight: bold;
+}
+
+.balance button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.missions h2 {
+  font-size: 21px;
+  margin-bottom: 18px;
+}
+
+.mission {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid #263248;
+  border-radius: 15px;
+  background: #111827;
+}
+
+.mission-icon {
+  width: 45px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #202c41;
+  font-size: 23px;
+}
+
+.mission-info {
+  flex: 1;
+}
+
+.mission-info h3 {
+  font-size: 15px;
+  margin-bottom: 5px;
+}
+
+.mission-info p,
+.mission-info small {
+  color: #9ba8bd;
+  font-size: 12px;
+}
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  justify-content: space-around;
+  padding: 18px 5px;
+  background: #111827;
+  border-top: 1px solid #263248;
+  color: #f5c542;
+  font-size: 11px;
+}
+
+@media (max-width: 380px) {
+  .bottom-nav {
+    font-size: 9px;
+  }
+}
