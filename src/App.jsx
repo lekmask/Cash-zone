@@ -1,6 +1,4 @@
 
-import { supabase } from './supabase'
-import React from "react";
 
 const missions = [
   {
