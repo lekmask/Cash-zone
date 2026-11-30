@@ -1890,4 +1890,44 @@ insert into supabase_migrations.schema_migrations (version, name)
 values ('014', 'lock_down_client_mutations')
 on conflict (version) do nothing;
 
+-- ===== 015_api_role_grants.sql =====
+grant usage on schema public to anon, authenticated;
+
+grant select on table
+  public.profiles,
+  public.wallets,
+  public.transactions,
+  public.missions,
+  public.mission_completions,
+  public.advertisements,
+  public.ad_views,
+  public.wheel_rewards,
+  public.wheel_configurations,
+  public.wheel_spins,
+  public.referrals,
+  public.referral_commissions,
+  public.owner_bonuses,
+  public.partner_revenues,
+  public.compliance_settings,
+  public.withdrawals,
+  public.gift_catalogs,
+  public.gift_cards,
+  public.gift_orders,
+  public.poker_tables,
+  public.poker_games,
+  public.poker_players,
+  public.poker_transactions,
+  public.notifications,
+  public.admin_logs,
+  public.poker_provider_settings,
+  public.owner_agent_tasks
+to anon, authenticated;
+
+grant update (display_name) on table public.profiles to authenticated;
+grant insert on table public.owner_agent_tasks to authenticated;
+
+insert into supabase_migrations.schema_migrations (version, name)
+values ('015', 'api_role_grants')
+on conflict (version) do nothing;
+
 commit;

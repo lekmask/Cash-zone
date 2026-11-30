@@ -34,6 +34,17 @@ if (response.status === 404) {
   console.error("The public schema is reachable, but migrations are not installed.");
   process.exit(2);
 }
+if (response.status === 401) {
+  const body = await response.text();
+  if (body.includes("permission denied for table")) {
+    console.error(
+      "Supabase is reachable, but API table privileges are missing. Apply migration 015_api_role_grants.sql."
+    );
+    process.exit(3);
+  }
+  console.error(body);
+  process.exit(1);
+}
 if (!response.ok) {
   console.error(await response.text());
   process.exit(1);

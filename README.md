@@ -79,8 +79,15 @@ et commandes de cartes passent par validation ou traitement administratif.
 L'espace OWNER permet de valider ou refuser les missions en attente. La migration
 `014_lock_down_client_mutations.sql` réserve les crédits et statuts aux fonctions
 SQL contrôlées; aucune récompense publicitaire n'est activable depuis le client.
+La migration `015_api_role_grants.sql` accorde les privilèges SQL nécessaires aux
+rôles API; les politiques RLS continuent de limiter l'accès aux données autorisées.
 Le poker réel reste bloqué tant que son autorisation n'est pas activée par la
 configuration réglementaire.
+
+Si `npm run supabase:check` indique que les droits API manquent, ouvrez
+`supabase/migrations/015_api_role_grants.sql` dans le SQL Editor Supabase et
+exécutez-le. Cette migration est idempotente et pourra ensuite être reprise par
+`npm run supabase:push` sans retirer les politiques RLS.
 
 ## Fonctions et intégrations à configurer
 

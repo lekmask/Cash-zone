@@ -47,3 +47,10 @@ select
     where n.nspname = 'public'
       and p.proname = 'submit_mission'
   ) as submit_mission_present;
+
+select
+  has_schema_privilege('anon', 'public', 'USAGE') as anon_can_use_public_schema,
+  has_table_privilege('anon', 'public.missions', 'SELECT') as anon_can_read_missions,
+  has_table_privilege('authenticated', 'public.wallets', 'SELECT') as authenticated_can_read_wallets,
+  has_column_privilege('authenticated', 'public.profiles', 'display_name', 'UPDATE') as authenticated_can_update_display_name,
+  has_table_privilege('authenticated', 'public.owner_agent_tasks', 'INSERT') as authenticated_can_submit_owner_task;
