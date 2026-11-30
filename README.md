@@ -3,7 +3,7 @@ Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 
 ## Prérequis
 
-- Node.js 18 ou supérieur
+- Node.js 20.19 ou supérieur (ou 22.12 ou supérieur)
 - npm
 
 ## Installation
@@ -14,6 +14,17 @@ cp .env.example .env.local
 ```
 
 Renseignez ensuite les variables Supabase dans `.env.local`.
+
+Pour que GitHub Pages puisse authentifier les utilisateurs, configurez dans
+**GitHub > Settings > Secrets and variables > Actions** :
+
+- Variable `VITE_SUPABASE_URL` : URL du projet Supabase.
+- Secret `VITE_SUPABASE_ANON_KEY` : clé publique `anon` ou `publishable` du projet.
+
+Le workflow refuse maintenant de publier si l'une de ces valeurs manque ou
+contient un placeholder. Ne mettez jamais la clé dans le dépôt. La configuration
+locale Supabase répond à l'adresse indiquée par `npm run supabase:check`, mais
+elle est distincte de celle injectée dans le build GitHub Pages.
 
 ### Dépannage non interactif
 
@@ -81,6 +92,9 @@ L'espace OWNER permet de valider ou refuser les missions en attente. La migratio
 SQL contrôlées; aucune récompense publicitaire n'est activable depuis le client.
 La migration `015_api_role_grants.sql` accorde les privilèges SQL nécessaires aux
 rôles API; les politiques RLS continuent de limiter l'accès aux données autorisées.
+La migration `016_validate_wallet_amounts.sql` rejette les montants non finis,
+non positifs, hors limites ou ayant plus de six décimales pour les conversions
+et demandes de retrait.
 Le poker réel reste bloqué tant que son autorisation n'est pas activée par la
 configuration réglementaire.
 
@@ -321,9 +335,13 @@ Dans Supabase Dashboard :
 3. Activez **Apple** et renseignez son Services ID, Team ID, Key ID et secret.
 4. Ajoutez les URL autorisées dans **Authentication > URL Configuration** :
 
+Configurez **Site URL** sur `https://lekmask.github.io/Cash-zone/` et ajoutez
+ces URL à **Additional Redirect URLs** :
+
 ```text
 http://127.0.0.1:5173
-https://votre-domaine.example
+http://localhost:5173
+https://lekmask.github.io/Cash-zone/
 ```
 
 Autorisez également l’URL Supabase suivante dans Google Cloud et Apple Developer :

@@ -23,11 +23,27 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install
         run: npm ci
+
+      - name: Validate Supabase configuration
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          const missing = ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"].filter(name => {
+            const value = process.env[name];
+            return !value || value.includes("your-project") || value.includes("your_");
+          });
+          if (missing.length) {
+            console.error(`Missing GitHub Actions configuration: ${missing.join(", ")}`);
+            process.exit(1);
+          }
+          NODE
 
       - name: Build
         env:

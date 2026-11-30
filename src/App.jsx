@@ -102,6 +102,12 @@ const formatAuthError = error => {
   return error?.message || "La connexion a échoué. Réessaie.";
 };
 
+const getReferralUrl = referralCode => {
+  const referralUrl = new URL(window.location.href);
+  referralUrl.searchParams.set("ref", referralCode);
+  return referralUrl.toString();
+};
+
 export default function App() {
   const [activePage, setActivePage] = useState("Accueil");
   const [session, setSession] = useState(null);
@@ -437,7 +443,7 @@ export default function App() {
     const referralCode = new URLSearchParams(window.location.search).get("ref");
     setAuthMessage("");
     if (!supabaseConfigured) {
-      setAuthMessage("Configurez Supabase avant l’authentification.");
+      setAuthMessage("Supabase n’est pas configuré dans cette version. Vérifie VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY, puis redémarre Vite ou relance le déploiement.");
       return;
     }
     setAuthBusy(true);
@@ -487,7 +493,7 @@ export default function App() {
 
   const handleSocialLogin = async (provider) => {
     if (!supabaseConfigured) {
-      setAuthMessage("Configurez Supabase avant la connexion sociale.");
+      setAuthMessage("Supabase n’est pas configuré dans cette version. Vérifie VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY, puis relance le déploiement.");
       return;
     }
     setAuthMessage("");
@@ -827,7 +833,7 @@ export default function App() {
       setNotice("Aucun code de parrainage n’est disponible.");
       return;
     }
-    const referralUrl = `${window.location.origin}/?ref=${encodeURIComponent(profile.referral_code)}`;
+    const referralUrl = getReferralUrl(profile.referral_code);
     try {
       await navigator.clipboard.writeText(referralUrl);
       setNotice("Lien de parrainage copié.");
@@ -1724,7 +1730,7 @@ export default function App() {
               )}
               {title === "Parrainage" && (
                 <div className="catalog-status">
-                  <code>{profile?.referral_code ? `${window.location.origin}/?ref=${profile.referral_code}` : "Connectez-vous pour obtenir un lien"}</code>
+                  <code>{profile?.referral_code ? getReferralUrl(profile.referral_code) : "Connectez-vous pour obtenir un lien"}</code>
                   <button type="button" className="primary-button" disabled={!session || !profile?.referral_code} onClick={copyReferralLink}>
                     Copier mon lien <Copy size={15} />
                   </button>

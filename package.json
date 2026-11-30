@@ -14,14 +14,17 @@
     "supabase:deploy": "bash scripts/supabase-deploy.sh"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.119.2",
-    "lucide-react": "^0.468.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "lucide-react": "^1.84.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.0"
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
   }
 }
