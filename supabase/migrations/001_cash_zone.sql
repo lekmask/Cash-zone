@@ -299,11 +299,11 @@ declare v_wallet public.wallets%rowtype;
 begin
   if auth.uid() is distinct from p_user and not public.is_privileged() then
     raise exception 'Accès refusé';
-  end;
+  end if;
   if p_amount <= 0 then raise exception 'Montant invalide'; end if;
   if exists(select 1 from public.transactions where reference=p_reference) then
     return;
-  end;
+  end if;
   select * into v_wallet from public.wallets
     where user_id=p_user and wallet_type='FREE' for update;
   update public.wallets set balance=balance+p_amount,updated_at=now()
@@ -355,7 +355,7 @@ begin
   if v_today >= v_config.daily_limit then raise exception 'Limite quotidienne atteinte'; end if;
   if (select coalesce(sum(probability),0) from public.wheel_rewards where wheel_type=p_wheel and active) <> 100 then
     raise exception 'Les probabilités doivent totaliser 100';
-  end;
+  end if;
   v_roll := random()*100;
   for v_candidate in
     select * from public.wheel_rewards
@@ -366,7 +366,7 @@ begin
     if v_roll <= v_cumulative then
       v_reward := v_candidate;
       exit;
-    end;
+    end if;
   end loop;
   if v_reward.id is null then raise exception 'Aucune récompense configurée'; end if;
   insert into public.wheel_spins(user_id,wheel_type,reward_id,amount)
@@ -379,7 +379,7 @@ begin
     update public.wallets set balance=balance+v_reward.amount,updated_at=now() where id=v_wallet.id;
     insert into public.transactions(user_id,wallet_type,kind,amount,balance_after,reference)
     values(auth.uid(),'POKER','WHEEL_POKER',v_reward.amount,v_wallet.balance+v_reward.amount,'wheel-poker-'||gen_random_uuid());
-  end;
+  end if;
   return jsonb_build_object('wheel',p_wheel,'reward',v_reward.name,'amount',v_reward.amount);
 end $$;
 

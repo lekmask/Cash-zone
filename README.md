@@ -27,6 +27,11 @@ npm run supabase:push
 npm run supabase:deploy
 ```
 
+Le CLI utilise directement `SUPABASE_ACCESS_TOKEN` depuis l'environnement.
+Si le réseau ne prend pas en charge IPv6, définissez plutôt
+`SUPABASE_DB_URL` avec l'URL de connexion **Session pooler** depuis les
+paramètres de base de données Supabase, puis relancez `npm run supabase:push`.
+
 Le jeton personnel doit appartenir à l'utilisateur, avec au minimum les
 permissions requises pour gérer les projets, la base de données et les Edge
 Functions. Ne mettez ni ce jeton ni le mot de passe dans `.env.local`,
@@ -37,6 +42,22 @@ Pour vérifier l'état de la configuration sans les secrets de déploiement :
 ```bash
 npm run supabase:check
 ```
+
+Le fichier [supabase/setup.sql](./supabase/setup.sql) contient la création
+complète du schéma de base, dans l'ordre des migrations, avec suivi des versions.
+Il est conçu pour un projet Supabase neuf : si les migrations ont déjà été
+appliquées ou si des tables Cash Zone existent, utilisez plutôt
+`npm run supabase:push` pour éviter de rejouer le schéma.
+
+Pour le créer ou le régénérer, ainsi que les bundles temporaires :
+
+```bash
+npm run supabase:repair:sql
+```
+
+Ouvrez `supabase/setup.sql`, copiez son contenu dans **Supabase Dashboard >
+SQL Editor**, puis exécutez-le. Le script est transactionnel : en cas d'erreur,
+aucune migration partielle ne sera conservée.
 
 ## Base de données
 
@@ -55,6 +76,9 @@ les bonus OWNER, les retraits, les cartes cadeaux et la structure poker.
 Les missions, roues et cartes cadeaux sont configurables dans l'espace OWNER;
 aucun montant, récompense ou probabilité n'est inventé par défaut. Les missions
 et commandes de cartes passent par validation ou traitement administratif.
+L'espace OWNER permet de valider ou refuser les missions en attente. La migration
+`014_lock_down_client_mutations.sql` réserve les crédits et statuts aux fonctions
+SQL contrôlées; aucune récompense publicitaire n'est activable depuis le client.
 Le poker réel reste bloqué tant que son autorisation n'est pas activée par la
 configuration réglementaire.
 

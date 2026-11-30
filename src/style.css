@@ -675,6 +675,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .owner-section-heading > p { margin: 0; color: #8494ad; font-size: 9px; text-align: right; }
 .owner-panel { min-width: 0; padding: clamp(15px,2.5vw,22px); border: 1px solid var(--owner-line); border-radius: 18px; background: var(--owner-panel); box-shadow: inset 0 1px rgba(255,255,255,.025),0 14px 40px rgba(0,0,0,.12); }
 .owner-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.owner-review-heading { margin-top: 20px; }
 .owner-panel-heading > div { display: flex; min-width: 0; align-items: center; gap: 10px; }
 .owner-panel-heading h2 { overflow: hidden; margin: 0; color: #eaf2ff; font-family: "Manrope",sans-serif; font-size: 16px; font-weight: 750; letter-spacing: -.3px; text-overflow: ellipsis; }
 .owner-panel-heading > svg { color: var(--owner-cyan); }

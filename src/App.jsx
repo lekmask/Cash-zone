@@ -117,6 +117,7 @@ export default function App() {
   const [authMessage, setAuthMessage] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const telegramAuthStarted = useRef(false);
+  const sessionRef = useRef(null);
   const [giftOrders, setGiftOrders] = useState([]);
   const [giftCatalogs, setGiftCatalogs] = useState([]);
   const [giftCards, setGiftCards] = useState([]);
@@ -128,6 +129,7 @@ export default function App() {
   const [ownerAgentTasks, setOwnerAgentTasks] = useState([]);
   const [ownerUsers, setOwnerUsers] = useState([]);
   const [ownerWithdrawals, setOwnerWithdrawals] = useState([]);
+  const [ownerMissionCompletions, setOwnerMissionCompletions] = useState([]);
   const [ownerWallets, setOwnerWallets] = useState([]);
   const [ownerSearch, setOwnerSearch] = useState("");
   const [ownerAssistantOpen, setOwnerAssistantOpen] = useState(false);
@@ -146,6 +148,36 @@ export default function App() {
   const privateChatGeneration = useRef(0);
   const isOwner = profile?.role === "OWNER";
   const canUsePrivateChat = session?.user?.email?.toLowerCase() === PRIVATE_CHAT_EMAIL;
+
+  const clearUserData = () => {
+    setProfile(null);
+    setWallets(emptyWallets);
+    setTransactions([]);
+    setMissions([]);
+    setWheelConfigs([]);
+    setWheelRewards([]);
+    setWithdrawals([]);
+    setOwnerBonuses([]);
+    setOwnerAgentTasks([]);
+    setOwnerUsers([]);
+    setOwnerWithdrawals([]);
+    setOwnerMissionCompletions([]);
+    setOwnerWallets([]);
+    setMissionCompletions([]);
+    setGiftCatalogs([]);
+    setGiftCards([]);
+    setGiftOrders([]);
+  };
+
+  const runSupabase = async request => {
+    try {
+      return await request;
+    } catch (error) {
+      return { data: null, error };
+    }
+  };
+
+  const callRpc = (name, parameters) => runSupabase(supabase.rpc(name, parameters));
 
   useEffect(() => {
     privateChatGeneration.current += 1;
@@ -178,20 +210,25 @@ export default function App() {
   };
 
   const refreshBalances = async userId => {
-    const [walletResult, transactionResult] = await Promise.all([
-      supabase.from("wallets").select("*").eq("user_id", userId),
-      supabase.from("transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(50)
-    ]);
-    const error = walletResult.error || transactionResult.error;
-    if (error) {
-      setNotice(formatBackendError(error));
-      return;
-    }
+    try {
+      const [walletResult, transactionResult] = await Promise.all([
+        runSupabase(supabase.from("wallets").select("*").eq("user_id", userId)),
+        runSupabase(supabase.from("transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(50))
+      ]);
+      if (sessionRef.current?.user?.id !== userId) return;
+      const error = walletResult.error || transactionResult.error;
+      if (error) {
+        setNotice(formatBackendError(error));
+        return;
+      }
 
-    const nextWallets = { ...emptyWallets };
-    for (const wallet of walletResult.data || []) nextWallets[wallet.wallet_type] = Number(wallet.balance);
-    setWallets(nextWallets);
-    setTransactions(transactionResult.data || []);
+      const nextWallets = { ...emptyWallets };
+      for (const wallet of walletResult.data || []) nextWallets[wallet.wallet_type] = Number(wallet.balance);
+      setWallets(nextWallets);
+      setTransactions(transactionResult.data || []);
+    } catch (error) {
+      setNotice(formatBackendError(error));
+    }
   };
 
   useEffect(() => {
@@ -207,6 +244,7 @@ export default function App() {
       try {
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
+        sessionRef.current = data.session;
         setSession(data.session);
 
         if (!data.session && telegram?.initData && !telegramAuthStarted.current) {
@@ -241,6 +279,10 @@ export default function App() {
     };
     initializeSession();
     const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      const currentUserId = sessionRef.current?.user?.id || null;
+      const nextUserId = nextSession?.user.id || null;
+      if (currentUserId !== nextUserId) clearUserData();
+      sessionRef.current = nextSession;
       setSession(nextSession);
       if (event === "PASSWORD_RECOVERY") {
         setActivePage("Profil");
@@ -252,7 +294,7 @@ export default function App() {
 
   useEffect(() => {
     if (!supabaseConfigured) return;
-    supabase.from("missions").select("id").limit(1).then(({ error }) => {
+    runSupabase(supabase.from("missions").select("id").limit(1)).then(({ error }) => {
       if (error && ["PGRST205", "42P01"].includes(error.code)) {
         setNotice(formatBackendError(error));
       }
@@ -263,24 +305,26 @@ export default function App() {
 
   useEffect(() => {
     if (!session || !supabaseConfigured) {
-      setProfile(null);
+      clearUserData();
       return;
     }
+    let cancelled = false;
     Promise.all([
-      supabase.from("profiles").select("*").eq("id", session.user.id).single(),
-      supabase.from("wallets").select("*").eq("user_id", session.user.id),
-      supabase.from("transactions").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(50),
-      supabase.from("missions").select("*"),
-      supabase.from("wheel_configurations").select("*"),
-      supabase.from("wheel_rewards").select("*"),
-      supabase.from("withdrawals").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }),
-      supabase.from("owner_bonuses").select("*").eq("owner_id", session.user.id).order("created_at", { ascending: false }),
-      supabase.from("owner_agent_tasks").select("*").eq("owner_id", session.user.id).order("created_at", { ascending: false }).limit(30),
-      supabase.from("mission_completions").select("mission_id,status,created_at").eq("user_id", session.user.id),
-      supabase.from("gift_catalogs").select("id,name,catalog_type,active"),
-      supabase.from("gift_cards").select("*"),
-      supabase.from("gift_orders").select("id,status,created_at,gift_cards(name,value)").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20)
+      runSupabase(supabase.from("profiles").select("*").eq("id", session.user.id).single()),
+      runSupabase(supabase.from("wallets").select("*").eq("user_id", session.user.id)),
+      runSupabase(supabase.from("transactions").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(50)),
+      runSupabase(supabase.from("missions").select("*")),
+      runSupabase(supabase.from("wheel_configurations").select("*")),
+      runSupabase(supabase.from("wheel_rewards").select("*")),
+      runSupabase(supabase.from("withdrawals").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false })),
+      runSupabase(supabase.from("owner_bonuses").select("*").eq("owner_id", session.user.id).order("created_at", { ascending: false })),
+      runSupabase(supabase.from("owner_agent_tasks").select("*").eq("owner_id", session.user.id).order("created_at", { ascending: false }).limit(30)),
+      runSupabase(supabase.from("mission_completions").select("mission_id,status,created_at").eq("user_id", session.user.id)),
+      runSupabase(supabase.from("gift_catalogs").select("id,name,catalog_type,active")),
+      runSupabase(supabase.from("gift_cards").select("*")),
+      runSupabase(supabase.from("gift_orders").select("id,status,created_at,gift_cards(name,value)").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20))
     ]).then(([profileResult, walletResult, transactionResult, missionResult, wheelResult, wheelRewardResult, withdrawalResult, ownerBonusResult, ownerTaskResult, missionCompletionResult, catalogResult, giftCardResult, giftOrderResult]) => {
+      if (cancelled) return;
       setProfile(profileResult.data);
       const nextWallets = { ...emptyWallets };
       for (const wallet of walletResult.data || []) nextWallets[wallet.wallet_type] = Number(wallet.balance);
@@ -302,23 +346,37 @@ export default function App() {
         catalogResult, giftCardResult, giftOrderResult
       ].find(result => result.error);
       if (failedResult) setNotice(formatBackendError(failedResult.error));
+    }).catch(error => {
+      if (!cancelled) setNotice(formatBackendError(error));
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [session]);
 
   useEffect(() => {
     if (!session || !supabaseConfigured || !isOwner) {
       setOwnerUsers([]);
       setOwnerWithdrawals([]);
+      setOwnerMissionCompletions([]);
       setOwnerWallets([]);
       return;
     }
 
+    let cancelled = false;
     Promise.all([
-      supabase.rpc("owner_list_users", { p_search: "" }),
-      supabase.rpc("owner_list_withdrawals", { p_status: null }),
-      supabase.from("wallets").select("user_id,wallet_type,balance")
-    ]).then(([usersResult, withdrawalsResult, walletsResult]) => {
-      const failedResult = [usersResult, withdrawalsResult, walletsResult].find(result => result.error);
+      callRpc("owner_list_users", { p_search: "" }),
+      callRpc("owner_list_withdrawals", { p_status: null }),
+      runSupabase(supabase.from("wallets").select("user_id,wallet_type,balance")),
+      runSupabase(supabase.from("mission_completions")
+        .select("id,user_id,mission_id,status,evidence,created_at")
+        .eq("status", "PENDING")
+        .order("created_at", { ascending: true })
+        .limit(100))
+    ]).then(([usersResult, withdrawalsResult, walletsResult, missionCompletionsResult]) => {
+      if (cancelled) return;
+      const failedResult = [usersResult, withdrawalsResult, walletsResult, missionCompletionsResult].find(result => result.error);
       if (failedResult) {
         setNotice(formatBackendError(failedResult.error));
         return;
@@ -326,9 +384,14 @@ export default function App() {
       setOwnerUsers(usersResult.data || []);
       setOwnerWithdrawals(withdrawalsResult.data || []);
       setOwnerWallets(walletsResult.data || []);
+      setOwnerMissionCompletions(missionCompletionsResult.data || []);
     }).catch(error => {
-      setNotice(formatBackendError(error));
+      if (!cancelled) setNotice(formatBackendError(error));
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [session, isOwner]);
 
   useEffect(() => {
@@ -450,8 +513,13 @@ export default function App() {
     setPrivateChatInput("");
     setActivePage("Accueil");
     if (supabaseConfigured) {
-      const { error } = await supabase.auth.signOut();
-      if (error) {
+      try {
+        const { error } = await supabase.auth.signOut();
+        if (error) {
+          setNotice(formatAuthError(error));
+          return;
+        }
+      } catch (error) {
         setNotice(formatAuthError(error));
         return;
       }
@@ -476,12 +544,12 @@ export default function App() {
       return;
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await runSupabase(supabase
       .from("profiles")
       .update({ display_name: displayName })
       .eq("id", session.user.id)
       .select("*")
-      .single();
+      .single());
     if (error) {
       setNotice(formatBackendError(error));
       return;
@@ -507,8 +575,13 @@ export default function App() {
       return;
     }
 
-    const { error } = await supabase.auth.updateUser({ password });
-    if (error) {
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) {
+        setNotice(formatAuthError(error));
+        return;
+      }
+    } catch (error) {
       setNotice(formatAuthError(error));
       return;
     }
@@ -586,7 +659,7 @@ export default function App() {
 
     setMissionBusyId(mission.id);
     try {
-      const { error } = await supabase.rpc("submit_mission", {
+      const { error } = await callRpc("submit_mission", {
         p_mission: mission.id,
         p_evidence: {}
       });
@@ -615,7 +688,7 @@ export default function App() {
       setNotice("Roue indisponible : aucune configuration Supabase chargée.");
       return;
     }
-    const { data, error } = await supabase.rpc("spin_wheel", { p_wheel: wheelType });
+    const { data, error } = await callRpc("spin_wheel", { p_wheel: wheelType });
     if (error) {
       setNotice(formatBackendError(error));
       return;
@@ -633,7 +706,7 @@ export default function App() {
       setNotice("Conversion indisponible : Supabase n’est pas configuré.");
       return;
     }
-    const { error } = await supabase.rpc("convert_free_to_poker", { p_free: amount });
+    const { error } = await callRpc("convert_free_to_poker", { p_free: amount });
     if (error) {
       setNotice(formatBackendError(error));
       return;
@@ -651,7 +724,7 @@ export default function App() {
       setNotice("Crédit de démonstration indisponible : Supabase n’est pas configuré.");
       return;
     }
-    const { error } = await supabase.rpc("simulate_poker_deposit", {
+    const { error } = await callRpc("simulate_poker_deposit", {
       p_amount: amount
     });
     if (error) {
@@ -675,7 +748,7 @@ export default function App() {
     let data;
     let error;
     try {
-      ({ data, error } = await supabase.rpc("play_demo_slots"));
+      ({ data, error } = await callRpc("play_demo_slots"));
     } catch (requestError) {
       setNotice(formatBackendError(requestError));
       return;
@@ -700,23 +773,26 @@ export default function App() {
       return;
     }
     const amount = Number(new FormData(event.currentTarget).get("amount"));
-    if (!Number.isFinite(amount) || amount <= 0) return;
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setNotice("Saisis un montant de retrait supérieur à zéro.");
+      return;
+    }
     if (!supabaseConfigured) {
       setNotice("Retrait indisponible : Supabase n’est pas configuré.");
       return;
     }
-    const { error } = await supabase.rpc("request_withdrawal", { p_amount: amount });
+    const { error } = await callRpc("request_withdrawal", { p_amount: amount });
     if (error) {
       setNotice(formatBackendError(error));
       return;
     }
     setNotice("Demande de retrait enregistrée.");
     await refreshBalances(session.user.id);
-    const { data, error: historyError } = await supabase
+    const { data, error: historyError } = await runSupabase(supabase
       .from("withdrawals")
       .select("*")
       .eq("user_id", session.user.id)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
     if (historyError) setNotice(formatBackendError(historyError));
     else setWithdrawals(data || []);
   };
@@ -726,7 +802,7 @@ export default function App() {
       setAuthOpen(true);
       return;
     }
-    const { data, error } = await supabase.rpc("purchase_gift_card", {
+    const { data, error } = await callRpc("purchase_gift_card", {
       p_gift_card: giftCard.id
     });
     if (error) {
@@ -735,12 +811,12 @@ export default function App() {
     }
     setNotice("Commande de carte cadeau enregistrée.");
     await refreshBalances(session.user.id);
-    const { data: orders, error: ordersError } = await supabase
+    const { data: orders, error: ordersError } = await runSupabase(supabase
       .from("gift_orders")
       .select("id,status,created_at,gift_cards(name,value)")
       .eq("user_id", session.user.id)
       .order("created_at", { ascending: false })
-      .limit(20);
+      .limit(20));
     if (ordersError) setNotice(formatBackendError(ordersError));
     else setGiftOrders(orders || []);
     return data;
@@ -795,7 +871,7 @@ export default function App() {
       return;
     }
 
-    const { error } = await supabase.rpc("configure_wheel", {
+    const { error } = await callRpc("configure_wheel", {
       p_wheel: wheel,
       p_daily_limit: dailyLimit,
       p_timezone: timezone,
@@ -807,8 +883,8 @@ export default function App() {
     }
 
     const [configResult, rewardsResult] = await Promise.all([
-      supabase.from("wheel_configurations").select("*"),
-      supabase.from("wheel_rewards").select("*").eq("active", true)
+      runSupabase(supabase.from("wheel_configurations").select("*")),
+      runSupabase(supabase.from("wheel_rewards").select("*").eq("active", true))
     ]);
     if (configResult.error || rewardsResult.error) {
       setNotice(formatBackendError(configResult.error || rewardsResult.error));
@@ -839,7 +915,7 @@ export default function App() {
     }
 
     const activeInput = formElement.querySelector('[name="active"]');
-    const { data: missionIdResult, error } = await supabase.rpc("owner_save_mission", {
+    const { data: missionIdResult, error } = await callRpc("owner_save_mission", {
       p_mission: missionId,
       p_title: title,
       p_description: description,
@@ -851,7 +927,9 @@ export default function App() {
       return;
     }
 
-    const { data, error: loadError } = await supabase.from("missions").select("*").eq("id", missionIdResult).single();
+    const { data, error: loadError } = await runSupabase(
+      supabase.from("missions").select("*").eq("id", missionIdResult).single()
+    );
     if (loadError) {
       setNotice(`Mission enregistrée, mais impossible de rafraîchir la liste : ${formatBackendError(loadError)}`);
       return;
@@ -867,7 +945,7 @@ export default function App() {
       return;
     }
     if (!window.confirm(`Supprimer la mission « ${mission.title} » ?`)) return;
-    const { error } = await supabase.rpc("owner_delete_mission", { p_mission: mission.id });
+    const { error } = await callRpc("owner_delete_mission", { p_mission: mission.id });
     if (error) {
       setNotice(formatBackendError(error));
       return;
@@ -901,7 +979,7 @@ export default function App() {
     }
 
     const activeInput = formElement.querySelector('[name="active"]');
-    const { data: savedCardId, error } = await supabase.rpc("owner_save_gift_card", {
+    const { data: savedCardId, error } = await callRpc("owner_save_gift_card", {
       p_card: cardId,
       p_catalog_type: catalogType,
       p_catalog_name: catalogName,
@@ -917,8 +995,8 @@ export default function App() {
     }
 
     const [{ data, error: cardError }, { data: catalogs, error: catalogError }] = await Promise.all([
-      supabase.from("gift_cards").select("*").eq("id", savedCardId).single(),
-      supabase.from("gift_catalogs").select("id,name,catalog_type,active")
+      runSupabase(supabase.from("gift_cards").select("*").eq("id", savedCardId).single()),
+      runSupabase(supabase.from("gift_catalogs").select("id,name,catalog_type,active"))
     ]);
     if (cardError || catalogError) {
       setNotice(`Carte enregistrée, mais impossible de rafraîchir le catalogue : ${formatBackendError(cardError || catalogError)}`);
@@ -936,7 +1014,7 @@ export default function App() {
       return;
     }
     if (!window.confirm(`Supprimer la carte « ${card.name} » ?`)) return;
-    const { error } = await supabase.rpc("owner_delete_gift_card", { p_card: card.id });
+    const { error } = await callRpc("owner_delete_gift_card", { p_card: card.id });
     if (error) {
       setNotice(formatBackendError(error));
       return;
@@ -951,7 +1029,7 @@ export default function App() {
       return;
     }
     const nextActive = !catalog.active;
-    const { error } = await supabase.rpc("owner_set_catalog_active", {
+    const { error } = await callRpc("owner_set_catalog_active", {
       p_catalog: catalog.id,
       p_active: nextActive
     });
@@ -971,7 +1049,7 @@ export default function App() {
     const form = new FormData(event.currentTarget);
     const userId = String(form.get("userId"));
     const role = String(form.get("role"));
-    const { error } = await supabase.rpc("owner_set_user_role", { p_user: userId, p_role: role });
+    const { error } = await callRpc("owner_set_user_role", { p_user: userId, p_role: role });
     if (error) {
       setNotice(formatBackendError(error));
       return;
@@ -988,7 +1066,7 @@ export default function App() {
     const action = String(event.nativeEvent.submitter?.value || "");
     const suspended = action === "suspend";
     const reason = String(form.get("reason") || "").trim();
-    const { error } = await supabase.rpc("owner_set_user_suspended", {
+    const { error } = await callRpc("owner_set_user_suspended", {
       p_user: userId,
       p_suspended: suspended,
       p_reason: reason
@@ -1010,7 +1088,7 @@ export default function App() {
     const decision = String(event.nativeEvent.submitter?.value || "");
     const reason = String(form.get("reason") || "").trim();
     const withdrawal = ownerWithdrawals.find(item => item.withdrawal_id === withdrawalId);
-    const { error } = await supabase.rpc("owner_review_withdrawal", {
+    const { error } = await callRpc("owner_review_withdrawal", {
       p_withdrawal: withdrawalId,
       p_decision: decision,
       p_reason: reason
@@ -1035,6 +1113,41 @@ export default function App() {
       : "Demande rejetée et solde REWARD remboursé.");
   };
 
+  const reviewOwnerMission = async event => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const completionId = String(form.get("completionId") || "");
+    const decision = String(event.nativeEvent.submitter?.value || "");
+    const reason = String(form.get("reason") || "").trim();
+    if (!["APPROVED", "REJECTED"].includes(decision) || reason.length < 5 || reason.length > 500) {
+      setNotice("Choisis une décision et indique un motif de 5 à 500 caractères.");
+      return;
+    }
+
+    const { error } = await callRpc("owner_review_mission", {
+      p_completion: completionId,
+      p_decision: decision,
+      p_reason: reason
+    });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+
+    setOwnerMissionCompletions(items => items.filter(item => item.id !== completionId));
+    setMissionCompletions(items => {
+      const completion = ownerMissionCompletions.find(item => item.id === completionId);
+      if (!completion || completion.user_id !== session?.user?.id) return items;
+      return [
+        ...items.filter(item => item.mission_id !== completion.mission_id),
+        { mission_id: completion.mission_id, status: decision, created_at: completion.created_at }
+      ];
+    });
+    formElement.reset();
+    setNotice(decision === "APPROVED" ? "Mission validée et récompense créditée." : "Mission refusée; le membre peut réessayer.");
+  };
+
   const adjustOwnerWallet = async event => {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -1043,7 +1156,7 @@ export default function App() {
     const walletType = String(form.get("walletType"));
     const amount = Number(form.get("amount"));
     const reason = String(form.get("reason") || "").trim();
-    const { error } = await supabase.rpc("owner_adjust_wallet", {
+    const { error } = await callRpc("owner_adjust_wallet", {
       p_user: userId,
       p_wallet_type: walletType,
       p_amount: amount,
@@ -1053,7 +1166,9 @@ export default function App() {
       setNotice(formatBackendError(error));
       return;
     }
-    const { data, error: walletsError } = await supabase.from("wallets").select("user_id,wallet_type,balance");
+    const { data, error: walletsError } = await runSupabase(
+      supabase.from("wallets").select("user_id,wallet_type,balance")
+    );
     if (walletsError) {
       setNotice(`Correction enregistrée, mais le tableau de bord n’a pas pu être rafraîchi : ${formatBackendError(walletsError)}`);
       return;
@@ -1683,7 +1798,7 @@ export default function App() {
     const category = String(form.get("category") || "GÉNÉRAL");
     if (!prompt) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await runSupabase(supabase
       .from("owner_agent_tasks")
       .insert({
         owner_id: session.user.id,
@@ -1693,7 +1808,7 @@ export default function App() {
         status: "REQUESTED"
       })
       .select("*")
-      .single();
+      .single());
 
     if (error) {
         setNotice(formatBackendError(error));
@@ -1791,11 +1906,37 @@ export default function App() {
             ))}
             {missions.length === 0 && <p className="owner-empty-state">Aucune mission configurée.</p>}
           </div>
+          <div className="owner-panel-heading owner-review-heading">
+            <div><span className="owner-panel-index">01.2</span><h2>Validations de missions</h2></div>
+            <span className="owner-panel-count">{ownerMissionCompletions.length} EN ATTENTE</span>
+          </div>
+          <div className="owner-withdrawal-list">
+            {ownerMissionCompletions.map(completion => {
+              const mission = missions.find(item => item.id === completion.mission_id);
+              const user = ownerUsers.find(item => item.user_id === completion.user_id);
+              return (
+                <article className="owner-withdrawal-card" key={completion.id}>
+                  <div>
+                    <strong>{mission?.title || "Mission"}</strong>
+                    <small>{user?.display_name || user?.email || completion.user_id} · {new Date(completion.created_at).toLocaleString("fr-FR")}</small>
+                  </div>
+                  <span>{Number(mission?.reward_free || 0).toLocaleString("fr-FR")} FREE</span>
+                  <form className="owner-withdrawal-form" onSubmit={reviewOwnerMission}>
+                    <input type="hidden" name="completionId" value={completion.id} />
+                    <input name="reason" minLength="5" maxLength="500" placeholder="Motif obligatoire" required />
+                    <button type="submit" className="secondary-button" name="decision" value="APPROVED">Valider</button>
+                    <button type="submit" className="owner-danger-button" name="decision" value="REJECTED">Refuser</button>
+                  </form>
+                </article>
+              );
+            })}
+            {ownerMissionCompletions.length === 0 && <p className="owner-empty-state">Aucune mission à valider.</p>}
+          </div>
         </article>
 
         <div className="owner-workbench-grid">
           <article className="owner-panel">
-            <div className="owner-panel-heading"><div><span className="owner-panel-index">01.2</span><h2>Roues de récompenses</h2></div><span className="owner-panel-count">PROBABILITÉS 100 %</span></div>
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">01.3</span><h2>Roues de récompenses</h2></div><span className="owner-panel-count">PROBABILITÉS 100 %</span></div>
             <p className="owner-panel-description">Les probabilités doivent totaliser exactement 100 %. Les anciens tirages sont conservés dans l’historique.</p>
             {["FREE", "POKER"].map(wheelType => {
               const config = wheelConfigs.find(item => item.wheel_type === wheelType);
@@ -1817,7 +1958,7 @@ export default function App() {
             })}
           </article>
           <article className="owner-panel owner-provider-panel">
-            <div className="owner-panel-heading"><div><span className="owner-panel-index">01.3</span><h2>Intégrations</h2></div><span className="status disabled">VERROUILLÉ</span></div>
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">01.4</span><h2>Intégrations</h2></div><span className="status disabled">VERROUILLÉ</span></div>
             <h3>WhiteCasino · argent réel</h3>
             <p className="owner-panel-description">Fournisseur non connecté. Contrats, licences applicables, KYC et revue juridique requis avant toute intégration réelle.</p>
             <span className="status disabled">PAIEMENTS RÉELS DÉSACTIVÉS</span>
