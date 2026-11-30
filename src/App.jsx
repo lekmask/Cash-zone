@@ -1,72 +1,2526 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ArrowDownLeft,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Banknote,
+  ChevronRight,
+  CircleCheck,
+  CircleHelp,
+  Clock3,
+  Copy,
+  Crown,
+  Cpu,
+  Gift,
+  Home,
+  LockKeyhole,
+  LogOut,
+  Mail,
+  Menu,
+  MessageCircle,
+  Play,
+  RotateCw,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  UserRound,
+  Wallet,
+  X
+} from "lucide-react";
+import { supabase, supabaseConfigured } from "./supabase";
+import { COMPLIANCE_CONFIG } from "./compliance";
+import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 
+const PAGES = [
+  { label: "Accueil", icon: Home },
+  { label: "Portefeuille", icon: Wallet },
+  { label: "Gains", icon: Banknote },
+  { label: "Crypto", icon: Cpu },
+  { label: "Pronos", icon: Sparkles },
+  { label: "Assistant", icon: MessageCircle },
+  { label: "Roue", icon: RotateCw },
+  { label: "Missions", icon: Target },
+  { label: "Plus", icon: Menu }
+];
 
-const missions = [
+const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 };
+const PRIVATE_CHAT_EMAIL = "krs93bangbang@gmail.com";
+
+const FREE_VIDEO_TOPICS = [
   {
-    icon: "🎬",
-    title: "Regarder une vidéo",
-    reward: "Récompense à définir",
-    description: "Découvre les vidéos partenaires."
+    title: "Construire son budget",
+    description: "Des repères simples pour suivre ses dépenses et organiser son mois.",
+    search: "éducation financière construire son budget débutant"
   },
   {
-    icon: "🎯",
-    title: "Compléter une mission",
-    reward: "Récompense à définir",
-    description: "Réalise des missions proposées."
+    title: "Comprendre l’épargne",
+    description: "Découvre les bases de l’épargne et les notions à connaître.",
+    search: "éducation financière comprendre épargne débutant"
   },
   {
-    icon: "👥",
-    title: "Inviter un ami",
-    reward: "Bonus à définir",
-    description: "Partage ton lien de parrainage."
+    title: "Repérer les arnaques",
+    description: "Apprends à reconnaître les signaux d’alerte des fraudes en ligne.",
+    search: "prévention arnaques financières en ligne conseils"
   }
 ];
 
-export default function App() {
+function AdPlacement({ variant = "compact" }) {
+  const isBanner = variant === "banner";
   return (
-    <div className="app">
-      <header className="header">
-        <div className="logo">CASH <span>ZONE</span></div>
-        <button className="profile">👤</button>
-      </header>
+    <aside className={`ad-placement ad-placement-${variant}`} aria-label="Emplacement publicitaire désactivé">
+      <span className="ad-placement-label">PUBLICITÉ · ESPACE PARTENAIRE</span>
+      <div>
+        <strong>{isBanner ? "Bannières rémunérées" : "Petite publicité non intrusive"}</strong>
+        <p>{isBanner
+          ? "Les campagnes seront affichées après validation et connexion d’un partenaire publicitaire."
+          : "Les annonces seront identifiées et discrètes. Aucun partenaire publicitaire n’est connecté."}</p>
+      </div>
+      <span className="ad-placement-status">DÉSACTIVÉ</span>
+    </aside>
+  );
+}
 
-      
+const formatBackendError = error => {
+  if (["PGRST202", "PGRST205", "42P01"].includes(error?.code)) {
+    return "La base Supabase liée à l’application n’a pas toutes les migrations. Vérifie le projet configuré, puis applique les migrations avec supabase db push.";
+  }
+  return error?.message || "Une erreur de connexion est survenue.";
+};
 
-      <main>
-        <section className="welcome">
-          <p>BIENVENUE SUR</p>
-          <h1>CASH ZONE</h1>
-          <p>Ta plateforme de récompenses.</p>
-        </section>
+const formatAuthError = error => {
+  if (["invalid_credentials", "invalid_grant"].includes(error?.code)) {
+    return "Adresse e-mail ou mot de passe incorrect.";
+  }
+  if (error?.code === "email_not_confirmed") {
+    return "Confirme ton adresse e-mail avant de te connecter.";
+  }
+  if (error?.code === "user_already_exists") {
+    return "Un compte utilise déjà cette adresse. Essaie de te connecter.";
+  }
+  return error?.message || "La connexion a échoué. Réessaie.";
+};
 
-        <section className="balance">
-          <p>MON PORTEFEUILLE</p>
-          <h2>0,00 €</h2>
-          <small>Solde de démonstration</small>
-          <button disabled>Retirer mes gains</button>
-        </section>
+export default function App() {
+  const [activePage, setActivePage] = useState("Accueil");
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [wallets, setWallets] = useState(emptyWallets);
+  const [transactions, setTransactions] = useState([]);
+  const [missions, setMissions] = useState([]);
+  const [wheelConfigs, setWheelConfigs] = useState([]);
+  const [wheelRewards, setWheelRewards] = useState([]);
+  const [withdrawals, setWithdrawals] = useState([]);
+  const [authMode, setAuthMode] = useState("login");
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const telegramAuthStarted = useRef(false);
+  const [giftOrders, setGiftOrders] = useState([]);
+  const [giftCatalogs, setGiftCatalogs] = useState([]);
+  const [giftCards, setGiftCards] = useState([]);
+  const [missionCompletions, setMissionCompletions] = useState([]);
+  const [missionFilter, setMissionFilter] = useState("all");
+  const [missionBusyId, setMissionBusyId] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [ownerBonuses, setOwnerBonuses] = useState([]);
+  const [ownerAgentTasks, setOwnerAgentTasks] = useState([]);
+  const [ownerUsers, setOwnerUsers] = useState([]);
+  const [ownerWithdrawals, setOwnerWithdrawals] = useState([]);
+  const [ownerWallets, setOwnerWallets] = useState([]);
+  const [ownerSearch, setOwnerSearch] = useState("");
+  const [ownerAssistantOpen, setOwnerAssistantOpen] = useState(false);
+  const [slotsResult, setSlotsResult] = useState(null);
+  const [slotsBusy, setSlotsBusy] = useState(false);
+  const [cryptoMining, setCryptoMining] = useState(false);
+  const [cryptoCredits, setCryptoCredits] = useState(0);
+  const [predictionDomain, setPredictionDomain] = useState("Sport");
+  const [predictionQuestion, setPredictionQuestion] = useState("");
+  const [predictionResult, setPredictionResult] = useState(null);
+  const [predictionBusy, setPredictionBusy] = useState(false);
+  const [privateChatMessages, setPrivateChatMessages] = useState([]);
+  const [privateChatInput, setPrivateChatInput] = useState("");
+  const [privateChatBusy, setPrivateChatBusy] = useState(false);
+  const privateChatEndRef = useRef(null);
+  const privateChatGeneration = useRef(0);
+  const isOwner = profile?.role === "OWNER";
+  const canUsePrivateChat = session?.user?.email?.toLowerCase() === PRIVATE_CHAT_EMAIL;
 
-        <section className="missions">
-          <h2>Mes missions</h2>
-          {missions.map((mission, index) => (
-            <article className="mission" key={index}>
-              <div className="mission-icon">{mission.icon}</div>
-              <div className="mission-info">
-                <h3>{mission.title}</h3>
-                <p>{mission.description}</p>
-                <small>{mission.reward}</small>
+  useEffect(() => {
+    privateChatGeneration.current += 1;
+    setPrivateChatMessages([]);
+    setPrivateChatInput("");
+    setPrivateChatBusy(false);
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    privateChatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [privateChatMessages, privateChatBusy]);
+
+  useEffect(() => {
+    if (!cryptoMining) return undefined;
+    const timer = window.setInterval(() => {
+      setCryptoCredits(current => current + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cryptoMining]);
+
+  const openPokerTable = (mode = "FREE") => {
+    try {
+      const session = createPokerSession("demo-free-table", mode);
+      setNotice(session.status === "provider_not_configured"
+        ? session.message
+        : "Session poker prête.");
+    } catch (error) {
+      setNotice(error.message);
+    }
+  };
+
+  const refreshBalances = async userId => {
+    const [walletResult, transactionResult] = await Promise.all([
+      supabase.from("wallets").select("*").eq("user_id", userId),
+      supabase.from("transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(50)
+    ]);
+    const error = walletResult.error || transactionResult.error;
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+
+    const nextWallets = { ...emptyWallets };
+    for (const wallet of walletResult.data || []) nextWallets[wallet.wallet_type] = Number(wallet.balance);
+    setWallets(nextWallets);
+    setTransactions(transactionResult.data || []);
+  };
+
+  useEffect(() => {
+    const telegram = window.Telegram?.WebApp;
+    telegram?.ready();
+    telegram?.expand();
+    if (!supabaseConfigured) {
+      if (telegram?.initData) setNotice("Configurez Supabase avant la connexion Telegram.");
+      return;
+    }
+
+    const initializeSession = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        setSession(data.session);
+
+        if (!data.session && telegram?.initData && !telegramAuthStarted.current) {
+          telegramAuthStarted.current = true;
+          setAuthBusy(true);
+          try {
+            const { data: telegramAuth, error: telegramError } = await supabase.functions.invoke("telegram-auth", {
+              body: { initData: telegram.initData }
+            });
+            if (telegramError) throw telegramError;
+            if (!telegramAuth?.email || !telegramAuth?.token_hash) {
+              throw new Error("La réponse de connexion Telegram est invalide.");
+            }
+
+            const { data: authData, error: authError } = await supabase.auth.verifyOtp({
+              email: telegramAuth.email,
+              token_hash: telegramAuth.token_hash,
+              type: "magiclink"
+            });
+            if (authError) throw authError;
+            if (!authData.session) throw new Error("Aucune session n’a été créée.");
+            setNotice("Connexion Telegram réussie.");
+          } catch (error) {
+            setNotice(`Connexion Telegram impossible : ${formatAuthError(error)}`);
+          } finally {
+            setAuthBusy(false);
+          }
+        }
+      } catch (error) {
+        setNotice(formatAuthError(error));
+      }
+    };
+    initializeSession();
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      setSession(nextSession);
+      if (event === "PASSWORD_RECOVERY") {
+        setActivePage("Profil");
+        setNotice("Choisis un nouveau mot de passe dans ton profil.");
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    supabase.from("missions").select("id").limit(1).then(({ error }) => {
+      if (error && ["PGRST205", "42P01"].includes(error.code)) {
+        setNotice(formatBackendError(error));
+      }
+    }).catch(error => {
+      setNotice(formatBackendError(error));
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!session || !supabaseConfigured) {
+      setProfile(null);
+      return;
+    }
+    Promise.all([
+      supabase.from("profiles").select("*").eq("id", session.user.id).single(),
+      supabase.from("wallets").select("*").eq("user_id", session.user.id),
+      supabase.from("transactions").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(50),
+      supabase.from("missions").select("*"),
+      supabase.from("wheel_configurations").select("*"),
+      supabase.from("wheel_rewards").select("*"),
+      supabase.from("withdrawals").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }),
+      supabase.from("owner_bonuses").select("*").eq("owner_id", session.user.id).order("created_at", { ascending: false }),
+      supabase.from("owner_agent_tasks").select("*").eq("owner_id", session.user.id).order("created_at", { ascending: false }).limit(30),
+      supabase.from("mission_completions").select("mission_id,status,created_at").eq("user_id", session.user.id),
+      supabase.from("gift_catalogs").select("id,name,catalog_type,active"),
+      supabase.from("gift_cards").select("*"),
+      supabase.from("gift_orders").select("id,status,created_at,gift_cards(name,value)").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20)
+    ]).then(([profileResult, walletResult, transactionResult, missionResult, wheelResult, wheelRewardResult, withdrawalResult, ownerBonusResult, ownerTaskResult, missionCompletionResult, catalogResult, giftCardResult, giftOrderResult]) => {
+      setProfile(profileResult.data);
+      const nextWallets = { ...emptyWallets };
+      for (const wallet of walletResult.data || []) nextWallets[wallet.wallet_type] = Number(wallet.balance);
+      setWallets(nextWallets);
+      setTransactions(transactionResult.data || []);
+      setMissions(missionResult.data || []);
+      setWheelConfigs(wheelResult.data || []);
+      setWheelRewards(wheelRewardResult.data || []);
+      setWithdrawals(withdrawalResult.data || []);
+      setOwnerBonuses(ownerBonusResult.data || []);
+      setOwnerAgentTasks(ownerTaskResult.data || []);
+      setMissionCompletions(missionCompletionResult.data || []);
+      setGiftCatalogs(catalogResult.data || []);
+      setGiftCards(giftCardResult.data || []);
+      setGiftOrders(giftOrderResult.data || []);
+      const failedResult = [
+        profileResult, walletResult, transactionResult, missionResult, wheelResult, wheelRewardResult,
+        withdrawalResult, ownerBonusResult, ownerTaskResult, missionCompletionResult,
+        catalogResult, giftCardResult, giftOrderResult
+      ].find(result => result.error);
+      if (failedResult) setNotice(formatBackendError(failedResult.error));
+    });
+  }, [session]);
+
+  useEffect(() => {
+    if (!session || !supabaseConfigured || !isOwner) {
+      setOwnerUsers([]);
+      setOwnerWithdrawals([]);
+      setOwnerWallets([]);
+      return;
+    }
+
+    Promise.all([
+      supabase.rpc("owner_list_users", { p_search: "" }),
+      supabase.rpc("owner_list_withdrawals", { p_status: null }),
+      supabase.from("wallets").select("user_id,wallet_type,balance")
+    ]).then(([usersResult, withdrawalsResult, walletsResult]) => {
+      const failedResult = [usersResult, withdrawalsResult, walletsResult].find(result => result.error);
+      if (failedResult) {
+        setNotice(formatBackendError(failedResult.error));
+        return;
+      }
+      setOwnerUsers(usersResult.data || []);
+      setOwnerWithdrawals(withdrawalsResult.data || []);
+      setOwnerWallets(walletsResult.data || []);
+    }).catch(error => {
+      setNotice(formatBackendError(error));
+    });
+  }, [session, isOwner]);
+
+  useEffect(() => {
+    if (!session || !supabaseConfigured || !isOwner) return;
+
+    const channel = supabase
+      .channel(`owner-agent-${session.user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "owner_agent_tasks",
+          filter: `owner_id=eq.${session.user.id}`
+        },
+        payload => {
+          if (payload.eventType === "DELETE") {
+            setOwnerAgentTasks(tasks => tasks.filter(task => task.id !== payload.old.id));
+            return;
+          }
+
+          setOwnerAgentTasks(tasks => {
+            const next = tasks.filter(task => task.id !== payload.new.id);
+            return [payload.new, ...next].sort(
+              (left, right) => new Date(right.created_at) - new Date(left.created_at)
+            );
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [session, isOwner]);
+
+  const handleAuth = async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email") || "").trim();
+    const password = String(form.get("password") || "");
+    const displayName = String(form.get("displayName") || "").trim();
+    const referralCode = new URLSearchParams(window.location.search).get("ref");
+    setAuthMessage("");
+    if (!supabaseConfigured) {
+      setAuthMessage("Configurez Supabase avant l’authentification.");
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      if (authMode === "recovery") {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: import.meta.env.VITE_SITE_URL || window.location.origin
+        });
+        if (error) {
+          setAuthMessage(formatAuthError(error));
+          return;
+        }
+        setAuthMessage("Si cette adresse correspond à un compte, un lien de réinitialisation va être envoyé.");
+        return;
+      }
+
+      const result = authMode === "login"
+        ? await supabase.auth.signInWithPassword({ email, password })
+        : await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              data: {
+                display_name: displayName,
+                ...(referralCode ? { referral_code: referralCode } : {})
+              }
+            }
+          });
+      if (result.error) {
+        setAuthMessage(formatAuthError(result.error));
+        return;
+      }
+
+      if (authMode === "signup" && !result.data.session) {
+        setAuthMessage("Compte créé. Vérifie ta boîte e-mail et confirme ton adresse avant de te connecter.");
+        return;
+      }
+
+      setAuthOpen(false);
+      setAuthMode("login");
+    } catch (error) {
+      setAuthMessage(formatAuthError(error));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSocialLogin = async (provider) => {
+    if (!supabaseConfigured) {
+      setAuthMessage("Configurez Supabase avant la connexion sociale.");
+      return;
+    }
+    setAuthMessage("");
+    setAuthBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: import.meta.env.VITE_SITE_URL || window.location.origin
+        }
+      });
+      if (error) setAuthMessage(formatAuthError(error));
+    } catch (error) {
+      setAuthMessage(formatAuthError(error));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const signOut = async () => {
+    privateChatGeneration.current += 1;
+    setPrivateChatMessages([]);
+    setPrivateChatInput("");
+    setActivePage("Accueil");
+    if (supabaseConfigured) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setNotice(formatAuthError(error));
+        return;
+      }
+    }
+    setSession(null);
+    setProfile(null);
+    setOwnerAssistantOpen(false);
+    setActivePage("Accueil");
+  };
+
+  const updateProfile = async event => {
+    event.preventDefault();
+    if (!session || !supabaseConfigured) {
+      setNotice("Connecte-toi pour modifier ton profil.");
+      return;
+    }
+
+    const form = new FormData(event.currentTarget);
+    const displayName = String(form.get("displayName") || "").trim();
+    if (!displayName) {
+      setNotice("Le nom affiché ne peut pas être vide.");
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ display_name: displayName })
+      .eq("id", session.user.id)
+      .select("*")
+      .single();
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+
+    setProfile(data);
+    setNotice("Ton profil a été mis à jour.");
+  };
+
+  const updatePassword = async event => {
+    event.preventDefault();
+    if (!session || !supabaseConfigured) {
+      setNotice("Connecte-toi pour modifier ton mot de passe.");
+      return;
+    }
+
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const password = String(form.get("password") || "");
+    const passwordConfirmation = String(form.get("passwordConfirmation") || "");
+    if (password !== passwordConfirmation) {
+      setNotice("Les deux mots de passe ne correspondent pas.");
+      return;
+    }
+
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) {
+      setNotice(formatAuthError(error));
+      return;
+    }
+
+    formElement.reset();
+    setNotice("Ton mot de passe a été modifié.");
+  };
+
+  const sendPrivateChatMessage = async event => {
+    event.preventDefault();
+    const text = privateChatInput.trim();
+    if (!text || privateChatBusy) return;
+    if (!canUsePrivateChat) {
+      setNotice("Cet assistant est réservé au compte autorisé.");
+      return;
+    }
+    if (!supabaseConfigured) {
+      setNotice("Configure Supabase avant d’utiliser l’assistant.");
+      return;
+    }
+
+    const previousMessages = privateChatMessages;
+    const conversation = [
+      ...privateChatMessages.slice(-4).map(message => ({
+        role: message.role,
+        content: message.content.slice(0, 1300)
+      })),
+      { role: "user", content: text }
+    ];
+    const generation = privateChatGeneration.current;
+    const userId = session.user.id;
+    setPrivateChatMessages(conversation);
+    setPrivateChatInput("");
+    setPrivateChatBusy(true);
+
+    try {
+      const { data, error } = await supabase.functions.invoke("private-chat", {
+        body: { messages: conversation }
+      });
+      if (error) {
+        let message = error.message || "La réponse de l’assistant est indisponible.";
+        if (error.context instanceof Response) {
+          const errorBody = await error.context.json();
+          if (typeof errorBody?.error === "string") message = errorBody.error;
+        }
+        throw new Error(message);
+      }
+      if (typeof data?.text !== "string" || !data.text.trim()) {
+        throw new Error("L’assistant n’a pas renvoyé de réponse.");
+      }
+      if (privateChatGeneration.current === generation && session?.user.id === userId) {
+        setPrivateChatMessages([...conversation, { role: "assistant", content: data.text }]);
+      }
+    } catch (error) {
+      if (privateChatGeneration.current === generation && session?.user.id === userId) {
+        setPrivateChatMessages(previousMessages);
+        setPrivateChatInput(text);
+        setNotice(error?.message || "La connexion à l’assistant a échoué.");
+      }
+    } finally {
+      if (privateChatGeneration.current === generation) setPrivateChatBusy(false);
+    }
+  };
+
+  const completeMission = async (mission) => {
+    if (!session) {
+      setAuthOpen(true);
+      return;
+    }
+    if (!supabaseConfigured) {
+      setNotice("Impossible de participer : Supabase n’est pas configuré.");
+      return;
+    }
+    if (missionBusyId) return;
+
+    setMissionBusyId(mission.id);
+    try {
+      const { error } = await supabase.rpc("submit_mission", {
+        p_mission: mission.id,
+        p_evidence: {}
+      });
+      if (error) {
+        setNotice(formatBackendError(error));
+        return;
+      }
+      setMissionCompletions(completions => [
+        ...completions.filter(item => item.mission_id !== mission.id),
+        { mission_id: mission.id, status: "PENDING" }
+      ]);
+      setNotice("Mission soumise pour validation.");
+    } catch (error) {
+      setNotice(formatBackendError(error));
+    } finally {
+      setMissionBusyId(null);
+    }
+  };
+
+  const spinWheel = async (wheelType) => {
+    if (!session) {
+      setAuthOpen(true);
+      return;
+    }
+    if (!supabaseConfigured) {
+      setNotice("Roue indisponible : aucune configuration Supabase chargée.");
+      return;
+    }
+    const { data, error } = await supabase.rpc("spin_wheel", { p_wheel: wheelType });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setNotice(`Gain : ${data.reward} — ${Number(data.amount)} points`);
+    await refreshBalances(session.user.id);
+  };
+
+  const convertFree = async (amount) => {
+    if (!session) {
+      setAuthOpen(true);
+      return;
+    }
+    if (!supabaseConfigured) {
+      setNotice("Conversion indisponible : Supabase n’est pas configuré.");
+      return;
+    }
+    const { error } = await supabase.rpc("convert_free_to_poker", { p_free: amount });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setNotice("Conversion effectuée.");
+    await refreshBalances(session.user.id);
+  };
+
+  const simulatePokerDeposit = async amount => {
+    if (!session) {
+      setAuthOpen(true);
+      return;
+    }
+    if (!supabaseConfigured) {
+      setNotice("Crédit de démonstration indisponible : Supabase n’est pas configuré.");
+      return;
+    }
+    const { error } = await supabase.rpc("simulate_poker_deposit", {
+      p_amount: amount
+    });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setNotice(`${amount} jetons de démonstration ajoutés. Aucun paiement n’a été effectué.`);
+    await refreshBalances(session.user.id);
+  };
+
+  const playDemoSlots = async () => {
+    if (!session) {
+      setAuthOpen(true);
+      return;
+    }
+    if (!supabaseConfigured) {
+      setNotice("Jeu indisponible : Supabase n’est pas configuré.");
+      return;
+    }
+    setSlotsBusy(true);
+    let data;
+    let error;
+    try {
+      ({ data, error } = await supabase.rpc("play_demo_slots"));
+    } catch (requestError) {
+      setNotice(formatBackendError(requestError));
+      return;
+    } finally {
+      setSlotsBusy(false);
+    }
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setSlotsResult(data);
+    setNotice(data.payout > 0
+      ? `Triple ${data.symbols[0]} ! Gain de ${data.payout} jetons test.`
+      : `Pas de combinaison. ${data.bet} jetons test utilisés.`);
+    await refreshBalances(session.user.id);
+  };
+
+  const requestWithdrawal = async (event) => {
+    event.preventDefault();
+    if (!session) {
+      setAuthOpen(true);
+      return;
+    }
+    const amount = Number(new FormData(event.currentTarget).get("amount"));
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    if (!supabaseConfigured) {
+      setNotice("Retrait indisponible : Supabase n’est pas configuré.");
+      return;
+    }
+    const { error } = await supabase.rpc("request_withdrawal", { p_amount: amount });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setNotice("Demande de retrait enregistrée.");
+    await refreshBalances(session.user.id);
+    const { data, error: historyError } = await supabase
+      .from("withdrawals")
+      .select("*")
+      .eq("user_id", session.user.id)
+      .order("created_at", { ascending: false });
+    if (historyError) setNotice(formatBackendError(historyError));
+    else setWithdrawals(data || []);
+  };
+
+  const purchaseGiftCard = async giftCard => {
+    if (!session) {
+      setAuthOpen(true);
+      return;
+    }
+    const { data, error } = await supabase.rpc("purchase_gift_card", {
+      p_gift_card: giftCard.id
+    });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setNotice("Commande de carte cadeau enregistrée.");
+    await refreshBalances(session.user.id);
+    const { data: orders, error: ordersError } = await supabase
+      .from("gift_orders")
+      .select("id,status,created_at,gift_cards(name,value)")
+      .eq("user_id", session.user.id)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (ordersError) setNotice(formatBackendError(ordersError));
+    else setGiftOrders(orders || []);
+    return data;
+  };
+
+  const copyReferralLink = async () => {
+    if (!profile?.referral_code) {
+      setNotice("Aucun code de parrainage n’est disponible.");
+      return;
+    }
+    const referralUrl = `${window.location.origin}/?ref=${encodeURIComponent(profile.referral_code)}`;
+    try {
+      await navigator.clipboard.writeText(referralUrl);
+      setNotice("Lien de parrainage copié.");
+    } catch (error) {
+      setNotice(`Impossible de copier le lien : ${error.message}`);
+    }
+  };
+
+  const configureWheel = async event => {
+    event.preventDefault();
+    if (!isOwner || !supabaseConfigured) {
+      setNotice("Configuration réservée au propriétaire connecté à Supabase.");
+      return;
+    }
+
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const wheel = String(form.get("wheel") || "");
+    const dailyLimit = Number(form.get("dailyLimit"));
+    const timezone = String(form.get("timezone") || "UTC").trim();
+    let rewards;
+    try {
+      rewards = JSON.parse(String(form.get("rewards") || ""));
+    } catch {
+      setNotice("Le JSON des récompenses est invalide.");
+      return;
+    }
+
+    if (!Array.isArray(rewards) || rewards.length === 0 || !timezone || !Number.isInteger(dailyLimit) || dailyLimit < 1) {
+      setNotice("Renseignez une limite quotidienne valide et au moins une récompense.");
+      return;
+    }
+    if (rewards.some(reward =>
+      !reward.name ||
+      !Number.isFinite(Number(reward.amount)) ||
+      Number(reward.amount) < 0 ||
+      !Number.isFinite(Number(reward.probability)) ||
+      Number(reward.probability) < 0
+    )) {
+      setNotice("Chaque récompense doit avoir un nom, un montant positif ou nul et une probabilité valide.");
+      return;
+    }
+
+    const { error } = await supabase.rpc("configure_wheel", {
+      p_wheel: wheel,
+      p_daily_limit: dailyLimit,
+      p_timezone: timezone,
+      p_rewards: rewards
+    });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+
+    const [configResult, rewardsResult] = await Promise.all([
+      supabase.from("wheel_configurations").select("*"),
+      supabase.from("wheel_rewards").select("*").eq("active", true)
+    ]);
+    if (configResult.error || rewardsResult.error) {
+      setNotice(formatBackendError(configResult.error || rewardsResult.error));
+      return;
+    }
+    setWheelConfigs(configResult.data || []);
+    setWheelRewards(rewardsResult.data || []);
+    formElement.reset();
+    setNotice("Configuration de la roue enregistrée.");
+  };
+
+  const saveOwnerMission = async event => {
+    event.preventDefault();
+    if (!isOwner || !supabaseConfigured) {
+      setNotice("Cette action est réservée au propriétaire.");
+      return;
+    }
+
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const missionId = String(form.get("missionId") || "") || null;
+    const title = String(form.get("title") || "").trim();
+    const description = String(form.get("description") || "").trim();
+    const reward = Number(form.get("reward"));
+    if (!title || !Number.isFinite(reward) || reward < 0) {
+      setNotice("Saisissez un titre et une récompense FREE valide.");
+      return;
+    }
+
+    const activeInput = formElement.querySelector('[name="active"]');
+    const { data: missionIdResult, error } = await supabase.rpc("owner_save_mission", {
+      p_mission: missionId,
+      p_title: title,
+      p_description: description,
+      p_reward: reward,
+      p_active: activeInput ? form.has("active") : true
+    });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+
+    const { data, error: loadError } = await supabase.from("missions").select("*").eq("id", missionIdResult).single();
+    if (loadError) {
+      setNotice(`Mission enregistrée, mais impossible de rafraîchir la liste : ${formatBackendError(loadError)}`);
+      return;
+    }
+    setMissions(items => [data, ...items.filter(item => item.id !== data.id)]);
+    if (!missionId) formElement.reset();
+    setNotice(missionId ? "Mission modifiée." : "Mission publiée.");
+  };
+
+  const deleteOwnerMission = async mission => {
+    if (!isOwner || !supabaseConfigured) {
+      setNotice("Cette action est réservée au propriétaire.");
+      return;
+    }
+    if (!window.confirm(`Supprimer la mission « ${mission.title} » ?`)) return;
+    const { error } = await supabase.rpc("owner_delete_mission", { p_mission: mission.id });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setMissions(items => items.filter(item => item.id !== mission.id));
+    setNotice("Mission supprimée.");
+  };
+
+  const saveOwnerGiftCard = async event => {
+    event.preventDefault();
+    if (!isOwner || !supabaseConfigured) {
+      setNotice("Cette action est réservée au propriétaire.");
+      return;
+    }
+
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const cardId = String(form.get("cardId") || "") || null;
+    const catalogType = String(form.get("catalogType"));
+    const catalogName = String(form.get("catalogName") || "").trim();
+    const name = String(form.get("cardName") || "").trim();
+    const value = Number(form.get("value"));
+    const cost = Number(form.get("cost"));
+    const stockText = String(form.get("stock") || "").trim();
+    const stock = stockText === "" ? null : Number(stockText);
+    if (!catalogName || !name || !Number.isFinite(value) || value <= 0 ||
+      !Number.isFinite(cost) || cost <= 0 ||
+      (stock !== null && (!Number.isInteger(stock) || stock < 0))) {
+      setNotice("Vérifiez le catalogue, le nom, les valeurs et le stock de la carte.");
+      return;
+    }
+
+    const activeInput = formElement.querySelector('[name="active"]');
+    const { data: savedCardId, error } = await supabase.rpc("owner_save_gift_card", {
+      p_card: cardId,
+      p_catalog_type: catalogType,
+      p_catalog_name: catalogName,
+      p_name: name,
+      p_value: value,
+      p_cost: cost,
+      p_stock: stock,
+      p_active: activeInput ? form.has("active") : true
+    });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+
+    const [{ data, error: cardError }, { data: catalogs, error: catalogError }] = await Promise.all([
+      supabase.from("gift_cards").select("*").eq("id", savedCardId).single(),
+      supabase.from("gift_catalogs").select("id,name,catalog_type,active")
+    ]);
+    if (cardError || catalogError) {
+      setNotice(`Carte enregistrée, mais impossible de rafraîchir le catalogue : ${formatBackendError(cardError || catalogError)}`);
+      return;
+    }
+    setGiftCards(cards => [data, ...cards.filter(card => card.id !== data.id)]);
+    setGiftCatalogs(catalogs || []);
+    if (!cardId) formElement.reset();
+    setNotice(cardId ? "Carte cadeau modifiée." : "Carte cadeau publiée.");
+  };
+
+  const deleteOwnerGiftCard = async card => {
+    if (!isOwner || !supabaseConfigured) {
+      setNotice("Cette action est réservée au propriétaire.");
+      return;
+    }
+    if (!window.confirm(`Supprimer la carte « ${card.name} » ?`)) return;
+    const { error } = await supabase.rpc("owner_delete_gift_card", { p_card: card.id });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setGiftCards(cards => cards.filter(item => item.id !== card.id));
+    setNotice("Carte cadeau supprimée.");
+  };
+
+  const setOwnerCatalogActive = async catalog => {
+    if (!isOwner || !supabaseConfigured) {
+      setNotice("Cette action est réservée au propriétaire.");
+      return;
+    }
+    const nextActive = !catalog.active;
+    const { error } = await supabase.rpc("owner_set_catalog_active", {
+      p_catalog: catalog.id,
+      p_active: nextActive
+    });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setGiftCatalogs(items => items.map(item => item.id === catalog.id ? { ...item, active: nextActive } : item));
+    if (!nextActive) {
+      setGiftCards(cards => cards.map(card => card.catalog_id === catalog.id ? { ...card, active: false } : card));
+    }
+    setNotice(nextActive ? "Catalogue réactivé." : "Catalogue et cartes archivés.");
+  };
+
+  const setOwnerUserRole = async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const userId = String(form.get("userId"));
+    const role = String(form.get("role"));
+    const { error } = await supabase.rpc("owner_set_user_role", { p_user: userId, p_role: role });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setOwnerUsers(users => users.map(user => user.user_id === userId ? { ...user, role } : user));
+    setNotice("Rôle utilisateur mis à jour.");
+  };
+
+  const setOwnerUserSuspended = async event => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const userId = String(form.get("userId"));
+    const action = String(event.nativeEvent.submitter?.value || "");
+    const suspended = action === "suspend";
+    const reason = String(form.get("reason") || "").trim();
+    const { error } = await supabase.rpc("owner_set_user_suspended", {
+      p_user: userId,
+      p_suspended: suspended,
+      p_reason: reason
+    });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setOwnerUsers(users => users.map(user => user.user_id === userId ? { ...user, suspended } : user));
+    formElement.reset();
+    setNotice(suspended ? "Compte suspendu." : "Compte réactivé.");
+  };
+
+  const reviewOwnerWithdrawal = async event => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const withdrawalId = String(form.get("withdrawalId"));
+    const decision = String(event.nativeEvent.submitter?.value || "");
+    const reason = String(form.get("reason") || "").trim();
+    const withdrawal = ownerWithdrawals.find(item => item.withdrawal_id === withdrawalId);
+    const { error } = await supabase.rpc("owner_review_withdrawal", {
+      p_withdrawal: withdrawalId,
+      p_decision: decision,
+      p_reason: reason
+    });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    setOwnerWithdrawals(items => items.map(item =>
+      item.withdrawal_id === withdrawalId ? { ...item, status: decision } : item
+    ));
+    if (decision === "REJECTED" && withdrawal) {
+      setOwnerWallets(items => items.map(item =>
+        item.user_id === withdrawal.user_id && item.wallet_type === "REWARD"
+          ? { ...item, balance: Number(item.balance) + Number(withdrawal.amount_eur) }
+          : item
+      ));
+    }
+    formElement.reset();
+    setNotice(decision === "APPROVED"
+      ? "Demande approuvée pour traitement manuel. Aucun paiement n’a été envoyé."
+      : "Demande rejetée et solde REWARD remboursé.");
+  };
+
+  const adjustOwnerWallet = async event => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const userId = String(form.get("userId"));
+    const walletType = String(form.get("walletType"));
+    const amount = Number(form.get("amount"));
+    const reason = String(form.get("reason") || "").trim();
+    const { error } = await supabase.rpc("owner_adjust_wallet", {
+      p_user: userId,
+      p_wallet_type: walletType,
+      p_amount: amount,
+      p_reason: reason
+    });
+    if (error) {
+      setNotice(formatBackendError(error));
+      return;
+    }
+    const { data, error: walletsError } = await supabase.from("wallets").select("user_id,wallet_type,balance");
+    if (walletsError) {
+      setNotice(`Correction enregistrée, mais le tableau de bord n’a pas pu être rafraîchi : ${formatBackendError(walletsError)}`);
+      return;
+    }
+    setOwnerWallets(data || []);
+    formElement.reset();
+    setNotice("Correction du portefeuille enregistrée et auditée.");
+  };
+
+  const renderHome = () => (
+    <>
+      <section className="hero hero-feature">
+        <div className="hero-copy">
+          <p className="eyebrow"><Sparkles size={14} /> TON ESPACE CASH ZONE</p>
+          <h1>Chaque action<br /><span>compte.</span></h1>
+          <p>Transforme tes activités en récompenses, à ton rythme.</p>
+          <div className="hero-actions">
+            <button className="primary-button" onClick={() => setActivePage("Missions")}>
+              Explorer les missions <ArrowRight size={17} />
+            </button>
+            <button className="secondary-button" onClick={() => setActivePage("Portefeuille")}>
+              Mon portefeuille <ArrowUpRight size={16} />
+            </button>
+            {!session && (
+              <button className="secondary-button" onClick={() => setAuthOpen(true)}>
+                Se connecter <UserRound size={16} />
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="hero-visual" aria-hidden="true">
+          <div className="hero-orbit orbit-one" />
+          <div className="hero-orbit orbit-two" />
+          <div className="hero-token">
+            <span>cz</span>
+            <small>ZONE</small>
+          </div>
+          <div className="hero-float-card">
+            <span className="live-dot" /> REWARDS IN MOTION
+          </div>
+        </div>
+      </section>
+      <section className="section-block">
+        <div className="section-title">
+          <div>
+            <p className="eyebrow">VUE D’ENSEMBLE</p>
+            <h2>Tes portefeuilles</h2>
+          </div>
+          <button className="text-link" onClick={() => setActivePage("Portefeuille")}>
+            Tout voir <ChevronRight size={16} />
+          </button>
+        </div>
+        <div className="wallet-summary">
+          {Object.entries(wallets).map(([type, amount]) => (
+            <button className={`balance-card balance-${type.toLowerCase()}`} key={type} onClick={() => setActivePage("Portefeuille")}>
+              <span className="balance-icon">{type === "FREE" ? <Sparkles /> : type === "POKER" ? <RotateCw /> : <Gift />}</span>
+              <span className="balance-label">{type === "FREE" ? "Points gratuits" : type === "POKER" ? "Points poker" : "Récompenses"}</span>
+              <strong>{Number(amount).toLocaleString("fr-FR")}</strong>
+              <small>{type} <ArrowUpRight size={13} /></small>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="section-block">
+        <div className="section-title">
+          <div>
+            <p className="eyebrow">À DÉCOUVRIR</p>
+            <h2>Choisis ton prochain move</h2>
+          </div>
+        </div>
+        <div className="activity-grid">
+          {[
+            [Target, "Missions", "Des actions, des récompenses", "Missions"],
+            [RotateCw, "La roue", "Tente ta chance chaque jour", "Roue"],
+            [Gift, "Avantages", "Découvre les options disponibles", "Plus"],
+            [ArrowDownLeft, "Parrainage", "Partage ton lien personnel", "Plus"]
+          ].map(([Icon, title, subtitle, page]) => (
+            <button className="activity-card" key={title} onClick={() => setActivePage(page)}>
+              <span className="activity-icon"><Icon size={20} /></span>
+              <span className="activity-card-copy">
+                <strong>{title}</strong>
+                <small>{subtitle}</small>
+              </span>
+              <ChevronRight className="activity-arrow" size={18} />
+            </button>
+          ))}
+        </div>
+      </section>
+      <AdPlacement />
+    </>
+  );
+
+  const renderWallet = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">TES SOLDES, EN UN COUP D’ŒIL</p>
+        <h1>Mon portefeuille</h1>
+        <p>Garde le contrôle de tes points et de tes récompenses.</p>
+      </div>
+      {!session && (
+        <div className="auth-required-card">
+          <LockKeyhole size={19} />
+          <div><strong>Connecte-toi pour utiliser ton portefeuille</strong><span>Ton solde et tes opérations apparaîtront ici après connexion.</span></div>
+          <button className="primary-button" onClick={() => setAuthOpen(true)}>Se connecter <ArrowRight size={15} /></button>
+        </div>
+      )}
+      <div className="wallet-list">
+        {[
+          ["FREE", "Points gratuits", "Missions, publicités et parrainage", Sparkles],
+          ["POKER", "Points virtuels", "Jeux gratuits uniquement", RotateCw],
+          ["REWARD", "Récompenses", "Retraits et cartes cadeaux", Gift]
+        ].map(([type, title, description, Icon]) => (
+          <article className={`wallet-card balance-${type.toLowerCase()}`} key={type}>
+            <div className="wallet-card-top">
+              <span className="balance-icon"><Icon size={20} /></span>
+              <span className="wallet-type">{type}</span>
+            </div>
+            <p>{title}</p>
+            <strong>{Number(wallets[type]).toLocaleString("fr-FR")}</strong>
+            <small>{description}</small>
+          </article>
+        ))}
+      </div>
+      <div className="section-title section-title-spaced">
+        <div>
+          <p className="eyebrow">MODE DÉMONSTRATION</p>
+          <h2>Créditer des jetons virtuels</h2>
+        </div>
+      </div>
+      <div className="conversion-card">
+        <div className="conversion-copy">
+          <span className="balance-icon"><Sparkles size={19} /></span>
+          <div>
+            <strong>Dépôt simulé — aucun paiement</strong>
+            <small>Jetons sans valeur monétaire, non retirables et non convertibles en récompenses.</small>
+          </div>
+        </div>
+        <div className="conversion-options">
+          {[100, 500, 1000].map(amount => (
+            <button key={amount} onClick={() => simulatePokerDeposit(amount)} disabled={!session}>
+              Ajouter {amount.toLocaleString("fr-FR")} jetons test
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="section-title section-title-spaced">
+        <div>
+          <p className="eyebrow">ÉCHANGE DE POINTS</p>
+          <h2>Conversion</h2>
+        </div>
+        <span className="conversion-rate">100 FREE <ArrowRight size={14} /> 50 POKER</span>
+      </div>
+      <div className="conversion-card">
+        <div className="conversion-copy">
+          <span className="balance-icon"><RotateCw size={19} /></span>
+          <div><strong>Convertir en points POKER</strong><small>Les points POKER sont réservés au jeu gratuit.</small></div>
+        </div>
+        <div className="conversion-options">
+          {[200, 500, 1000].map(amount => (
+            <button key={amount} onClick={() => convertFree(amount)} disabled={!session || wallets.FREE < amount}>
+              {amount.toLocaleString("fr-FR")} FREE <ArrowRight size={14} /> {Number(amount / 2).toLocaleString("fr-FR")} POKER
+            </button>
+        ))}
+        </div>
+      </div>
+      <div className="section-title section-title-spaced">
+        <div>
+          <p className="eyebrow">ACTIVITÉ RÉCENTE</p>
+          <h2>Dernières transactions</h2>
+        </div>
+      </div>
+      <div className="transaction-list">
+        {transactions.slice(0, 10).map(transaction => (
+          <div key={transaction.id}>
+            <span className="transaction-mark"><ArrowUpRight size={16} /></span>
+            <div className="transaction-description"><strong>{transaction.kind}</strong><small>{new Date(transaction.created_at).toLocaleDateString("fr-FR")}</small></div>
+            <strong className={Number(transaction.amount) < 0 ? "amount-negative" : "amount-positive"}>
+              {Number(transaction.amount) > 0 ? "+" : ""}{Number(transaction.amount).toLocaleString("fr-FR")} <small>{transaction.wallet_type}</small>
+            </strong>
+          </div>
+        ))}
+        {transactions.length === 0 && <div className="empty-state"><Wallet size={22} /><span>Aucune transaction enregistrée.</span></div>}
+      </div>
+    </section>
+  );
+
+  const renderWheel = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">UN PETIT EXTRA AU QUOTIDIEN</p>
+        <h1>La roue des récompenses</h1>
+        <p>{session ? "Une participation est disponible lorsque la roue est configurée." : "Connecte-toi pour jouer avec les points de ton compte."}</p>
+      </div>
+      {["FREE", "POKER"].map(type => {
+        const config = wheelConfigs.find(item => item.wheel_type === type);
+        const rewards = wheelRewards.filter(item => item.wheel_type === type);
+        const probabilityTotal = Math.round(
+          rewards.reduce((sum, reward) => sum + Number(reward.probability), 0) * 100
+        ) / 100;
+        const ready = Boolean(config && rewards.length && probabilityTotal === 100);
+        return (
+          <article className={`wheel-card wheel-${type.toLowerCase()}`} key={type}>
+            <div className="wheel-card-copy">
+              <span className="wheel-icon"><RotateCw size={24} /></span>
+              <div>
+                <p className="eyebrow">CASH ZONE · {type}</p>
+                <h2>Roue {type}</h2>
+                <p>{ready
+                ? `Participation quotidienne : ${config.daily_limit}`
+                : "Configuration des récompenses en attente"}</p>
               </div>
-              <span>›</span>
+            </div>
+            <button className="primary-button" disabled={!ready} onClick={() => spinWheel(type)}>
+              {ready ? "Faire tourner" : "Indisponible"}
+            </button>
+          </article>
+        );
+      })}
+    </section>
+  );
+
+  const renderMissions = () => {
+    const activeMissions = missions.filter(mission => mission.active || isOwner);
+    const getCompletion = mission => missionCompletions.find(item => item.mission_id === mission.id);
+    const filteredMissions = activeMissions.filter(mission => {
+      const status = getCompletion(mission)?.status;
+      if (missionFilter === "available") return status !== "PENDING" && status !== "APPROVED";
+      if (missionFilter === "pending") return status === "PENDING";
+      if (missionFilter === "approved") return status === "APPROVED";
+      return true;
+    });
+    const missionFilters = [
+      ["all", "Toutes"],
+      ["available", "À faire"],
+      ["pending", "En attente"],
+      ["approved", "Validées"]
+    ];
+
+    return (
+      <section className="page-section">
+        <div className="page-heading">
+          <p className="eyebrow">PASSE À L’ACTION</p>
+          <h1>Missions & vidéos</h1>
+          <p>Découvre des vidéos gratuites et suis tes missions au même endroit.</p>
+        </div>
+
+        <section className="free-video-section" aria-labelledby="free-videos-heading">
+          <div className="section-title">
+            <div><p className="eyebrow">APPRENDRE À TON RYTHME</p><h2 id="free-videos-heading">Vidéos gratuites</h2></div>
+            <span className="free-video-badge">GRATUIT · SANS COMPTE</span>
+          </div>
+          <p className="free-video-intro">Lance une recherche de vidéos éducatives sur YouTube. Le visionnage est libre et ne rapporte pas de points.</p>
+          <div className="free-video-grid">
+            {FREE_VIDEO_TOPICS.map(({ title, description, search }) => (
+              <article className="free-video-card" key={title}>
+                <span className="free-video-icon"><Play size={18} fill="currentColor" /></span>
+                <div className="free-video-copy"><h3>{title}</h3><p>{description}</p></div>
+                <a
+                  className="secondary-button free-video-link"
+                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(search)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Rechercher des vidéos gratuites : ${title} sur YouTube`}
+                >
+                  Regarder <ArrowUpRight size={15} />
+                </a>
+              </article>
+            ))}
+          </div>
+          <p className="free-video-disclaimer">Les résultats sont fournis par YouTube. Aucune lecture ni récompense publicitaire n’est suivie par Cash Zone.</p>
+        </section>
+        <AdPlacement />
+
+        <div className="mission-list-heading">
+          <div><p className="eyebrow">TES OPPORTUNITÉS</p><h2>Missions disponibles</h2></div>
+          {session && <span className="mission-count">{activeMissions.length} mission{activeMissions.length === 1 ? "" : "s"}</span>}
+        </div>
+        {!session ? (
+          <div className="auth-required-card">
+            <LockKeyhole size={19} />
+            <div><strong>Connecte-toi pour participer aux missions</strong><span>Les missions et leur validation sont liées à ton compte.</span></div>
+            <button className="primary-button" onClick={() => setAuthOpen(true)}>Se connecter <ArrowRight size={15} /></button>
+          </div>
+        ) : (
+          <>
+            <div className="mission-filters" role="group" aria-label="Filtrer les missions">
+              {missionFilters.map(([value, label]) => {
+                const count = value === "all" ? activeMissions.length : activeMissions.filter(mission => {
+                  const status = getCompletion(mission)?.status;
+                  if (value === "available") return status !== "PENDING" && status !== "APPROVED";
+                  return status === value.toUpperCase();
+                }).length;
+                return (
+                  <button
+                    className={missionFilter === value ? "active" : ""}
+                    key={value}
+                    type="button"
+                    aria-pressed={missionFilter === value}
+                    onClick={() => setMissionFilter(value)}
+                  >
+                    {label}<span>{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {activeMissions.length === 0 ? (
+              <div className="empty-state"><Target size={24} /><strong>Aucune mission pour le moment</strong><span>Reviens bientôt pour découvrir les prochaines opportunités.</span></div>
+            ) : filteredMissions.length === 0 ? (
+              <div className="empty-state"><CircleCheck size={24} /><strong>Aucune mission dans cette catégorie</strong><span>Choisis un autre filtre pour consulter tes missions.</span></div>
+            ) : filteredMissions.map(mission => {
+              const completion = getCompletion(mission);
+              const completed = completion?.status === "PENDING" || completion?.status === "APPROVED";
+              const statusLabel = completion?.status === "PENDING"
+                ? "EN ATTENTE"
+                : completion?.status === "APPROVED"
+                  ? "VALIDÉE"
+                  : completion?.status === "REJECTED"
+                    ? "À REFAIRE"
+                    : "DISPONIBLE";
+              return (
+                <article className="list-card mission-card" key={mission.id}>
+                  <span className="mission-icon"><Target size={20} /></span>
+                  <div className="mission-content">
+                    <div className="mission-meta">
+                      <span>MISSION</span>
+                      <span className={`mission-status status-${(completion?.status || "AVAILABLE").toLowerCase()}`}>
+                        {completion?.status === "PENDING" ? <Clock3 size={12} /> : completion?.status === "APPROVED" ? <CircleCheck size={12} /> : null}
+                        {statusLabel}
+                      </span>
+                    </div>
+                    <h3>{mission.title}</h3>
+                    <p>{mission.description}</p>
+                    <small className="mission-reward"><Sparkles size={14} /> {Number(mission.reward_free).toLocaleString("fr-FR")} FREE après validation</small>
+                  </div>
+                  <button className="secondary-button" disabled={completed || missionBusyId === mission.id} onClick={() => completeMission(mission)}>
+                    {missionBusyId === mission.id ? "Envoi…" : completion?.status === "APPROVED" ? "Validée" : completed ? "En attente" : completion?.status === "REJECTED" ? "Réessayer" : "Participer"} <ArrowRight size={15} />
+                  </button>
+                </article>
+              );
+            })}
+          </>
+        )}
+      </section>
+    );
+  };
+
+  const renderEarnings = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">TÂCHES & RÉCOMPENSES</p>
+        <h1>Gains réels</h1>
+        <p>Consulte l’état des vidéos et tâches rémunérées prévues pour Cash Zone.</p>
+      </div>
+
+      <article className="earnings-readiness-card" role="status">
+        <span className="earnings-readiness-icon"><LockKeyhole size={21} /></span>
+        <div>
+          <span className="earnings-status-label">PROGRAMME EN PRÉPARATION</span>
+          <h2>Les gains en argent réel ne sont pas encore activés</h2>
+          <p>Ils resteront indisponibles tant qu’un partenaire publicitaire, un prestataire de paiement et les validations légales ne seront pas configurés.</p>
+        </div>
+      </article>
+      <AdPlacement variant="banner" />
+
+      <div className="earnings-list-heading">
+        <div><p className="eyebrow">AUCUNE RÉCOMPENSE SIMULÉE</p><h2>Activités rémunérées prévues</h2></div>
+      </div>
+      <div className="earnings-task-list">
+        {[
+          ["Regarder une vidéo partenaire", "La vue devra être confirmée par le fournisseur publicitaire.", "Fournisseur à configurer"],
+          ["Réaliser une tâche partenaire", "La complétion devra être confirmée côté serveur.", "Partenaire à configurer"]
+        ].map(([title, description, status]) => (
+          <article className="earnings-task-card" key={title}>
+            <span className="earnings-task-icon"><Play size={18} /></span>
+            <div className="earnings-task-copy"><h3>{title}</h3><p>{description}</p></div>
+            <button type="button" className="secondary-button" disabled>{status}</button>
+          </article>
+        ))}
+      </div>
+
+      <article className="payout-readiness-card">
+        <div><p className="eyebrow">VERSEMENTS</p><h2>Moyens envisagés</h2></div>
+        <p>Virement, PayPal, Wero et Paysafecard sont des options à vérifier avec les fournisseurs. Aucun moyen de paiement n’est connecté et aucun versement n’est possible actuellement.</p>
+      </article>
+
+      <div className="free-points-note">
+        <Sparkles size={18} />
+        <p><strong>Les missions disponibles aujourd’hui rapportent uniquement des points FREE</strong>, après validation. Ils ne constituent pas de l’argent et ne sont pas convertibles en espèces.</p>
+        <button type="button" className="text-link" onClick={() => setActivePage("Missions")}>Voir les missions FREE <ArrowRight size={15} /></button>
+      </div>
+    </section>
+  );
+
+  const renderProfile = () => (
+    <section className="page-section">
+      <button className="text-link profile-back-link" onClick={() => setActivePage("Accueil")}>
+        <ArrowLeft size={15} /> Retour à l’accueil
+      </button>
+      <div className="page-heading">
+        <p className="eyebrow">TON COMPTE CASH ZONE</p>
+        <h1>Mon profil</h1>
+        <p>Gère tes informations et la sécurité de ton compte.</p>
+      </div>
+      {!session ? (
+        <div className="profile-signed-out">
+          <div className="empty-state"><UserRound size={25} /><strong>Tu n’es pas connecté</strong><span>Connecte-toi pour consulter et gérer ton profil.</span><button className="primary-button" onClick={() => setAuthOpen(true)}>Se connecter <ArrowRight size={16} /></button></div>
+        </div>
+      ) : (
+        <>
+          <article className="profile-identity-card">
+            <span className="profile-large-avatar">{profile?.display_name?.charAt(0)?.toUpperCase() || session.user.email?.charAt(0)?.toUpperCase() || "C"}</span>
+            <div className="profile-identity-copy">
+              <p className="eyebrow">PROFIL PERSONNEL</p>
+              <h2>{profile?.display_name || "Compte Cash Zone"}</h2>
+              <span>{session.user.email}</span>
+            </div>
+            <span className={`profile-role ${isOwner ? "profile-role-owner" : ""}`}>{isOwner ? <><Crown size={13} /> OWNER</> : "MEMBRE"}</span>
+          </article>
+
+          <div className="profile-grid">
+            <article className="profile-panel">
+              <div className="profile-panel-heading">
+                <span className="profile-panel-icon"><UserRound size={18} /></span>
+                <div><h2>Informations personnelles</h2><p>Modifie le nom associé à ton compte.</p></div>
+              </div>
+              {profile ? (
+                <form className="profile-form" onSubmit={updateProfile}>
+                  <label>Nom affiché<input name="displayName" defaultValue={profile.display_name || ""} maxLength="60" autoComplete="nickname" required /></label>
+                  <label>Adresse e-mail<span className="profile-readonly"><Mail size={15} />{session.user.email}</span></label>
+                  <button className="primary-button" type="submit"><Save size={16} /> Enregistrer le profil</button>
+                </form>
+              ) : <p className="profile-loading">Chargement des informations du compte…</p>}
+            </article>
+
+            <article className="profile-panel">
+              <div className="profile-panel-heading">
+                <span className="profile-panel-icon"><LockKeyhole size={18} /></span>
+                <div><h2>Sécurité</h2><p>Choisis un nouveau mot de passe.</p></div>
+              </div>
+              <form className="profile-form" onSubmit={updatePassword}>
+                <label>Nouveau mot de passe<input name="password" type="password" minLength="6" autoComplete="new-password" placeholder="6 caractères minimum" required /></label>
+                <label>Confirmer le mot de passe<input name="passwordConfirmation" type="password" minLength="6" autoComplete="new-password" placeholder="Répète le nouveau mot de passe" required /></label>
+                <button className="secondary-button" type="submit"><LockKeyhole size={16} /> Modifier le mot de passe</button>
+              </form>
+            </article>
+          </div>
+
+          <article className="profile-logout-panel">
+            <div><h2>Session</h2><p>Tu peux te déconnecter de cet appareil à tout moment.</p></div>
+            <button type="button" className="logout-button" onClick={signOut}><LogOut size={17} /> Se déconnecter</button>
+          </article>
+        </>
+      )}
+    </section>
+  );
+
+  const renderPlus = () => {
+    const items = [
+      ["Vidéo publicitaire", "Accès aux publicités après visionnage vérifié"],
+      ["Parrainage", "Lien unique et commissions proportionnelles aux revenus vérifiés"],
+      ["Machine à sous", "Jeu de démonstration avec jetons POKER sans valeur monétaire"],
+      ["Poker gratuit", "Texas Hold’em avec points POKER — prestataire whitelabel à sélectionner"],
+      ["Poker réel", "WhiteCasino à valider — jeu et paiements réels désactivés"],
+      ["Retraits", "Demandes en euros"],
+      ["Cartes cadeaux", "Catalogues FREE et RÉCOMPENSES"],
+      ["Historique", "Toutes les transactions"],
+      ["Support", "Assistance et notifications"]
+    ];
+    return (
+      <section className="page-section">
+        <div className="page-heading">
+          <p className="eyebrow">TOUT AU MÊME ENDROIT</p>
+          <h1>Plus</h1>
+          <p>Découvre les services et leur disponibilité actuelle.</p>
+        </div>
+        <div className="plus-grid">
+          {items.map(([title, description]) => (
+            <article className="plus-card" key={title}>
+              <h3>{title}</h3>
+              <p>{description}</p>
+              {title === "Poker gratuit" && (
+                <div className="catalog-status">
+                  <span>Texas Hold’em · Tournois · Tables privées</span>
+                  <span>Prestataire : {pokerProviderConfig.provider}</span>
+                  <button
+                    className="primary-button"
+                    disabled={pokerProviderConfig.provider === "not_configured"}
+                    onClick={() => openPokerTable("FREE")}
+                  >
+                    {pokerProviderConfig.provider === "not_configured" ? "Prestataire requis" : "Préparer une table"}
+                  </button>
+                  {pokerProviderConfig.provider === "not_configured" && (
+                    <small>Le jeu gratuit nécessite lui aussi un prestataire whitelabel configuré.</small>
+                  )}
+                </div>
+              )}
+              {title === "Machine à sous" && (
+                <div className="catalog-status">
+                  <span>Mise fixe : 10 jetons POKER · 3 symboles identiques : 50 jetons</span>
+                  <span>Solde : {Number(wallets.POKER).toLocaleString("fr-FR")} jetons test</span>
+                  <div className="slot-reels" aria-live="polite" aria-label="Résultat du dernier tour">
+                    {(slotsResult?.symbols || ["?", "?", "?"]).map((symbol, index) => (
+                      <span key={index}>{symbol}</span>
+                    ))}
+                  </div>
+                  {slotsResult && (
+                    <small>
+                      Dernier tour : {slotsResult.payout > 0
+                        ? `gain net de ${slotsResult.net_change} jetons`
+                        : `-${slotsResult.bet} jetons`}
+                    </small>
+                  )}
+                  <button
+                    className="primary-button"
+                    disabled={!session || slotsBusy || wallets.POKER < 10}
+                    onClick={playDemoSlots}
+                  >
+                    {slotsBusy ? "En cours…" : "Jouer pour 10 jetons test"}
+                  </button>
+                  {wallets.POKER < 10 && <small>Ajoute des jetons de démonstration depuis ton portefeuille pour jouer.</small>}
+                  <small>Jeu fictif : aucun paiement, aucune valeur monétaire et aucun retrait.</small>
+                </div>
+              )}
+              {title === "Vidéo publicitaire" && (
+                <div className="catalog-status">
+                  <span className="status disabled">EN ATTENTE D’UN PRESTATAIRE PUBLICITAIRE</span>
+                  <small>Aucun visionnage ni récompense n’est simulé sans vérification du fournisseur.</small>
+                </div>
+              )}
+              {title === "Poker réel" && (
+                <div className="catalog-status">
+                  <span>Prestataire envisagé : {pokerProviderConfig.realMoneyProviderCandidate}</span>
+                  <span>Statut : validation réglementaire et intégration technique requises</span>
+                  <span className="status disabled">ARGENT RÉEL DÉSACTIVÉ</span>
+                </div>
+              )}
+              {title === "Retraits" && (
+                <>
+                  <form onSubmit={requestWithdrawal} className="inline-form">
+                    <input name="amount" type="number" min="0.000001" step="0.000001" placeholder={`Montant en ${COMPLIANCE_CONFIG.withdrawalCurrency}`} required />
+                    <button>Demander</button>
+                  </form>
+                  <div className="transaction-list">
+                    {withdrawals.map(withdrawal => (
+                      <div key={withdrawal.id}>
+                        <span>{withdrawal.status}</span>
+                        <strong>{Number(withdrawal.amount_eur).toLocaleString("fr-FR")} €</strong>
+                      </div>
+                    ))}
+                    {withdrawals.length === 0 && <small>Aucune demande de retrait.</small>}
+                  </div>
+                </>
+              )}
+              {title === "Parrainage" && (
+                <div className="catalog-status">
+                  <code>{profile?.referral_code ? `${window.location.origin}/?ref=${profile.referral_code}` : "Connectez-vous pour obtenir un lien"}</code>
+                  <button type="button" className="primary-button" disabled={!session || !profile?.referral_code} onClick={copyReferralLink}>
+                    Copier mon lien <Copy size={15} />
+                  </button>
+                  <small>Le filleul doit s’inscrire avec ce lien pour rattacher le parrainage.</small>
+                </div>
+              )}
+              {title === "Historique" && (
+                <div className="transaction-list">
+                  {transactions.slice(0, 8).map(transaction => (
+                    <div key={transaction.id}>
+                      <span>{transaction.kind}</span>
+                      <strong>{Number(transaction.amount).toLocaleString("fr-FR")} {transaction.wallet_type}</strong>
+                    </div>
+                  ))}
+                  {transactions.length === 0 && <small>Aucune transaction.</small>}
+                </div>
+              )}
+              {title === "Cartes cadeaux" && (
+                <div className="catalog-status">
+                  {giftCards.map(card => {
+                    const catalog = giftCatalogs.find(item => item.id === card.catalog_id);
+                    const walletType = catalog?.catalog_type === "FREE" ? "FREE" : "REWARD";
+                    return (
+                      <article className="list-card" key={card.id}>
+                        <div>
+                          <h4>{card.name}</h4>
+                          <small>{catalog?.name || catalog?.catalog_type || "Catalogue"} · Valeur {Number(card.value).toLocaleString("fr-FR")} · Coût {Number(card.cost).toLocaleString("fr-FR")} {walletType}</small>
+                          {card.stock !== null && <small>Stock : {card.stock}</small>}
+                        </div>
+                        <button
+                          disabled={!session || (card.stock !== null && card.stock < 1) || wallets[walletType] < Number(card.cost)}
+                          onClick={() => purchaseGiftCard(card)}
+                        >
+                          Commander
+                        </button>
+                      </article>
+                    );
+                  })}
+                  {giftCards.length === 0 && <span>Catalogue en attente de configuration par l’administration.</span>}
+                  <h4>Mes commandes</h4>
+                  {giftOrders.map(order => (
+                    <div key={order.id}>
+                      <span>{order.gift_cards?.name || "Carte cadeau"} · {order.status}</span>
+                      <strong>{new Date(order.created_at).toLocaleDateString("fr-FR")}</strong>
+                    </div>
+                  ))}
+                  {giftOrders.length === 0 && <small>Aucune commande.</small>}
+                </div>
+              )}
             </article>
           ))}
-        </section>
-      </main>
+        </div>
+      </section>
+    );
+  };
 
-      <nav className="bottom-nav">
-        <span>🏠 Accueil</span>
-        <span>🎯 Missions</span>
-        <span>💰 Portefeuille</span>
-        <span>👤 Profil</span>
+  const submitOwnerAgentTask = async event => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    if (!isOwner) {
+      setNotice("Cette action est réservée au propriétaire.");
+      return;
+    }
+    if (!supabaseConfigured) {
+      setNotice("Supabase doit être configuré pour enregistrer une demande.");
+      return;
+    }
+
+    const form = new FormData(formElement);
+    const prompt = String(form.get("prompt") || "").trim();
+    const category = String(form.get("category") || "GÉNÉRAL");
+    if (!prompt) return;
+
+    const { data, error } = await supabase
+      .from("owner_agent_tasks")
+      .insert({
+        owner_id: session.user.id,
+        title: prompt.slice(0, 100),
+        prompt,
+        category,
+        status: "REQUESTED"
+      })
+      .select("*")
+      .single();
+
+    if (error) {
+        setNotice(formatBackendError(error));
+      return;
+    }
+
+    setOwnerAgentTasks(tasks => [data, ...tasks]);
+    formElement.reset();
+    setNotice("Demande enregistrée dans la file de travail du propriétaire.");
+  };
+
+  const renderOwner = () => {
+    if (!isOwner) {
+      return (
+        <section className="page-section">
+          <div className="page-heading">
+            <p className="eyebrow">ZONE PRIVÉE</p>
+            <h1>Accès refusé</h1>
+          </div>
+          <div className="empty-state"><ShieldCheck size={24} /><strong>Cette zone est réservée au propriétaire.</strong></div>
+        </section>
+      );
+    }
+
+    const totalBonus = ownerBonuses.reduce(
+      (sum, bonus) => sum + Number(bonus.bonus_amount || 0),
+      0
+    );
+    const pendingWithdrawals = ownerWithdrawals.filter(item => item.status === "PENDING");
+    const filteredOwnerUsers = ownerUsers.filter(user =>
+      `${user.display_name || ""} ${user.email || ""} ${user.role}`.toLowerCase().includes(ownerSearch.trim().toLowerCase())
+    );
+    const walletBalance = (userId, walletType) => Number(
+      ownerWallets.find(item => item.user_id === userId && item.wallet_type === walletType)?.balance || 0
+    );
+
+    return (
+      <section className="page-section owner-console">
+        <header className="owner-command-hero">
+          <div className="owner-command-grid" aria-hidden="true" />
+          <div className="owner-command-topline">
+            <p><ShieldCheck size={15} /> CASH ZONE <span>/</span> HOLDING GROUP</p>
+            <span className="owner-live-status"><i /> ENVIRONNEMENT PRIVÉ</span>
+          </div>
+          <div className="owner-command-copy">
+            <p className="owner-overline">OWNER INTELLIGENCE · {new Date().getFullYear()}</p>
+            <h1>Command<span>Center</span></h1>
+            <p>Pilotage centralisé des opérations, des membres et de l’écosystème CASH ZONE.</p>
+          </div>
+          <div className="owner-command-footer">
+            <span><small>SESSION SÉCURISÉE</small><strong>{profile?.display_name || "OWNER"}</strong></span>
+            <span><small>CONTRÔLE D’ACCÈS</small><strong>IDENTITÉ VÉRIFIÉE</strong></span>
+            <span className="owner-command-mark"><Crown size={25} /></span>
+          </div>
+        </header>
+
+        <div className="owner-metrics-grid">
+          <article className="owner-metric-card"><span>MEMBRES</span><strong>{ownerUsers.length}</strong><small>Comptes connus</small></article>
+          <article className="owner-metric-card"><span>MISSIONS EN LIGNE</span><strong>{missions.filter(item => item.active).length}</strong><small>Sur {missions.length} au total</small></article>
+          <article className="owner-metric-card owner-metric-alert"><span>RETRAITS À TRAITER</span><strong>{pendingWithdrawals.length}</strong><small>Décision manuelle requise</small></article>
+          <article className="owner-metric-card owner-metric-bonus"><span>BONUS COMPTABILISÉS</span><strong>{totalBonus.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €</strong><small>Historique OWNER privé</small></article>
+        </div>
+
+        <div className="owner-section-heading">
+          <span>01 / CONTENU &amp; EXPÉRIENCE</span>
+          <p>Orchestration des campagnes, des probabilités et des catalogues.</p>
+        </div>
+        <article className="owner-panel" id="owner-missions">
+          <div className="owner-panel-heading"><div><span className="owner-panel-index">01.1</span><h2>Missions</h2></div><span className="owner-panel-count">{missions.length} CONFIGURÉES</span></div>
+          <form className="owner-management-form owner-create-form" onSubmit={saveOwnerMission}>
+            <div className="owner-form-title"><span>NOUVELLE CAMPAGNE</span><small>Publication instantanée</small></div>
+            <input name="title" placeholder="Titre de la mission" maxLength="120" required />
+            <textarea name="description" rows="2" maxLength="2000" placeholder="Description et critères de validation" />
+            <div className="owner-form-row">
+              <input name="reward" type="number" min="0" max="1000000000" step="0.000001" placeholder="Récompense en FREE" required />
+              <button type="submit" className="primary-button">Créer la mission <ArrowRight size={15} /></button>
+            </div>
+          </form>
+          <div className="owner-record-list">
+            {missions.map(mission => (
+              <form className={`owner-record-card ${mission.active ? "" : "is-inactive"}`} key={mission.id} onSubmit={saveOwnerMission}>
+                <input type="hidden" name="missionId" value={mission.id} />
+                <div className="owner-record-topline"><span>{mission.active ? "EN LIGNE" : "ARCHIVÉE"}</span><small>{new Date(mission.created_at).toLocaleDateString("fr-FR")}</small></div>
+                <input name="title" aria-label="Titre de mission" defaultValue={mission.title} maxLength="120" required />
+                <textarea name="description" aria-label="Description de mission" defaultValue={mission.description || ""} rows="2" maxLength="2000" />
+                <div className="owner-form-row">
+                  <input name="reward" aria-label="Récompense en FREE" type="number" min="0" max="1000000000" step="0.000001" defaultValue={mission.reward_free} required />
+                  <label className="owner-switch"><input type="checkbox" name="active" defaultChecked={mission.active} /><span>Visible</span></label>
+                </div>
+                <div className="owner-record-actions">
+                  <button type="submit" className="secondary-button"><Save size={14} /> Enregistrer</button>
+                  <button type="button" className="owner-danger-button" onClick={() => deleteOwnerMission(mission)}>Supprimer</button>
+                </div>
+              </form>
+            ))}
+            {missions.length === 0 && <p className="owner-empty-state">Aucune mission configurée.</p>}
+          </div>
+        </article>
+
+        <div className="owner-workbench-grid">
+          <article className="owner-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">01.2</span><h2>Roues de récompenses</h2></div><span className="owner-panel-count">PROBABILITÉS 100 %</span></div>
+            <p className="owner-panel-description">Les probabilités doivent totaliser exactement 100 %. Les anciens tirages sont conservés dans l’historique.</p>
+            {["FREE", "POKER"].map(wheelType => {
+              const config = wheelConfigs.find(item => item.wheel_type === wheelType);
+              const rewards = wheelRewards
+                .filter(item => item.wheel_type === wheelType && item.active)
+                .map(({ name, amount, probability, active }) => ({ name, amount: Number(amount), probability: Number(probability), active }));
+              return (
+                <form className="owner-management-form owner-wheel-form" key={wheelType} onSubmit={configureWheel}>
+                  <div className="owner-form-title"><span>ROUE {wheelType}</span><small>{config ? "Configuration active" : "Non configurée"}</small></div>
+                  <input type="hidden" name="wheel" value={wheelType} />
+                  <div className="owner-form-row">
+                    <input name="dailyLimit" type="number" min="1" step="1" defaultValue={config?.daily_limit || 1} required aria-label={`Limite quotidienne ${wheelType}`} />
+                    <input name="timezone" defaultValue={config?.timezone || "UTC"} required aria-label={`Fuseau horaire ${wheelType}`} />
+                  </div>
+                  <textarea name="rewards" rows="6" required aria-label={`Récompenses ${wheelType}`} defaultValue={JSON.stringify(rewards, null, 2)} />
+                  <button type="submit" className="primary-button">Enregistrer la roue {wheelType}</button>
+                </form>
+              );
+            })}
+          </article>
+          <article className="owner-panel owner-provider-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">01.3</span><h2>Intégrations</h2></div><span className="status disabled">VERROUILLÉ</span></div>
+            <h3>WhiteCasino · argent réel</h3>
+            <p className="owner-panel-description">Fournisseur non connecté. Contrats, licences applicables, KYC et revue juridique requis avant toute intégration réelle.</p>
+            <span className="status disabled">PAIEMENTS RÉELS DÉSACTIVÉS</span>
+          </article>
+        </div>
+
+        <div className="owner-section-heading">
+          <span>02 / MEMBRES &amp; ACCÈS</span>
+          <p>Gestion des comptes avec journalisation des actions sensibles.</p>
+        </div>
+        <article className="owner-panel" id="owner-users">
+          <div className="owner-panel-heading"><div><span className="owner-panel-index">02.1</span><h2>Répertoire des membres</h2></div><span className="owner-panel-count">{ownerUsers.length} / 200</span></div>
+          <input className="owner-search" value={ownerSearch} onChange={event => setOwnerSearch(event.target.value)} placeholder="Rechercher par nom ou e-mail…" aria-label="Rechercher un membre" />
+          <div className="owner-user-list">
+            {filteredOwnerUsers.map(user => (
+              <article className={`owner-user-card ${user.suspended ? "is-suspended" : ""}`} key={user.user_id}>
+                <div className="owner-user-identity">
+                  <span className="owner-user-avatar">{(user.display_name || user.email || "U").slice(0, 1).toUpperCase()}</span>
+                  <span><strong>{user.display_name || "Sans nom"}</strong><small>{user.email || user.user_id}</small></span>
+                  <span className={`owner-user-state ${user.suspended ? "suspended" : ""}`}>{user.suspended ? "SUSPENDU" : user.role}</span>
+                </div>
+                <div className="owner-user-balances">
+                  {["FREE", "POKER", "REWARD"].map(type => (
+                    <span key={type}><small>{type}</small><strong>{walletBalance(user.user_id, type).toLocaleString("fr-FR")}</strong></span>
+                  ))}
+                </div>
+                {["USER", "SUPPORT", "MODERATOR"].includes(user.role) && user.user_id !== session?.user?.id && (
+                  <div className="owner-user-actions">
+                    <form className="owner-inline-form" onSubmit={setOwnerUserRole}>
+                      <input type="hidden" name="userId" value={user.user_id} />
+                      <select name="role" defaultValue={user.role} aria-label={`Rôle de ${user.display_name || user.email}`}>
+                        <option value="USER">Membre</option>
+                        <option value="SUPPORT">Support</option>
+                        <option value="MODERATOR">Modérateur</option>
+                      </select>
+                      <button type="submit" className="secondary-button">Appliquer le rôle</button>
+                    </form>
+                    <form className="owner-inline-form owner-suspension-form" onSubmit={setOwnerUserSuspended}>
+                      <input type="hidden" name="userId" value={user.user_id} />
+                      <input name="reason" minLength="5" maxLength="500" placeholder="Motif obligatoire" required />
+                      <button type="submit" className={user.suspended ? "secondary-button" : "owner-danger-button"} name="action" value={user.suspended ? "reactivate" : "suspend"}>
+                        {user.suspended ? "Réactiver" : "Suspendre"}
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </article>
+            ))}
+            {filteredOwnerUsers.length === 0 && <p className="owner-empty-state">Aucun membre ne correspond à la recherche.</p>}
+          </div>
+        </article>
+
+        <div className="owner-section-heading">
+          <span>03 / TRÉSORERIE &amp; CONTRÔLE</span>
+          <p>Chaque correction est motivée, inscrite au grand livre et protégée contre les soldes négatifs.</p>
+        </div>
+        <div className="owner-workbench-grid">
+          <article className="owner-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">03.1</span><h2>Corrections de portefeuille</h2></div><span className="owner-panel-count">JOURNALISÉ</span></div>
+            <p className="owner-panel-description">Les corrections s’appliquent aux points FREE, POKER démo ou REWARD. Aucun solde en argent réel n’est modifiable ici.</p>
+            <form className="owner-management-form" onSubmit={adjustOwnerWallet}>
+              <select name="userId" required aria-label="Membre">
+                <option value="">Choisir un membre</option>
+                {ownerUsers.filter(user => user.role !== "OWNER").map(user => (
+                  <option key={user.user_id} value={user.user_id}>{user.display_name || user.email || user.user_id}</option>
+                ))}
+              </select>
+              <select name="walletType" required aria-label="Portefeuille">
+                <option value="FREE">FREE</option>
+                <option value="POKER">POKER (démo)</option>
+                <option value="REWARD">REWARD</option>
+              </select>
+              <input name="amount" type="number" step="0.000001" placeholder="Montant signé (ex. -10 ou 25)" required />
+              <textarea name="reason" rows="3" minLength="5" maxLength="500" placeholder="Motif de la correction (obligatoire)" required />
+              <button type="submit" className="primary-button">Enregistrer la correction</button>
+            </form>
+          </article>
+          <article className="owner-panel owner-withdrawals-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">03.2</span><h2>Demandes de retrait</h2></div><span className="owner-panel-count">{pendingWithdrawals.length} EN ATTENTE</span></div>
+            <p className="owner-panel-description">Une approbation autorise le traitement manuel, mais n’envoie aucun paiement. Un rejet recrédite les points REWARD.</p>
+            <div className="owner-withdrawal-list">
+              {ownerWithdrawals.map(withdrawal => (
+                <article className="owner-withdrawal-card" key={withdrawal.withdrawal_id}>
+                  <div><strong>{withdrawal.display_name || withdrawal.email || withdrawal.user_id}</strong><small>{new Date(withdrawal.created_at).toLocaleString("fr-FR")} · {withdrawal.status}</small></div>
+                  <span>{Number(withdrawal.amount_eur).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €</span>
+                  {withdrawal.status === "PENDING" && (
+                    <form className="owner-withdrawal-form" onSubmit={reviewOwnerWithdrawal}>
+                      <input type="hidden" name="withdrawalId" value={withdrawal.withdrawal_id} />
+                      <input name="reason" minLength="5" maxLength="500" placeholder="Motif obligatoire" required />
+                      <button type="submit" className="secondary-button" name="decision" value="APPROVED">Approuver</button>
+                      <button type="submit" className="owner-danger-button" name="decision" value="REJECTED">Rejeter</button>
+                    </form>
+                  )}
+                </article>
+              ))}
+              {ownerWithdrawals.length === 0 && <p className="owner-empty-state">Aucune demande de retrait.</p>}
+            </div>
+          </article>
+        </div>
+
+        <div className="owner-section-heading">
+          <span>04 / ACTIFS NUMÉRIQUES</span>
+          <p>Catalogue avec archivage de l’historique des commandes.</p>
+        </div>
+        <article className="owner-panel" id="owner-gifts">
+          <div className="owner-panel-heading"><div><span className="owner-panel-index">04.1</span><h2>Cartes cadeaux &amp; catalogues</h2></div><span className="owner-panel-count">{giftCards.length} CARTES</span></div>
+          <form className="owner-management-form owner-create-form" onSubmit={saveOwnerGiftCard}>
+            <div className="owner-form-title"><span>NOUVEL ACTIF</span><small>Catalogue de récompenses</small></div>
+            <select name="catalogType" aria-label="Type de catalogue">
+              <option value="FREE">Catalogue FREE</option>
+              <option value="REWARD">Catalogue RÉCOMPENSES</option>
+            </select>
+            <input name="catalogName" placeholder="Nom du catalogue" defaultValue="Récompenses CASH ZONE" maxLength="120" required />
+            <input name="cardName" placeholder="Nom de la carte cadeau" maxLength="120" required />
+            <div className="owner-form-row">
+              <input name="value" type="number" min="0.000001" step="0.000001" placeholder="Valeur" required />
+              <input name="cost" type="number" min="0.000001" step="0.000001" placeholder="Coût en points" required />
+            </div>
+            <input name="stock" type="number" min="0" step="1" placeholder="Stock (vide = illimité)" />
+            <button type="submit" className="primary-button">Publier la carte</button>
+          </form>
+          <div className="owner-catalog-list">
+            {giftCatalogs.map(catalog => (
+              <article className="owner-catalog-card" key={catalog.id}>
+                <div><strong>{catalog.name}</strong><small>{catalog.catalog_type} · {catalog.active ? "ACTIF" : "ARCHIVÉ"}</small></div>
+                <button type="button" className="secondary-button" onClick={() => setOwnerCatalogActive(catalog)}>{catalog.active ? "Archiver" : "Réactiver"}</button>
+              </article>
+            ))}
+          </div>
+          <div className="owner-record-list">
+            {giftCards.map(card => {
+              const catalog = giftCatalogs.find(item => item.id === card.catalog_id);
+              return (
+                <form className={`owner-record-card ${card.active ? "" : "is-inactive"}`} key={card.id} onSubmit={saveOwnerGiftCard}>
+                  <input type="hidden" name="cardId" value={card.id} />
+                  <div className="owner-record-topline"><span>{card.active ? "EN VENTE" : "ARCHIVÉE"}</span><small>{catalog?.name || "Catalogue"}</small></div>
+                  <select name="catalogType" defaultValue={catalog?.catalog_type || "REWARD"} aria-label="Type de catalogue">
+                    <option value="FREE">Catalogue FREE</option>
+                    <option value="REWARD">Catalogue RÉCOMPENSES</option>
+                  </select>
+                  <input name="catalogName" aria-label="Nom de catalogue" defaultValue={catalog?.name || ""} required />
+                  <input name="cardName" aria-label="Nom de carte cadeau" defaultValue={card.name} required />
+                  <div className="owner-form-row">
+                    <input name="value" aria-label="Valeur" type="number" min="0.000001" step="0.000001" defaultValue={card.value} required />
+                    <input name="cost" aria-label="Coût en points" type="number" min="0.000001" step="0.000001" defaultValue={card.cost} required />
+                  </div>
+                  <div className="owner-form-row">
+                    <input name="stock" aria-label="Stock" type="number" min="0" step="1" defaultValue={card.stock ?? ""} placeholder="Illimité" />
+                    <label className="owner-switch"><input type="checkbox" name="active" defaultChecked={card.active} /><span>Disponible</span></label>
+                  </div>
+                  <div className="owner-record-actions">
+                    <button type="submit" className="secondary-button"><Save size={14} /> Enregistrer</button>
+                    <button type="button" className="owner-danger-button" onClick={() => deleteOwnerGiftCard(card)}>Supprimer</button>
+                  </div>
+                </form>
+              );
+            })}
+          </div>
+        </article>
+
+        <div className="owner-section-heading">
+          <span>05 / STUDIO IA</span>
+          <p>Workflow de développement sur branche, tests puis revue humaine.</p>
+        </div>
+        <div className="owner-workbench-grid owner-agent-workbench">
+          <article className="owner-panel owner-agent-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">05.1</span><h2>Agent de développement</h2></div><span className="status disabled">CONNECTEUR À CONFIGURER</span></div>
+            <p className="owner-panel-description">Les demandes sont privées et enregistrées. Aucun agent n’a encore accès au dépôt : la connexion GitHub/Copilot devra être configurée côté serveur avant de lancer une branche ou une PR.</p>
+            <form className="owner-management-form" onSubmit={submitOwnerAgentTask}>
+              <select name="category" aria-label="Catégorie">
+                <option value="CONTENU">Contenu</option>
+                <option value="APPARENCE">Apparence</option>
+                <option value="ERREUR">Correction d’erreur</option>
+                <option value="FONCTIONNALITE">Fonctionnalité</option>
+                <option value="GENERAL">Général</option>
+              </select>
+              <textarea name="prompt" rows="5" minLength="10" maxLength="4000" required placeholder="Décris la modification à préparer. L’agent devra ouvrir une proposition vérifiable, sans déployer automatiquement." />
+              <button type="submit" className="primary-button">Enregistrer la demande</button>
+            </form>
+          </article>
+          <article className="owner-panel owner-agent-queue">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">05.2</span><h2>File de travail</h2></div><span className="owner-panel-count">{ownerAgentTasks.length} DEMANDES</span></div>
+            {ownerAgentTasks.map(task => (
+              <article className="owner-task-card" key={task.id}>
+                <small>{task.category} · {task.status} · {new Date(task.created_at).toLocaleDateString("fr-FR")}</small>
+                <strong>{task.title}</strong>
+                {task.result && <p>{task.result}</p>}
+              </article>
+            ))}
+            {ownerAgentTasks.length === 0 && <p className="owner-empty-state">Aucune demande enregistrée.</p>}
+          </article>
+        </div>
+
+        <div className="owner-section-heading">
+          <span>06 / COMPTABILITÉ &amp; CONFORMITÉ</span>
+          <p>Indicateurs réservés au compte propriétaire.</p>
+        </div>
+        <div className="owner-workbench-grid">
+          <article className="owner-panel owner-bonus-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">06.1</span><h2>Bonus OWNER cumulés</h2></div><span className="owner-panel-count">PRIVÉ</span></div>
+            <strong className="owner-large-figure">{totalBonus.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €</strong>
+            <div className="owner-bonus-history">
+              {ownerBonuses.map(bonus => (
+                <div key={bonus.id}><span>{bonus.accounting_kind} · {new Date(bonus.created_at).toLocaleDateString("fr-FR")}</span><strong>{Number(bonus.bonus_amount).toLocaleString("fr-FR")} €</strong></div>
+              ))}
+              {ownerBonuses.length === 0 && <p className="owner-empty-state">Aucun bonus comptabilisé.</p>}
+            </div>
+          </article>
+          <article className="owner-panel owner-provider-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">06.2</span><h2>Garde-fous</h2></div><ShieldCheck size={19} /></div>
+            <ul className="owner-safety-list">
+              <li>Les corrections de solde sont limitées aux portefeuilles de démonstration et aux points.</li>
+              <li>Les retraits approuvés ne déclenchent aucun paiement automatique.</li>
+              <li>Le poker en argent réel reste désactivé tant que les autorisations requises ne sont pas validées.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+    );
+  };
+
+  const predictionDomains = [
+    {
+      name: "Sport",
+      title: "Lecture du prochain scénario",
+      text: "Données en attente : résultats récents, blessures, effectifs, calendrier, classement et conditions.",
+      confidence: "À CALIBRER"
+    },
+    {
+      name: "Finance",
+      title: "Tendance probable, pas une recommandation",
+      text: "Données en attente : cours, volumes, calendrier économique, actualités vérifiées et volatilité.",
+      confidence: "À CALIBRER"
+    },
+    {
+      name: "Culture",
+      title: "Prévision d’audience",
+      text: "Données en attente : tendances régionales, sorties, plateformes, notoriété et signaux sociaux.",
+      confidence: "À CALIBRER"
+    },
+    {
+      name: "Tech",
+      title: "Évolution des produits et marchés",
+      text: "Données en attente : annonces officielles, brevets, lancements, adoption et historique produit.",
+      confidence: "À CALIBRER"
+    }
+  ];
+
+  const selectedPrediction = predictionDomains.find(domain => domain.name === predictionDomain);
+
+  const renderPrivateChat = () => (
+    <section className="page-section private-chat-page">
+      <div className="page-heading">
+        <p className="eyebrow"><LockKeyhole size={13} /> ASSISTANT PRIVÉ</p>
+        <h1>Parle avec moi</h1>
+        <p>Un espace de conversation personnel. Les messages ne sont pas conservés dans la base Cash Zone.</p>
+      </div>
+
+      <div className="private-chat-panel">
+        <div className="private-chat-header">
+          <span className="private-chat-avatar"><Sparkles size={19} /></span>
+          <div><strong>Assistant Cash Zone</strong><small>Accès limité à ton compte</small></div>
+          <span className="private-chat-lock"><LockKeyhole size={14} /> PRIVÉ</span>
+        </div>
+
+        <div className="private-chat-messages" aria-live="polite" aria-relevant="additions text">
+          {privateChatMessages.length === 0 && (
+            <article className="private-chat-bubble assistant">
+              <small>ASSISTANT</small>
+              <p>Salut ! Je suis là pour discuter, répondre à tes questions et t’aider à utiliser Cash Zone. Que veux-tu faire ?</p>
+            </article>
+          )}
+          {privateChatMessages.map((message, index) => (
+            <article className={`private-chat-bubble ${message.role}`} key={`${index}-${message.role}`}>
+              <small>{message.role === "user" ? "TOI" : "ASSISTANT"}</small>
+              <p>{message.content}</p>
+            </article>
+          ))}
+          {privateChatBusy && (
+            <article className="private-chat-bubble assistant" role="status">
+              <small>ASSISTANT</small>
+              <p>Je prépare ma réponse…</p>
+            </article>
+          )}
+          <div ref={privateChatEndRef} />
+        </div>
+
+        <form className="private-chat-form" onSubmit={sendPrivateChatMessage}>
+          <label className="sr-only" htmlFor="private-chat-input">Ton message</label>
+          <textarea
+            id="private-chat-input"
+            value={privateChatInput}
+            onChange={event => setPrivateChatInput(event.target.value)}
+            maxLength={1500}
+            rows={2}
+            placeholder="Écris ton message…"
+            disabled={privateChatBusy}
+            required
+          />
+          <button type="submit" className="primary-button" disabled={privateChatBusy || !privateChatInput.trim()}>
+            {privateChatBusy ? "Envoi…" : "Envoyer"} <ArrowRight size={16} />
+          </button>
+        </form>
+        <p className="private-chat-disclaimer">Les messages sont transmis à l’API OpenAI pour générer les réponses. Ne partage pas de mot de passe, clé secrète ou donnée bancaire.</p>
+      </div>
+    </section>
+  );
+
+  const requestPrediction = async event => {
+    event.preventDefault();
+    const question = predictionQuestion.trim();
+    if (!question) {
+      setNotice("Décris le sujet à analyser.");
+      return;
+    }
+    if (!session) {
+      setAuthOpen(true);
+      setNotice("Connecte-toi pour demander une analyse.");
+      return;
+    }
+    if (!supabaseConfigured) {
+      setNotice("Supabase doit être configuré pour contacter l’agent IA.");
+      return;
+    }
+
+    setPredictionBusy(true);
+    setPredictionResult(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("prediction-agent", {
+        body: { domain: predictionDomain, question }
+      });
+      if (error) throw error;
+      if (typeof data?.text !== "string" || !Array.isArray(data?.citations)) {
+        throw new Error("La réponse de l’agent IA est invalide.");
+      }
+      setPredictionResult(data);
+    } catch (error) {
+      setNotice(error?.message || "L’analyse IA a échoué. Réessaie plus tard.");
+    } finally {
+      setPredictionBusy(false);
+    }
+  };
+
+  const renderPredictions = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">INTELLIGENCE PRÉDICTIVE</p>
+        <h1>Pronostics IA</h1>
+        <p>Une interface préparée pour croiser les sources mondiales et mesurer l’incertitude.</p>
+      </div>
+
+      <div className="prediction-toolbar" aria-label="Domaines de pronostic">
+        {predictionDomains.map(domain => (
+          <button
+            type="button"
+            key={domain.name}
+            className={predictionDomain === domain.name ? "active" : ""}
+            onClick={() => {
+              setPredictionDomain(domain.name);
+              setPredictionResult(null);
+            }}
+          >
+            {domain.name}
+          </button>
+        ))}
+      </div>
+
+      <article className="prediction-hero">
+        <div className="prediction-agent">
+          <span><Sparkles size={20} /></span>
+          <div>
+            <small>AGENT D’ANALYSE</small>
+            <strong>{predictionDomain}</strong>
+          </div>
+          <span className="status disabled">API OPENAI · SERVEUR</span>
+        </div>
+
+        <div className="prediction-main">
+          <p className="eyebrow">DERNIÈRE ANALYSE</p>
+          <h2>{selectedPrediction.title}</h2>
+          <p>{selectedPrediction.text}</p>
+          <div className="prediction-confidence">
+            <span>CONFIANCE</span>
+            <strong>{predictionResult ? "À vérifier" : selectedPrediction.confidence}</strong>
+          </div>
+        </div>
+      </article>
+
+      <form className="prediction-request" onSubmit={requestPrediction}>
+        <label htmlFor="prediction-question">Que veux-tu analyser ?</label>
+        <textarea
+          id="prediction-question"
+          value={predictionQuestion}
+          onChange={event => setPredictionQuestion(event.target.value)}
+          maxLength={600}
+          rows={3}
+          placeholder="Ex. Quels facteurs pourraient influencer le prochain match de…"
+          required
+        />
+        <div className="prediction-request-footer">
+          <small>Les clés restent côté serveur; l’analyse exige des citations HTTPS.</small>
+          <button type="submit" className="primary-button" disabled={predictionBusy}>
+            {predictionBusy ? "Recherche en cours…" : "Analyser avec l’IA"}
+          </button>
+        </div>
+      </form>
+
+      {predictionResult && (
+        <article className="prediction-result" aria-live="polite">
+          <div className="prediction-result-heading">
+            <h2>Analyse générée</h2>
+            <time dateTime={predictionResult.createdAt}>
+              {new Date(predictionResult.createdAt).toLocaleString("fr-FR")}
+            </time>
+          </div>
+          <p>{predictionResult.text}</p>
+          {predictionResult.citations.length > 0 && (
+            <div className="prediction-citations">
+              <h3>Sources citées par la recherche web</h3>
+              <ul>
+                {predictionResult.citations.map(source => (
+                  <li key={source.url}>
+                    <a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </article>
+      )}
+
+      <div className="prediction-grid">
+        <article className="prediction-panel">
+          <h3>Sources surveillées</h3>
+          <ul>
+            <li>Organismes officiels et fédérations</li>
+            <li>Agences de presse vérifiables</li>
+            <li>Statistiques publiques et historiques</li>
+            <li>Données locales, nationales et internationales</li>
+          </ul>
+        </article>
+        <article className="prediction-panel">
+          <h3>Contrôles obligatoires</h3>
+          <ul>
+            <li>Date, langue et provenance de chaque source</li>
+            <li>Détection des sources contradictoires</li>
+            <li>Niveau d’incertitude et facteurs influents</li>
+            <li>Historique des analyses et vérification ultérieure</li>
+          </ul>
+        </article>
+        <article className="prediction-panel prediction-safe">
+          <h3>Usage responsable</h3>
+          <p>Les pronostics restent indicatifs. Aucun pari, dépôt, transaction financière ou avantage en argent n’est créé par cette interface.</p>
+        </article>
+      </div>
+    </section>
+  );
+
+  const renderCrypto = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">LABORATOIRE CRYPTO</p>
+        <h1>Mine Bitcoin</h1>
+        <p>Mode éducatif et démonstration. Aucun matériel ni crypto-monnaie réelle n’est utilisé.</p>
+      </div>
+
+      <article className="crypto-console">
+        <div className="crypto-console-heading">
+          <span className={`crypto-status ${cryptoMining ? "active" : ""}`}>
+            <i /> {cryptoMining ? "SIMULATION ACTIVE" : "MINEUR EN PAUSE"}
+          </span>
+          <span>BTC · DÉMO</span>
+        </div>
+
+        <div className="crypto-core">
+          <span className={`crypto-ring ${cryptoMining ? "active" : ""}`}>
+            <Cpu size={32} />
+          </span>
+          <div>
+            <small>PUISSANCE SIMULÉE</small>
+            <strong>{cryptoMining ? "12.5" : "0"} MH/s</strong>
+          </div>
+        </div>
+
+        <div className="crypto-metrics">
+          <div><small>CRÉDITS DÉMO</small><strong>{cryptoCredits.toLocaleString("fr-FR")}</strong></div>
+          <div><small>POOL</small><strong>MODE LOCAL</strong></div>
+          <div><small>VALEUR RÉELLE</small><strong>0 €</strong></div>
+        </div>
+
+        <button
+          type="button"
+          className={cryptoMining ? "crypto-stop-button" : "primary-button"}
+          onClick={() => {
+            setCryptoMining(active => !active);
+            setNotice(cryptoMining
+              ? "Simulation crypto mise en pause."
+              : "Simulation Bitcoin démarrée. Aucun minage réel.");
+          }}
+        >
+          {cryptoMining ? "Arrêter la simulation" : "Démarrer la simulation"}
+        </button>
+
+        {cryptoMining && (
+          <button type="button" className="text-link crypto-reset" onClick={() => setCryptoCredits(0)}>
+            Réinitialiser les crédits
+          </button>
+        )}
+      </article>
+
+      <aside className="crypto-warning">
+        <CircleHelp size={18} />
+        <div>
+          <strong>Pourquoi aucun gain réel ?</strong>
+          <p>Le minage Bitcoin réel nécessite du matériel spécialisé, de l’électricité, un pool vérifié, des contrats et des contrôles réglementaires. Ce bouton ne calcule jamais de hash ni n’envoie de données à un pool.</p>
+        </div>
+      </aside>
+    </section>
+  );
+
+  const renderPage = () => {
+    if (activePage === "Accueil") return renderHome();
+    if (activePage === "Portefeuille") return renderWallet();
+    if (activePage === "Gains") return renderEarnings();
+    if (activePage === "Crypto") return renderCrypto();
+    if (activePage === "Pronos") return renderPredictions();
+    if (activePage === "Assistant") return canUsePrivateChat ? renderPrivateChat() : renderHome();
+    if (activePage === "Roue") return renderWheel();
+    if (activePage === "Missions") return renderMissions();
+    if (activePage === "Espace OWNER") return renderOwner();
+    if (activePage === "Profil") return renderProfile();
+    return renderPlus();
+  };
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <button className="brand" onClick={() => setActivePage("Accueil")} aria-label="Cash Zone, accueil">
+          <span className="brand-mark">cz</span>
+          <span className="brand-wordmark">CASH<span>ZONE</span></span>
+        </button>
+        <p className="sidebar-label">ESPACE PERSONNEL</p>
+        <nav className="sidebar-nav" aria-label="Navigation principale">
+          {PAGES.filter(page => page.label !== "Assistant" || canUsePrivateChat).map(({ label, icon: Icon }) => (
+            <button key={label} className={activePage === label ? "active" : ""} onClick={() => setActivePage(label)} aria-current={activePage === label ? "page" : undefined}>
+              <Icon size={19} strokeWidth={1.8} /><span>{label}</span>{activePage === label && <span className="nav-active-mark" />}
+            </button>
+          ))}
+          {isOwner && (
+            <button className={`owner-nav-link ${activePage === "Espace OWNER" ? "active" : ""}`} onClick={() => setActivePage("Espace OWNER")} aria-current={activePage === "Espace OWNER" ? "page" : undefined}>
+              <Crown size={19} strokeWidth={1.8} /><span>Espace OWNER</span>{activePage === "Espace OWNER" && <span className="nav-active-mark" />}
+            </button>
+          )}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="sidebar-note"><CircleHelp size={17} /><span>Un espace pour faire grandir tes récompenses.</span></div>
+          <button className="account-card" onClick={session ? () => setActivePage("Profil") : () => setAuthOpen(true)} title={session ? "Ouvrir mon profil" : "Se connecter"}>
+            <span className="account-avatar">{session ? profile?.display_name?.charAt(0)?.toUpperCase() || "C" : <LogOut size={18} />}</span>
+            <span className="account-copy"><strong>{session ? profile?.display_name || "Mon compte" : "Bienvenue"}</strong><small>{session ? "Profil et paramètres" : "Se connecter"}</small></span>
+            <ArrowUpRight size={16} />
+          </button>
+        </div>
+      </aside>
+
+      <div className="app-main">
+        <header className="topbar">
+          <div className="topbar-mobile-brand">
+            <span className="brand-mark">cz</span>
+            <span className="brand-wordmark">CASH<span>ZONE</span></span>
+          </div>
+          <div className="topbar-context">
+            <span>TON ESPACE DE RÉCOMPENSES</span>
+            <strong>{activePage}</strong>
+          </div>
+          <button className="topbar-account" onClick={session ? () => setActivePage("Profil") : () => setAuthOpen(true)} title={session ? "Ouvrir mon profil" : "Se connecter"}>
+            <span className="account-avatar">{session ? profile?.display_name?.charAt(0)?.toUpperCase() || "C" : <LogOut size={17} />}</span>
+            <span>{session ? "Mon compte" : "Connexion"}</span>
+          </button>
+        </header>
+
+        {notice && <div className="notice" role="status"><span>{notice}</span><button aria-label="Fermer la notification" onClick={() => setNotice("")}><X size={16} /></button></div>}
+        <main className="main-content">{renderPage()}</main>
+      </div>
+
+      <nav className="bottom-nav" aria-label="Navigation principale">
+        {PAGES.filter(page => page.label !== "Assistant" || canUsePrivateChat).map(({ label, icon: Icon }) => (
+          <button key={label} className={activePage === label ? "active" : ""} onClick={() => setActivePage(label)} aria-current={activePage === label ? "page" : undefined}>
+            <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
+          </button>
+        ))}
+        {isOwner && (
+          <button className={activePage === "Espace OWNER" ? "active" : ""} onClick={() => setActivePage("Espace OWNER")} aria-current={activePage === "Espace OWNER" ? "page" : undefined}>
+            <Crown size={19} strokeWidth={1.8} /><span>OWNER</span>
+          </button>
+        )}
       </nav>
+
+      {isOwner && (
+        <>
+          <button
+            className="owner-assistant-launcher"
+            type="button"
+            aria-label="Ouvrir l'assistant propriétaire"
+            aria-expanded={ownerAssistantOpen}
+            onClick={() => setOwnerAssistantOpen(open => !open)}
+          >
+            {ownerAssistantOpen ? <X size={21} /> : <Sparkles size={21} />}
+          </button>
+          {ownerAssistantOpen && (
+            <section className="owner-assistant-window" aria-label="Assistant propriétaire" aria-live="polite">
+              <header>
+                <div className="assistant-heading">
+                  <span className="assistant-avatar"><Sparkles size={18} /></span>
+                  <span><strong>Assistant OWNER</strong><small>File privée · Agent à relier</small></span>
+                </div>
+                <button type="button" aria-label="Fermer" onClick={() => setOwnerAssistantOpen(false)}><X size={18} /></button>
+              </header>
+              <form onSubmit={submitOwnerAgentTask}>
+                <select name="category" aria-label="Catégorie">
+                  <option value="CONTENU">Contenu</option>
+                  <option value="APPARENCE">Apparence</option>
+                  <option value="ERREUR">Correction d'erreur</option>
+                  <option value="FONCTIONNALITE">Fonctionnalité</option>
+                  <option value="GENERAL">Général</option>
+                </select>
+                <textarea
+                  name="prompt"
+                  rows="3"
+                  required
+                  placeholder="Demandez une modification..."
+                />
+                <button type="submit" className="primary-button">Enregistrer la demande <ArrowRight size={16} /></button>
+              </form>
+              <div className="owner-assistant-tasks" aria-live="polite">
+                {ownerAgentTasks.slice(0, 5).map(task => (
+                  <article key={task.id}>
+                    <small>{task.category} · {task.status}</small>
+                    <p>{task.title}</p>
+                  </article>
+                ))}
+                {ownerAgentTasks.length === 0 && (
+                  <p className="owner-assistant-empty">Aucune demande pour le moment.</p>
+                )}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      {authOpen && (
+        <div className="modal-backdrop" onMouseDown={() => setAuthOpen(false)}>
+          <form className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" onSubmit={handleAuth} onMouseDown={event => event.stopPropagation()}>
+            <button type="button" className="auth-close" aria-label="Fermer" onClick={() => setAuthOpen(false)}><X size={19} /></button>
+            <span className="auth-mark"><span className="brand-mark">cz</span></span>
+            <p className="eyebrow">
+              {authMode === "login" ? "BON RETOUR" : authMode === "signup" ? "REJOINS CASH ZONE" : "RÉCUPÉRATION DU COMPTE"}
+            </p>
+            <h2 id="auth-title">
+              {authMode === "login" ? "Content de te revoir." : authMode === "signup" ? "Crée ton espace." : "Mot de passe oublié ?"}
+            </h2>
+            <p className="auth-subtitle">
+              {authMode === "login"
+                ? "Connecte-toi pour retrouver tes récompenses."
+                : authMode === "signup"
+                  ? "Un compte, toutes tes récompenses au même endroit."
+                  : "Saisis ton e-mail et nous t’enverrons un lien sécurisé."}
+            </p>
+            {authMode === "signup" && <label>Nom affiché<input name="displayName" placeholder="Ex. Alex" autoComplete="nickname" required /></label>}
+            <label>Adresse e-mail<input name="email" type="email" placeholder="nom@exemple.com" autoComplete="email" required /></label>
+            {authMode !== "recovery" && (
+              <label>Mot de passe<input name="password" type="password" placeholder="6 caractères minimum" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength="6" required /></label>
+            )}
+            {authMessage && <p className={`auth-message ${authMessage.startsWith("Si cette adresse") || authMessage.startsWith("Compte créé") ? "auth-message-success" : ""}`} role="status">{authMessage}</p>}
+            <button type="submit" className="primary-button auth-submit" disabled={authBusy}>
+              {authBusy ? "Un instant…" : authMode === "login" ? "Se connecter" : authMode === "signup" ? "Créer mon compte" : "Envoyer le lien"}
+              {!authBusy && <ArrowRight size={17} />}
+            </button>
+            {authMode !== "recovery" ? (
+              <>
+                <div className="social-divider"><span>ou continuer avec</span></div>
+                <button type="button" className="social-button google-button" disabled={authBusy} onClick={() => handleSocialLogin("google")}>
+                  <span>G</span> Continuer avec Google
+                </button>
+                <button type="button" className="social-button apple-button" disabled={authBusy} onClick={() => handleSocialLogin("apple")}>
+                  <span>●</span> Continuer avec Apple
+                </button>
+                {authMode === "login" && (
+                  <button type="button" className="text-button" onClick={() => { setAuthMode("recovery"); setAuthMessage(""); }}>
+                    Mot de passe oublié ?
+                  </button>
+                )}
+                <button type="button" className="text-button" onClick={() => { setAuthMode(authMode === "login" ? "signup" : "login"); setAuthMessage(""); }}>
+                  {authMode === "login" ? "Créer un compte" : "J’ai déjà un compte"}
+                </button>
+              </>
+            ) : (
+              <button type="button" className="text-button" onClick={() => { setAuthMode("login"); setAuthMessage(""); }}>
+                Retour à la connexion
+              </button>
+            )}
+          </form>
+        </div>
+      )}
     </div>
   );
 }
