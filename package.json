@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "supabase:check": "node scripts/supabase-check.mjs",
+    "supabase:migrations:bundle": "node scripts/bundle-supabase-migrations.mjs",
+    "supabase:push": "bash scripts/supabase-push.sh",
+    "supabase:deploy": "bash scripts/supabase-deploy.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

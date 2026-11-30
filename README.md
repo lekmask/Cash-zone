@@ -15,6 +15,29 @@ cp .env.example .env.local
 
 Renseignez ensuite les variables Supabase dans `.env.local`.
 
+### Dépannage non interactif
+
+Les commandes CI ou les terminaux sans navigateur ne peuvent pas utiliser le
+login automatique Supabase. Exportez temporairement un jeton d'accès personnel :
+
+```bash
+export SUPABASE_ACCESS_TOKEN="<jeton-personnel>"
+export SUPABASE_DB_PASSWORD="<mot-de-passe-de-base>"
+npm run supabase:push
+npm run supabase:deploy
+```
+
+Le jeton personnel doit appartenir à l'utilisateur, avec au minimum les
+permissions requises pour gérer les projets, la base de données et les Edge
+Functions. Ne mettez ni ce jeton ni le mot de passe dans `.env.local`,
+`.env.example`, `VITE_*` ou le dépôt.
+
+Pour vérifier l'état de la configuration sans les secrets de déploiement :
+
+```bash
+npm run supabase:check
+```
+
 ## Base de données
 
 Appliquez toutes les migrations, dans l'ordre :
