@@ -95,6 +95,9 @@ rôles API; les politiques RLS continuent de limiter l'accès aux données autor
 La migration `016_validate_wallet_amounts.sql` rejette les montants non finis,
 non positifs, hors limites ou ayant plus de six décimales pour les conversions
 et demandes de retrait.
+La migration `017_repair_existing_accounts.sql` répare les anciens comptes qui
+n’auraient pas de profil ou de portefeuilles, sans modifier leurs soldes existants
+ni attribuer de rôle privilégié.
 Le poker réel reste bloqué tant que son autorisation n'est pas activée par la
 configuration réglementaire.
 

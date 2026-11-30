@@ -86,6 +86,9 @@ const formatBackendError = error => {
   if (["PGRST202", "PGRST205", "42P01"].includes(error?.code)) {
     return "La base Supabase liée à l’application n’a pas toutes les migrations. Vérifie le projet configuré, puis applique les migrations avec supabase db push.";
   }
+  if (error?.code === "PGRST116") {
+    return "Supabase n’a pas renvoyé exactement une ligne pour cette opération. Vérifie que l’enregistrement existe et que les règles d’accès sont à jour.";
+  }
   return error?.message || "Une erreur de connexion est survenue.";
 };
 
@@ -316,7 +319,7 @@ export default function App() {
     }
     let cancelled = false;
     Promise.all([
-      runSupabase(supabase.from("profiles").select("*").eq("id", session.user.id).single()),
+      runSupabase(supabase.from("profiles").select("*").eq("id", session.user.id).maybeSingle()),
       runSupabase(supabase.from("wallets").select("*").eq("user_id", session.user.id)),
       runSupabase(supabase.from("transactions").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(50)),
       runSupabase(supabase.from("missions").select("*")),
@@ -352,6 +355,9 @@ export default function App() {
         catalogResult, giftCardResult, giftOrderResult
       ].find(result => result.error);
       if (failedResult) setNotice(formatBackendError(failedResult.error));
+      else if (!profileResult.data) {
+        setNotice("Le profil de ce compte manque dans Supabase. Applique la migration 017 pour réparer les anciens comptes.");
+      }
     }).catch(error => {
       if (!cancelled) setNotice(formatBackendError(error));
     });
