@@ -21,32 +21,70 @@ if (!url || !key || url.includes("your-project") || key.includes("your_")) {
 }
 
 const projectRef = new URL(url).hostname.split(".")[0];
-const response = await fetch(`${url}/rest/v1/missions?select=id&limit=1`, {
-  headers: {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
-  },
-});
-
 console.log(`Project ref: ${projectRef}`);
-console.log(`Supabase REST status: ${response.status}`);
-if (response.status === 404) {
-  console.error("The public schema is reachable, but migrations are not installed.");
+
+const tables = [
+  "profiles",
+  "wallets",
+  "transactions",
+  "missions",
+  "mission_completions",
+  "wheel_configurations",
+  "wheel_rewards",
+  "withdrawals",
+  "owner_bonuses",
+  "owner_agent_tasks",
+  "gift_catalogs",
+  "gift_cards",
+  "gift_orders",
+  "advertisements",
+  "ad_views",
+  "poker_tables",
+  "compliance_settings",
+  "notifications",
+];
+
+const results = await Promise.all(
+  tables.map(async (table) => {
+    const response = await fetch(`${url}/rest/v1/${table}?select=*&limit=0`, {
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+      },
+    });
+    return { table, response };
+  })
+);
+
+let missingTable = false;
+let missingPrivileges = false;
+let requestFailed = false;
+
+for (const { table, response } of results) {
+  console.log(`${table}: HTTP ${response.status}`);
+  if (response.status === 404) missingTable = true;
+  else if (response.status === 401) {
+    const body = await response.text();
+    if (body.includes("permission denied for table")) missingPrivileges = true;
+    else {
+      console.error(body);
+      requestFailed = true;
+    }
+  } else if (!response.ok) {
+    console.error(await response.text());
+    requestFailed = true;
+  }
+}
+
+if (missingTable) {
+  console.error("One or more app tables are missing; apply the Supabase migrations.");
   process.exit(2);
 }
-if (response.status === 401) {
-  const body = await response.text();
-  if (body.includes("permission denied for table")) {
-    console.error(
-      "Supabase is reachable, but API table privileges are missing. Apply migration 015_api_role_grants.sql."
-    );
-    process.exit(3);
-  }
-  console.error(body);
-  process.exit(1);
+if (missingPrivileges) {
+  console.error(
+    "Supabase is reachable, but API table privileges are missing. Apply migration 015_api_role_grants.sql."
+  );
+  process.exit(3);
 }
-if (!response.ok) {
-  console.error(await response.text());
-  process.exit(1);
-}
-console.log("The missions table is reachable.");
+if (requestFailed) process.exit(1);
+console.log("All app tables are reachable without fetching user records.");
