@@ -21,7 +21,7 @@ The Vercel IDs are available from the linked Vercel project's settings or its lo
 
 - A pull request targeting `main` runs the dependency install and Vite production build checks only.
 - A push to a non-`main` branch runs the same checks. Once the three Vercel secrets and the enable variable are configured, it also creates an isolated Vercel Preview and smoke-tests the page and a built asset.
-- `workflow_dispatch` can be used to request a Preview manually, including from `main`.
+- After this workflow is merged into the default branch, `workflow_dispatch` can be used to request a Preview manually. The workflow still deploys Preview only.
 
 ## Production safety
 
