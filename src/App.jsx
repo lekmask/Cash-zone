@@ -47,6 +47,20 @@ const PAGES = [
 
 const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 };
 const PRIVATE_CHAT_EMAIL = "krs93bangbang@gmail.com";
+const SOCIAL_AUTH_PROVIDERS = [
+  {
+    provider: "google",
+    label: "Continuer avec Google",
+    icon: "G",
+    enabled: import.meta.env.VITE_AUTH_GOOGLE_ENABLED === "true"
+  },
+  {
+    provider: "apple",
+    label: "Continuer avec Apple",
+    icon: "●",
+    enabled: import.meta.env.VITE_AUTH_APPLE_ENABLED === "true"
+  }
+];
 
 const FREE_VIDEO_TOPICS = [
   {
@@ -2650,13 +2664,22 @@ export default function App() {
             </button>
             {authMode !== "recovery" ? (
               <>
-                <div className="social-divider"><span>ou continuer avec</span></div>
-                <button type="button" className="social-button google-button" disabled={authBusy} onClick={() => handleSocialLogin("google")}>
-                  <span>G</span> Continuer avec Google
-                </button>
-                <button type="button" className="social-button apple-button" disabled={authBusy} onClick={() => handleSocialLogin("apple")}>
-                  <span>●</span> Continuer avec Apple
-                </button>
+                {SOCIAL_AUTH_PROVIDERS.some(provider => provider.enabled) && (
+                  <>
+                    <div className="social-divider"><span>ou continuer avec</span></div>
+                    {SOCIAL_AUTH_PROVIDERS.filter(provider => provider.enabled).map(provider => (
+                      <button
+                        key={provider.provider}
+                        type="button"
+                        className={`social-button ${provider.provider}-button`}
+                        disabled={authBusy}
+                        onClick={() => handleSocialLogin(provider.provider)}
+                      >
+                        <span>{provider.icon}</span> {provider.label}
+                      </button>
+                    ))}
+                  </>
+                )}
                 {authMode === "login" && (
                   <button type="button" className="text-button" onClick={() => { setAuthMode("recovery"); setAuthMessage(""); }}>
                     Mot de passe oublié ?
