@@ -7,7 +7,7 @@ Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 > - **Code :** [lekmask/Cash-zone](https://github.com/lekmask/Cash-zone), branche de référence `main`.
 > - **Base et authentification :** projet Supabase `cash-zone`, région Paris (`eu-west-3`), référence `gsybqmxspsuvtypmhtwr`.
 > - **Publication principale actuellement utilisée :** GitHub Pages, [lekmask.github.io/Cash-zone](https://lekmask.github.io/Cash-zone/).
-> - **Vercel :** un seul projet `cash-zone`, réservé aux previews/staging pour le moment ; aucune publication Vercel Production réussie n'a été confirmée lors du dernier audit.
+> - **Vercel :** un seul projet `cash-zone`, secondaire/inactif pour la publication automatique ; l'étape preview CI est désactivée et aucune publication Vercel Production réussie n'a été confirmée lors du dernier audit.
 > - **Architecture, domaines, migrations et état des fonctionnalités :** voir [docs/PROJECT-MAP.md](./docs/PROJECT-MAP.md).
 > - **Spécification fonctionnelle :** [docs/CAHIER-DES-CHARGES.md](./docs/CAHIER-DES-CHARGES.md).
 >
