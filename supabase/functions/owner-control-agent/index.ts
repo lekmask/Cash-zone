@@ -1,18 +1,27 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://cash-zone-krs93bangbang-8237.vercel.app",
+const allowedOrigins = new Set(
+  (Deno.env.get("OWNER_AGENT_ALLOWED_ORIGINS") || "https://cash-zone-krs93bangbang-8237.vercel.app")
+    .split(",").map(value => value.trim()).filter(Boolean)
+);
+
+const corsHeadersFor = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
-};
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin"
+});
 
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" }
+    headers: { ...corsHeadersFor(null), "Content-Type": "application/json" }
   });
 
 Deno.serve(async request => {
+  const origin = request.headers.get("Origin");
+  const corsHeaders = corsHeadersFor(origin);
+  if (origin && !allowedOrigins.has(origin)) return json(403, { error: "Origine non autorisée." });
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json(405, { error: "Méthode non autorisée." });
 
