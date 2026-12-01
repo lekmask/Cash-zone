@@ -40,10 +40,11 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://gsybqmxspsuvtypmhtwr.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SXRuPmibZoEjyjRcjezCiw_CV8pEMT-
+          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdzeWJxbXhzcHN1dnR5cG1odHdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNDI1MDksImV4cCI6MjExMTYxODUwOX0.tD1K4t5ltrPvrnjjOyle6zZ2CGuCUpCRsiqmNJBb5SY
         run: |
           node --input-type=module <<'NODE'
           const url = process.env.VITE_SUPABASE_URL?.trim();
-          const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+          const key = (process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY)?.trim();
           const errors = [];
 
           if (!url || /your-project|placeholder|example/i.test(url)) {
@@ -59,8 +60,8 @@ jobs:
             }
           }
 
-          if (!key || !key.startsWith("sb_publishable_")) {
-            errors.push("VITE_SUPABASE_PUBLISHABLE_KEY is missing or is not a publishable key");
+          if (!key || (!key.startsWith("sb_publishable_") && key.split(".").length !== 3)) {
+            errors.push("A valid Supabase publishable or legacy anon key is required");
           }
 
           if (errors.length) {
@@ -74,6 +75,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://gsybqmxspsuvtypmhtwr.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SXRuPmibZoEjyjRcjezCiw_CV8pEMT-
+          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdzeWJxbXhzcHN1dnR5cG1odHdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNDI1MDksImV4cCI6MjExMTYxODUwOX0.tD1K4t5ltrPvrnjjOyle6zZ2CGuCUpCRsiqmNJBb5SY
           VITE_SITE_URL: https://lekmask.github.io/Cash-zone/
         run: npm run build
 
