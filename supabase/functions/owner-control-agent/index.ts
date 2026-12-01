@@ -1,7 +1,11 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-const allowedOrigins = new Set((Deno.env.get("OWNER_AGENT_ALLOWED_ORIGINS") ||
-  "https://lekmask.github.io,https://cash-zone-krs93bangbang-8237.vercel.app")
-  .split(",").map(value => value.trim()).filter(Boolean));
+const configuredOrigins = (Deno.env.get("OWNER_AGENT_ALLOWED_ORIGINS") || "")
+  .split(",").map(value => value.trim()).filter(Boolean);
+const allowedOrigins = new Set([
+  "https://lekmask.github.io",
+  "https://cash-zone-krs93bangbang-8237.vercel.app",
+  ...configuredOrigins
+]);
 const cors = (origin: string | null) => ({
   ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
