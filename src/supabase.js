@@ -1,14 +1,36 @@
 import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const rawSupabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const rawSupabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+function isValidSupabaseUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    const url = new URL(value.trim());
+    return (
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      Boolean(url.hostname) &&
+      !url.hostname.includes("your-project")
+    );
+  } catch {
+    return false;
+  }
+}
+
+const supabaseUrl = typeof rawSupabaseUrl === "string" ? rawSupabaseUrl.trim() : "";
+const supabaseKey = typeof rawSupabaseKey === "string" ? rawSupabaseKey.trim() : "";
 
 export const supabaseConfigured =
-  Boolean(supabaseUrl) &&
+  isValidSupabaseUrl(supabaseUrl) &&
   Boolean(supabaseKey) &&
-  !supabaseUrl.includes("your-project") &&
   !supabaseKey.includes("your_");
 
 export const supabase = supabaseConfigured
-  ? createClient(supabaseUrl, supabaseKey)
+  ? createClient(supabaseUrl, supabaseKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    })
   : null;
