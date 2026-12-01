@@ -102,7 +102,9 @@ non positifs, hors limites ou ayant plus de six décimales pour les conversions
 et demandes de retrait.
 La migration `017_repair_existing_accounts.sql` répare les anciens comptes qui
 n’auraient pas de profil ou de portefeuilles, sans modifier leurs soldes existants
-ni attribuer de rôle privilégié.
+ni attribuer de rôle privilégié. La migration `018_restrict_public_helper_functions.sql`
+retire l'exécution publique/anonyme des fonctions d'aide `is_owner` et
+`is_privileged`, tout en conservant leur usage authentifié pour les règles RLS.
 Le poker réel reste bloqué tant que son autorisation n'est pas activée par la
 configuration réglementaire.
 
