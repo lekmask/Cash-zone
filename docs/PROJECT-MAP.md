@@ -21,8 +21,8 @@ Ne pas créer de second projet Supabase pour contourner une erreur de connexion.
 
 - GitHub Pages est la publication principale identifiée dans les réglages du dépôt et le champ homepage GitHub.
 - Le workflow `.github/workflows/deploy-pages.yml` construit l'application et publie le site sur GitHub Pages après un push sur `main`.
-- Le workflow `.github/workflows/vercel-preview.yml` construit l'application et peut publier des previews Vercel si `VERCEL_PREVIEW_ENABLED=true`. Il ne publie jamais en production.
-- Le projet Vercel `cash-zone` possède des déploiements preview/staging READY. Le dernier déploiement identifié comme Production était CANCELED. Ne pas présenter Vercel comme production tant qu'un déploiement Production réussi et testé n'a pas été effectué.
+- Le workflow `.github/workflows/vercel-preview.yml` construit l'application ; son étape de déploiement est actuellement ignorée car `VERCEL_PREVIEW_ENABLED` n'est pas activé. Il ne publie jamais en production.
+- Le projet Vercel `cash-zone` est unique mais actuellement secondaire/inactif pour la publication automatique. Des previews/staging READY anciens existent sur des commits antérieurs ; le déploiement Vercel Production relevé est CANCELED. Ne pas présenter Vercel comme production.
 - Plusieurs URL Vercel peuvent être des alias ou des URL de déploiement d'un même projet. Elles ne signifient pas qu'il existe plusieurs projets Vercel.
 
 **Décision opérationnelle provisoire :** conserver GitHub Pages comme publication principale, Vercel comme prévisualisation, et Supabase comme backend unique. Toute migration vers Vercel Production devra être faite en une seule opération planifiée, après vérification des variables, des URL Auth, du domaine et des tests de connexion. Ne pas activer deux publications concurrentes comme sources officielles.
@@ -48,6 +48,12 @@ Avant la recette complète, vérifier dans le Dashboard Supabase :
 5. Les politiques RLS et les fonctions SQL privilégiées.
 
 Le fichier `supabase/config.jsonc` est une configuration locale versionnée ; il ne prouve pas à lui seul que les réglages du Dashboard distant sont identiques.
+
+### Résultats sécurité à traiter
+- Le contrôle Supabase signale que la protection contre les mots de passe compromis est désactivée : à activer dans le Dashboard.
+- Le linter remonte 27 fonctions `SECURITY DEFINER` exécutables par `authenticated`. Ce signal est générique : les fonctions doivent rester accessibles uniquement si elles vérifient correctement `auth.uid()`, le rôle OWNER / privilégié et les ressources visées. Plusieurs fonctions OWNER vérifient explicitement `is_owner()`; les fonctions de quotas vérifient l'utilisateur authentifié. Ne pas révoquer en bloc les droits, car cela casserait des parcours légitimes. Une revue fonction par fonction reste nécessaire.
+- Trois tables internes (`prediction_agent_usage`, `private_chat_usage`, `telegram_accounts`) ont RLS activé sans politique client. C'est cohérent avec un accès réservé aux fonctions serveur / service role ; vérifier que les clients n'ont pas besoin de les lire directement.
+- Les 30 tables publiques recensées ont RLS activé.
 
 ## 4. Organisation du dépôt
 
@@ -127,4 +133,4 @@ Ne jamais copier une valeur privée dans `VITE_*`, un fichier commité, une capt
 
 ## 9. État du dernier changement
 
-La Pull Request #12 relative à la restauration de session et à la protection des routes Supabase a été fusionnée dans `main`. Le build GitHub Actions déclenché après fusion a réussi. Cela confirme la compilation, pas encore la recette réelle de l'inscription, connexion, récupération de mot de passe et contrôle des accès OWNER sur le site publié.
+La Pull Request #12 relative à la restauration de session et à la protection des routes Supabase a été fusionnée dans `main`. Le build GitHub Actions déclenché après fusion a réussi. La dernière modification documentaire a également déclenché une nouvelle compilation ; le build GitHub Pages a réussi et la publication était en cours au moment du dernier contrôle. Le workflow Vercel a réussi son build mais a ignoré son étape de déploiement car le mode preview n'est pas activé. Cela confirme la compilation, pas encore la recette réelle de l'inscription, connexion, récupération de mot de passe et contrôle des accès OWNER sur le site publié.
