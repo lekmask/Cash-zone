@@ -128,6 +128,7 @@ const getReferralUrl = referralCode => {
 export default function App() {
   const [activePage, setActivePage] = useState("Accueil");
   const [session, setSession] = useState(null);
+  const [authInitializing, setAuthInitializing] = useState(true);
   const [profile, setProfile] = useState(null);
   const [wallets, setWallets] = useState(emptyWallets);
   const [transactions, setTransactions] = useState([]);
@@ -171,6 +172,24 @@ export default function App() {
   const privateChatGeneration = useRef(0);
   const isOwner = profile?.role === "OWNER";
   const canUsePrivateChat = session?.user?.email?.toLowerCase() === PRIVATE_CHAT_EMAIL;
+
+  const navigateToPage = page => {
+    if (page !== "Accueil" && !session) {
+      setAuthMode("login");
+      setAuthMessage("Connecte-toi pour accéder à cet espace.");
+      setAuthOpen(true);
+      return;
+    }
+    if (page === "Espace OWNER" && !isOwner) {
+      setNotice("Cet espace est réservé au compte OWNER.");
+      return;
+    }
+    if (page === "Assistant" && !canUsePrivateChat) {
+      setNotice("Cet assistant est réservé au compte autorisé.");
+      return;
+    }
+    setActivePage(page);
+  };
 
   const clearUserData = () => {
     setProfile(null);
@@ -260,6 +279,7 @@ export default function App() {
     telegram?.expand();
     if (!supabaseConfigured) {
       if (telegram?.initData) setNotice("Configurez Supabase avant la connexion Telegram.");
+      setAuthInitializing(false);
       return;
     }
 
@@ -298,6 +318,8 @@ export default function App() {
         }
       } catch (error) {
         setNotice(formatAuthError(error));
+      } finally {
+        setAuthInitializing(false);
       }
     };
     initializeSession();
@@ -2506,6 +2528,12 @@ export default function App() {
   );
 
   const renderPage = () => {
+    if (authInitializing) {
+      return <section className="page-section" aria-live="polite"><p>Vérification de ta session sécurisée…</p></section>;
+    }
+    if (activePage !== "Accueil" && !session) return renderHome();
+    if (activePage === "Espace OWNER" && !isOwner) return renderHome();
+    if (activePage === "Assistant" && !canUsePrivateChat) return renderHome();
     if (activePage === "Accueil") return renderHome();
     if (activePage === "Portefeuille") return renderWallet();
     if (activePage === "Gains") return renderEarnings();
@@ -2529,12 +2557,12 @@ export default function App() {
         <p className="sidebar-label">ESPACE PERSONNEL</p>
         <nav className="sidebar-nav" aria-label="Navigation principale">
           {PAGES.filter(page => page.label !== "Assistant" || canUsePrivateChat).map(({ label, icon: Icon }) => (
-            <button key={label} className={activePage === label ? "active" : ""} onClick={() => setActivePage(label)} aria-current={activePage === label ? "page" : undefined}>
+            <button key={label} className={activePage === label ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={activePage === label ? "page" : undefined}>
               <Icon size={19} strokeWidth={1.8} /><span>{label}</span>{activePage === label && <span className="nav-active-mark" />}
             </button>
           ))}
           {isOwner && (
-            <button className={`owner-nav-link ${activePage === "Espace OWNER" ? "active" : ""}`} onClick={() => setActivePage("Espace OWNER")} aria-current={activePage === "Espace OWNER" ? "page" : undefined}>
+            <button className={`owner-nav-link ${activePage === "Espace OWNER" ? "active" : ""}`} onClick={() => navigateToPage("Espace OWNER")} aria-current={activePage === "Espace OWNER" ? "page" : undefined}>
               <Crown size={19} strokeWidth={1.8} /><span>Espace OWNER</span>{activePage === "Espace OWNER" && <span className="nav-active-mark" />}
             </button>
           )}
@@ -2571,12 +2599,12 @@ export default function App() {
 
       <nav className="bottom-nav" aria-label="Navigation principale">
         {PAGES.filter(page => page.label !== "Assistant" || canUsePrivateChat).map(({ label, icon: Icon }) => (
-          <button key={label} className={activePage === label ? "active" : ""} onClick={() => setActivePage(label)} aria-current={activePage === label ? "page" : undefined}>
+          <button key={label} className={activePage === label ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={activePage === label ? "page" : undefined}>
             <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
           </button>
         ))}
         {isOwner && (
-          <button className={activePage === "Espace OWNER" ? "active" : ""} onClick={() => setActivePage("Espace OWNER")} aria-current={activePage === "Espace OWNER" ? "page" : undefined}>
+          <button className={activePage === "Espace OWNER" ? "active" : ""} onClick={() => navigateToPage("Espace OWNER")} aria-current={activePage === "Espace OWNER" ? "page" : undefined}>
             <Crown size={19} strokeWidth={1.8} /><span>OWNER</span>
           </button>
         )}
