@@ -68,6 +68,7 @@ jobs:
                 errors.push("The service_role key must never be exposed in a VITE_ variable");
               }
             } catch {
+              // Supabase publishable keys are not JWTs; malformed JWT-like values are rejected below.
               errors.push("The Supabase key looks like a malformed JWT");
             }
           }
