@@ -6,21 +6,20 @@ const allowedOrigins = new Set(
 );
 
 const corsHeadersFor = (origin: string | null) => ({
-  "Access-Control-Allow-Origin": "*",
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin"
 });
 
-const json = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeadersFor(null), "Content-Type": "application/json" }
-  });
-
 Deno.serve(async request => {
   const origin = request.headers.get("Origin");
   const corsHeaders = corsHeadersFor(origin);
+  const json = (status: number, body: Record<string, unknown>) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
   if (origin && !allowedOrigins.has(origin)) return json(403, { error: "Origine non autorisée." });
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json(405, { error: "Méthode non autorisée." });
