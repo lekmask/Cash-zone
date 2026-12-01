@@ -2,8 +2,6 @@ name: CASH ZONE - Vercel Preview
 
 on:
   push:
-    branches-ignore:
-      - main
   pull_request:
     branches:
       - main
