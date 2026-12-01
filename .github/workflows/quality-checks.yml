@@ -1,0 +1,77 @@
+name: CASH ZONE - Quality checks
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cash-zone-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-smoke-test:
+    name: Install, build and verify production bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Verify generated HTML and assets
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile, stat } from "node:fs/promises";
+          import { resolve, relative, isAbsolute } from "node:path";
+
+          const root = resolve("dist");
+          const htmlPath = resolve(root, "index.html");
+          const html = await readFile(htmlPath, "utf8");
+
+          if (!html.includes('id="root"')) {
+            throw new Error("dist/index.html does not contain the React root");
+          }
+          if (!html.includes("CASH ZONE")) {
+            throw new Error("dist/index.html is missing the CASH ZONE title");
+          }
+
+          const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)]
+            .map((match) => match[1])
+            .filter((asset) => !/^(?:https?:)?\/\//.test(asset));
+
+          if (assets.length === 0) {
+            throw new Error("No local JavaScript or CSS bundle was referenced");
+          }
+
+          for (const asset of assets) {
+            const filePath = resolve(root, asset.replace(/^\.\//, "").replace(/^\//, ""));
+            const rel = relative(root, filePath);
+            if (rel.startsWith("..") || isAbsolute(rel)) {
+              throw new Error(`Asset path escapes dist/: ${asset}`);
+            }
+            const file = await stat(filePath);
+            if (!file.isFile() || file.size === 0) {
+              throw new Error(`Missing or empty production asset: ${asset}`);
+            }
+          }
+
+          console.log(`Build smoke test passed: ${assets.length} local asset(s) verified.`);
+          NODE
