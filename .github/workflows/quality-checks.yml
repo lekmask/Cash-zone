@@ -1,0 +1,37 @@
+name: CASH ZONE - Quality checks
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cash-zone-quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Verify generated HTML and assets
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile, stat } from "node:fs/promises";
+          import { resolve, relative, isAbsolute } from "node:path";
+          const root=resolve("dist");
+          const html=await readFile(resolve(root,"index.html"),"utf8");
+          if(!html.includes('id="root"'))throw new Error("React root missing");
+          if(!html.includes("CASH ZONE"))throw new Error("CASH ZONE title missing");
+          const assets=[...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(x=>x[1]).filter(x=>!/^(?:https?:)?\/\//.test(x));
+          if(!assets.length)throw new Error("No local JS/CSS asset");
+          for(const asset of assets){const file=resolve(root,asset.replace(/^\.\//,"").replace(/^\//,""));const rel=relative(root,file);if(rel.startsWith("..")||isAbsolute(rel))throw new Error("Asset escapes dist");const info=await stat(file);if(!info.isFile()||!info.size)throw new Error("Missing asset: "+asset);}
+          console.log("Production bundle smoke test passed.");
+          NODE
