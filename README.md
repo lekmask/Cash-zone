@@ -21,10 +21,15 @@ Pour que GitHub Pages puisse authentifier les utilisateurs, configurez dans
 - Variable `VITE_SUPABASE_URL` : URL du projet Supabase.
 - Secret `VITE_SUPABASE_ANON_KEY` : clé publique `anon` ou `publishable` du projet.
 
-Le workflow refuse maintenant de publier si l'une de ces valeurs manque ou
-contient un placeholder. Ne mettez jamais la clé dans le dépôt. La configuration
-locale Supabase répond à l'adresse indiquée par `npm run supabase:check`, mais
-elle est distincte de celle injectée dans le build GitHub Pages.
+Le workflow valide la présence et le format de la configuration avant le
+build de production. Il refuse notamment les placeholders et les clés Supabase
+secrètes (`service_role` / `sb_secret_`) dans une variable `VITE_*`. Ne mettez
+jamais une clé secrète dans le dépôt. Les builds de pull request vérifient le
+build sans exiger les secrets de déploiement. La publication utilise l'artifact
+GitHub Pages officiel : elle ne fait plus de `git push --force` sur `gh-pages`
+et ne réécrit donc pas cette branche. La configuration locale Supabase répond
+à l'adresse indiquée par `npm run supabase:check`, mais elle est distincte de
+celle injectée dans le build GitHub Pages.
 
 ### Dépannage non interactif
 
@@ -97,7 +102,9 @@ non positifs, hors limites ou ayant plus de six décimales pour les conversions
 et demandes de retrait.
 La migration `017_repair_existing_accounts.sql` répare les anciens comptes qui
 n’auraient pas de profil ou de portefeuilles, sans modifier leurs soldes existants
-ni attribuer de rôle privilégié.
+ni attribuer de rôle privilégié. La migration `018_restrict_public_helper_functions.sql`
+retire l'exécution publique/anonyme des fonctions d'aide `is_owner` et
+`is_privileged`, tout en conservant leur usage authentifié pour les règles RLS.
 Le poker réel reste bloqué tant que son autorisation n'est pas activée par la
 configuration réglementaire.
 

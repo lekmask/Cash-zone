@@ -2057,4 +2057,14 @@ insert into supabase_migrations.schema_migrations (version, name)
 values ('017', 'repair_existing_accounts')
 on conflict (version) do nothing;
 
+-- ===== 018_restrict_public_helper_functions.sql =====
+revoke all on function public.is_owner() from public, anon;
+grant execute on function public.is_owner() to authenticated;
+revoke all on function public.is_privileged() from public, anon;
+grant execute on function public.is_privileged() to authenticated;
+
+insert into supabase_migrations.schema_migrations (version, name)
+values ('018', 'restrict_public_helper_functions')
+on conflict (version) do nothing;
+
 commit;
