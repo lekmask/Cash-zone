@@ -156,6 +156,8 @@ export default function App() {
   const [ownerWallets, setOwnerWallets] = useState([]);
   const [ownerSearch, setOwnerSearch] = useState("");
   const [ownerAssistantOpen, setOwnerAssistantOpen] = useState(false);
+  const [ownerAgentReply, setOwnerAgentReply] = useState("");
+  const [ownerAgentBusy, setOwnerAgentBusy] = useState(false);
   const [slotsResult, setSlotsResult] = useState(null);
   const [slotsBusy, setSlotsBusy] = useState(false);
   const [cryptoMining, setCryptoMining] = useState(false);
@@ -1814,36 +1816,55 @@ export default function App() {
       setNotice("Cette action est réservée au propriétaire.");
       return;
     }
-    if (!supabaseConfigured) {
-      setNotice("Supabase doit être configuré pour enregistrer une demande.");
+    if (!supabaseConfigured || !session?.access_token) {
+      setNotice("Connecte-toi au compte OWNER pour utiliser l'agent.");
       return;
     }
 
     const form = new FormData(formElement);
     const prompt = String(form.get("prompt") || "").trim();
-    const category = String(form.get("category") || "GÉNÉRAL");
-    if (!prompt) return;
+    const category = String(form.get("category") || "GENERAL");
+    if (!prompt || ownerAgentBusy) return;
 
-    const { data, error } = await runSupabase(supabase
-      .from("owner_agent_tasks")
-      .insert({
-        owner_id: session.user.id,
-        title: prompt.slice(0, 100),
-        prompt,
-        category,
-        status: "REQUESTED"
-      })
-      .select("*")
-      .single());
+    setOwnerAgentBusy(true);
+    setOwnerAgentReply("");
+    setNotice("L'agent OWNER analyse ta demande…");
+    try {
+      const { data: agentData, error: agentError } = await supabase.functions.invoke(
+        "owner-control-agent",
+        { body: { message: `[Catégorie: ${category}] ${prompt}` } }
+      );
 
-    if (error) {
-        setNotice(formatBackendError(error));
-      return;
+      if (agentError || !agentData?.text) {
+        const message = agentError?.message || agentData?.error || "L'agent OWNER n'a pas pu répondre.";
+        setNotice(`Agent OWNER indisponible : ${message}`);
+        return;
+      }
+
+      setOwnerAgentReply(agentData.text);
+      const { data: task, error: taskError } = await runSupabase(supabase
+        .from("owner_agent_tasks")
+        .insert({
+          owner_id: session.user.id,
+          title: prompt.slice(0, 100),
+          prompt,
+          category,
+          status: "COMPLETED",
+          result: agentData.text
+        })
+        .select("*")
+        .single());
+
+      if (!taskError && task) setOwnerAgentTasks(tasks => [task, ...tasks]);
+      formElement.reset();
+      setNotice(taskError
+        ? "Réponse reçue. Son historique n'a pas pu être enregistré."
+        : "L'agent OWNER a répondu. Mode lecture seule.");
+    } catch (error) {
+      setNotice(error?.message || "Impossible de joindre l'agent OWNER.");
+    } finally {
+      setOwnerAgentBusy(false);
     }
-
-    setOwnerAgentTasks(tasks => [data, ...tasks]);
-    formElement.reset();
-    setNotice("Demande enregistrée dans la file de travail du propriétaire.");
   };
 
   const renderOwner = () => {
@@ -2598,7 +2619,7 @@ export default function App() {
               <header>
                 <div className="assistant-heading">
                   <span className="assistant-avatar"><Sparkles size={18} /></span>
-                  <span><strong>Assistant OWNER</strong><small>File privée · Agent à relier</small></span>
+                  <span><strong>Assistant OWNER</strong><small>Agent IA sécurisé · lecture seule</small></span>
                 </div>
                 <button type="button" aria-label="Fermer" onClick={() => setOwnerAssistantOpen(false)}><X size={18} /></button>
               </header>
@@ -2616,8 +2637,9 @@ export default function App() {
                   required
                   placeholder="Demandez une modification..."
                 />
-                <button type="submit" className="primary-button">Enregistrer la demande <ArrowRight size={16} /></button>
+                <button type="submit" className="primary-button" disabled={ownerAgentBusy}>{ownerAgentBusy ? "Analyse en cours…" : "Envoyer à l’agent"} <ArrowRight size={16} /></button>
               </form>
+              {ownerAgentReply && <article className="owner-agent-reply" aria-live="polite"><strong>Réponse de l’agent</strong><p>{ownerAgentReply}</p></article>}
               <div className="owner-assistant-tasks" aria-live="polite">
                 {ownerAgentTasks.slice(0, 5).map(task => (
                   <article key={task.id}>
