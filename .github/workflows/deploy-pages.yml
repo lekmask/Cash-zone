@@ -33,15 +33,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Supabase publishable keys are designed for browser use. Never put a
+      # service_role or sb_secret key in a VITE_ variable.
       - name: Validate deployment configuration
         if: github.event_name != 'pull_request'
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: https://gsybqmxspsuvtypmhtwr.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SXRuPmibZoEjyjRcjezCiw_CV8pEMT-
         run: |
           node --input-type=module <<'NODE'
           const url = process.env.VITE_SUPABASE_URL?.trim();
-          const key = process.env.VITE_SUPABASE_ANON_KEY?.trim();
+          const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
           const errors = [];
 
           if (!url || /your-project|placeholder|example/i.test(url)) {
@@ -57,33 +59,21 @@ jobs:
             }
           }
 
-          if (!key || /your_|placeholder|example/i.test(key)) {
-            errors.push("VITE_SUPABASE_ANON_KEY is missing or still a placeholder");
-          } else if (key.startsWith("sb_secret_")) {
-            errors.push("A Supabase secret key must never be exposed in a VITE_ variable");
-          } else if (key.split(".").length === 3) {
-            try {
-              const payload = JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString("utf8"));
-              if (payload.role === "service_role") {
-                errors.push("The service_role key must never be exposed in a VITE_ variable");
-              }
-            } catch {
-              // Supabase publishable keys are not JWTs; malformed JWT-like values are rejected below.
-              errors.push("The Supabase key looks like a malformed JWT");
-            }
+          if (!key || !key.startsWith("sb_publishable_")) {
+            errors.push("VITE_SUPABASE_PUBLISHABLE_KEY is missing or is not a publishable key");
           }
 
           if (errors.length) {
             for (const error of errors) console.error(`::error::${error}`);
             process.exit(1);
           }
-          console.log("Supabase deployment configuration is present and uses a public key.");
+          console.log("Supabase URL and publishable key are configured.");
           NODE
 
       - name: Build
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: https://gsybqmxspsuvtypmhtwr.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SXRuPmibZoEjyjRcjezCiw_CV8pEMT-
           VITE_SITE_URL: https://lekmask.github.io/Cash-zone/
         run: npm run build
 
