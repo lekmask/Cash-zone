@@ -6,7 +6,7 @@ const allowedOrigins = new Set(
 );
 
 const corsHeadersFor = (origin: string | null) => ({
-  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin"
@@ -31,7 +31,7 @@ Deno.serve(async request => {
   }
 
   const authorization = request.headers.get("Authorization");
-  const token = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return json(401, { error: "Connexion OWNER requise." });
 
   const url = Deno.env.get("SUPABASE_URL");
