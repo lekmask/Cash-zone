@@ -1,5 +1,18 @@
 # Cash-zone
+
 Interface React/Vite pour la plateforme de récompenses CASH ZONE.
+
+> **Point d'entrée unique du projet :** ce dépôt GitHub est la source de vérité du code. Ne créez pas un second dépôt, un second projet Supabase ou un second projet Vercel pour CASH ZONE sans décision explicite.
+>
+> - **Code :** [lekmask/Cash-zone](https://github.com/lekmask/Cash-zone), branche de référence `main`.
+> - **Base et authentification :** projet Supabase `cash-zone`, région Paris (`eu-west-3`), référence `gsybqmxspsuvtypmhtwr`.
+> - **Publication principale actuellement utilisée :** GitHub Pages, [lekmask.github.io/Cash-zone](https://lekmask.github.io/Cash-zone/).
+> - **Vercel :** un seul projet `cash-zone`, réservé aux previews/staging pour le moment ; aucune publication Vercel Production réussie n'a été confirmée lors du dernier audit.
+> - **Architecture, domaines, migrations et état des fonctionnalités :** voir [docs/PROJECT-MAP.md](./docs/PROJECT-MAP.md).
+> - **Spécification fonctionnelle :** [docs/CAHIER-DES-CHARGES.md](./docs/CAHIER-DES-CHARGES.md).
+>
+> **Règle anti-doublon :** les anciennes URL Bolt, les aperçus Vercel, les branches Git et les archives ZIP ne sont pas des projets de production supplémentaires. Ne supprimez aucune base, archive ou branche sans vérifier son contenu et sa destination.
+
 
 ## Prérequis
 
