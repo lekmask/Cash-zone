@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const PROJECT_REF = Deno.env.get("SUPABASE_PROJECT_REF") ?? "";
 const OWNER_USER_ID = Deno.env.get("OWNER_USER_ID") ?? "";
-const MANAGEMENT_TOKEN = Deno.env.get("SUPABASE_ACCESS_TOKEN") ?? "";
+const MANAGEMENT_TOKEN = Deno.env.get("CASH_ZONE_SUPABASE_PAT") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const getPublishableKey = () => {
