@@ -11,9 +11,9 @@ Branche de référence : `main`
 | Code source | GitHub | `lekmask/Cash-zone` | `main` |
 | Base de données + Auth + Edge Functions | Supabase | `cash-zone` | `gsybqmxspsuvtypmhtwr` |
 | Publication actuellement principale | GitHub Pages | site CASH ZONE | https://lekmask.github.io/Cash-zone/ |
-| Prévisualisation / staging | Vercel | `cash-zone` | un seul projet Vercel, previews uniquement pour l'instant |
+| Hébergement cible | Cloudflare Workers + Static Assets | Worker `cash-zone` | https://cash-zone.krs93bangbang.workers.dev |
 
-L'inventaire des comptes connectés montre un projet Supabase actif, un projet Vercel et un dépôt GitHub de référence. Les anciens liens Bolt partagés dans les échanges sont considérés comme historiques tant qu'ils ne sont pas explicitement réactivés et vérifiés.
+L'inventaire vérifié montre un projet Supabase actif, un Worker Cloudflare `cash-zone` et un dépôt GitHub de référence. Les anciens liens Bolt partagés dans les échanges sont considérés comme historiques tant qu'ils ne sont pas explicitement réactivés et vérifiés.
 
 Ne pas créer de second projet Supabase pour contourner une erreur de connexion. Ne pas importer le même schéma dans un autre projet. Ne pas recopier le dépôt dans un nouveau dépôt pour poursuivre les travaux.
 
@@ -21,11 +21,11 @@ Ne pas créer de second projet Supabase pour contourner une erreur de connexion.
 
 - GitHub Pages est la publication principale identifiée dans les réglages du dépôt et le champ homepage GitHub.
 - Le workflow `.github/workflows/deploy-pages.yml` construit l'application et publie le site sur GitHub Pages après un push sur `main`.
-- Le workflow `.github/workflows/vercel-preview.yml` construit l'application ; son étape de déploiement est actuellement ignorée car `VERCEL_PREVIEW_ENABLED` n'est pas activé. Il ne publie jamais en production.
-- Le projet Vercel `cash-zone` est unique mais actuellement secondaire/inactif pour la publication automatique. Des previews/staging READY anciens existent sur des commits antérieurs ; le déploiement Vercel Production relevé est CANCELED. Ne pas présenter Vercel comme production.
-- Plusieurs URL Vercel peuvent être des alias ou des URL de déploiement d'un même projet. Elles ne signifient pas qu'il existe plusieurs projets Vercel.
+- Aucun workflow de déploiement Vercel ni fichier `vercel.json` n'est présent dans `main`.
+- Le Worker Cloudflare `cash-zone` existe, sert des assets statiques et dispose du sous-domaine `workers.dev` activé ; neuf déploiements sont répertoriés.
+- Aucun domaine personnalisé n'est actuellement attaché au Worker. Le chargement réel, le routage SPA et l'authentification doivent être testés avant de le déclarer production.
 
-**Décision opérationnelle provisoire :** conserver GitHub Pages comme publication principale, Vercel comme prévisualisation, et Supabase comme backend unique. Toute migration vers Vercel Production devra être faite en une seule opération planifiée, après vérification des variables, des URL Auth, du domaine et des tests de connexion. Ne pas activer deux publications concurrentes comme sources officielles.
+**Décision opérationnelle :** Cloudflare Workers + Static Assets devient la cible d'hébergement ; Supabase reste le backend unique. GitHub Pages reste un secours temporaire jusqu'à la recette complète du Worker. Aucun déploiement Vercel n'est requis ni prévu.
 
 ## 3. Backend Supabase unique
 
@@ -115,7 +115,7 @@ Variables privées (serveur uniquement, selon les fonctions activées) :
 - `SUPABASE_SERVICE_ROLE_KEY` ou clés secrètes Supabase équivalentes
 - `TELEGRAM_BOT_TOKEN`
 - `OPENAI_API_KEY`
-- `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` dans le seul contexte CI qui en a besoin
+- `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` uniquement dans GitHub Actions Secrets, si le workflow Cloudflare les requiert
 
 Ne jamais copier une valeur privée dans `VITE_*`, un fichier commité, une capture publique ou une conversation. Les secrets doivent être renouvelés s'ils ont été partagés.
 
@@ -128,7 +128,7 @@ Ne jamais copier une valeur privée dans `VITE_*`, un fichier commité, une capt
 5. Ouvrir une Pull Request vers `main`.
 6. Vérifier les tests, les permissions et le diff avant fusion.
 7. Fusionner une seule fois ; supprimer la branche temporaire seulement après vérification.
-8. Ne pas créer un projet Supabase ou Vercel supplémentaire pour un environnement de test : utiliser les previews du projet existant, sauf décision d'architecture documentée.
+8. Ne pas créer un projet Supabase ou un Worker supplémentaire pour un environnement de test sans décision documentée ; utiliser une branche de développement ou un environnement de prévisualisation isolé.
 9. Ne jamais lancer une migration destructive ou modifier des soldes/utilisateurs sans sauvegarde et validation explicite.
 
 ## 9. État du dernier changement
