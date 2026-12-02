@@ -3129,7 +3129,7 @@ export default function App() {
       </div>
 
       <nav className="bottom-nav" aria-label="Navigation principale">
-        {PAGES.filter(page => ["Accueil", "Missions", "Vidéos", "Casino", "Parrainage", "Portefeuille", "Profil", "Plus"].includes(page.label)).map(({ label, icon: Icon }) => (
+        {PAGES.filter(page => (page.label !== "Assistant" || canUsePrivateChat) && (page.label !== "Clés & accès" || isOwner)).map(({ label, icon: Icon }) => (
           <button key={label} className={activePage === label ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={activePage === label ? "page" : undefined}>
             <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
           </button>
