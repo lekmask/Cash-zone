@@ -74,10 +74,16 @@ npm run supabase:check
 ```
 
 Le fichier [supabase/setup.sql](./supabase/setup.sql) contient la création
-complète du schéma de base, dans l'ordre des migrations, avec suivi des versions.
-Il est conçu pour un projet Supabase neuf : si les migrations ont déjà été
-appliquées ou si des tables Cash Zone existent, utilisez plutôt
-`npm run supabase:push` pour éviter de rejouer le schéma.
+complète du schéma de base pour un projet Supabase neuf uniquement.
+
+**Important — migrations de production :** l'historique distant de CASH ZONE
+contient 26 versions. Les préfixes des fichiers locaux ne correspondent pas
+encore tous aux versions enregistrées dans Supabase. La commande
+`npm run supabase:push` est donc volontairement bloquée jusqu'à ce qu'une
+correspondance exacte soit auditée et versionnée. Ne lancez pas `supabase db push`,
+ne copiez pas le bundle `setup.sql` dans le projet de production et ne tentez
+pas de réparer l'historique manuellement. Aucun schéma de production ne doit
+être rejoué pendant cette réconciliation.
 
 Pour le créer ou le régénérer, ainsi que les bundles temporaires :
 
