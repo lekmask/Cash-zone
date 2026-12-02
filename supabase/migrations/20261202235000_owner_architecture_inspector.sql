@@ -170,9 +170,9 @@ begin
       and exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='status' and a.attnum>0 and not a.attisdropped)
       and n.nspname not in ('pg_catalog','information_schema')
   loop
-    v_priority_expr := case when v_queue.has_priority then 'max(priority)::text' else 'null::text' end;
+    v_priority_expr := case when v_queue.has_priority then 'array_agg(distinct priority::text)' else 'null::text[]' end;
     execute format(
-      'select coalesce(jsonb_agg(jsonb_build_object(''status'',q.status,''count'',q.row_count,''max_priority'',q.max_priority)),''[]''::jsonb) from (select status::text as status,count(*) as row_count,%s as max_priority from %I.%I group by status) q',
+      'select coalesce(jsonb_agg(jsonb_build_object(''status'',q.status,''count'',q.row_count,''priority_values'',q.priority_values)),''[]''::jsonb) from (select status::text as status,count(*) as row_count,%s as priority_values from %I.%I group by status) q',
       v_priority_expr, v_queue.schema_name, v_queue.table_name
     ) into v_queue_statuses;
 
