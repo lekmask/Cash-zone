@@ -177,7 +177,7 @@ begin
       and (c.relname ilike '%task%' or c.relname ilike '%queue%'
         or c.relname ilike '%job%' or c.relname ilike '%operation%')
       and exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='status' and a.attnum>0 and not a.attisdropped)
-      and n.nspname not in ('pg_catalog','information_schema')
+      and n.nspname !~ '^pg_'
   loop
     v_priority_expr := case when v_queue.has_priority then 'array_agg(distinct priority::text)' else 'null::text[]' end;
     execute format(
@@ -208,13 +208,23 @@ begin
           'schema', n.nspname, 'table', c.relname,
           'rls_enabled', c.relrowsecurity,
           'rls_forced', c.relforcerowsecurity,
+          'columns', (
+            select coalesce(jsonb_agg(jsonb_build_object(
+              'name',a.attname,
+              'type',format_type(a.atttypid,a.atttypmod),
+              'nullable',not a.attnotnull,
+              'generated',a.attgenerated,
+              'identity',a.attidentity
+            ) order by a.attnum),'[]'::jsonb)
+            from pg_attribute a
+            where a.attrelid=c.oid and a.attnum>0 and not a.attisdropped
+          ),
           'estimated_rows', coalesce(st.n_live_tup,0)
         ) order by n.nspname,c.relname)
         from pg_class c
         join pg_namespace n on n.oid=c.relnamespace
         left join pg_stat_user_tables st on st.relid=c.oid
-        where c.relkind='r' and n.nspname not in ('pg_catalog','information_schema')
-          and n.nspname not like 'pg_toast%'
+        where c.relkind='r' and n.nspname !~ '^pg_'
       ), '[]'::jsonb),
       'constraints', coalesce((
         select jsonb_agg(jsonb_build_object(
@@ -230,7 +240,7 @@ begin
         select jsonb_agg(jsonb_build_object(
           'schema',schemaname,'table',tablename,'name',indexname,'definition',indexdef
         ) order by schemaname,tablename,indexname)
-        from pg_indexes where schemaname not in ('pg_catalog','information_schema')
+        from pg_indexes where schemaname !~ '^pg_'
       ), '[]'::jsonb),
       'policies', coalesce((
         select jsonb_agg(jsonb_build_object(
