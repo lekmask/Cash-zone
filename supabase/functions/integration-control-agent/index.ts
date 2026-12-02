@@ -43,7 +43,7 @@ function freshAuth(jwt: string): boolean {
     const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
     const authTime = claims.auth_time;
     const now = Math.floor(Date.now() / 1000);
-    return Number.isInteger(authTime) && authTime <= now + 30 && now - authTime <= 300;
+    return claims.aal === "aal2" && Number.isInteger(authTime) && authTime <= now + 30 && now - authTime <= 300;
   } catch { return false; }
 }
 
@@ -97,6 +97,13 @@ Deno.serve(async req => {
     const operation = body.operation;
     if (typeof name !== "string" || !Object.hasOwn(ALLOWLIST, name) || !["set", "delete"].includes(String(operation))) {
       return reply(400, { error: "Opération ou secret hors liste blanche." }, origin);
+    }
+    const { count, error: rateError } = await admin.from("integration_admin_operations")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_user_id", OWNER_USER_ID)
+      .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString());
+    if (rateError || (count ?? 0) >= 10) {
+      return reply(rateError ? 503 : 429, { error: "Limite de demandes atteinte ou contrôle indisponible." }, origin);
     }
     const id = crypto.randomUUID();
     const integration = ALLOWLIST[name];
