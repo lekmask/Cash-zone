@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../src/ux-polish.css", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8");
+const walletMigration = await readFile(new URL("../supabase/migrations/008_simulated_poker_deposits.sql", import.meta.url), "utf8");
+const conversionMigration = await readFile(new URL("../supabase/migrations/016_validate_wallet_amounts.sql", import.meta.url), "utf8");
 
 const navBlock = app.match(/const PAGES = \[([\s\S]*?)\];/);
 assert.ok(navBlock, "Primary navigation definition must exist");
@@ -37,5 +39,14 @@ assert.ok(app.includes('authMessage && <p className={`auth-message') && app.incl
 assert.ok(app.includes('disabled={authBusy}'), "Auth submit controls must prevent duplicate submissions while busy");
 assert.ok(main.includes('class AppErrorBoundary extends React.Component'), "A React error boundary must protect the application shell");
 assert.ok(main.includes('window.location.reload()'), "The error boundary must offer a recovery action");
+assert.ok(app.includes('callRpc("submit_mission"'), "Mission submissions must be handled by the secured database function");
+assert.ok(app.includes('callRpc("convert_free_to_poker"'), "Wallet conversion must use the database function, not client-side balance writes");
+assert.ok(app.includes('callRpc("simulate_poker_deposit"'), "Demo poker credits must use the database function");
+assert.ok(app.includes('supabase.from("wallets").select("*")'), "Wallet balances must be read from Supabase");
+assert.ok(walletMigration.includes('if auth.uid() is null'), "Demo wallet crediting must require an authenticated user");
+assert.ok(walletMigration.includes("p_amount not in (100, 500, 1000)"), "Demo wallet crediting must be limited to fixed test amounts");
+assert.ok(walletMigration.includes("'payment_processed', false"), "Demo deposits must explicitly record that no payment occurred");
+assert.ok(conversionMigration.includes("v_poker_amount := p_free / 2"), "FREE-to-POKER conversion must preserve the configured 2:1 ratio");
+assert.ok(conversionMigration.includes("for update"), "Wallet conversion must lock balances during the transaction");
 
 console.log("CASH ZONE UX smoke checks passed.");
