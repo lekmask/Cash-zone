@@ -20,6 +20,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Validate Supabase deployment scripts and CLI config
+        run: |
+          bash -n scripts/supabase-deploy.sh scripts/supabase-push.sh
+          grep -Fq 'functions deploy --project-ref "$project_ref" --use-api' scripts/supabase-deploy.sh
+          grep -Fq '[functions.telegram-auth]' supabase/config.toml
+          grep -Fq 'verify_jwt = false' supabase/config.toml
+          grep -Fq '[functions.ayet-rewards]' supabase/config.toml
+          grep -Fq '[functions.integration-control-agent]' supabase/config.toml
       - name: Audit npm dependency vulnerabilities
         run: npm run audit:dependencies
       - run: npm run build
