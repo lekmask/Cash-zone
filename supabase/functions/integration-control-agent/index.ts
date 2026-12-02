@@ -60,7 +60,6 @@ async function provider(path: string, method: string, body?: unknown): Promise<R
 
 Deno.serve(async req => {
   const origin = req.headers.get("Origin");
-  // This endpoint is browser-only: reject missing and unlisted origins, not just CORS-hide them.
   if (!origin || !ORIGINS.has(origin)) return reply(403, { error: "Origine absente ou non autorisée." }, origin);
   if (req.method === "OPTIONS") return new Response("ok", {
     headers: { ...headers(origin), "Cache-Control": "no-store" },
@@ -89,17 +88,11 @@ Deno.serve(async req => {
   let body: Record<string, unknown>;
   try {
     const rawBody = await req.text();
-    if (new TextEncoder().encode(rawBody).byteLength > 16_384) {
-      return reply(413, { error: "Requête trop volumineuse." }, origin);
-    }
+    if (new TextEncoder().encode(rawBody).byteLength > 16_384) return reply(413, { error: "Requête trop volumineuse." }, origin);
     const parsed: unknown = JSON.parse(rawBody);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return reply(400, { error: "Objet JSON invalide." }, origin);
-    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return reply(400, { error: "Objet JSON invalide." }, origin);
     body = parsed as Record<string, unknown>;
-  } catch {
-    return reply(400, { error: "JSON invalide." }, origin);
-  }
+  } catch { return reply(400, { error: "JSON invalide." }, origin); }
 
   if (body.action === "list") {
     const result = await provider("/secrets", "GET");
@@ -129,9 +122,7 @@ Deno.serve(async req => {
       .select("id", { count: "exact", head: true })
       .eq("owner_user_id", OWNER_USER_ID)
       .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString());
-    if (rateError || (count ?? 0) >= 10) {
-      return reply(rateError ? 503 : 429, { error: "Limite de demandes atteinte ou contrôle indisponible." }, origin);
-    }
+    if (rateError || (count ?? 0) >= 10) return reply(rateError ? 503 : 429, { error: "Limite de demandes atteinte ou contrôle indisponible." }, origin);
     const id = crypto.randomUUID();
     const integration = ALLOWLIST[name];
     const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString();
@@ -170,7 +161,6 @@ Deno.serve(async req => {
     }
     if (op.action === "delete" && body.secretValue !== undefined) return reply(400, { error: "Valeur inattendue pour une suppression." }, origin);
 
-    // Compare-and-set ensures one-time approval under concurrent requests.
     const { data: claimed, error: claimError } = await admin.from("integration_admin_operations")
       .update({ status: "approved", approved_at: new Date().toISOString() })
       .eq("id", id).eq("owner_user_id", OWNER_USER_ID).eq("status", "pending")
