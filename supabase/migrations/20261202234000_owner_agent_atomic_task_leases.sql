@@ -69,7 +69,7 @@ begin
   end if;
   if p_owner_id is null or p_worker_id is null
      or length(btrim(p_worker_id)) not between 1 and 120
-     or p_lease_seconds not between 15 and 300 then
+     or p_lease_seconds is null or p_lease_seconds not between 15 and 300 then
     raise exception 'Invalid task claim parameters';
   end if;
   if not exists (
@@ -103,17 +103,17 @@ begin
       )
       and not exists (
         select 1
-        from unnest(task.depends_on) as dependency_id
+        from unnest(task.depends_on) as dependency_ref(dependency_id)
         left join public.owner_agent_tasks as dependency
-          on dependency.id = dependency_id
+          on dependency.id = dependency_ref.dependency_id
          and dependency.owner_id = task.owner_id
         where dependency.id is null
            or dependency.status <> 'COMPLETED'
            or dependency.checkpoint is null
       )
     order by task.priority desc, task.created_at asc, task.id asc
-    for update skip locked
     limit 1
+    for update skip locked
   )
   update public.owner_agent_tasks as task
   set status = 'PROCESSING',
@@ -294,7 +294,7 @@ begin
   end if;
   if p_owner_id is null or p_task_id is null
      or p_worker_id is null or length(btrim(p_worker_id)) not between 1 and 120
-     or p_status not in ('COMPLETED', 'FAILED') then
+     or p_status is null or p_status not in ('COMPLETED', 'FAILED') then
     raise exception 'Invalid task completion parameters';
   end if;
 
