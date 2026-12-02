@@ -58,3 +58,6 @@ verify_jwt = true
 
 [functions.owner-control-agent]
 verify_jwt = true
+
+[functions.integration-control-agent]
+verify_jwt = true
