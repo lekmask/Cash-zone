@@ -124,10 +124,11 @@ retire l'exécution publique/anonyme des fonctions d'aide `is_owner` et
 Le poker réel reste bloqué tant que son autorisation n'est pas activée par la
 configuration réglementaire.
 
-Si `npm run supabase:check` indique que les droits API manquent, ouvrez
-`supabase/migrations/015_api_role_grants.sql` dans le SQL Editor Supabase et
-exécutez-le. Cette migration est idempotente et pourra ensuite être reprise par
-`npm run supabase:push` sans retirer les politiques RLS.
+Si `npm run supabase:check` indique que des droits API manquent, ne lancez
+pas automatiquement la migration 015 sur le projet existant. Cette version
+figure déjà dans l'historique distant. Comparez d'abord les privilèges actuels,
+le SQL appliqué et les besoins réels de l'application ; toute correction doit
+être une nouvelle migration dédiée, revue et testée avant déploiement.
 
 ## Fonctions et intégrations à configurer
 
