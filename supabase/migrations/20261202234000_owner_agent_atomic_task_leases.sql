@@ -124,6 +124,17 @@ begin
         task.status = 'REQUESTED'
         or (task.status = 'PROCESSING' and (task.lock_expires_at is null or task.lock_expires_at <= now()))
       )
+      -- Skip tasks whose resource keys are currently leased, so one busy category
+      -- never blocks unrelated work lower in the priority queue.
+      and not exists (
+        select 1
+        from unnest(coalesce(task.resource_keys, '{}'::text[])) as requested(resource_key)
+        join public.owner_agent_resource_locks held
+          on held.owner_id = task.owner_id
+         and held.resource_key = requested.resource_key
+         and held.expires_at > now()
+         and held.task_id <> task.id
+      )
       and not exists (
         select 1
         from unnest(task.depends_on) as dependency_ref(dependency_id)
