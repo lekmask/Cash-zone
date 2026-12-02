@@ -20,7 +20,7 @@
 ## Limites fonctionnelles affichées
 
 - Le worker de traitement est codé dans cette PR, mais il n'est pas encore déployé. Le traitement est déclenché manuellement depuis la console ; aucun traitement planifié automatique n'est actif. Le worker appelle le contremaître avec la session OWNER, puis enregistre le rapport via les RPC service-role.
-- Les RPC atomiques et verrous de ressources sont proposés dans la PR #67 ; ils ne sont pas appliqués à la base connectée. Le worker dépend de cette migration.
+- Les RPC atomiques et verrous de ressources sont proposés dans la la migration de file de tâches incluse dans cette livraison ; ils ne sont pas appliqués à la base connectée. Le worker dépend de cette migration.
 - Les fonctions de modification de secrets, IAM, migrations, portefeuille, paiements et production ne sont pas exposées dans l'interface.
 - Les liens vers les consoles externes n'accordent aucun privilège et ne remplacent pas leur authentification.
 - Le chat est consultatif ; le modèle n'a pas d'outils d'écriture.
