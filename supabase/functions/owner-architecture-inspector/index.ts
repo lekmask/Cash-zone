@@ -50,7 +50,7 @@ const safeMetadata = (value: unknown): Json => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const input = value as Record<string, unknown>;
   const output: Json = {};
-  for (const key of ["workflow", "run_id", "branch", "pull_request", "actor", "changed_paths"]) {
+  for (const key of ["workflow", "run_id", "branch", "pull_request", "actor", "commit_message", "ci_checkpoint", "changed_paths"]) {
     const item = input[key];
     if (typeof item === "string") output[key] = item.slice(0, 300);
     else if (Array.isArray(item)) output[key] = item
