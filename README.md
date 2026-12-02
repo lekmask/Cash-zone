@@ -432,3 +432,10 @@ bot et la clé `service_role` restent exclusivement côté Supabase.
 La première connexion Telegram crée un compte dédié à cet identifiant Telegram.
 Elle ne fusionne pas automatiquement un compte e-mail déjà existant : une
 association de comptes doit passer par un parcours de vérification distinct.
+
+
+## Configuration des variables et secrets
+
+La liste complète des variables, leur fonction, les emplacements exacts et les précautions
+de sécurité sont documentés dans [docs/CONFIGURATION-SECRETS.md](docs/CONFIGURATION-SECRETS.md).
+Le fichier `.env.example` ne contient que les variables publiques du navigateur.
