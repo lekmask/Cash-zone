@@ -33,8 +33,10 @@ Branche de travail : `chore/root-stability-2026-12-03`
 Sur la PR #74, au dernier relevé :
 - Workflow qualité : succès.
 - Déploiement Pages workflow : succès, sans que cela prouve une recette utilisateur complète.
-- Replay complet des 29 migrations dans la stack Supabase locale : succès, run GitHub Actions #46993206302. Ce résultat ne remplace pas un test de restauration ni les contrôles d'accès multi-utilisateurs.
-- La vérification des noms/version des migrations a réussi. Elle ne vérifie pas les checksums SQL ni la restauration des données.
+- Replay complet des 29 migrations dans la stack Supabase locale : succès, run GitHub Actions #46993206302.
+- Trois suites pgTAP (index FK, verrous OWNER, inspecteur d'architecture) : toutes réussies, run #46994028460.
+- Les contrôles qualité de la PR #82 ont réussi sur le commit 75a6103508f1d58386e957c05d89ce11dcfe6f85, y compris Deno check des huit Edge Functions, npm audit, build Vite et smoke UX. Une mise à jour documentaire est en cours de revalidation.
+- Ces résultats ne remplacent pas un test de restauration ni les contrôles d'accès multi-utilisateurs. La vérification des noms/version ne vérifie pas les checksums SQL ni la restauration des données.
 
 ## Corrections sûres dans cette branche
 - Documentation README : distingue les 26 migrations distantes des 3 migrations locales en attente.
