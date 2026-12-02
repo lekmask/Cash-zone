@@ -10,7 +10,7 @@ Actions API :
 
 ## Variables serveur à configurer avant activation
 À ajouter directement dans Supabase Edge Function Secrets, jamais dans le frontend, Git ou un chat :
-- `SUPABASE_PROJECT_REF` : référence du projet Supabase CASH ZONE.
+- `CASH_ZONE_PROJECT_REF` : référence du projet Supabase CASH ZONE.
 - `OWNER_USER_ID` : UUID exact du compte OWNER autorisé, vérifié depuis `profiles.id`. Ne pas utiliser le nom affiché ou un e-mail.
 
 L'approbation exige une session Supabase récente (moins de 5 minutes) avec assurance MFA `aal2`. Activer et tester MFA pour le compte OWNER avant d'exposer l'interface d'administration.
