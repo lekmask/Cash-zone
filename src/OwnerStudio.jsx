@@ -67,6 +67,8 @@ export default function OwnerStudio() {
   const [taskCategory, setTaskCategory] = useState("GENERAL");
   const [creatingTask, setCreatingTask] = useState(false);
   const [workerBusy, setWorkerBusy] = useState(false);
+  const [inspectionBusy, setInspectionBusy] = useState(false);
+  const [lastInspection, setLastInspection] = useState(null);
   const [taskAction, setTaskAction] = useState("");
   const [chat, setChat] = useState([]);
   const [chatPrompt, setChatPrompt] = useState("");
@@ -143,6 +145,31 @@ export default function OwnerStudio() {
 
   const visibleTasks = useMemo(() => tasks.filter(task => filter === "ALL" || task.status === filter), [tasks, filter]);
 
+  const runArchitectureInspection = async triggerSource => {
+    if (!supabase || inspectionBusy) return null;
+    setInspectionBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("owner-architecture-inspector", {
+        body: { trigger_source: triggerSource || "manual" }
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setLastInspection({
+        snapshotId: data.snapshot_id,
+        fingerprint: data.schema_fingerprint,
+        specialists: data.specialist_count,
+        at: new Date().toISOString(),
+        report: data.report
+      });
+      return data;
+    } catch (error) {
+      setTaskError(error?.message || "L’inspecteur d’architecture est indisponible.");
+      return null;
+    } finally {
+      setInspectionBusy(false);
+    }
+  };
+
   const createTask = async event => {
     event.preventDefault();
     if (!supabase || !session?.user?.id || creatingTask) return;
@@ -165,7 +192,10 @@ export default function OwnerStudio() {
       if (error) throw error;
       setTaskTitle("");
       setTaskPrompt("");
-      setNotice("Tâche enregistrée dans la file OWNER. Elle attend encore un worker serveur.");
+      const inspection = await runArchitectureInspection("task_created");
+      setNotice(inspection
+        ? "Tâche enregistrée et inspection complète de la base effectuée."
+        : "Tâche enregistrée. Attention : l’inspection automatique a échoué ; vérifie le service avant traitement.");
       await loadTasks();
     } catch (error) {
       setTaskError(error?.message || "La tâche n’a pas pu être enregistrée.");
@@ -188,7 +218,10 @@ export default function OwnerStudio() {
         .eq("owner_id", session.user.id)
         .eq("status", task.status);
       if (error) throw error;
-      setNotice(nextStatus === "CANCELLED" ? "Tâche annulée." : "Tâche remise en attente.");
+      const inspection = await runArchitectureInspection("task_created");
+      setNotice(inspection
+        ? (nextStatus === "CANCELLED" ? "Tâche annulée ; inspection actualisée." : "Tâche remise en attente ; inspection actualisée.")
+        : "Tâche mise à jour, mais l’inspection automatique a échoué.");
       await loadTasks();
     } catch (error) {
       setTaskError(error?.message || "Impossible de modifier cette tâche.");
@@ -229,7 +262,7 @@ export default function OwnerStudio() {
     setChatError("");
     try {
       const { data, error } = await supabase.functions.invoke("owner-control-agent", {
-        body: { message }
+        body: { message, trigger_source: "owner_action" }
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
@@ -312,7 +345,8 @@ export default function OwnerStudio() {
       </div>}
 
       {section === "Tâches" && <div className="om-page">
-        <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button" onClick={processNextTask} disabled={workerBusy || (counts.requested===0 && counts.processing===0)}>{workerBusy?"Traitement…":"Traiter la prochaine tâche"} <ArrowRight size={15}/></button></div></div>
+        {lastInspection && <div className="om-inspection-status">Dernière inspection : {new Date(lastInspection.at).toLocaleString("fr-FR")} · {lastInspection.specialists} métiers actifs · empreinte {lastInspection.fingerprint?.slice(0,12)}</div>}
+          <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" onClick={processNextTask} disabled={workerBusy || (counts.requested===0 && counts.processing===0)}>{workerBusy?"Traitement…":"Traiter la prochaine tâche"} <ArrowRight size={15}/></button></div></div>
         <div className="om-task-layout">
           <form className="om-panel om-task-form" onSubmit={createTask}>
             <header><div><small>NOUVELLE MISSION</small><h3>Donner une tâche au contremaître</h3></div><Plus size={18}/></header>
