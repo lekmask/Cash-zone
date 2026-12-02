@@ -107,7 +107,13 @@ Deno.serve(async req => {
       ? raw.map((item: { name?: unknown }) => item?.name)
         .filter((name: unknown): name is string => typeof name === "string" && Object.hasOwn(ALLOWLIST, name))
       : [];
-    return reply(200, { configuredNames: names, valuesExposed: false }, origin);
+    const { data: auditEvents, error: auditReadError } = await admin.from("integration_admin_audit")
+      .select("operation_id,event_type,integration,secret_name,environment,outcome_code,created_at")
+      .eq("actor_user_id", OWNER_USER_ID)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (auditReadError) return reply(503, { error: "Historique de sécurité indisponible." }, origin);
+    return reply(200, { configuredNames: names, auditEvents: auditEvents ?? [], valuesExposed: false }, origin);
   }
 
   if (body.action === "prepare") {
