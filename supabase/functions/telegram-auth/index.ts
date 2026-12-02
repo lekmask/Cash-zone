@@ -75,7 +75,7 @@ async function validateInitData(initData: string, botToken: string) {
 Deno.serve(async request => {
   const requestOrigin = request.headers.get("Origin");
   const corsHeaders = getCorsHeaders(requestOrigin);
-  const jsonResponse = (status: number, body: Record<string, unknown>) =>
+  const jsonResponse = (status: number, body: Record<string, string>) =>
     new Response(JSON.stringify(body), {
       status,
       headers: { ...corsHeaders, "Content-Type": "application/json" }
