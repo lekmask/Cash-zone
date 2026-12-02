@@ -33,16 +33,12 @@ import { supabase, supabaseConfigured } from "./supabase";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 
+// Five primary destinations keep navigation predictable on small screens.
 const PAGES = [
   { label: "Accueil", icon: Home },
-  { label: "Portefeuille", icon: Wallet },
-  { label: "Gains", icon: Banknote },
-  { label: "Crypto", icon: Cpu },
-  { label: "Pronos", icon: Sparkles },
-  { label: "Assistant", icon: MessageCircle },
-  { label: "Clés & accès", icon: LockKeyhole },
-  { label: "Roue", icon: RotateCw },
   { label: "Missions", icon: Target },
+  { label: "Portefeuille", icon: Wallet },
+  { label: "Roue", icon: RotateCw },
   { label: "Plus", icon: Menu }
 ];
 
@@ -1818,15 +1814,21 @@ export default function App() {
 
   const renderPlus = () => {
     const items = [
-      ["Vidéo publicitaire", "Accès aux publicités après visionnage vérifié"],
-      ["Parrainage", "Lien unique et commissions proportionnelles aux revenus vérifiés"],
-      ["Machine à sous", "Jeu de démonstration avec jetons POKER sans valeur monétaire"],
-      ["Poker gratuit", "Texas Hold’em avec points POKER — prestataire whitelabel à sélectionner"],
-      ["Poker réel", "WhiteCasino à valider — jeu et paiements réels désactivés"],
-      ["Retraits", "Demandes en euros"],
-      ["Cartes cadeaux", "Catalogues FREE et RÉCOMPENSES"],
-      ["Historique", "Toutes les transactions"],
-      ["Support", "Assistance et notifications"]
+      ["Vidéo publicitaire", "Accès aux publicités après visionnage vérifié", "Missions"],
+      ["Parrainage", "Lien unique et commissions proportionnelles aux revenus vérifiés", null],
+      ["Machine à sous", "Jeu de démonstration avec jetons POKER sans valeur monétaire", null],
+      ["Poker gratuit", "Texas Hold’em avec points POKER — prestataire whitelabel à sélectionner", null],
+      ["Poker réel", "WhiteCasino à valider — jeu et paiements réels désactivés", null],
+      ["Retraits", "Demandes en euros", null],
+      ["Cartes cadeaux", "Catalogues FREE et RÉCOMPENSES", null],
+      ["Historique", "Toutes les transactions", null],
+      ["Pronostics IA", "Analyses indicatives et sources vérifiables", "Pronos"],
+      ["Laboratoire crypto", "Simulations éducatives sans valeur monétaire", "Crypto"],
+      ["Mes gains", "Activité et récompenses", "Gains"],
+      ["Mon profil", "Compte, sécurité et préférences", "Profil"],
+      ...(canUsePrivateChat ? [["Assistant privé", "Conversation réservée au compte autorisé", "Assistant"]] : []),
+      ...(isOwner ? [["Clés et accès", "État des intégrations et configuration sécurisée", "Clés & accès"], ["Espace OWNER", "Gestion et suivi de la plateforme", "Espace OWNER"]] : []),
+      ["Support", "Assistance et notifications", null]
     ];
     return (
       <section className="page-section">
@@ -1836,10 +1838,20 @@ export default function App() {
           <p>Découvre les services et leur disponibilité actuelle.</p>
         </div>
         <div className="plus-grid">
-          {items.map(([title, description]) => (
+          {items.map(([title, description, destination]) => (
             <article className="plus-card" key={title}>
               <h3>{title}</h3>
               <p>{description}</p>
+              {destination && (
+                <button
+                  type="button"
+                  className="secondary-button plus-card-open"
+                  onClick={() => navigateToPage(destination)}
+                  aria-label={`Ouvrir ${title}`}
+                >
+                  Ouvrir <ArrowRight size={15} />
+                </button>
+              )}
               {title === "Poker gratuit" && (
                 <div className="catalog-status">
                   <span>Texas Hold’em · Tournois · Tables privées</span>
@@ -2763,16 +2775,15 @@ export default function App() {
       </div>
 
       <nav className="bottom-nav" aria-label="Navigation principale">
-        {PAGES.filter(page => ["Accueil", "Missions", "Portefeuille", "Roue", "Plus"].includes(page.label)).map(({ label, icon: Icon }) => (
-          <button key={label} className={activePage === label ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={activePage === label ? "page" : undefined}>
-            <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
-          </button>
-        ))}
-        {isOwner && (
-          <button className={activePage === "Espace OWNER" ? "active" : ""} onClick={() => navigateToPage("Espace OWNER")} aria-current={activePage === "Espace OWNER" ? "page" : undefined}>
-            <Crown size={19} strokeWidth={1.8} /><span>OWNER</span>
-          </button>
-        )}
+        {PAGES.map(({ label, icon: Icon }) => {
+          const isMoreActive = label === "Plus" && !["Accueil", "Missions", "Portefeuille", "Roue", "Plus"].includes(activePage);
+          const isActive = activePage === label || isMoreActive;
+          return (
+            <button key={label} className={isActive ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={isActive ? "page" : undefined}>
+              <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       {isOwner && (
