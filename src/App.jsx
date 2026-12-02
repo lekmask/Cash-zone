@@ -442,6 +442,9 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState("");
   const telegramAuthStarted = useRef(false);
   const sessionRef = useRef(null);
   const [giftOrders, setGiftOrders] = useState([]);
@@ -641,8 +644,11 @@ export default function App() {
       sessionRef.current = nextSession;
       setSession(nextSession);
       if (event === "PASSWORD_RECOVERY") {
+        setRecoveryMode(true);
+        setRecoveryMessage("");
+        setAuthOpen(false);
         setActivePage("Profil");
-        setNotice("Choisis un nouveau mot de passe dans ton profil.");
+        setNotice("Lien de récupération validé. Choisis ton nouveau mot de passe.");
       }
     });
     return () => data.subscription.unsubscribe();
@@ -940,6 +946,43 @@ export default function App() {
 
     setProfile(data);
     setNotice("Ton profil a été mis à jour.");
+  };
+
+  const handleRecoveryPassword = async event => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const password = String(form.get("newPassword") || "");
+    const confirmation = String(form.get("confirmPassword") || "");
+    setRecoveryMessage("");
+
+    if (password.length < 8) {
+      setRecoveryMessage("Choisis un mot de passe d’au moins 8 caractères.");
+      return;
+    }
+    if (password !== confirmation) {
+      setRecoveryMessage("Les deux mots de passe ne correspondent pas.");
+      return;
+    }
+    if (!session || !supabaseConfigured) {
+      setRecoveryMessage("Le lien n’a pas créé de session valide. Demande un nouveau lien de récupération.");
+      return;
+    }
+
+    setRecoveryBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      formElement.reset();
+      setRecoveryMode(false);
+      setRecoveryMessage("");
+      setNotice("Mot de passe modifié avec succès. Tu peux maintenant utiliser CASH ZONE.");
+      setActivePage("Profil");
+    } catch (error) {
+      setRecoveryMessage(formatAuthError(error));
+    } finally {
+      setRecoveryBusy(false);
+    }
   };
 
   const updatePassword = async event => {
@@ -3062,6 +3105,24 @@ export default function App() {
             </section>
           )}
         </>
+      )}
+
+      {recoveryMode && (
+        <div className="modal-backdrop recovery-backdrop">
+          <form className="auth-modal recovery-modal" role="dialog" aria-modal="true" aria-labelledby="recovery-title" onSubmit={handleRecoveryPassword}>
+            <span className="auth-mark"><span className="brand-mark">cz</span></span>
+            <p className="eyebrow">SÉCURISATION DU COMPTE</p>
+            <h2 id="recovery-title">Nouveau mot de passe</h2>
+            <p className="auth-subtitle">Ton lien a été reconnu. Choisis un nouveau mot de passe pour retrouver ton compte.</p>
+            <label>Nouveau mot de passe<input name="newPassword" type="password" autoComplete="new-password" minLength="8" placeholder="8 caractères minimum" required /></label>
+            <label>Confirmer le mot de passe<input name="confirmPassword" type="password" autoComplete="new-password" minLength="8" placeholder="Répète ton mot de passe" required /></label>
+            {recoveryMessage && <p className="auth-message" role="alert">{recoveryMessage}</p>}
+            <button type="submit" className="primary-button auth-submit" disabled={recoveryBusy}>
+              {recoveryBusy ? "Enregistrement…" : "Enregistrer le nouveau mot de passe"}
+              {!recoveryBusy && <ArrowRight size={17} />}
+            </button>
+          </form>
+        </div>
       )}
 
       {authOpen && (
