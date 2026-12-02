@@ -1,4 +1,5 @@
 name = "cash-zone-staging"
+account_id = "c8f1edb621d45e779131b41e105d663a"
 compatibility_date = "2026-12-02"
 
 [assets]
