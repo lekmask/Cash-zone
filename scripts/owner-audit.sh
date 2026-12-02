@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 PROJECT_ID="${GCP_PROJECT_ID:-scenic-edition-516510-v4}"
 MODE="${1:---full}"
-ROOT="$(git rev-parse --show-toplevel 2>/dev/null || cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+if ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel 2>/dev/null)"; then\n  :\nelse\n  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"\nfi
 
 section() { printf '\n===== %s =====\n' "$1"; }
 fail() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
