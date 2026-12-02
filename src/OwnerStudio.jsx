@@ -195,6 +195,7 @@ export default function OwnerStudio() {
         title,
         prompt,
         category: taskCategory,
+        resource_keys: [`domain:${taskCategory.toLowerCase()}`],
         status: "REQUESTED"
       });
       if (error) throw error;
