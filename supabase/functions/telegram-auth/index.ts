@@ -1,9 +1,11 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const APP_ORIGIN = "https://lekmask.github.io";
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": APP_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin"
 };
 
 const jsonResponse = (status: number, body: Record<string, string>) =>
@@ -74,6 +76,13 @@ async function validateInitData(initData: string, botToken: string) {
 }
 
 Deno.serve(async request => {
+  const requestOrigin = request.headers.get("Origin");
+  if (requestOrigin && requestOrigin !== APP_ORIGIN) {
+    return new Response(JSON.stringify({ error: "Origine non autorisée." }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
+  }
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
