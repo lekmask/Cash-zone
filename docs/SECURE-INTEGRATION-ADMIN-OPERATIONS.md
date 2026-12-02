@@ -1,7 +1,7 @@
 # Mise en service et tests — Agent de gestion des intégrations
 
-## Fonction livrée dans cette branche
-`supabase/functions/integration-control-agent/index.ts`
+## Fonction actuellement déployée
+`supabase/functions/integration-control-agent/index.ts` — version distante active, `verify_jwt=true`.
 
 Actions API :
 - `list` : renvoie uniquement les noms de secrets allowlistés, jamais leurs valeurs.
@@ -11,7 +11,7 @@ Actions API :
 ## Variables serveur à configurer avant activation
 À ajouter directement dans Supabase Edge Function Secrets, jamais dans le frontend, Git ou un chat :
 - `CASH_ZONE_PROJECT_REF` : référence du projet Supabase CASH ZONE.
-- `OWNER_USER_ID` : UUID exact du compte OWNER autorisé, vérifié depuis `profiles.id`. Ne pas utiliser le nom affiché ou un e-mail.
+- Le code vérifie actuellement `profiles.role = 'OWNER'` après validation de la session ; il ne lit pas de variable `OWNER_USER_ID`. Ne pas ajouter cette variable à la configuration sans modifier et tester explicitement le code.
 
 L'approbation exige une session Supabase récente (moins de 5 minutes) avec assurance MFA `aal2`. Activer et tester MFA pour le compte OWNER avant d'exposer l'interface d'administration.
 - `CASH_ZONE_SUPABASE_PAT` : Personal Access Token Supabase finement limité à ce projet et aux permissions Edge Function secrets read/write (`edge_functions_secrets_read`, `edge_functions_secrets_write`).
@@ -28,7 +28,7 @@ Le runtime doit également disposer de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KE
 Les noms sont codés en liste blanche. Aucun secret arbitraire, accès GitHub, Cloudflare, paiement, migration ou déploiement n'est autorisé par cette première version.
 
 ## Migration de base de données
-Le fichier `supabase/migrations/20261202060000_secure_integration_admin.sql` crée les demandes et le journal append-only. Les tables n'ont aucune politique client et les rôles `anon` et `authenticated` n'ont aucun droit. La migration n'a pas été appliquée à la base de production.
+Le fichier `supabase/migrations/20261202073354_secure_integration_admin.sql` crée les demandes et le journal d'audit. Cette version figure dans l'historique distant du projet Supabase. Les tables sont isolées des rôles clients par RLS et privilèges SQL. Ne rejouez pas cette migration sur la production.
 
 ## Protocole de test obligatoire en environnement de préproduction
 Ne pas utiliser les vrais secrets de production pour les tests. Utiliser un projet Supabase de test et un jeton limité à ce projet.
@@ -51,11 +51,11 @@ Ne pas utiliser les vrais secrets de production pour les tests. Utiliser un proj
 | Fournisseur indisponible / délai réseau | état incertain, pas de relance automatique |
 | Journal append-only | UPDATE/DELETE refusés |
 
-## Limites avant production
-- La fonction n'est pas encore déployée.
-- La migration n'est pas appliquée.
-- Les secrets et le jeton fournisseur ne sont pas configurés.
-- Les tests dynamiques et la revue indépendante ne sont pas exécutés.
+## État et limites actuels
+- La fonction est active en production et exige un JWT.
+- L'historique Supabase contient la migration correspondante.
+- La présence et la validité des secrets serveur n'ont pas été vérifiées par cette revue ; ne jamais exposer leurs valeurs.
+- Les tests dynamiques complets du parcours `list` → `prepare` → `approve` et la revue indépendante ne sont pas encore démontrés.
 - Le premier déploiement doit se faire dans un projet de préproduction, puis être validé avant toute activation en production.
 - Le serveur limite les demandes de proposition à 10 par période glissante de 10 minutes pour le compte OWNER.
 - La valeur secrète d'une opération `set` doit être saisie uniquement dans une interface dédiée et protégée de CASH ZONE ; ne pas appeler l'action depuis le chat IA.
