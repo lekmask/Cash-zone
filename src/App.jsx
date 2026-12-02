@@ -232,7 +232,7 @@ function IntegrationAccessAgent() {
   };
 
   const verifyMfaChallenge = async () => {
-    if (!mfaFactorId || !mfaChallengeId || !/^\\d{6,8}$/.test(mfaCode.trim()) || mfaBusy) return;
+    if (!mfaFactorId || !mfaChallengeId || !/^\d{6,8}$/.test(mfaCode.trim()) || mfaBusy) return;
     setMfaBusy(true);
     setError("");
     try {
@@ -335,8 +335,8 @@ function IntegrationAccessAgent() {
         {!mfaReady && mfaChallengeId && (
           <div className="owner-management-form">
             <label htmlFor="integration-mfa-code">Code de l'application d'authentification</label>
-            <input id="integration-mfa-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} disabled={mfaBusy} />
-            <button type="button" className="primary-button" onClick={verifyMfaChallenge} disabled={mfaBusy || !/^\\d{6,8}$/.test(mfaCode.trim())}>
+            <input id="integration-mfa-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 8))} disabled={mfaBusy} />
+            <button type="button" className="primary-button" onClick={verifyMfaChallenge} disabled={mfaBusy || !/^\d{6,8}$/.test(mfaCode.trim())}>
               {mfaBusy ? "Vérification…" : "Valider le code MFA"}
             </button>
           </div>
