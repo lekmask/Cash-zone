@@ -1,0 +1,64 @@
+name: CASH ZONE - Local Supabase tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-local.yml"
+      - "package.json"
+      - "package-lock.json"
+  push:
+    branches: ["preproduction/**"]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-local.yml"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cash-zone-supabase-local-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-supabase:
+    name: Rebuild database from migrations (local only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install application dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Check CLI version
+        run: supabase --version
+
+      - name: Start isolated local Supabase stack
+        run: supabase start
+
+      - name: Apply every migration to the disposable local database
+        run: supabase db reset --local
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
