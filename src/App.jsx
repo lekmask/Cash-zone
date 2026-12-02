@@ -276,8 +276,8 @@ export default function App() {
 
   useEffect(() => {
     const telegram = window.Telegram?.WebApp;
-    telegram?.ready();
-    telegram?.expand();
+    telegram?.ready?.();
+    telegram?.expand?.();
     if (!supabaseConfigured) {
       if (telegram?.initData) setNotice("Configurez Supabase avant la connexion Telegram.");
       setAuthInitializing(false);
@@ -312,7 +312,11 @@ export default function App() {
             if (!authData.session) throw new Error("Aucune session n’a été créée.");
             setNotice("Connexion Telegram réussie.");
           } catch (error) {
-            setNotice(`Connexion Telegram impossible : ${formatAuthError(error)}`);
+            const message = formatAuthError(error);
+            setNotice(`Connexion Telegram impossible : ${message}`);
+            setAuthMode("login");
+            setAuthMessage(message);
+            setAuthOpen(true);
           } finally {
             setAuthBusy(false);
           }
