@@ -50,7 +50,7 @@ Deno.serve(async request => {
     !supabaseUrl && "SUPABASE_URL",
     !supabaseKey && "SUPABASE_PUBLISHABLE_KEYS (or legacy anon/publishable key)"
   ].filter(Boolean);
-  if (missingConfig.length) {
+  if (!apiKey || !model || !supabaseUrl || !supabaseKey) {
     console.error("Prediction agent configuration missing.", missingConfig);
     return jsonResponse(503, {
       code: "PREDICTION_AGENT_CONFIG_MISSING",
