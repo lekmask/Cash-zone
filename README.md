@@ -91,15 +91,24 @@ Pour le créer ou le régénérer, ainsi que les bundles temporaires :
 npm run supabase:repair:sql
 ```
 
-Ouvrez `supabase/setup.sql`, copiez son contenu dans **Supabase Dashboard >
-SQL Editor**, puis exécutez-le. Le script est transactionnel : en cas d'erreur,
-aucune migration partielle ne sera conservée.
+**Attention :** `supabase/setup.sql` est un script d'initialisation destiné
+uniquement à une base réellement neuve et vide. Ne l'exécutez jamais sur le
+projet CASH ZONE existant : il ne remplace pas une migration versionnée et
+pourrait modifier des objets déjà présents. Pour CASH ZONE, conservez le verrou
+de `npm run supabase:push` jusqu'à validation complète de la correspondance
+entre chaque fichier local et les 26 versions distantes.
 
 ## Base de données
 
 **Ne lancez pas directement les migrations de production.** L'historique distant et les noms de fichiers locaux doivent d'abord être réconciliés. Le script `npm run supabase:push` contient un verrou de sécurité et refuse l'exécution tant que cette revue n'a pas été validée. N'essayez pas de contourner ce verrou.
 
-Les migrations versionnées se trouvent dans `supabase/migrations/`.
+Les migrations versionnées se trouvent dans `supabase/migrations/`. Les
+réglages des fonctions pour la CLI Supabase sont définis dans
+`supabase/config.toml` (format lu par la CLI) ; `supabase/config.jsonc`
+reste un fichier de configuration/édition complémentaire. Les webhooks
+`telegram-auth` et `ayet-rewards` désactivent la vérification JWT Supabase
+car ils valident eux-mêmes leurs signatures côté serveur. Les autres fonctions
+conservent la vérification JWT.
 
 Elle crée les portefeuilles FREE, POKER et REWARD, les transactions,
 les opérations atomiques, les rôles, les roues, les missions, le parrainage,
@@ -406,12 +415,15 @@ bot et la clé `service_role` restent exclusivement côté Supabase.
 
 1. Créez un bot avec `@BotFather`, puis créez sa Mini App et associez-lui l’URL
    HTTPS de l’application déployée.
-2. Appliquez la migration et déployez la fonction :
+2. Vérifiez d'abord que le schéma et l'historique du projet distant sont
+   synchronisés. **Ne lancez pas `npm run supabase:push` sur le projet existant**
+   tant que le verrou de réconciliation n'est pas levé après revue. Configurez
+   le secret côté Supabase, puis déployez uniquement après tests sur un projet
+   de développement :
 
    ```bash
-   npm run supabase:push
    supabase secrets set TELEGRAM_BOT_TOKEN=<jeton-fourni-par-BotFather>
-   supabase functions deploy telegram-auth
+   supabase functions deploy telegram-auth --project-ref <PROJECT_REF>
    ```
 
 3. Configurez dans Supabase l’URL publique de l’application et ses URL de
