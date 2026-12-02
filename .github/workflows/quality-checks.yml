@@ -19,6 +19,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Validate remote Supabase mutation guards
+        run: |
+          bash -n scripts/supabase-remote-guard.sh scripts/supabase-push.sh scripts/supabase-deploy.sh scripts/test-remote-mutation-guards.sh
+          bash scripts/test-remote-mutation-guards.sh
       - run: npm ci
       - run: npm run build
       - name: Verify generated HTML and assets
