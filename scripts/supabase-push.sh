@@ -42,10 +42,14 @@ if [ -z "$project_ref" ] && [ -z "$database_url" ]; then
   exit 1
 fi
 
-target=${database_url:-$project_ref}
-args=(db push --remote="$target")
-if [ -z "$database_url" ] && [ -n "${SUPABASE_DB_PASSWORD:-}" ]; then
-  args+=(-p "$SUPABASE_DB_PASSWORD")
+if [ -n "$database_url" ]; then
+  # Supabase CLI uses --db-url for a direct database connection.
+  npx --yes supabase db push --db-url "$database_url"
+else
+  # Hosted projects must be linked before db push; the CLI then targets --linked.
+  if [ -n "${SUPABASE_DB_PASSWORD:-}" ]; then
+    export SUPABASE_DB_PASSWORD
+  fi
+  npx --yes supabase link --project-ref "$project_ref"
+  npx --yes supabase db push --linked
 fi
-
-npx --yes supabase "${args[@]}"
