@@ -1,0 +1,113 @@
+{
+  "project_ref": "gsybqmxspsuvtypmhtwr",
+  "project_name": "cash-zone",
+  "captured_at": "2026-12-02",
+  "source": "Supabase read-only migration history",
+  "note": "Version/name snapshot only. SQL source equivalence was separately reviewed; this file is not a content checksum.",
+  "migrations": [
+    {
+      "version": "20261130193623",
+      "name": "001_cash_zone"
+    },
+    {
+      "version": "20261130193625",
+      "name": "002_global_compliance_allowlist"
+    },
+    {
+      "version": "20261130193627",
+      "name": "003_poker_whitelabel"
+    },
+    {
+      "version": "20261130193633",
+      "name": "004_owner_only_area"
+    },
+    {
+      "version": "20261130193635",
+      "name": "005_owner_agent_tasks"
+    },
+    {
+      "version": "20261130193638",
+      "name": "006_single_owner_account"
+    },
+    {
+      "version": "20261130193640",
+      "name": "007_activate_referrals_and_missions"
+    },
+    {
+      "version": "20261130193643",
+      "name": "008_simulated_poker_deposits"
+    },
+    {
+      "version": "20261130193647",
+      "name": "009_demo_slots"
+    },
+    {
+      "version": "20261130193650",
+      "name": "010_telegram_accounts"
+    },
+    {
+      "version": "20261130193652",
+      "name": "011_owner_console"
+    },
+    {
+      "version": "20261130193655",
+      "name": "012_prediction_agent_quota"
+    },
+    {
+      "version": "20261130193657",
+      "name": "013_private_chat_quota"
+    },
+    {
+      "version": "20261130193702",
+      "name": "014_lock_down_client_mutations"
+    },
+    {
+      "version": "20261130193704",
+      "name": "015_api_role_grants"
+    },
+    {
+      "version": "20261130193707",
+      "name": "016_validate_wallet_amounts"
+    },
+    {
+      "version": "20261130193709",
+      "name": "017_repair_existing_accounts"
+    },
+    {
+      "version": "20261130193721",
+      "name": "018_restrict_public_helper_functions"
+    },
+    {
+      "version": "20261201210527",
+      "name": "019_withdrawal_compliance_gate"
+    },
+    {
+      "version": "20261202003642",
+      "name": "add_ayet_rewards_integration"
+    },
+    {
+      "version": "20261202034515",
+      "name": "private_chat_owner_quota"
+    },
+    {
+      "version": "20261202035748",
+      "name": "021_profiles_access_hardening"
+    },
+    {
+      "version": "20261202040208",
+      "name": "022_rls_policy_initplan_optimization"
+    },
+    {
+      "version": "20261202073354",
+      "name": "secure_integration_admin"
+    },
+    {
+      "version": "20261202075556",
+      "name": "secure_poker_entrypoints"
+    },
+    {
+      "version": "20261202075627",
+      "name": "require_auth_for_missions_and_gifts"
+    }
+  ]
+}
