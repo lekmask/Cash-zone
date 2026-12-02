@@ -239,8 +239,12 @@ Deno.serve(async request => {
   if (profile?.role !== "OWNER") return json(403, { error: "Accès réservé au compte OWNER." });
 
   let prompt: unknown;
-  try { prompt = (await request.json())?.message; }
-  catch { return json(400, { error: "Requête JSON invalide." }); }
+  let triggerSource = "owner_action";
+  try {
+    const body = await request.json();
+    prompt = body?.message;
+    if (body?.trigger_source === "queue_worker") triggerSource = "queue_worker";
+  } catch { return json(400, { error: "Requête JSON invalide." }); }
   if (typeof prompt !== "string" || prompt.trim().length < 2 || prompt.length > 5000) {
     return json(400, { error: "La demande doit contenir entre 2 et 5000 caractères." });
   }
@@ -257,7 +261,7 @@ Deno.serve(async request => {
         "Content-Type": "application/json"
       },
       signal: controller.signal,
-      body: JSON.stringify({ trigger_source: "owner_action" })
+      body: JSON.stringify({ trigger_source: triggerSource })
     });
     if (!inspectorResponse.ok) {
       console.error("Architecture inspector unavailable.", inspectorResponse.status);
