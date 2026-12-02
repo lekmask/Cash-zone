@@ -31,6 +31,17 @@ jobs:
           grep -Fq 'verify_jwt = false' supabase/config.toml
           grep -Fq '[functions.ayet-rewards]' supabase/config.toml
           grep -Fq '[functions.integration-control-agent]' supabase/config.toml
+          python3 - <<'PY'
+          import tomllib
+          with open("supabase/config.toml", "rb") as config_file:
+              config = tomllib.load(config_file)
+          functions = config["functions"]
+          assert functions["telegram-auth"]["verify_jwt"] is False
+          assert functions["ayet-rewards"]["verify_jwt"] is False
+          for name in ("prediction-agent", "private-chat", "owner-control-agent", "integration-control-agent"):
+              assert functions[name]["verify_jwt"] is True
+          print("Supabase TOML configuration is valid.")
+          PY
       - name: Audit npm dependency vulnerabilities
         run: npm run audit:dependencies
       - run: npm run build
