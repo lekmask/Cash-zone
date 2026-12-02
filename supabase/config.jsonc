@@ -25,6 +25,9 @@
     "owner-agent-worker": {
       "verify_jwt": true
     },
+    "owner-architecture-inspector": {
+      "verify_jwt": true
+    },
     "integration-control-agent": {
       "verify_jwt": true
     }
