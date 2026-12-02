@@ -5,7 +5,7 @@
 Le nouvel agent est une Supabase Edge Function server-side : `owner-architecture-inspector`.
 Il n'est pas exécuté dans React, le navigateur, Telegram Mini App ou l'application mobile. Les clés OpenAI et Supabase service-role restent côté serveur.
 
-Chaque requête du contremaître appelle d'abord l'inspecteur. Si l'inspection échoue, le contremaître refuse de démarrer la coordination plutôt que de travailler sur une vue périmée ou inconnue de la base.
+Chaque requête du contremaître appelle d'abord l'inspecteur. Le worker inspecte avant de réserver une tâche. Le Manager inspecte avant toute création, annulation ou remise en file. Si l'inspection échoue, ces opérations sont bloquées plutôt que de travailler sur une vue périmée ou inconnue de la base.
 
 ## Périmètre inspecté
 
@@ -17,7 +17,7 @@ Le RPC server-only `owner_architecture_inspect` lit les métadonnées des schém
 - fonctions SECURITY DEFINER, signatures, ACL et capacité effective d'exécution par `authenticated` / `anon` ;
 - clés étrangères sans index de préfixe correspondant ;
 - politiques permissives/restrictives et tables RLS sans politique, à examiner selon leur rôle (serveur-only possible) ;
-- files, tables de tâches, jobs et opérations, colonnes et estimations ;
+- files, tables de tâches, jobs et opérations, états/priorités agrégés, baux actifs/expirés et verrous de ressources ;
 - SHA/branche/événement CI transmis par l'intégration.
 
 Aucune ligne métier, aucun solde, transaction, retrait, donnée d'identité ou secret n'est lu par ce RPC. Les instantanés sont des métadonnées et sont conservés dans `owner_architecture_snapshots`.
