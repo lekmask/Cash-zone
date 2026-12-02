@@ -76,6 +76,8 @@ declare
   v_queue record;
   v_queue_statuses jsonb;
   v_expired_lease_count bigint := 0;
+  v_active_lease_count bigint := 0;
+  v_lease_column text;
   v_queue_metrics jsonb := '[]'::jsonb;
   v_priority_expr text;
   v_item jsonb;
@@ -180,22 +182,29 @@ begin
       and n.nspname !~ '^pg_'
   loop
     v_priority_expr := case when v_queue.has_priority then 'array_agg(distinct priority::text)' else 'null::text[]' end;
-    execute format(
-      'select coalesce(jsonb_agg(jsonb_build_object(''status'',q.status,''count'',q.row_count,''priority_values'',q.priority_values)),''[]''::jsonb) from (select status::text as status,count(*) as row_count,%s as priority_values from %I.%I group by status) q',
-      v_priority_expr, v_queue.schema_name, v_queue.table_name
-    ) into v_queue_statuses;
+    v_queue_statuses := '[]'::jsonb;
+    if v_queue.has_status then
+      execute format(
+        'select coalesce(jsonb_agg(jsonb_build_object(''status'',q.status,''count'',q.row_count,''priority_values'',q.priority_values)),''[]''::jsonb) from (select status::text as status,count(*) as row_count,%s as priority_values from %I.%I group by status) q',
+        v_priority_expr, v_queue.schema_name, v_queue.table_name
+      ) into v_queue_statuses;
+    end if;
 
     v_expired_lease_count := 0;
-    if v_queue.has_lease then
-      execute format('select count(*) from %I.%I where lock_expires_at < now()', v_queue.schema_name, v_queue.table_name)
-        into v_expired_lease_count;
+    v_active_lease_count := 0;
+    v_lease_column := v_queue.lease_column;
+    if v_lease_column is not null then
+      execute format('select count(*) filter (where %I < now()), count(*) filter (where %I >= now()) from %I.%I where %I is not null',
+        v_lease_column, v_lease_column, v_queue.schema_name, v_queue.table_name, v_lease_column)
+        into v_expired_lease_count, v_active_lease_count;
     end if;
     v_queue_metrics := v_queue_metrics || jsonb_build_array(jsonb_build_object(
       'schema',v_queue.schema_name,
       'table',v_queue.table_name,
       'status_counts',coalesce(v_queue_statuses,'[]'::jsonb),
       'has_priority',v_queue.has_priority,
-      'has_lease',v_queue.has_lease,
+      'lease_column',v_lease_column,
+      'active_lease_count',v_active_lease_count,
       'expired_lease_count',v_expired_lease_count
     ));
   end loop;
