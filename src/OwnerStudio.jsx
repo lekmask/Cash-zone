@@ -317,7 +317,7 @@ export default function OwnerStudio() {
       {notice && <div className="om-notice"><CheckCircle2 size={16}/>{notice}<button onClick={() => setNotice("")}><X size={15}/></button></div>}
 
       {section === "Vue générale" && <div className="om-page">
-        <section className="om-hero"><div><span className="om-eyebrow"><Sparkles size={13}/> OWNER COMMAND CENTER</span><h2>Le poste de pilotage<br/><em>de CASH ZONE.</em></h2><p>Gère les tâches du projet, supervise les équipes IA et accède aux services depuis une console protégée.</p></div><div className="om-hero-mark"><Bot size={42}/><b>OWNER CORE</b><small>5 équipes · 10 sous-agents</small></div></section>
+        <section className="om-hero"><div><span className="om-eyebrow"><Sparkles size={13}/> OWNER COMMAND CENTER</span><h2>Le poste de pilotage<br/><em>de CASH ZONE.</em></h2><p>Gère les tâches du projet, supervise les équipes IA et accède aux services depuis une console protégée.</p></div><div className="om-hero-mark"><Bot size={42}/><b>OWNER CORE</b><small>5 équipes · agents métiers dynamiques</small></div></section>
         <div className="om-metrics">
           <article><small>TÂCHES TOTALES</small><b>{counts.total}</b><span>File OWNER</span></article>
           <article><small>EN ATTENTE</small><b>{counts.requested}</b><span>À traiter par un worker</span></article>
@@ -340,7 +340,7 @@ export default function OwnerStudio() {
       </div>}
 
       {section === "Équipes IA" && <div className="om-page">
-        <div className="om-section-intro"><div><span className="om-eyebrow">ORCHESTRATION HIÉRARCHIQUE</span><h2>Contremaître & équipes spécialisées</h2><p>Le contremaître distribue les missions, chaque responsable délègue à deux sous-agents, puis consolide les résultats.</p></div><span className="om-pill pending">Worker serveur à déployer</span></div>
+        <div className="om-section-intro"><div><span className="om-eyebrow">ORCHESTRATION HIÉRARCHIQUE</span><h2>Contremaître & équipes spécialisées</h2><p>Le contremaître inspecte la base avant chaque action, distribue les missions aux équipes et active les agents métiers pertinents depuis le registre serveur.</p></div><span className="om-pill pending">Worker serveur à déployer</span></div>
         <article className="om-foreman"><span><Bot size={25}/></span><div><b>Contremaître OWNER</b><small>Planification · arbitrage · synthèse finale · validation des dépendances</small></div><span className="om-pill">Coordinateur</span></article>
         <div className="om-team-grid">{TEAMS.map(team=>{const Icon=team.icon;return <article className="om-team" key={team.id}><header><Icon size={19}/><span><b>{team.name}</b><small>{team.lead}</small></span><span className="om-team-count">2</span></header>{team.agents.map((agent,index)=><div className="om-subagent" key={agent}><span className="om-agent-dot"/><span><b>{agent}</b><small>Sous-agent {index+1} · analyse consultative</small></span></div>)}</article>})}</div>
         <article className="om-panel om-specialist-directory">
@@ -351,7 +351,7 @@ export default function OwnerStudio() {
             : <p className="om-muted">Lance une inspection complète pour charger le répertoire dynamique des agents métiers.</p>}
           <button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Synchroniser et inspecter"}</button>
         </article>
-        <div className="om-note"><CircleAlert size={16}/> Les rôles et délégations sont codés dans la fonction OWNER. Les tâches persistantes et verrous atomiques sont proposés dans une PR séparée ; aucun sous-agent n'a encore de droit autonome d'écriture.</div>
+        <div className="om-note"><CircleAlert size={16}/> Les agents métiers sont synchronisés depuis le manifeste serveur. Chaque action commence par l'inspection des schémas, contraintes, index, RLS et files. Les agents restent en lecture seule ; les écritures exigent une PR et une validation OWNER.</div>
       </div>}
 
       {section === "Tâches" && <div className="om-page">
