@@ -6,7 +6,19 @@ const OWNER_USER_ID = Deno.env.get("OWNER_USER_ID") ?? "";
 const MANAGEMENT_TOKEN = Deno.env.get("SUPABASE_ACCESS_TOKEN") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const PUBLISHABLE_KEY = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const getPublishableKey = () => {
+  const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (keysJson) {
+    try {
+      const keys = JSON.parse(keysJson) as Record<string, unknown>;
+      if (typeof keys.default === "string" && keys.default.trim()) return keys.default;
+      const first = Object.values(keys).find((value): value is string => typeof value === "string" && Boolean(value.trim()));
+      if (first) return first;
+    } catch { /* never log secret configuration */ }
+  }
+  return Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+};
+const PUBLISHABLE_KEY = getPublishableKey();
 const ORIGINS = new Set((Deno.env.get("INTEGRATION_ADMIN_ALLOWED_ORIGINS") ?? "").split(",").map(x => x.trim()).filter(Boolean));
 const ALLOWLIST: Record<string, string> = {
   OPENAI_API_KEY: "openai",
