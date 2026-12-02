@@ -17,33 +17,50 @@ const getSupabasePublishableKey = () => {
   return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
 };
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
-};
+const configuredOrigins = (Deno.env.get("PREDICTION_AGENT_ALLOWED_ORIGINS") || "")
+  .split(",").map(value => value.trim()).filter(Boolean);
+const allowedOrigins = new Set([
+  "https://lekmask.github.io",
+  "https://cash-zone.krs93bangbang.workers.dev",
+  "https://cash-zone-krs93bangbang-8237.vercel.app",
+  ...configuredOrigins
+]);
 
-const jsonResponse = (status: number, body: Record<string, unknown>) =>
+const corsHeaders = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+  "Cache-Control": "no-store"
+});
+
+const jsonResponse = (status: number, body: Record<string, unknown>, origin: string | null) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" }
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json" }
   });
 
 const allowedDomains = new Set(["Sport", "Finance", "Culture", "Tech"]);
 
 Deno.serve(async request => {
+  const origin = request.headers.get("Origin");
+  if (origin && !allowedOrigins.has(origin)) {
+    return jsonResponse(403, { error: "Origine non autorisée." }, origin);
+  }
   if (request.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
   }
   if (request.method !== "POST") {
-    return jsonResponse(405, { error: "Méthode non autorisée." });
+    return jsonResponse(405, { error: "Méthode non autorisée." }, origin);
+  }
+  if (!(request.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) {
+    return jsonResponse(415, { error: "Content-Type application/json requis." }, origin);
   }
 
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   const model = Deno.env.get("OPENAI_MODEL");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const supabaseKey = getSupabasePublishableKey();
-  const authorization = request.headers.get("Authorization");
   const missingConfig = [
     !apiKey && "OPENAI_API_KEY",
     !model && "OPENAI_MODEL",
@@ -56,42 +73,52 @@ Deno.serve(async request => {
       code: "PREDICTION_AGENT_CONFIG_MISSING",
       error: "L’agent IA n’est pas encore configuré côté serveur.",
       missing: missingConfig
-    });
-  }
-  if (!authorization) {
-    return jsonResponse(401, { error: "Connecte-toi pour demander une analyse." });
+    }, origin);
   }
 
-  let domain: unknown;
-  let question: unknown;
+  const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) {
+    return jsonResponse(401, { error: "Connecte-toi pour demander une analyse." }, origin);
+  }
+
+  let body: unknown;
   try {
-    const body = await request.json();
-    domain = body?.domain;
-    question = body?.question;
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 4096) {
+      return jsonResponse(413, { error: "Requête trop volumineuse." }, origin);
+    }
+    body = JSON.parse(rawBody);
   } catch {
-    return jsonResponse(400, { error: "Requête JSON invalide." });
+    return jsonResponse(400, { error: "Requête JSON invalide." }, origin);
   }
 
+  const domain = body && typeof body === "object" ? (body as Record<string, unknown>).domain : undefined;
+  const question = body && typeof body === "object" ? (body as Record<string, unknown>).question : undefined;
   if (typeof domain !== "string" || !allowedDomains.has(domain)) {
-    return jsonResponse(400, { error: "Domaine d’analyse invalide." });
+    return jsonResponse(400, { error: "Domaine d’analyse invalide." }, origin);
   }
   if (typeof question !== "string" || question.trim().length < 8 || question.length > 600) {
-    return jsonResponse(400, { error: "La question doit contenir entre 8 et 600 caractères." });
+    return jsonResponse(400, { error: "La question doit contenir entre 8 et 600 caractères." }, origin);
   }
 
   const userClient = createClient(supabaseUrl, supabaseKey, {
     auth: { autoRefreshToken: false, persistSession: false },
-    global: { headers: { Authorization: authorization } }
+    global: { headers: { Authorization: "Bearer " + token } }
   });
+  const { data: authData, error: authError } = await userClient.auth.getUser(token);
+  if (authError || !authData.user) {
+    return jsonResponse(401, { error: "La session n’est plus valide. Reconnecte-toi." }, origin);
+  }
+
   const { data: quotaAvailable, error: quotaError } = await userClient.rpc("consume_prediction_agent_quota");
   if (quotaError) {
     console.error("Prediction usage quota check failed.", quotaError);
     return jsonResponse(503, {
       error: "La limite quotidienne de l’agent n’est pas prête. Applique les migrations Supabase."
-    });
+    }, origin);
   }
   if (quotaAvailable !== true) {
-    return jsonResponse(429, { error: "Limite atteinte : 10 analyses par jour et par compte." });
+    return jsonResponse(429, { error: "Limite atteinte : 10 analyses par jour et par compte." }, origin);
   }
 
   const controller = new AbortController();
@@ -100,7 +127,7 @@ Deno.serve(async request => {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: "Bearer " + apiKey,
         "Content-Type": "application/json"
       },
       signal: controller.signal,
@@ -123,18 +150,18 @@ Deno.serve(async request => {
           "N'encourage pas les paris, le jeu d'argent, les dépôts ou les gains garantis.",
           "Présente une analyse informative et concise pour le domaine demandé."
         ].join(" "),
-        input: `Domaine: ${domain}\nQuestion: ${question.trim()}`
+        input: "Domaine: " + domain + "\nQuestion: " + question.trim()
       })
     });
 
     if (!response.ok) {
       const errorBody = await response.text();
-      console.error("OpenAI Responses API request failed.", response.status, errorBody.slice(0, 1000));
+      console.error("OpenAI Responses API request failed.", response.status, errorBody.slice(0, 500));
       return jsonResponse(response.status === 429 ? 429 : 502, {
         error: response.status === 429
           ? "L’agent IA a atteint sa limite de requêtes. Réessaie plus tard."
           : "Le fournisseur IA n’a pas pu traiter la demande."
-      });
+      }, origin);
     }
 
     const result = await response.json();
@@ -148,7 +175,7 @@ Deno.serve(async request => {
     const text = outputText || (typeof result.output_text === "string" ? result.output_text.trim() : "");
     if (!text) {
       console.error("OpenAI Responses API returned no output text.");
-      return jsonResponse(502, { error: "L’agent IA n’a pas fourni d’analyse exploitable." });
+      return jsonResponse(502, { error: "L’agent IA n’a pas fourni d’analyse exploitable." }, origin);
     }
 
     const citations = (result.output || [])
@@ -173,20 +200,20 @@ Deno.serve(async request => {
     if (citations.length === 0) {
       return jsonResponse(502, {
         error: "Aucune source web vérifiable n’a été renvoyée. L’analyse n’est pas affichée."
-      });
+      }, origin);
     }
 
     return jsonResponse(200, {
       text,
       citations,
       createdAt: new Date().toISOString()
-    });
+    }, origin);
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
-      return jsonResponse(504, { error: "La recherche a dépassé le délai autorisé. Réessaie." });
+      return jsonResponse(504, { error: "La recherche a dépassé le délai autorisé. Réessaie." }, origin);
     }
     console.error("Prediction agent request failed.", error);
-    return jsonResponse(502, { error: "Impossible de joindre le fournisseur IA." });
+    return jsonResponse(502, { error: "Impossible de joindre le fournisseur IA." }, origin);
   } finally {
     clearTimeout(timeout);
   }
