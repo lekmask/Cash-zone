@@ -21,12 +21,10 @@ Ne pas créer de second projet Supabase pour contourner une erreur de connexion.
 ## 2. Déploiement : distinguer production et aperçu
 
 - GitHub Pages reste le secours temporaire ; le workflow `.github/workflows/deploy-pages.yml` réussit encore ses contrôles et publications.
-- Aucun workflow de déploiement Vercel ni fichier `vercel.json` n'est présent dans la branche de travail. Les anciens contrôles Vercel restent toutefois attachés au dépôt et échouent sur une limite de déploiements externe.
 - Le Worker Cloudflare `cash-zone` existe. L'intégration Cloudflare Builds a généré une prévisualisation pour le commit `6e9d493f4fcc17ba1c926a151703264e12471ad9` : https://df8f2cc4-cash-zone.krs93bangbang.workers.dev.
 - Cette prévisualisation n'est pas la production. Le test réel du chargement, du routage SPA, de la connexion et de Telegram reste à effectuer sur iPhone.
 - Aucun domaine personnalisé n'est actuellement confirmé comme attaché au Worker.
 
-**Décision opérationnelle :** Cloudflare Workers + Static Assets devient la cible d'hébergement ; Supabase reste le backend unique. GitHub Pages reste un secours temporaire jusqu'à la recette complète du Worker. Aucun déploiement Vercel n'est requis ni prévu.
 
 ## 3. Backend Supabase unique
 
@@ -138,7 +136,6 @@ Ne jamais copier une valeur privée dans `VITE_*`, un fichier commité, une capt
 - Dernier commit de la PR : `6e9d493f4fcc17ba1c926a151703264e12471ad9`.
 - Contrôles GitHub Actions : `CASH ZONE - Quality checks` et `Deploy Cash Zone to GitHub Pages` réussis sur ce commit.
 - Cloudflare : prévisualisation générée pour ce commit à l'URL https://df8f2cc4-cash-zone.krs93bangbang.workers.dev ; tests fonctionnels iPhone/Web/Telegram non encore confirmés.
-- Vercel : deux anciens contrôles échouent sur la limite de déploiements du fournisseur ; ils ne sont pas des échecs du build Cloudflare.
 - Supabase : les deux profils OWNER autorisés sont configurés ; `integration-control-agent` v9 est actif avec `verify_jwt=true`.
 - Les autres fonctions actives sont listées dans la section précédente. Aucune migration SQL n'a été exécutée dans le cadre de cette reprise.
 - La PR ne doit pas être fusionnée et la production Cloudflare ne doit pas être remplacée avant la recette fonctionnelle et l'accord explicite.
