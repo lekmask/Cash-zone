@@ -40,7 +40,7 @@ Ce test doit être exécuté dans une base locale ou staging jetable après appl
 
 ## Ce qui reste nécessaire
 
-- Construire le worker Edge Function qui appelle ces RPC avec une clé service-role conservée exclusivement côté serveur.
+- Le worker Edge Function \`owner-agent-worker\` est proposé dans la PR console OWNER (#68). Il appelle ces RPC avec une clé service-role conservée exclusivement côté serveur et délègue le rapport à \`owner-control-agent\`. Il doit rester non déployé jusqu'à la validation de la migration et des secrets.
 - Ajouter des tests de concurrence réels : deux workers réclament simultanément, collision de ressource, expiration, heartbeat, retry et dépendances cycliques.
 - Ajouter une file d'événements/audit, un kill switch, un budget de tokens/coût et une limite de workers.
 - Relier le worker à des adaptateurs limités. Aucun agent ne doit recevoir un token général ou un accès global.
