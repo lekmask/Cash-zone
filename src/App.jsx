@@ -43,6 +43,7 @@ const PAGES = [
 ];
 
 const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 };
+const AUTH_REDIRECT_URL = "https://cash-zone.krs93bangbang.workers.dev";
 const SOCIAL_AUTH_PROVIDERS = [
   {
     provider: "google",
@@ -833,7 +834,7 @@ export default function App() {
     try {
       if (authMode === "recovery") {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin
+          redirectTo: AUTH_REDIRECT_URL
         });
         if (error) {
           setAuthMessage(formatAuthError(error));
@@ -885,7 +886,7 @@ export default function App() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: window.location.origin
+          redirectTo: AUTH_REDIRECT_URL
         }
       });
       if (error) setAuthMessage(formatAuthError(error));
