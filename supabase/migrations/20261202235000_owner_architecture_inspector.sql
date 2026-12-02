@@ -168,18 +168,30 @@ begin
   select count(*) into v_archived_count
   from public.owner_agent_specialists where status = 'ARCHIVED';
 
-  -- Read queue metadata only: grouped statuses, counts, priority values and expired leases.
+  -- Read queue metadata only: grouped statuses, priorities and lease health.
   -- Task prompts, results, payloads and user/financial rows are never selected.
   for v_queue in
-    select n.nspname as schema_name, c.relname as table_name, c.oid as table_oid,
+    select n.nspname as schema_name, c.relname as table_name,
       exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='priority' and a.attnum>0 and not a.attisdropped) as has_priority,
-      exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='lock_expires_at' and a.attnum>0 and not a.attisdropped) as has_lease
-    from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      case
+        when exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='lock_expires_at' and a.attnum>0 and not a.attisdropped) then 'lock_expires_at'
+        when exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='expires_at' and a.attnum>0 and not a.attisdropped) then 'expires_at'
+        else null
+      end as lease_column,
+      exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='status' and a.attnum>0 and not a.attisdropped) as has_status
+    from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
     where c.relkind='r'
       and (c.relname ilike '%task%' or c.relname ilike '%queue%'
-        or c.relname ilike '%job%' or c.relname ilike '%operation%')
-      and exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='status' and a.attnum>0 and not a.attisdropped)
-      and n.nspname !~ '^pg_'
+        or c.relname ilike '%job%' or c.relname ilike '%operation%'
+        or c.relname ilike '%resource_lock%')
+      and (
+        exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='status' and a.attnum>0 and not a.attisdropped)
+        or exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='lock_expires_at' and a.attnum>0 and not a.attisdropped)
+        or exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='expires_at' and a.attnum>0 and not a.attisdropped)
+      )
+      and n.nspname not in ('pg_catalog','information_schema')
+      and n.nspname not like 'pg_toast%'
   loop
     v_priority_expr := case when v_queue.has_priority then 'array_agg(distinct priority::text)' else 'null::text[]' end;
     v_queue_statuses := '[]'::jsonb;
@@ -194,10 +206,12 @@ begin
     v_active_lease_count := 0;
     v_lease_column := v_queue.lease_column;
     if v_lease_column is not null then
-      execute format('select count(*) filter (where %I < now()), count(*) filter (where %I >= now()) from %I.%I where %I is not null',
-        v_lease_column, v_lease_column, v_queue.schema_name, v_queue.table_name, v_lease_column)
-        into v_expired_lease_count, v_active_lease_count;
+      execute format(
+        'select count(*) filter (where %I < now()), count(*) filter (where %I >= now()) from %I.%I where %I is not null',
+        v_lease_column, v_lease_column, v_queue.schema_name, v_queue.table_name, v_lease_column
+      ) into v_expired_lease_count, v_active_lease_count;
     end if;
+
     v_queue_metrics := v_queue_metrics || jsonb_build_array(jsonb_build_object(
       'schema',v_queue.schema_name,
       'table',v_queue.table_name,
@@ -208,6 +222,7 @@ begin
       'expired_lease_count',v_expired_lease_count
     ));
   end loop;
+
 
   select jsonb_build_object(
     'captured_at', v_now,
