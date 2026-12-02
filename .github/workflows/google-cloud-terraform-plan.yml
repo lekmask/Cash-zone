@@ -1,4 +1,4 @@
-name: Google Cloud Terraform plan
+name: Google Cloud Terraform checks
 on:
   workflow_dispatch:
   pull_request:
@@ -8,12 +8,28 @@ on:
 permissions:
   contents: read
   id-token: write
-  pull-requests: read
 concurrency:
-  group: google-cloud-terraform-plan
+  group: google-cloud-terraform-checks
   cancel-in-progress: true
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Format and validate without credentials
+        working-directory: infra/google-cloud
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+
   plan:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,12 +42,6 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_AUDIT_SERVICE_ACCOUNT }}
-      - name: Format and validate
-        working-directory: infra/google-cloud
-        run: |
-          terraform fmt -check -recursive
-          terraform init -backend=false
-          terraform validate
       - name: Terraform plan (only after remote state is configured)
         if: ${{ vars.GCP_TF_STATE_BUCKET != '' }}
         working-directory: infra/google-cloud
