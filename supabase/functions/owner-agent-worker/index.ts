@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { hasAal2 } from "../_shared/owner-mfa.ts";
 
 type Json = Record<string, unknown>;
 
@@ -64,6 +65,10 @@ Deno.serve(async request => {
   });
   const { data: auth, error: authError } = await userClient.auth.getUser(token);
   if (authError || !auth.user) return json(401, { error: "Session invalide. Reconnecte-toi." });
+    if (!hasAal2(token)) return json(403, {
+      code: "OWNER_MFA_REQUIRED",
+      error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
+    });
 
   const { data: profile, error: profileError } = await userClient.from("profiles")
     .select("role").eq("id", auth.user.id).maybeSingle();
