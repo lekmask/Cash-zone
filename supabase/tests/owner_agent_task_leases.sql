@@ -55,6 +55,28 @@ begin
   end loop;
 
   if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='owner_agent_tasks'
+      and column_name='resource_keys' and data_type='ARRAY'
+  ) then
+    raise exception 'Task resource_keys column is missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.owner_agent_tasks'::regclass
+      and conname='owner_agent_tasks_resource_keys_check'
+  ) then
+    raise exception 'Task resource key validation constraint is missing';
+  end if;
+
+  if position('owner_agent_resource_locks' in pg_get_functiondef(
+    'public.owner_agent_claim_task(uuid,text,integer)'::regprocedure
+  )) = 0 then
+    raise exception 'Task claim must atomically acquire resource locks';
+  end if;
+
+  if not exists (
     select 1 from pg_indexes
     where schemaname = 'public'
       and indexname = 'owner_agent_resource_locks_owner_resource_uidx'
