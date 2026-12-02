@@ -238,7 +238,7 @@ function IntegrationAccessAgent() {
   };
 
   const verifyMfaEnrollment = async () => {
-    if (!mfaEnrollFactorId || !/^\\d{6}$/.test(mfaEnrollCode.trim()) || mfaBusy) return;
+    if (!mfaEnrollFactorId || !/^\d{6}$/.test(mfaEnrollCode.trim()) || mfaBusy) return;
     setMfaBusy(true);
     setError("");
     try {
@@ -282,7 +282,7 @@ function IntegrationAccessAgent() {
   };
 
   const verifyMfaChallenge = async () => {
-    if (!mfaFactorId || !mfaChallengeId || !/^\\d{6,8}$/.test(mfaCode.trim()) || mfaBusy) return;
+    if (!mfaFactorId || !mfaChallengeId || !/^\d{6,8}$/.test(mfaCode.trim()) || mfaBusy) return;
     setMfaBusy(true);
     setError("");
     try {
@@ -387,8 +387,8 @@ function IntegrationAccessAgent() {
             <p>Scanne ce QR code avec Google Authenticator, Microsoft Authenticator ou Apple Mots de passe. Ne partage pas ce QR code.</p>
             <img src={mfaEnrollQrCode} alt="QR code privé d'inscription MFA" width="220" height="220" />
             <label htmlFor="integration-mfa-enroll-code">Code à 6 chiffres de l'application</label>
-            <input id="integration-mfa-enroll-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaEnrollCode} onChange={event => setMfaEnrollCode(event.target.value.replace(/\\D/g, "").slice(0, 6))} disabled={mfaBusy} />
-            <button type="button" className="primary-button" onClick={verifyMfaEnrollment} disabled={mfaBusy || !/^\\d{6}$/.test(mfaEnrollCode.trim())}>
+            <input id="integration-mfa-enroll-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaEnrollCode} onChange={event => setMfaEnrollCode(event.target.value.replace(/\D/g, "").slice(0, 6))} disabled={mfaBusy} />
+            <button type="button" className="primary-button" onClick={verifyMfaEnrollment} disabled={mfaBusy || !/^\d{6}$/.test(mfaEnrollCode.trim())}>
               {mfaBusy ? "Validation…" : "Valider l'inscription MFA"}
             </button>
           </div>
@@ -401,8 +401,8 @@ function IntegrationAccessAgent() {
         {!mfaReady && mfaChallengeId && (
           <div className="owner-management-form">
             <label htmlFor="integration-mfa-code">Code de l'application d'authentification</label>
-            <input id="integration-mfa-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} disabled={mfaBusy} />
-            <button type="button" className="primary-button" onClick={verifyMfaChallenge} disabled={mfaBusy || !/^\\d{6,8}$/.test(mfaCode.trim())}>
+            <input id="integration-mfa-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 8))} disabled={mfaBusy} />
+            <button type="button" className="primary-button" onClick={verifyMfaChallenge} disabled={mfaBusy || !/^\d{6,8}$/.test(mfaCode.trim())}>
               {mfaBusy ? "Vérification…" : "Valider le code MFA"}
             </button>
           </div>
