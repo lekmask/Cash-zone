@@ -4,6 +4,7 @@
 - Le mur hébergé Offerwall.GG s'affiche dans l'espace Missions après connexion, avec l'UUID Supabase Auth de l'utilisateur comme userId.
 - La clé publique du placement est une variable frontend : VITE_OFFERWALL_PUBLIC_KEY.
 - La clé privée reste dans Supabase Edge Function Secrets : OFFERWALL_GG_SECRET_KEY.
+- Edge Function à déployer avec la vérification JWT Supabase désactivée (verify_jwt=false), car elle authentifie les notifications par HMAC Offerwall.GG.
 - Callback serveur : https://gsybqmxspsuvtypmhtwr.supabase.co/functions/v1/offerwall-rewards.
 - La fonction vérifie HMAC-SHA256 sur userId:transactionId:currencyAmount, compare en temps constant et ignore les tests test=1.
 - Les callbacks sont idempotents par (transaction_id,status). Les reversals utilisent le même transaction ID.
