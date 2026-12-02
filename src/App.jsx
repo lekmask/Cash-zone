@@ -162,6 +162,13 @@ function IntegrationAccessAgent() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
+  const [mfaFactorId, setMfaFactorId] = useState("");
+  const [mfaFactorType, setMfaFactorType] = useState("");
+  const [mfaChallengeId, setMfaChallengeId] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaStatus, setMfaStatus] = useState("Vérification MFA requise.");
+  const [mfaReady, setMfaReady] = useState(false);
+  const [mfaBusy, setMfaBusy] = useState(false);
 
   const invoke = async body => {
     const { data, error: invokeError } = await supabase.functions.invoke("integration-control-agent", { body });
@@ -185,10 +192,76 @@ function IntegrationAccessAgent() {
     }
   };
 
-  useEffect(() => { refreshInventory(); }, []);
+  const loadMfaFactor = async () => {
+    setMfaReady(false);
+    setMfaStatus("Recherche d'un facteur MFA vérifié…");
+    const { data, error: factorError } = await supabase.auth.mfa.listFactors();
+    if (factorError) throw factorError;
+    const verified = [...(data?.totp || []), ...(data?.phone || [])]
+      .find(factor => factor.status === "verified");
+    if (!verified) {
+      setMfaFactorId("");
+      setMfaChallengeId("");
+      setMfaStatus("Aucun facteur MFA vérifié. Configure d'abord une application d'authentification dans les paramètres de sécurité Supabase.");
+      return;
+    }
+    setMfaFactorId(verified.id);
+    setMfaFactorType(verified.factor_type);
+    setMfaStatus("Facteur MFA trouvé. Lance une vérification récente pour accéder à la gestion des clés.");
+  };
+
+  const startMfaChallenge = async () => {
+    if (!mfaFactorId || mfaBusy) return;
+    setMfaBusy(true);
+    setError("");
+    try {
+      const { data, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
+      if (challengeError) throw challengeError;
+      setMfaChallengeId(data.id);
+      setMfaCode("");
+      setMfaStatus(mfaFactorType === "totp"
+        ? "Saisis le code à 6 chiffres de ton application d'authentification."
+        : "Un code de vérification vient d'être demandé.");
+    } catch (err) {
+      setError(err?.message || "Impossible de démarrer la vérification MFA.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const verifyMfaChallenge = async () => {
+    if (!mfaFactorId || !mfaChallengeId || !/^\\d{6,8}$/.test(mfaCode.trim()) || mfaBusy) return;
+    setMfaBusy(true);
+    setError("");
+    try {
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: mfaFactorId,
+        challengeId: mfaChallengeId,
+        code: mfaCode.trim()
+      });
+      if (verifyError) throw verifyError;
+      const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalError) throw aalError;
+      if (aal?.currentLevel !== "aal2") throw new Error("La session n'a pas atteint le niveau MFA AAL2.");
+      setMfaReady(true);
+      setMfaChallengeId("");
+      setMfaCode("");
+      setMfaStatus("MFA validée. La session vient d'être renforcée.");
+      await refreshInventory();
+    } catch (err) {
+      setMfaReady(false);
+      setError(err?.message || "Code MFA invalide ou expiré.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMfaFactor().catch(err => setMfaStatus(err?.message || "Contrôle MFA indisponible."));
+  }, []);
 
   const prepareOperation = async () => {
-    if (loading) return;
+    if (loading || !mfaReady) return;
     if (operation === "set" && !secretValue.trim()) {
       setError("Saisis la valeur du secret dans ce formulaire sécurisé.");
       return;
@@ -209,7 +282,7 @@ function IntegrationAccessAgent() {
   };
 
   const approveOperation = async () => {
-    if (!pending || loading) return;
+    if (!pending || loading || !mfaReady) return;
     setLoading(true);
     setError("");
     setMessage("");
@@ -227,6 +300,8 @@ function IntegrationAccessAgent() {
       setSecretValue("");
       await refreshInventory();
     } catch (err) {
+      // Do not retain a secret in component memory after any approval attempt.
+      setSecretValue("");
       setError(err?.message || "Validation refusée. Vérifie l'état du secret avant de recommencer.");
     } finally {
       setLoading(false);
@@ -248,6 +323,25 @@ function IntegrationAccessAgent() {
         <p>Gestion contrôlée des secrets côté serveur. Chaque modification exige une demande puis une approbation explicite du compte OWNER avec authentification récente et MFA.</p>
       </div>
       <article className="owner-panel">
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">00</span><h2>Vérification MFA récente</h2></div></div>
+        <p>{mfaStatus}</p>
+        {!mfaReady && mfaFactorId && !mfaChallengeId && (
+          <button type="button" className="primary-button" onClick={startMfaChallenge} disabled={mfaBusy}>
+            {mfaBusy ? "Préparation…" : "Démarrer la vérification MFA"}
+          </button>
+        )}
+        {!mfaReady && mfaChallengeId && (
+          <div className="owner-management-form">
+            <label htmlFor="integration-mfa-code">Code de l'application d'authentification</label>
+            <input id="integration-mfa-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} disabled={mfaBusy} />
+            <button type="button" className="primary-button" onClick={verifyMfaChallenge} disabled={mfaBusy || !/^\\d{6,8}$/.test(mfaCode.trim())}>
+              {mfaBusy ? "Vérification…" : "Valider le code MFA"}
+            </button>
+          </div>
+        )}
+        {mfaReady && <p className="owner-agent-reply">Session MFA AAL2 validée. Les opérations sensibles sont déverrouillées pour cette session.</p>}
+      </article>
+      <article className="owner-panel" aria-disabled={!mfaReady}>
         <div className="owner-panel-heading">
           <div><span className="owner-panel-index">01</span><h2>Inventaire des intégrations</h2></div>
           <button type="button" className="secondary-button" onClick={refreshInventory} disabled={loading}>Actualiser</button>
@@ -283,7 +377,7 @@ function IntegrationAccessAgent() {
             <input id="integration-secret-value" type="password" autoComplete="new-password" value={secretValue} onChange={event => setSecretValue(event.target.value)} maxLength={8192} placeholder="Saisir ici — ne jamais coller dans le chat" disabled={loading || Boolean(pending)} />
             <small>La valeur est transmise directement au serveur lors de l'approbation. Elle n'est pas enregistrée dans le navigateur par cette interface.</small>
           </>}
-          <button type="button" className="primary-button" onClick={prepareOperation} disabled={loading || Boolean(pending) || (operation === "set" && !secretValue.trim())}>
+          <button type="button" className="primary-button" onClick={prepareOperation} disabled={!mfaReady || loading || Boolean(pending) || (operation === "set" && !secretValue.trim())}>
             {loading ? "Traitement…" : "Préparer la demande"}
           </button>
         </div>
@@ -298,7 +392,7 @@ function IntegrationAccessAgent() {
         <p>Expiration : {new Date(pending.expiresAt).toLocaleString("fr-FR")}</p>
         <p className="form-error">Attention : cette action modifie la configuration serveur de production. Vérifie le nom et l'action avant de confirmer.</p>
         <div className="owner-management-form">
-          <button type="button" className="primary-button" onClick={approveOperation} disabled={loading || confirmationInput.trim() !== pending.confirmationText}>
+          <button type="button" className="primary-button" onClick={approveOperation} disabled={!mfaReady || loading || confirmationInput.trim() !== pending.confirmationText}>
             {loading ? "Validation…" : "J'approuve cette opération précise"}
           </button>
           <button type="button" className="secondary-button" onClick={cancelPending} disabled={loading}>Annuler</button>
