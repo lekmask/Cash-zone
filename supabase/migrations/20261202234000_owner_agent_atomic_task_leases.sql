@@ -133,7 +133,6 @@ begin
           on held.owner_id = task.owner_id
          and held.resource_key = requested.resource_key
          and held.expires_at > now()
-         and held.task_id <> task.id
       )
       and not exists (
         select 1
