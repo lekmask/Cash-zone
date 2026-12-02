@@ -9,7 +9,7 @@ Aucune migration n'a été appliquée, rejouée ou marquée comme réconciliée.
 ## Résultat
 
 - 26 migrations distantes et 26 fichiers SQL locaux.
-- 24/26 contenus sont identiques ou équivalents après retrait des commentaires et différences de mise en forme.
+- 25/26 contenus sont équivalents après retrait des commentaires, normalisation des délimiteurs dollar et différences de mise en forme. La différence restante était l'absence d'un DROP TRIGGER IF EXISTS dans la source locale d'administration des intégrations ; cette idempotence a été restaurée dans le dépôt.
 - 2/26 présentent une différence SQL réelle et doivent être revus avant toute réconciliation.
 - Les 20 premiers fichiers locaux utilisent des préfixes courts (001 à 020), alors que Supabase attend des versions timestampées. Deux autres fichiers locaux utilisent des timestamps différents des versions distantes.
 - La correspondance du nom ne suffit pas à autoriser une migration : il faut conserver les sources historiques exactes et isoler toute évolution SQL dans une nouvelle migration timestampée.
@@ -37,11 +37,11 @@ Aucune migration n'a été appliquée, rejouée ou marquée comme réconciliée.
 | 20261130193709 | 017_repair_existing_accounts | 017_repair_existing_accounts.sql | Identique |
 | 20261130193721 | 018_restrict_public_helper_functions | 018_restrict_public_helper_functions.sql | Différence de fin de ligne uniquement |
 | 20261201210527 | 019_withdrawal_compliance_gate | 019_withdrawal_compliance_gate.sql | Identique |
-| 20261202003642 | add_ayet_rewards_integration | 20261202003642_add_ayet_rewards_integration.sql | **Différence SQL à examiner** |
+| 20261202003642 | add_ayet_rewards_integration | 20261202003642_add_ayet_rewards_integration.sql | Équivalent après normalisation du délimiteur dollar et des commentaires |
 | 20261202034515 | private_chat_owner_quota | 020_private_chat_owner_quota.sql | Identique |
 | 20261202035748 | 021_profiles_access_hardening | 20261202035748_021_profiles_access_hardening.sql | Équivalent, commentaire additionnel |
 | 20261202040208 | 022_rls_policy_initplan_optimization | 20261202040208_022_rls_policy_initplan_optimization.sql | Équivalent, commentaire additionnel |
-| 20261202073354 | secure_integration_admin | 20261202073354_secure_integration_admin.sql | **Différence SQL à examiner** |
+| 20261202073354 | secure_integration_admin | 20261202073354_secure_integration_admin.sql | Différence d'idempotence corrigée dans le dépôt |
 | 20261202075556 | secure_poker_entrypoints | 20261202090000_secure_poker_entrypoints.sql | Équivalent après normalisation ; version locale différente |
 | 20261202075627 | require_auth_for_missions_and_gifts | 20261202090100_require_auth_for_missions_and_gifts.sql | Équivalent après normalisation ; version locale différente |
 
@@ -49,11 +49,11 @@ Aucune migration n'a été appliquée, rejouée ou marquée comme réconciliée.
 
 ### AYET — 20261202003642
 
-Le contenu local et le SQL enregistré en production ne sont pas équivalents après retrait des commentaires et espaces. Une différence apparaît dans la validation des paramètres de la fonction de récompense. Ne pas remplacer le fichier ni rejouer la migration avant d'avoir établi si le changement local est une évolution souhaitée. Si oui, le changement doit devenir une nouvelle migration, tandis que le fichier historique doit rester fidèle au SQL appliqué.
+Le SQL local et celui enregistré en production sont équivalents après normalisation des commentaires, des espaces et du délimiteur dollar de la fonction. La validation des paramètres est identique. Le fichier local conserve ses commentaires de récupération ; aucune migration n'est à rejouer.
 
 ### Administration des intégrations — 20261202073354
 
-Le contenu local et le SQL distant diffèrent dans la gestion du trigger d'audit. Le SQL distant supprime explicitement le trigger avant de le recréer ; cette instruction manque dans la source locale. Restaurer l'historique exact et, si nécessaire, porter les changements additionnels dans une nouvelle migration.
+Le SQL distant supprime explicitement le trigger avant de le recréer ; cette instruction manquait dans la source locale. Le dépôt a été corrigé pour ajouter DROP TRIGGER IF EXISTS avant CREATE TRIGGER. Cette modification rend le fichier source cohérent avec l'historique distant et améliore sa réexécutabilité. Aucun SQL n'a été exécuté en production.
 
 ### Versions Poker et missions/cadeaux
 
