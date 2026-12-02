@@ -160,7 +160,7 @@ async function runTeam(
 }
 
 type DynamicSpecialist = {
-  slug: string; name: string; team_key: string; instructions: string; keywords: string[]; version: number;
+  slug: string; name: string; team_key: string; instructions: string; keywords?: string[]; version: number;
 };
 
 const specialistKeywords: Record<string, string[]> = {
