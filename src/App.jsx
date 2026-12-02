@@ -2294,6 +2294,33 @@ export default function App() {
         </div>
 
         <div className="owner-section-heading">
+          <span>00 / HUB DES ASSISTANTS</span>
+          <p>Accès centralisé aux assistants CASH ZONE. Chaque assistant conserve ses propres permissions et contrôles serveur.</p>
+        </div>
+        <div className="owner-workbench-grid owner-agent-workbench">
+          <article className="owner-panel owner-agent-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">A1</span><h2>Assistant privé</h2></div><span className="status">ACTIF</span></div>
+            <p className="owner-panel-description">Chat conversationnel privé pour t’aider à comprendre et utiliser CASH ZONE. Il ne reçoit pas de pouvoir d’administration libre.</p>
+            <button type="button" className="primary-button" onClick={() => navigateToPage("Assistant")}>Ouvrir l’assistant <ArrowRight size={15} /></button>
+          </article>
+          <article className="owner-panel owner-agent-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">A2</span><h2>Agent OWNER</h2></div><span className="status">ACTIF</span></div>
+            <p className="owner-panel-description">Diagnostic et préparation de demandes de pilotage. Les changements sensibles restent soumis à une validation distincte.</p>
+            <button type="button" className="primary-button" onClick={() => document.getElementById("owner-agent-workbench")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Accéder à l’agent OWNER <ArrowRight size={15} /></button>
+          </article>
+          <article className="owner-panel owner-agent-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">A3</span><h2>Agent intégrations &amp; sécurité</h2></div><span className="status">ACTIF · MFA</span></div>
+            <p className="owner-panel-description">Inventaire des connexions et opérations protégées par MFA, liste blanche et approbation explicite. Les valeurs secrètes ne sont jamais affichées.</p>
+            <button type="button" className="primary-button" onClick={() => navigateToPage("Clés & accès")}>Ouvrir clés &amp; accès <ArrowRight size={15} /></button>
+          </article>
+          <article className="owner-panel owner-agent-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">A4</span><h2>Agent de pronostics</h2></div><span className="status">ACTIF · ANALYSES</span></div>
+            <p className="owner-panel-description">Analyses indicatives via le service serveur de pronostics. Les résultats ne sont pas des garanties.</p>
+            <button type="button" className="primary-button" onClick={() => navigateToPage("Pronos")}>Ouvrir les pronostics <ArrowRight size={15} /></button>
+          </article>
+        </div>
+
+        <div className="owner-section-heading">
           <span>01 / CONTENU &amp; EXPÉRIENCE</span>
           <p>Orchestration des campagnes, des probabilités et des catalogues.</p>
         </div>
@@ -2544,10 +2571,10 @@ export default function App() {
           <span>05 / STUDIO IA</span>
           <p>Workflow de développement sur branche, tests puis revue humaine.</p>
         </div>
-        <div className="owner-workbench-grid owner-agent-workbench">
+        <div className="owner-workbench-grid owner-agent-workbench" id="owner-agent-workbench">
           <article className="owner-panel owner-agent-panel">
-            <div className="owner-panel-heading"><div><span className="owner-panel-index">05.1</span><h2>Agent de développement</h2></div><span className="status disabled">CONNECTEUR À CONFIGURER</span></div>
-            <p className="owner-panel-description">Les demandes sont privées et enregistrées. Aucun agent n’a encore accès au dépôt : la connexion GitHub/Copilot devra être configurée côté serveur avant de lancer une branche ou une PR.</p>
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">05.1</span><h2>Agent OWNER — diagnostic &amp; demandes</h2></div><span className="status">ANALYSE ACTIVE</span></div>
+            <p className="owner-panel-description">L’agent OWNER analyse les demandes et les enregistre dans la file de travail. Il n’est pas encore relié à un exécuteur GitHub : il ne modifie pas directement le dépôt et ne crée pas de déploiement.</p>
             <form className="owner-management-form" onSubmit={submitOwnerAgentTask}>
               <select name="category" aria-label="Catégorie">
                 <option value="CONTENU">Contenu</option>
