@@ -1,0 +1,103 @@
+# CASH ZONE — registre des clés et chemins de configuration
+
+> Ce document inventorie les noms réellement lus par le code actuellement présent dans le dépôt.
+> Il ne contient aucune valeur de clé. Ne jamais coller une clé privée dans GitHub, le frontend,
+> un ticket, une capture publique ou une conversation.
+
+## 1. Application Web / Telegram Mini App (variables publiques)
+
+**Chemin local :** fichier `.env.local` à la racine du dépôt (copier depuis `.env.example`).  
+**Hébergement :** variables d'environnement du build GitHub Actions / hébergeur.
+
+| Nom | Obligatoire | Usage |
+|---|---:|---|
+| `VITE_SUPABASE_URL` | Oui | URL HTTPS du projet Supabase |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Oui, recommandée | Clé publique publishable utilisée par le navigateur |
+| `VITE_SUPABASE_ANON_KEY` | Alternative historique | Ancienne clé publique anon, utilisée seulement si la publishable est absente |
+| `VITE_SITE_URL` | Selon déploiement | URL publique du site |
+
+Les variables préfixées `VITE_` sont incorporées au bundle navigateur. N'y placer **jamais**
+`service_role`, `sb_secret`, jeton Telegram, clé OpenAI, PAT Supabase ou identifiant de paiement.
+
+**GitHub Actions :** `GitHub → lekmask/Cash-zone → Settings → Secrets and variables → Actions`.  
+Le workflow Pages actuel contient déjà l'URL Supabase et les clés publiques dans son fichier YAML.
+Elles ne sont pas des clés administrateur. Si elles sont externalisées plus tard, utiliser des
+*Variables* Actions pour ces valeurs publiques, puis référencer `vars.NOM` dans le workflow.
+
+## 2. Supabase — secrets Edge Functions
+
+**Chemin :** `Supabase Dashboard → projet cash-zone → Edge Functions → Secrets`  
+**Projet :** `gsybqmxspsuvtypmhtwr` (`eu-west-3`).
+
+### Secrets privés à fournir selon les fonctionnalités activées
+
+| Nom exact | Fonction concernée | Usage |
+|---|---|---|
+| `OPENAI_API_KEY` | `private-chat`, `owner-control-agent`, `prediction-agent` | Clé API OpenAI côté serveur |
+| `OPENAI_MODEL` | mêmes fonctions | Identifiant d'un modèle réellement autorisé sur le compte API |
+| `OWNER_AGENT_ENABLED` | `owner-control-agent` | Valeur texte `true` pour activer l'agent OWNER après vérification |
+| `OWNER_AGENT_ALLOWED_ORIGINS` | `owner-control-agent` | Liste séparée par virgules des origines HTTPS exactes autorisées |
+| `TELEGRAM_BOT_TOKEN` | `telegram-auth` | Jeton privé fourni par BotFather |
+| `AYET_PUBLISHER_API_KEY` | `ayet-rewards` | Clé éditeur AYET |
+| `AYET_VIDEO_ADSLOT_ID` | `ayet-rewards` | Identifiant d'emplacement vidéo, si utilisé |
+| `AYET_OFFERWALL_ADSLOT_ID` | `ayet-rewards` | Identifiant d'emplacement offerwall, si utilisé |
+| `CASH_ZONE_PROJECT_REF` | `integration-control-agent` | Référence du projet Supabase |
+| `CASH_ZONE_SUPABASE_PAT` | `integration-control-agent` | PAT Supabase à privilèges, de portée minimale |
+| `INTEGRATION_ADMIN_ALLOWED_ORIGINS` | `integration-control-agent` | Liste séparée par virgules des origines HTTPS autorisées |
+
+### Variables système Supabase
+
+Les Edge Functions utilisent aussi les variables système fournies par Supabase, notamment
+`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et la clé publique/anon disponible dans le runtime.
+Ne pas tenter de remplacer les secrets système réservés. Le code des agents accepte aussi
+`SUPABASE_PUBLISHABLE_KEYS` (JSON map) et les noms de compatibilité
+`SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_ANON_KEY`, selon la fonction.
+
+### Correspondance fonctions / configuration
+
+- `telegram-auth` : `TELEGRAM_BOT_TOKEN` + variables système Supabase.
+- `ayet-rewards` : `AYET_PUBLISHER_API_KEY`, emplacements AYET si activés + variables système Supabase.
+- `private-chat` : `OPENAI_API_KEY`, `OPENAI_MODEL` + URL et clé publique Supabase.
+- `prediction-agent` : `OPENAI_API_KEY`, `OPENAI_MODEL` + URL et clé publique Supabase.
+- `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `OPENAI_API_KEY`, `OPENAI_MODEL`,
+  `OWNER_AGENT_ALLOWED_ORIGINS` + URL et clé publique Supabase.
+- `integration-control-agent` : `CASH_ZONE_PROJECT_REF`, `CASH_ZONE_SUPABASE_PAT`,
+  `INTEGRATION_ADMIN_ALLOWED_ORIGINS` + variables système Supabase.
+
+## 3. Supabase CLI — poste local uniquement
+
+Ces variables servent aux opérations CLI et ne sont pas des variables du navigateur :
+
+| Nom | Usage | Où la renseigner |
+|---|---|---|
+| `SUPABASE_ACCESS_TOKEN` | Authentification du CLI | Session terminal locale uniquement |
+| `SUPABASE_DB_PASSWORD` | Mot de passe de base | Session terminal locale uniquement |
+| `SUPABASE_DB_URL` | URL PostgreSQL de connexion, si le script l'utilise | Session terminal locale uniquement |
+| `SUPABASE_PROJECT_REF` | Référence du projet ciblé par le script de déploiement | `.env.local` ignoré par Git ou environnement du terminal |
+
+Ne pas lancer de migration sur la production tant que l'historique local/distant n'a pas été
+réconcilié et qu'une sauvegarde vérifiée n'existe pas. Ne pas exécuter `supabase/setup.sql`
+sur la base CASH ZONE existante.
+
+## 4. Cloudflare — uniquement si un workflow Cloudflare est activé
+
+Les noms documentés pour un workflow Cloudflare sont `CLOUDFLARE_API_TOKEN` et
+`CLOUDFLARE_ACCOUNT_ID`, à stocker dans les secrets GitHub Actions. Le workflow Pages actuel
+ne les consomme pas : ne pas créer ces secrets sans activer un déploiement Cloudflare.
+
+## 5. Parcours de configuration conseillé
+
+1. Vérifier l'URL et la clé publique Supabase du projet dans le Dashboard.
+2. Configurer les deux variables publiques frontend dans l'environnement de build.
+3. Ajouter uniquement les secrets des fonctions réellement utilisées, dans Supabase Edge Functions → Secrets.
+4. Ajouter le jeton Telegram dans Supabase, puis configurer l'URL HTTPS de la Mini App via BotFather.
+5. Ajouter les identifiants AYET seulement après confirmation du compte éditeur et des emplacements publicitaires.
+6. Ajouter le PAT Supabase uniquement si l'agent d'administration des intégrations est utilisé ; limiter ses permissions au strict nécessaire.
+7. Vérifier les logs des Edge Functions et tester chaque parcours sans modifier les soldes ni les données utilisateur.
+
+## 6. État connu au dernier audit
+
+- `private-chat` répondait `503` car `OPENAI_API_KEY` était absent du runtime.
+- `owner-control-agent` répondait également `503` ; vérifier `OWNER_AGENT_ENABLED=true` et la configuration OpenAI.
+- Aucun secret réel n'est ajouté par ce document. Les valeurs doivent être fournies par les fournisseurs et saisies directement dans leur coffre de secrets.
+- Ne pas activer les paiements poker en argent réel : la configuration observée était en mode sandbox / argent réel désactivé, et la conformité/licence doit être validée avant toute activation.
