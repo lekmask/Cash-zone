@@ -1,0 +1,170 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+type Json = Record<string, unknown>;
+
+const getPublishableKey = () => {
+  const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (keysJson) {
+    try {
+      const keys = JSON.parse(keysJson) as Record<string, unknown>;
+      if (typeof keys.default === "string" && keys.default.trim()) return keys.default;
+      const first = Object.values(keys).find((value): value is string =>
+        typeof value === "string" && Boolean(value.trim())
+      );
+      if (first) return first;
+    } catch {
+      console.error("Publishable key map is invalid JSON.");
+    }
+  }
+  return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+};
+
+const origins = new Set([
+  "https://lekmask.github.io",
+  "https://cash-zone.krs93bangbang.workers.dev",
+  ...(Deno.env.get("OWNER_AGENT_ALLOWED_ORIGINS") || "")
+    .split(",").map(value => value.trim()).filter(Boolean)
+]);
+
+const cors = (origin: string | null) => ({
+  ...(origin && origins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin"
+});
+
+Deno.serve(async request => {
+  const origin = request.headers.get("Origin");
+  const headers = cors(origin);
+  const json = (status: number, body: Json) => new Response(JSON.stringify(body), {
+    status,
+    headers: { ...headers, "Content-Type": "application/json" }
+  });
+
+  if (origin && !origins.has(origin)) return json(403, { error: "Origine non autorisée." });
+  if (request.method === "OPTIONS") return new Response("ok", { headers });
+  if (request.method !== "POST") return json(405, { error: "Méthode non autorisée." });
+  if (Deno.env.get("OWNER_AGENT_ENABLED") !== "true") {
+    return json(503, { code: "OWNER_AGENT_DISABLED", error: "Le worker OWNER est désactivé côté serveur." });
+  }
+
+  const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) return json(401, { error: "Connexion OWNER requise." });
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const publishableKey = getPublishableKey();
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !publishableKey || !serviceRoleKey) {
+    return json(503, { code: "WORKER_CONFIG_MISSING", error: "Configuration serveur du worker incomplète." });
+  }
+
+  const userClient = createClient(supabaseUrl, publishableKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: { Authorization: `Bearer ${token}` } }
+  });
+  const { data: auth, error: authError } = await userClient.auth.getUser(token);
+  if (authError || !auth.user) return json(401, { error: "Session invalide. Reconnecte-toi." });
+
+  const { data: profile, error: profileError } = await userClient.from("profiles")
+    .select("role").eq("id", auth.user.id).maybeSingle();
+  if (profileError) return json(503, { error: "Impossible de vérifier les droits OWNER." });
+  if (profile?.role !== "OWNER") return json(403, { error: "Accès réservé au compte OWNER." });
+
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+  const workerId = `owner-worker-${crypto.randomUUID()}`;
+  const { data: claimed, error: claimError } = await adminClient.rpc("owner_agent_claim_task", {
+    p_owner_id: auth.user.id,
+    p_worker_id: workerId,
+    p_lease_seconds: 180
+  });
+  if (claimError) {
+    console.error("Owner worker could not claim a task.");
+    return json(503, { error: "La file OWNER n’est pas prête. Vérifie que la migration de tâches a été validée." });
+  }
+
+  const task = Array.isArray(claimed) ? claimed[0] : claimed;
+  if (!task?.id) return json(200, { no_task: true, message: "Aucune tâche en attente et éligible." });
+
+  const finishTask = async (status: "COMPLETED" | "FAILED", result: string | null, errorCode: string | null, output: Json | null, retry: boolean) => {
+    const { data, error } = await adminClient.rpc("owner_agent_finish_task", {
+      p_owner_id: auth.user.id,
+      p_task_id: task.id,
+      p_worker_id: workerId,
+      p_status: status,
+      p_result: result,
+      p_output_payload: output,
+      p_error_code: errorCode,
+      p_checkpoint: status === "COMPLETED" ? "CZ-ANALYSIS-001" : null,
+      p_retry: retry
+    });
+    if (error) {
+      console.error("Owner worker could not finalize its task.");
+      return false;
+    }
+    return data === true;
+  };
+
+  const prompt = typeof task.prompt === "string" ? task.prompt.trim() : "";
+  if (prompt.length < 5 || prompt.length > 5000) {
+    await finishTask("FAILED", null, "INVALID_TASK_PROMPT", null, false);
+    return json(422, { error: "La consigne de cette tâche est invalide.", task_id: task.id });
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 112000);
+  try {
+    const agentResponse = await fetch(`${supabaseUrl}/functions/v1/owner-control-agent`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: publishableKey,
+        "Content-Type": "application/json"
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        message: `TÂCHE OWNER : ${task.title}\nCATÉGORIE : ${task.category}\n\n${prompt}\n\nRetourne un rapport actionnable, les risques, les critères d’acceptation et les actions qui exigent une approbation. N’affirme pas qu’un changement a été exécuté.`,
+        trigger_source: "queue_worker"
+      })
+    });
+
+    if (!agentResponse.ok) {
+      await finishTask("FAILED", null, "OWNER_AGENT_UNAVAILABLE", null, true);
+      return json(502, { error: "L’agent de coordination n’a pas pu traiter la tâche. Elle a été remise en file si les tentatives le permettent.", task_id: task.id });
+    }
+
+    const agentData = await agentResponse.json();
+    if (typeof agentData?.text !== "string" || !agentData.text.trim()) {
+      await finishTask("FAILED", null, "OWNER_AGENT_EMPTY_RESULT", null, true);
+      return json(502, { error: "L’agent n’a pas fourni de résultat exploitable.", task_id: task.id });
+    }
+
+    const output = {
+      mode: agentData.mode || "consultative",
+      hierarchy: agentData.hierarchy || null,
+      completed_at: new Date().toISOString()
+    };
+    const finalized = await finishTask("COMPLETED", agentData.text, null, output, false);
+    if (!finalized) {
+      return json(409, { error: "Le bail de la tâche a expiré avant l’enregistrement du résultat. La tâche pourra être reprise.", task_id: task.id });
+    }
+
+    return json(200, {
+      task_id: task.id,
+      title: task.title,
+      status: "COMPLETED",
+      result: agentData.text,
+      hierarchy: agentData.hierarchy || null
+    });
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === "AbortError";
+    await finishTask("FAILED", null, timedOut ? "OWNER_AGENT_TIMEOUT" : "OWNER_AGENT_REQUEST_FAILED", null, true);
+    return json(timedOut ? 504 : 502, {
+      error: timedOut ? "Délai de traitement dépassé ; la tâche sera retentée si possible." : "Échec du traitement de la tâche OWNER.",
+      task_id: task.id
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
