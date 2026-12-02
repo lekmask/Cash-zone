@@ -4,7 +4,12 @@ set -Eeuo pipefail
 
 PROJECT_ID="${GCP_PROJECT_ID:-scenic-edition-516510-v4}"
 MODE="${1:---full}"
-if ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel 2>/dev/null)"; then\n  :\nelse\n  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"\nfi
+
+if ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel 2>/dev/null)"; then
+  :
+else
+  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+fi
 
 section() { printf '\n===== %s =====\n' "$1"; }
 fail() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
@@ -69,4 +74,4 @@ section "APIs activées"
 gcloud services list --enabled --project="$PROJECT_ID" --format='value(config.name)' | sort
 
 section "Fin"
-printf 'Audit terminé. Aucune commande de création, modification, suppression, déploiement ou migration exécutée.\\n'
+printf 'Audit terminé. Aucune commande de création, modification, suppression, déploiement ou migration exécutée.\n'
