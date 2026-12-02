@@ -4,16 +4,15 @@ Architecture multiplateforme (Web + Telegram Mini App + iOS/Android) : [docs/MUL
 
 Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 
-> **Point d'entrée unique du projet :** ce dépôt GitHub est la source de vérité du code. Ne créez pas un second dépôt, un second projet Supabase ou un second projet Vercel pour CASH ZONE sans décision explicite.
+> **Point d'entrée unique du projet :** ce dépôt GitHub est la source de vérité du code. Ne créez pas de projet de déploiement supplémentaire sans décision explicite.
 >
 > - **Code :** [lekmask/Cash-zone](https://github.com/lekmask/Cash-zone), branche de référence `main`.
 > - **Base et authentification :** projet Supabase `cash-zone`, région Paris (`eu-west-3`), référence `gsybqmxspsuvtypmhtwr`.
 > - **Publication principale actuellement utilisée :** GitHub Pages, [lekmask.github.io/Cash-zone](https://lekmask.github.io/Cash-zone/).
-> - **Vercel :** un seul projet `cash-zone`, secondaire/inactif pour la publication automatique ; l'étape preview CI est désactivée et aucune publication Vercel Production réussie n'a été confirmée lors du dernier audit.
 > - **Architecture, domaines, migrations et état des fonctionnalités :** voir [docs/PROJECT-MAP.md](./docs/PROJECT-MAP.md).
 > - **Spécification fonctionnelle :** [docs/CAHIER-DES-CHARGES.md](./docs/CAHIER-DES-CHARGES.md).
 >
-> **Règle anti-doublon :** les anciennes URL Bolt, les aperçus Vercel, les branches Git et les archives ZIP ne sont pas des projets de production supplémentaires. Ne supprimez aucune base, archive ou branche sans vérifier son contenu et sa destination.
+> **Règle anti-doublon :** les anciennes URL Bolt, les branches Git et les archives ZIP ne sont pas des projets de production supplémentaires. Ne supprimez aucune base, archive ou branche sans vérifier son contenu et sa destination.
 
 
 ## Prérequis
@@ -390,19 +389,9 @@ npm run build
 npm run preview
 ```
 
-## Déploiement Vercel
+## Déploiement
 
-Le projet contient une configuration Vercel dans `vercel.json`.
-Dans le dashboard Vercel, configurez ces variables d’environnement :
-
-```text
-VITE_SUPABASE_URL=https://<projet-production>.supabase.co
-VITE_SUPABASE_ANON_KEY=<clé-publique-production>
-VITE_SITE_URL=https://<nom-de-domaine>
-```
-
-Ajoutez ensuite le domaine Vercel ou personnalisé aux redirect URLs Supabase.
-Ne configurez jamais `SUPABASE_SERVICE_ROLE_KEY` comme variable `VITE_*`.
+La publication Web est assurée par GitHub Pages via le workflow `.github/workflows/deploy-pages.yml`. Configurez les variables et secrets GitHub Actions indiqués plus haut. L’URL publique doit également être autorisée dans les URL de redirection Supabase.
 
 ## Telegram Mini App
 
@@ -422,7 +411,7 @@ bot et la clé `service_role` restent exclusivement côté Supabase.
    ```
 
 3. Configurez dans Supabase l’URL publique de l’application et ses URL de
-   redirection comme indiqué dans la section Vercel.
+   redirection comme indiqué dans la section Déploiement.
 
 La première connexion Telegram crée un compte dédié à cet identifiant Telegram.
 Elle ne fusionne pas automatiquement un compte e-mail déjà existant : une
