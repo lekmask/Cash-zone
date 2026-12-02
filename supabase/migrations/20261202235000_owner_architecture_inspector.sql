@@ -74,6 +74,7 @@ declare
   v_snapshot_id uuid;
   v_queue record;
   v_queue_statuses jsonb;
+  v_expired_lease_count bigint := 0;
   v_queue_metrics jsonb := '[]'::jsonb;
   v_priority_expr text;
   v_item jsonb;
@@ -175,12 +176,18 @@ begin
       v_priority_expr, v_queue.schema_name, v_queue.table_name
     ) into v_queue_statuses;
 
+    v_expired_lease_count := 0;
+    if v_queue.has_lease then
+      execute format('select count(*) from %I.%I where lock_expires_at < now()', v_queue.schema_name, v_queue.table_name)
+        into v_expired_lease_count;
+    end if;
     v_queue_metrics := v_queue_metrics || jsonb_build_array(jsonb_build_object(
       'schema',v_queue.schema_name,
       'table',v_queue.table_name,
       'status_counts',coalesce(v_queue_statuses,'[]'::jsonb),
       'has_priority',v_queue.has_priority,
-      'has_lease',v_queue.has_lease
+      'has_lease',v_queue.has_lease,
+      'expired_lease_count',v_expired_lease_count
     ));
   end loop;
 
