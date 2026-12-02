@@ -45,33 +45,19 @@ et ne réécrit donc pas cette branche. La configuration locale Supabase répond
 à l'adresse indiquée par `npm run supabase:check`, mais elle est distincte de
 celle injectée dans le build GitHub Pages.
 
-### Dépannage non interactif
+### Vérification sans risque
 
-Les commandes CI ou les terminaux sans navigateur ne peuvent pas utiliser le
-login automatique Supabase. Exportez temporairement un jeton d'accès personnel :
-
-```bash
-export SUPABASE_ACCESS_TOKEN="<jeton-personnel>"
-export SUPABASE_DB_PASSWORD="<mot-de-passe-de-base>"
-npm run supabase:push
-npm run supabase:deploy
-```
-
-Le CLI utilise directement `SUPABASE_ACCESS_TOKEN` depuis l'environnement.
-Si le réseau ne prend pas en charge IPv6, définissez plutôt
-`SUPABASE_DB_URL` avec l'URL de connexion **Session pooler** depuis les
-paramètres de base de données Supabase, puis relancez `npm run supabase:push`.
-
-Le jeton personnel doit appartenir à l'utilisateur, avec au minimum les
-permissions requises pour gérer les projets, la base de données et les Edge
-Functions. Ne mettez ni ce jeton ni le mot de passe dans `.env.local`,
-`.env.example`, `VITE_*` ou le dépôt.
-
-Pour vérifier l'état de la configuration sans les secrets de déploiement :
+Pour vérifier l'état de la configuration locale sans toucher au projet distant :
 
 ```bash
 npm run supabase:check
 ```
+
+N'exportez pas de jeton personnel ou de mot de passe de base pour lancer un
+déploiement depuis ce guide. Les commandes `supabase:push` et
+`supabase:deploy` sont réservées à une procédure de release validée :
+sauvegarde restaurable, revue SQL, dry-run ciblé, contrôles CI et approbation
+explicite. Ne contournez jamais les verrous de sécurité.
 
 Le fichier [supabase/setup.sql](./supabase/setup.sql) contient la création
 complète du schéma de base pour un projet Supabase neuf uniquement.
