@@ -1498,7 +1498,7 @@ export default function App() {
 
         <section className="offerwall-section" aria-labelledby="offerwall-heading">
           <div className="section-title">
-            <div><p className="eyebrow">PARTENAIRE RÉCOMPENSES</p><h2 id="offerwall-heading">Missions Offerwall.GG</h2></div>
+            <div><p className="eyebrow">PARTENAIRE RÉCOMPENSES</p><h2 id="offerwall-heading">Missions, sondages & vidéos</h2></div>
             <span className="free-video-badge">OFFRES EXTERNES</span>
           </div>
           {!session ? (
@@ -1517,6 +1517,7 @@ export default function App() {
                 />
               </div>
               <a className="text-link" href={"https://offerwall.gg/wall/" + encodeURIComponent(import.meta.env.VITE_OFFERWALL_PUBLIC_KEY) + "?userId=" + encodeURIComponent(session.user.id)} target="_blank" rel="noreferrer">Ouvrir les offres en plein écran <ArrowUpRight size={15} /></a>
+              <p className="free-video-disclaimer">Le mur peut proposer des tâches « Watch ads » et des offres vidéo selon les campagnes disponibles. Offerwall.GG ne fournit pas de produit publicitaire vidéo récompensé séparé : aucune vidéo ne sera créditée sans confirmation du partenaire.</p>
             </>
           ) : (
             <div className="empty-state"><Target size={24} /><strong>Connexion Offerwall.GG en attente</strong><span>La clé publique du placement doit être ajoutée dans VITE_OFFERWALL_PUBLIC_KEY. La clé secrète reste uniquement dans Supabase.</span></div>
