@@ -23,6 +23,12 @@ Revue du dépôt `lekmask/Cash-zone` et du projet Supabase `cash-zone` (région 
 4. Clarification du README : `supabase/setup.sql` ne doit être utilisé que pour une base réellement neuve ; ne pas le lancer sur le projet existant.
 5. Le verrou de sécurité des migrations reste volontairement actif.
 
+## Observations des journaux d'exécution (fenêtre récente de 24 h)
+
+- Sept réponses `503` sur `private-chat` provenaient d'appels depuis un iPhone en France. Le journal applicatif confirme explicitement `Private chat configuration missing: OPENAI_API_KEY`. Cause confirmée : le secret serveur OpenAI manque.
+- Six réponses `503` sur `owner-control-agent` proviennent également d'appels iPhone. Le code peut les renvoyer si `OWNER_AGENT_ENABLED` n'est pas à `true` ou si `OPENAI_API_KEY` / `OPENAI_MODEL` manque ; les journaux disponibles ne permettent pas de départager ces cas.
+- Des `404` sur `/functions/v1/offerwall-rewards` et des `OPTIONS` sans origine sur `integration-control-agent` ont aussi été observés. Le dépôt ne contient pas d'appel actif à `offerwall-rewards`, et les agents utilisateurs observés ressemblent surtout à des navigateurs/sondes ; ne pas créer un alias ni modifier le callback AYET sans confirmer l'URL configurée dans le compte partenaire.
+
 ## Points à traiter avant production
 
 ### P0 — commissions automatiques non démontrées
