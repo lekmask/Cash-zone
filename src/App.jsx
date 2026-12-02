@@ -118,7 +118,24 @@ const formatAuthError = error => {
   return error?.message || "La connexion a échoué. Réessaie.";
 };
 
+const getLaunchReferralCode = () => {
+  const webReferralCode = new URLSearchParams(window.location.search).get("ref");
+  if (webReferralCode && /^[A-Za-z0-9_-]{4,64}$/.test(webReferralCode)) {
+    return webReferralCode;
+  }
+
+  const startParam = window.Telegram?.WebApp?.initDataUnsafe?.start_param;
+  if (typeof startParam !== "string") return null;
+  const telegramReferral = startParam.match(/^ref_([A-Za-z0-9_-]{4,64})$/);
+  return telegramReferral?.[1] || null;
+};
+
 const getReferralUrl = referralCode => {
+  const telegram = window.Telegram?.WebApp;
+  if (telegram?.initData && telegram?.initDataUnsafe?.user?.id) {
+    return `https://t.me/Agent_cashbot?startapp=ref_${encodeURIComponent(referralCode)}`;
+  }
+
   const referralUrl = new URL(window.location.href);
   referralUrl.searchParams.set("ref", referralCode);
   return referralUrl.toString();
@@ -339,6 +356,29 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const telegram = window.Telegram?.WebApp;
+    const backButton = telegram?.BackButton;
+    if (!backButton) return undefined;
+
+    const shouldShowBack = authOpen || activePage !== "Accueil";
+    if (shouldShowBack) backButton.show();
+    else backButton.hide();
+
+    const handleTelegramBack = () => {
+      telegram.HapticFeedback?.impactOccurred?.("light");
+      if (authOpen) {
+        setAuthOpen(false);
+        setAuthMessage("");
+        return;
+      }
+      setActivePage("Accueil");
+    };
+
+    backButton.onClick(handleTelegramBack);
+    return () => backButton.offClick(handleTelegramBack);
+  }, [activePage, authOpen]);
+
+  useEffect(() => {
     if (!supabaseConfigured) return;
     runSupabase(supabase.from("missions").select("id").limit(1)).then(({ error }) => {
       if (error && ["PGRST205", "42P01"].includes(error.code)) {
@@ -483,7 +523,7 @@ export default function App() {
     const email = String(form.get("email") || "").trim();
     const password = String(form.get("password") || "");
     const displayName = String(form.get("displayName") || "").trim();
-    const referralCode = new URLSearchParams(window.location.search).get("ref");
+    const referralCode = getLaunchReferralCode();
     setAuthMessage("");
     if (!supabaseConfigured) {
       setAuthMessage("Supabase n’est pas configuré dans cette version. Vérifie VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY, puis redémarre Vite ou relance le déploiement.");
