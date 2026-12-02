@@ -1,6 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const PRIVATE_CHAT_EMAIL = "krs93bangbang@gmail.com";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -52,8 +51,21 @@ Deno.serve(async request => {
   if (authError || !authData.user) {
     return jsonResponse(401, { error: "La session n’est plus valide. Reconnecte-toi." });
   }
-  if (authData.user.email?.toLowerCase() !== PRIVATE_CHAT_EMAIL) {
-    return jsonResponse(403, { error: "Cet assistant est réservé au compte autorisé." });
+  const userClient = createClient(supabaseUrl, supabaseKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: { Authorization: `Bearer ${token}` } }
+  });
+  const { data: profile, error: profileError } = await userClient
+    .from("profiles")
+    .select("role")
+    .eq("id", authData.user.id)
+    .maybeSingle();
+  if (profileError) {
+    console.error("Private chat role check failed.", profileError);
+    return jsonResponse(503, { error: "Impossible de vérifier les droits du compte." });
+  }
+  if (profile?.role !== "OWNER") {
+    return jsonResponse(403, { error: "Cet assistant est réservé au compte OWNER." });
   }
 
   let messages: unknown;
@@ -78,10 +90,6 @@ Deno.serve(async request => {
     return jsonResponse(400, { error: "La conversation dépasse la limite ou ne contient pas de nouvelle question." });
   }
 
-  const userClient = createClient(supabaseUrl, supabaseKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-    global: { headers: { Authorization: `Bearer ${token}` } }
-  });
   const { data: quotaAvailable, error: quotaError } = await userClient.rpc("consume_private_chat_quota");
   if (quotaError) {
     console.error("Private chat quota check failed.", quotaError);
