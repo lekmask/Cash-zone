@@ -70,6 +70,32 @@ Deno.serve(async request => {
   if (profileError) return json(503, { error: "Impossible de vérifier les droits OWNER." });
   if (profile?.role !== "OWNER") return json(403, { error: "Accès réservé au compte OWNER." });
 
+  // Inspect the live architecture before claiming a task or mutating queue state.
+  const inspectionResponse = await fetch(`${supabaseUrl}/functions/v1/owner-architecture-inspector`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: publishableKey,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ trigger_source: "queue_worker" }),
+    signal: AbortSignal.timeout(60000)
+  });
+  if (!inspectionResponse.ok) {
+    console.error("Architecture inspection blocked queue worker.", inspectionResponse.status);
+    return json(503, {
+      code: "ARCHITECTURE_INSPECTION_REQUIRED",
+      error: "Inspection obligatoire indisponible : aucune tâche n’a été réservée ni modifiée."
+    });
+  }
+  const inspection = await inspectionResponse.json();
+  if (typeof inspection?.report !== "string" || !inspection.report.trim()) {
+    return json(503, {
+      code: "ARCHITECTURE_INSPECTION_INVALID",
+      error: "Rapport d’inspection incomplet : la file reste intacte."
+    });
+  }
+
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
