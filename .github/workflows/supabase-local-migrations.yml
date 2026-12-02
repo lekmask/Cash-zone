@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "supabase/migrations/**"
-      - "supabase/config.toml"
+      - "supabase/config.jsonc"
       - "scripts/verify-migration-history.mjs"
       - ".github/workflows/supabase-local-migrations.yml"
   workflow_dispatch:
