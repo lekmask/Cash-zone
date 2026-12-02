@@ -42,8 +42,8 @@ Sur la PR #74, au dernier relevé :
 - Carte projet : ajoute un état daté, les écarts de fonctions et les validations encore manquantes.
 
 ## Plan anti-régression — ordre obligatoire
-1. Faire terminer le replay local de toutes les migrations, corriger les erreurs sur branche isolée.
-2. Ajouter des assertions SQL ciblées pour les trois migrations, y compris les fonctions privilégiées, les contraintes et les index.
+1. Conserver le replay local complet déjà réussi ; le relancer après chaque modification de migration.
+2. Exécuter et faire réussir les assertions pgTAP ajoutées pour les privilèges, le RLS, les contraintes et les index.
 3. Vérifier les Edge Functions locales contre les versions distantes sans les déployer.
 4. Mettre en place des comptes de test dédiés et vérifier l'isolation RLS/OWNER sans toucher aux comptes réels.
 5. Obtenir une sauvegarde et démontrer sa restauration sur une base isolée.
