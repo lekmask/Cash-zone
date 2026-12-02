@@ -2,7 +2,7 @@
 
 Date : 2026-12-03
 Dépôt : `lekmask/Cash-zone`
-Branche de travail : `chore/root-stability-2026-12-03`
+Branche de travail initiale : `chore/root-stability-2026-12-03` (fusionnée via PR #82)
 
 ## Périmètre inspecté
 - Arbre GitHub récursif : 148 entrées au relevé.
@@ -30,7 +30,7 @@ Branche de travail : `chore/root-stability-2026-12-03`
 - Cloudflare : Worker `cash-zone` présent ; dernier déploiement inspecté à 100 % du trafic, version 26, le 2 décembre 2026 à 23:08 UTC. Réglages lus : `logpush=false`, `observability=null`. Il faut évaluer la télémétrie sans pousser de changement de production non testé.
 
 ## Contrôles CI
-Sur la PR #74, au dernier relevé :
+Sur la PR #83, au dernier relevé :
 - Workflow qualité : succès.
 - Déploiement Pages workflow : succès, sans que cela prouve une recette utilisateur complète.
 - Replay complet des 29 migrations dans la stack Supabase locale : succès, run GitHub Actions #46993206302.
@@ -38,7 +38,7 @@ Sur la PR #74, au dernier relevé :
 - Les contrôles qualité de la PR #82 ont réussi sur le commit 75a6103508f1d58386e957c05d89ce11dcfe6f85, y compris Deno check des huit Edge Functions, npm audit, build Vite et smoke UX. Une mise à jour documentaire est en cours de revalidation.
 - Ces résultats ne remplacent pas un test de restauration ni les contrôles d'accès multi-utilisateurs. La vérification des noms/version ne vérifie pas les checksums SQL ni la restauration des données.
 
-## Corrections sûres dans cette branche
+## Corrections sûres fusionnées dans main via PR #82
 - Documentation README : distingue les 26 migrations distantes des 3 migrations locales en attente.
 - Command hub : vérifie le fichier de configuration réellement actif `supabase/config.jsonc` au lieu du TOML historique.
 - Carte projet : ajoute un état daté, les écarts de fonctions et les validations encore manquantes.
@@ -76,3 +76,7 @@ Relevés Advisor observés le 2 décembre 2026 à 23:22 UTC :
 - 5 index signalés inutilisés ; aucune suppression proposée sans données d'usage plus longues.
 
 Aucune modification de privilège, politique, mot de passe, compte ou donnée n'a été appliquée pendant ces vérifications.
+
+
+## État de fusion
+Les corrections racine de ce rapport sont maintenant fusionnées dans main via PR #82 (commit f081b24eefb4ad40ef6b597c42a994ad467f0edb). La PR #83 porte le workflow local Supabase et les suites pgTAP rebasés. Aucun changement de schéma distant n'a été appliqué.
