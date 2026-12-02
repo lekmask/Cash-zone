@@ -63,7 +63,11 @@ async function validateInitData(initData: string, botToken: string) {
   try {
     const user = JSON.parse(params.get("user") || "null");
     if (!Number.isSafeInteger(user?.id) || user.id <= 0) return null;
-    return user as { id: number; username?: string; first_name?: string; last_name?: string };
+    const startParam = params.get("start_param");
+    return {
+      user: user as { id: number; username?: string; first_name?: string; last_name?: string },
+      startParam: typeof startParam === "string" ? startParam : null
+    };
   } catch {
     return null;
   }
@@ -94,14 +98,19 @@ Deno.serve(async request => {
     return jsonResponse(400, { error: "Requête JSON invalide." });
   }
 
-  let telegramUser;
+  let telegramData;
   try {
-    telegramUser = await validateInitData(initData, botToken);
+    telegramData = await validateInitData(initData, botToken);
   } catch (error) {
     console.error("Telegram initData validation failed.", error);
     return jsonResponse(500, { error: "La validation Telegram a échoué." });
   }
-  if (!telegramUser) return jsonResponse(401, { error: "Données Telegram invalides ou expirées." });
+  if (!telegramData) return jsonResponse(401, { error: "Données Telegram invalides ou expirées." });
+
+  const telegramUser = telegramData.user;
+  // Only accept referral codes from Telegram's signed start_param field.
+  const referralMatch = telegramData.startParam?.match(/^ref_([A-Za-z0-9_-]{4,64})$/);
+  const referralCode = referralMatch?.[1] || null;
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false }
@@ -126,7 +135,10 @@ Deno.serve(async request => {
     const { data: createdUser, error: createError } = await admin.auth.admin.createUser({
       email,
       email_confirm: true,
-      user_metadata: { display_name: displayName },
+      user_metadata: {
+        display_name: displayName,
+        ...(referralCode ? { referral_code: referralCode } : {})
+      },
       app_metadata: { provider: "telegram", providers: ["telegram"], telegram_user_id: telegramId }
     });
     if (createError || !createdUser.user) {
