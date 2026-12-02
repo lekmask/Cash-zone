@@ -84,7 +84,9 @@ Deno.serve(async request => {
     group: item.group,
     required: item.required,
     kind: item.kind,
-    configured: Boolean(Deno.env.get(item.env)?.trim())
+    configured: item.id === "supabase-publishable"
+      ? Boolean(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")?.trim() || Deno.env.get("SUPABASE_ANON_KEY")?.trim() || Deno.env.get("SUPABASE_PUBLISHABLE_KEY")?.trim())
+      : Boolean(Deno.env.get(item.env)?.trim())
   }));
   const missingRequired = inventory.filter(item => item.required && !item.configured).map(item => item.label);
 
