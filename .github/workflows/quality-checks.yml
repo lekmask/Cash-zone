@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Check secret boundaries
+        run: npm run security:secrets-check
       - name: Validate remote Supabase mutation guards
         run: |
           bash -n scripts/supabase-remote-guard.sh scripts/supabase-push.sh scripts/supabase-deploy.sh scripts/test-remote-mutation-guards.sh
