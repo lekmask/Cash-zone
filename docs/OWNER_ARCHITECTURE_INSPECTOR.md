@@ -14,8 +14,9 @@ Le RPC server-only `owner_architecture_inspect` lit les métadonnées des schém
 - contraintes PK, FK, UNIQUE et CHECK ;
 - index et définitions ;
 - politiques RLS, rôles, commandes, USING et WITH CHECK ;
-- fonctions SECURITY DEFINER, signatures et ACL ;
+- fonctions SECURITY DEFINER, signatures, ACL et capacité effective d'exécution par `authenticated` / `anon` ;
 - clés étrangères sans index de préfixe correspondant ;
+- politiques permissives/restrictives et tables RLS sans politique, à examiner selon leur rôle (serveur-only possible) ;
 - files, tables de tâches, jobs et opérations, colonnes et estimations ;
 - SHA/branche/événement CI transmis par l'intégration.
 
