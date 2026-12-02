@@ -266,7 +266,7 @@ begin
           and not exists (
             select 1 from pg_index i
             where i.indrelid=con.conrelid and i.indisvalid and i.indisready
-              and (i.indkey::smallint[])[1:cardinality(con.conkey)] = con.conkey
+              and (i.indkey::smallint[])[0:cardinality(con.conkey)-1] = con.conkey
           )
       ), '[]'::jsonb),
       'queues', coalesce((
