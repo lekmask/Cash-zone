@@ -1101,3 +1101,62 @@ body {
     max-height: min(510px, calc(var(--cash-zone-viewport-height) - 160px - var(--cash-zone-safe-top)));
   }
 }
+
+
+/* CASH ZONE premium interface refresh */
+:root {
+  --ink: #f3f6f1;
+  --muted: #a3b2a7;
+  --line: #26372c;
+  --surface: #101612;
+  --canvas: #070b08;
+  --sidebar: #0b100c;
+  --accent: #d7b86a;
+  --accent-dark: #a88a43;
+  --violet: #8de2a2;
+  --danger: #ff9a9a;
+  --radius: 18px;
+}
+body { background: radial-gradient(ellipse at 82% 0%, rgba(80,145,91,.09), transparent 34%), var(--canvas); }
+.sidebar { border-right: 1px solid rgba(141,226,162,.10); background: rgba(9,15,11,.97); }
+.topbar { background: rgba(11,17,13,.92); border-bottom-color: rgba(141,226,162,.10); backdrop-filter: blur(18px); }
+.brand-mark { background: linear-gradient(145deg,#f0d78f,#b38e43); box-shadow: 0 5px 22px rgba(215,184,106,.18); }
+.brand-wordmark > span, .eyebrow, .sidebar-note svg { color: var(--accent); }
+.sidebar-nav button.active { background: linear-gradient(90deg,rgba(141,226,162,.13),rgba(215,184,106,.08)); color: #a9edb7; box-shadow: inset 2px 0 #8de2a2; }
+.sidebar-nav button:hover { color: #f3f6f1; }
+.primary-button { background: linear-gradient(135deg,#e5cb83,#c7a653); color: #11170f; box-shadow: 0 7px 22px rgba(215,184,106,.12); }
+.primary-button:hover:not(:disabled) { background: linear-gradient(135deg,#f2dda0,#d7b86a); }
+.secondary-button { border-color: #344b39; background: #111a13; color: #dce8dd; }
+.hero-feature { border: 1px solid rgba(215,184,106,.2); background: radial-gradient(circle at 78% 45%,rgba(141,226,162,.13),transparent 34%),linear-gradient(120deg,#101912,#0c120e 68%,#15150e); box-shadow: 0 24px 70px rgba(0,0,0,.24); }
+.hero-copy .eyebrow { color: #a5edb2; }
+.hero h1 span { color: #d7b86a; }
+.hero-token { background: linear-gradient(145deg,#f1d88e,#b38e43); }
+.hero-token small { color: #17190f; }
+.hero-orbit { border-color: rgba(141,226,162,.23); }
+.hero-orbit.orbit-two { border-color: rgba(215,184,106,.25); }
+.live-dot { background: #8de2a2; box-shadow: 0 0 12px rgba(141,226,162,.8); }
+.balance-icon, .activity-icon, .mission-icon, .free-video-icon { background: rgba(141,226,162,.10); color: #9ce8ad; }
+.balance-poker .balance-icon, .balance-reward .balance-icon { background: rgba(215,184,106,.12); color: #e4c87f; }
+.balance-card, .activity-card, .wallet-card, .conversion-card, .transaction-list, .wheel-card, .list-card, .plus-card, .profile-panel, .owner-panel { border-color: rgba(141,226,162,.12); background: linear-gradient(145deg,rgba(18,27,20,.98),rgba(12,18,14,.98)); }
+.activity-card:hover, .balance-card:hover { border-color: rgba(141,226,162,.34); box-shadow: 0 14px 32px rgba(0,0,0,.24); }
+.activity-card-copy strong, .list-card h3, .list-card h4 { color: #e8eee8; }
+.activity-card-copy small { color: #a3b2a7; }
+.ad-placement, .empty-state, .earnings-readiness-card, .payout-readiness-card { border-color: rgba(215,184,106,.18); background: rgba(16,23,17,.88); }
+.mission-status.status-approved, .mission-reward, .amount-positive { color: #9ce8ad !important; }
+.bottom-nav { border-top-color: rgba(141,226,162,.18); background: rgba(8,14,10,.96); backdrop-filter: blur(22px); }
+.bottom-nav button.active { color: #a5edb2; }
+input, select, textarea { border-color: #34483a; background-color: #0c130e; color: #edf4ed; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: rgba(141,226,162,.45); }
+@media (max-width: 760px) {
+  .bottom-nav { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; justify-content: stretch; overflow: hidden; padding-right: 8px; padding-left: 8px; }
+  .bottom-nav button { min-width: 0; width: 100%; flex: initial; font-size: 9px; }
+  .bottom-nav button.active { background: rgba(141,226,162,.08); }
+  .activity-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .activity-card { min-height: 88px; padding: 11px; }
+  .activity-card-copy strong { font-size: 11px; }
+  .activity-card-copy small { font-size: 9px; }
+}
+@media (max-width: 390px) {
+  .bottom-nav button { font-size: 8px; }
+  .activity-card { gap: 7px; padding: 9px; }
+}
