@@ -14,10 +14,10 @@ Actions API :
 - `OWNER_USER_ID` : UUID exact du compte OWNER autorisé, vérifié depuis `profiles.id`. Ne pas utiliser le nom affiché ou un e-mail.
 
 L'approbation exige une session Supabase récente (moins de 5 minutes) avec assurance MFA `aal2`. Activer et tester MFA pour le compte OWNER avant d'exposer l'interface d'administration.
-- `SUPABASE_ACCESS_TOKEN` : Personal Access Token Supabase finement limité à ce projet et aux permissions Edge Function secrets read/write (`edge_functions_secrets_read`, `edge_functions_secrets_write`).
+- `CASH_ZONE_SUPABASE_PAT` : Personal Access Token Supabase finement limité à ce projet et aux permissions Edge Function secrets read/write (`edge_functions_secrets_read`, `edge_functions_secrets_write`).
 - `INTEGRATION_ADMIN_ALLOWED_ORIGINS` : liste exacte des origines web autorisées, séparées par des virgules.
 
-Le runtime doit également disposer de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et de `SUPABASE_PUBLISHABLE_KEYS` (JSON map), `SUPABASE_PUBLISHABLE_KEY` ou `SUPABASE_ANON_KEY`. Le jeton de gestion Supabase est un secret à privilèges : ne pas utiliser de PAT classique à portée globale si un jeton finement limité est disponible.
+Le runtime doit également disposer de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et de `SUPABASE_PUBLISHABLE_KEYS` (JSON map), `SUPABASE_PUBLISHABLE_KEY` ou `SUPABASE_ANON_KEY`. Les noms personnalisés de secrets ne doivent jamais commencer par `SUPABASE_` : ce préfixe est réservé par la plateforme. Le PAT de gestion Supabase est stocké sous `CASH_ZONE_SUPABASE_PAT` (jamais sous un nom `SUPABASE_*`) et reste un secret à privilèges : ne pas utiliser de PAT classique à portée globale si un jeton finement limité est disponible.
 
 ## Secrets gérés par la première version
 - `OPENAI_API_KEY`, `OPENAI_MODEL`
