@@ -361,3 +361,158 @@ Un module non intégré à un fournisseur externe doit être affiché comme indi
 Chaque fonctionnalité doit avoir un statut explicite : À faire, En cours, À tester, Validée, Bloquée par fournisseur / conformité. Une fonctionnalité ne passe à « Validée » qu'après test reproductible et preuve de résultat. Les éléments en attente ne doivent pas être présentés comme disponibles aux utilisateurs.
 
 Aucune modification de production, de solde, de transaction, de rôle privilégié ou de donnée personnelle ne doit être faite sans contrôle spécifique, traçabilité et autorisation appropriée.
+
+
+## 22. Environnement IA centralisé et accès à l'intégralité du projet
+
+### 22.1 Objectif obligatoire
+
+CASH ZONE doit disposer d'un environnement IA de travail intégré au projet, et non d'un simple chatbot ou d'un tableau de bord qui affiche des informations. Cet environnement doit permettre à l'orchestrateur et aux agents spécialisés de comprendre le dépôt dans son ensemble, de se répartir les tâches, d'utiliser les outils autorisés, de produire des modifications vérifiables et de suivre chaque tâche jusqu'à sa clôture.
+
+Le périmètre de connaissance du projet comprend, selon les autorisations :
+- l'intégralité de l'arborescence Git, des branches, commits, pull requests, issues, workflows et résultats CI ;
+- le code frontend, backend, fonctions Edge, SQL, migrations, tests, scripts, dépendances et configurations ;
+- tous les documents fonctionnels, techniques, audits, schémas, décisions, rapports et historiques de travail ;
+- les contrats d'API, intégrations, variables attendues, métadonnées des secrets (jamais leurs valeurs en clair), environnements et procédures d'exploitation ;
+- les résultats des outils connectés (Supabase, GitHub, Cloudflare, Google Cloud, stockage, monitoring et navigateur) dans les limites des droits accordés ;
+- les exigences produit, règles métier, critères de recette, risques, tâches ouvertes et décisions antérieures.
+
+L'index de connaissance doit être actualisé après les changements de branche, les commits, les PR, les migrations et les mises à jour documentaires. Chaque réponse et chaque proposition de correction doit pouvoir référencer les fichiers, versions, lignes, tests ou sources qui la justifient.
+
+### 22.2 Accès projet complet, sans accès illimité aux secrets
+
+« Accès à l'intégralité du projet » signifie une visibilité technique et documentaire transversale, pas un droit universel d'exécuter n'importe quelle opération.
+
+- Lecture : accès en lecture à tous les fichiers, dossiers, historiques et rapports nécessaires au projet.
+- Écriture : accès limité à une branche de travail dédiée, aux fichiers attribués à l'agent et à ses livrables.
+- Exécution : commandes, scripts, builds et tests dans un environnement isolé et éphémère.
+- Services connectés : accès par connecteurs/API avec identité de service dédiée et permissions minimales.
+- Production : lecture seule par défaut ; toute écriture, migration, publication ou opération financière exige un contrôle et une approbation explicites.
+- Secrets : les agents voient uniquement le nom, le statut et les métadonnées nécessaires. Les valeurs sont conservées dans un coffre ou gestionnaire de secrets et injectées au runtime uniquement pour les opérations autorisées. Elles ne doivent jamais être copiées dans le contexte du modèle, les prompts, les fichiers, les tickets ou les logs.
+- Données personnelles : accès limité au strict nécessaire ; jeux de tests synthétiques ou anonymisés par défaut.
+
+Aucun agent ne reçoit automatiquement les droits OWNER, administrateur GitHub, service_role Supabase ou propriétaire Google Cloud. Les permissions sont attribuées par rôle, outil, environnement et durée.
+
+### 22.3 Architecture de l'environnement IA
+
+L'environnement doit être composé de modules indépendants reliés par des contrats d'outils explicites :
+
+1. **Orchestrateur central** : comprend l'objectif, lit le contexte du projet, découpe le travail, établit les dépendances, attribue les tâches et suit les livraisons.
+2. **Registre des agents** : spécialité, version, modèle/fournisseur, outils autorisés, périmètre de fichiers, quotas, état, responsable et niveau d'approbation.
+3. **Registre de connaissance** : index des fichiers, symboles, schémas, API, décisions, issues, PR, migrations et preuves de tests, avec liens vers les sources d'origine.
+4. **Planificateur** : graphe de tâches, priorités, dépendances, échéances, critères d'acceptation et détection des tâches bloquées.
+5. **File d'exécution** : tâches atomiques avec identifiant, verrou/lease, propriétaire, idempotence, expiration, reprise et déduplication.
+6. **Passerelle d'outils** : connecteurs GitHub, terminal de sandbox, tests, Supabase, Cloudflare, Google Cloud, navigateur et services externes ; chaque outil applique ses propres autorisations.
+7. **Environnements isolés** : espaces de travail reproductibles par tâche/branche, dépendances verrouillées, réseau sortant limité et absence d'accès implicite aux bases de production.
+8. **Contrôle qualité indépendant** : agent ou étape distincte qui relit les changements, exécute les tests et vérifie les critères sans se fier à l'auto-déclaration de l'agent auteur.
+9. **Journal d'audit** : historique horodaté des demandes, décisions, outils appelés, fichiers modifiés, résultats, validations, erreurs et approbations.
+10. **Tableau de pilotage OWNER** : état en temps réel, tâches en attente/en cours/bloquées/terminées, agents actifs, dépendances, coûts, erreurs, diff, preuves et demandes d'approbation.
+
+### 22.4 Équipe d'agents spécialisés
+
+L'orchestrateur doit pouvoir activer les spécialistes suivants, sans chevauchement de propriété sur les mêmes fichiers :
+
+| Agent | Responsabilité principale |
+|---|---|
+| CZ-ARCHITECT | Architecture globale, cartographie, dépendances et simplification |
+| CZ-FRONTEND | React, Vite, UX, accessibilité et responsive |
+| CZ-BACKEND | APIs, Edge Functions, logique métier et intégrations |
+| CZ-DATABASE | PostgreSQL, Supabase, migrations, RLS, RPC et performances |
+| CZ-SECURITY | IAM, authentification, autorisations, secrets, menaces et audit |
+| CZ-TELEGRAM | Bot, Mini App, validation d'identité et parcours Telegram |
+| CZ-IA | Agents, modèles, prompts, RAG, outils et évaluation |
+| CZ-DEVOPS | GitHub Actions, environnements, Cloudflare, Google Cloud et rollback |
+| CZ-TEST | Tests unitaires, intégration, sécurité, charge et non-régression |
+| CZ-PRODUCT | Cahier des charges, règles métier, portefeuille et expérience |
+| CZ-COMPLIANCE | RGPD, paiements, KYC/AML, âge, jeu responsable et conformité territoriale |
+| CZ-REVIEWER | Revue indépendante, vérification des preuves et décision GO/NO-GO |
+
+Les agents peuvent travailler en parallèle sur des tâches indépendantes. Avant de modifier un fichier, ils doivent réserver son périmètre. En cas de conflit, l'orchestrateur suspend les écritures concurrentes, compare les changements et attribue un propriétaire unique. Les agents communiquent par tâches structurées, rapports courts et références de fichiers, pas par modifications simultanées non coordonnées.
+
+### 22.5 Capacité à terminer les tâches
+
+Une tâche n'est pas considérée terminée parce qu'un agent a généré du code ou annoncé un succès. Elle doit suivre le cycle :
+
+1. découvrir et lire le contexte réel ;
+2. définir le résultat attendu et les critères de réussite ;
+3. identifier les dépendances, risques et fichiers concernés ;
+4. réserver le périmètre et créer une branche dédiée ;
+5. exécuter le travail dans l'environnement autorisé ;
+6. lancer les tests réellement disponibles ;
+7. faire relire le diff par un agent indépendant ;
+8. corriger les défauts détectés ;
+9. produire une PR ou un livrable traçable ;
+10. vérifier les contrôles CI et les approbations ;
+11. clôturer la tâche avec preuves, limites restantes et prochaine dépendance.
+
+Les tâches impossibles à terminer sans accès, secret, compte de test, budget, contrat fournisseur ou décision humaine doivent passer en état « bloquée » avec une explication précise et l'action requise. L'agent ne doit jamais inventer un résultat de test ou une intégration.
+
+### 22.6 Utilisation de modèles et limites des plateformes
+
+Le projet peut disposer de son propre runtime d'agents, indépendant de l'interface ChatGPT, avec une couche d'abstraction permettant de sélectionner des modèles et fournisseurs compatibles. Cela permet d'exécuter des tâches dans les environnements CASH ZONE, de conserver leur état, de planifier des travaux et d'utiliser les outils connectés selon les autorisations.
+
+Cette architecture ne doit pas chercher à contourner les protections, les limites d'utilisation, les quotas, les contrôles de sécurité ou les conditions contractuelles de ChatGPT ou d'un fournisseur de modèles. Elle doit gérer proprement les quotas et coûts : limites par agent et utilisateur, budgets journaliers/mensuels, estimation avant tâche, arrêt automatique en cas de dépassement, temporisation, reprise contrôlée et possibilité de changer de fournisseur lorsque cela est autorisé. Aucun coût payant ou abonnement ne doit être engagé sans accord explicite du propriétaire.
+
+Les clés API restent côté serveur dans le gestionnaire de secrets. Les prompts et données transmis à un fournisseur doivent être minimisés et respecter la confidentialité, les conditions du fournisseur et les règles de conservation configurées.
+
+### 22.7 Actions soumises à approbation
+
+Approbation OWNER explicite obligatoire avant :
+- fusion dans main, suppression de branche ou modification de règles de protection ;
+- déploiement Cloudflare, Google Cloud, Supabase ou publication publique ;
+- migration ou modification du schéma de production ;
+- changement de rôle, privilège, politique RLS ou secret ;
+- opération sur compte, solde, transaction, récompense, retrait ou paiement ;
+- activation d'un fournisseur payant, augmentation de budget ou achat ;
+- activation d'une fonction de jeu réel, de paiement réel ou de collecte de données sensibles.
+
+Les opérations de lecture, d'analyse, de génération de rapports, de tests locaux et de correction sur branche dédiée peuvent être automatisées dans les limites définies. Les approbations doivent être liées à un diff précis, un environnement précis et une durée limitée ; toute modification du diff invalide l'approbation précédente.
+
+### 22.8 Interface graphique de pilotage et de personnalisation
+
+L'OWNER doit disposer d'une interface de gestion fonctionnelle, et non d'un simple visualiseur. Elle doit permettre :
+- créer, activer, suspendre et configurer les agents ;
+- choisir les modèles/fournisseurs autorisés et définir les budgets/quotas ;
+- attribuer les outils et permissions par agent ;
+- créer, prioriser, répartir, relancer et annuler les tâches ;
+- consulter les dépendances, verrous, conflits, journaux et résultats ;
+- visualiser les fichiers proposés, diffs et résultats de tests ;
+- approuver ou refuser les opérations sensibles ;
+- configurer les règles d'orchestration et les critères de validation ;
+- consulter les coûts, temps d'exécution, taux de réussite et erreurs ;
+- exporter les rapports et retrouver les preuves associées.
+
+Chaque contrôle doit être relié à une vraie action backend sécurisée. Aucun bouton décoratif ou indicateur non connecté ne doit être présenté comme opérationnel.
+
+### 22.9 Critères d'acceptation de l'environnement IA
+
+L'environnement IA ne sera déclaré opérationnel qu'après démonstration reproductible des points suivants :
+
+1. indexation de l'ensemble des fichiers et documents du dépôt, avec indication des éléments ignorés ou non accessibles ;
+2. recherche transversale par question, fichier, fonction, table, API, issue et décision ;
+3. lecture des branches, PR, commits, issues et résultats CI ;
+4. accès aux outils connectés avec permissions séparées par agent ;
+5. création de plusieurs tâches indépendantes et exécution parallèle sans conflit de fichiers ;
+6. verrouillage, reprise après interruption, idempotence et déduplication des tâches ;
+7. création d'une branche, modification limitée, tests et PR sans toucher à main ;
+8. revue indépendante du diff et des résultats de tests ;
+9. journal complet des actions et approbations ;
+10. démonstration qu'un agent non autorisé ne peut ni lire les secrets ni écrire en production ;
+11. budgets/quotas appliqués, arrêt sur dépassement et absence de facturation non approuvée ;
+12. interface OWNER reliée à de vraies fonctions de gestion ;
+13. fonctionnement dégradé documenté en cas de panne d'un modèle, d'un connecteur ou d'un fournisseur ;
+14. aucun résultat annoncé comme validé sans preuve consultable.
+
+### 22.10 État et ordre de réalisation
+
+Ce besoin est une exigence cible nouvelle ; il ne signifie pas que tous les agents, connecteurs ou droits sont déjà actifs. L'orchestration documentaire et les tâches GitHub existantes constituent le point de départ, pas une preuve d'autonomie complète.
+
+Ordre de livraison :
+- **IA-P0** : inventaire des outils réellement disponibles, modèle de permissions, registre des agents, journal d'audit et protection des secrets ;
+- **IA-P1** : indexation complète du dépôt et des documents, graphe de dépendances, orchestrateur et file de tâches ;
+- **IA-P2** : sandbox de code, exécution tests, branches/PR, revue indépendante et reprise des tâches ;
+- **IA-P3** : connecteurs Supabase/Cloudflare/Google Cloud en lecture seule, puis actions contrôlées par approbation ;
+- **IA-P4** : interface OWNER interactive, budgets, observabilité et évaluation continue ;
+- **IA-P5** : automatisation progressive des tâches répétitives après preuves de sécurité et de fiabilité.
+
+Tant que les critères d'acceptation ne sont pas démontrés, l'environnement doit afficher clairement « en construction » ou « partiellement opérationnel ».
