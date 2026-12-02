@@ -1,6 +1,29 @@
 name: CASH ZONE - Cloudflare Workers staging
 
 on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - "wrangler.staging.toml"
+      - ".github/workflows/cloudflare-workers-staging.yml"
+  push:
+    branches:
+      - "preproduction/**"
+      - "infra/cloudflare-workers-staging-2026-12-02"
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - "wrangler.staging.toml"
+      - ".github/workflows/cloudflare-workers-staging.yml"
   workflow_dispatch:
 
 permissions:
@@ -11,8 +34,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy-staging:
-    name: Build and deploy isolated staging Worker
+  build:
+    name: Build and verify static application
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -36,6 +59,29 @@ jobs:
           test -s dist/index.html
           test -d dist/assets
           echo "Static build verified."
+
+  deploy-staging:
+    name: Deploy isolated Cloudflare staging Worker
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: cash-zone-staging
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
 
       - name: Check Cloudflare deployment credentials
         env:
