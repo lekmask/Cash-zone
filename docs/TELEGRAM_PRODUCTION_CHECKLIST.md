@@ -45,4 +45,4 @@ Ce document décrit le déploiement contrôlé de la PR #23. Il ne lance aucun d
 - Ne pas tester le parrainage sur un vrai compte client ; utiliser deux comptes de test.
 - Ne pas activer Offerwall.GG dans cette release.
 - Ne pas considérer les checks de build comme une validation de connexion réelle : le test dans Telegram iOS/Android reste obligatoire.
-- Le déploiement Vercel de prévisualisation peut être limité par le quota du plan ; cela n'invalide pas le build GitHub Pages, mais la cible publique retenue doit être testée séparément.
+- Le Worker Cloudflare doit être testé séparément du build GitHub Pages : chargement des assets, navigation SPA, session Supabase, iPhone et ouverture depuis Telegram.
