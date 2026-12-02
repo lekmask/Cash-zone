@@ -6,7 +6,7 @@ set -euo pipefail
 require_safe_supabase_target() {
   local action="${1:-opération distante}"
   local project_ref="${SUPABASE_PROJECT_REF:-}"
-  local production_ref="${SUPABASE_PRODUCTION_PROJECT_REF:-gsybqmxspsuvtypmhtwr}"
+  local production_ref="gsybqmxspsuvtypmhtwr"
 
   if [[ -z "$project_ref" ]]; then
     echo "Refus: définis explicitement SUPABASE_PROJECT_REF. Le .env.local n'est jamais utilisé comme cible implicite." >&2
