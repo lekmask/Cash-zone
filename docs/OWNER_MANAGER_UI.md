@@ -19,7 +19,7 @@
 
 ## Limites fonctionnelles affichées
 
-- La file existante enregistre les tâches, mais aucun worker persistant n'est encore déployé pour les consommer automatiquement.
+- Le worker de traitement est codé dans cette PR, mais il n'est pas encore déployé. Le traitement est déclenché manuellement depuis la console ; aucun traitement planifié automatique n'est actif.
 - Les RPC atomiques et verrous de ressources sont proposés dans la PR #67 ; ils ne sont pas appliqués à la base connectée.
 - Les fonctions de modification de secrets, IAM, migrations, portefeuille, paiements et production ne sont pas exposées dans l'interface.
 - Les liens vers les consoles externes n'accordent aucun privilège et ne remplacent pas leur authentification.
