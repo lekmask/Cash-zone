@@ -144,91 +144,340 @@ const getReferralUrl = referralCode => {
 
 
 function IntegrationAccessAgent() {
-  const [inventory, setInventory] = useState([]);
-  const [missingRequired, setMissingRequired] = useState([]);
-  const [question, setQuestion] = useState("");
-  const [reply, setReply] = useState("");
+  const SECRET_OPTIONS = [
+    { name: "OPENAI_API_KEY", label: "Clé API OpenAI" },
+    { name: "OPENAI_MODEL", label: "Modèle OpenAI" },
+    { name: "OWNER_AGENT_ENABLED", label: "Activation agent OWNER" },
+    { name: "OWNER_AGENT_ALLOWED_ORIGINS", label: "Origines autorisées agent OWNER" },
+    { name: "TELEGRAM_BOT_TOKEN", label: "Jeton Telegram" },
+    { name: "AYET_PUBLISHER_API_KEY", label: "Clé partenaire AYET" }
+  ];
+  const [configuredNames, setConfiguredNames] = useState([]);
+  const [secretName, setSecretName] = useState("OPENAI_API_KEY");
+  const [operation, setOperation] = useState("set");
+  const [secretValue, setSecretValue] = useState("");
+  const [pending, setPending] = useState(null);
+  const [confirmationInput, setConfirmationInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
+  const [mfaEnrollFactorId, setMfaEnrollFactorId] = useState("");
+  const [mfaEnrollQrCode, setMfaEnrollQrCode] = useState("");
+  const [mfaEnrollCode, setMfaEnrollCode] = useState("");
+  const [mfaFactorId, setMfaFactorId] = useState("");
+  const [mfaFactorType, setMfaFactorType] = useState("");
+  const [mfaChallengeId, setMfaChallengeId] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaStatus, setMfaStatus] = useState("Vérification MFA requise.");
+  const [mfaReady, setMfaReady] = useState(false);
+  const [mfaBusy, setMfaBusy] = useState(false);
+
+  const invoke = async body => {
+    const { data, error: invokeError } = await supabase.functions.invoke("integration-control-agent", { body });
+    if (invokeError) throw invokeError;
+    if (data?.error) throw new Error(data.error);
+    return data;
+  };
 
   const refreshInventory = async () => {
     setLoading(true);
     setError("");
+    setMessage("");
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("integration-control-agent", { body: { action: "inventory" } });
-      if (invokeError) throw invokeError;
-      setInventory(data?.inventory || []);
-      setMissingRequired(data?.missingRequired || []);
-      setCheckedAt(data?.checkedAt || "");
+      const data = await invoke({ action: "list" });
+      setConfiguredNames(data?.configuredNames || []);
+      setCheckedAt(new Date().toLocaleString("fr-FR"));
     } catch (err) {
-      setError(err?.message || "Impossible de vérifier les intégrations.");
+      setError(err?.message || "Inventaire indisponible. Vérifie la session OWNER et la configuration serveur.");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { refreshInventory(); }, []);
+  const loadMfaFactor = async () => {
+    setMfaReady(false);
+    setMfaStatus("Recherche d'un facteur MFA vérifié…");
+    const { data, error: factorError } = await supabase.auth.mfa.listFactors();
+    if (factorError) throw factorError;
+    const verified = (data?.totp || [])
+      .find(factor => factor.status === "verified");
+    if (!verified) {
+      setMfaFactorId("");
+      setMfaChallengeId("");
+      setMfaStatus("Aucun facteur MFA vérifié. Configure d'abord une application d'authentification dans les paramètres de sécurité Supabase.");
+      return;
+    }
+    setMfaFactorId(verified.id);
+    setMfaFactorType(verified.factor_type);
+    setMfaStatus("Facteur MFA trouvé. Lance une vérification récente pour accéder à la gestion des clés.");
+  };
 
-  const askAgent = async event => {
-    event.preventDefault();
-    if (!question.trim() || loading) return;
+  const startMfaEnrollment = async () => {
+    if (mfaBusy) return;
+    setMfaBusy(true);
+    setError("");
+    setMfaStatus("Création d'un facteur TOTP…");
+    try {
+      const { data, error: enrollError } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "CASH ZONE OWNER"
+      });
+      if (enrollError) throw enrollError;
+      if (!data?.id || !data?.totp?.qr_code) throw new Error("Supabase n'a pas fourni le QR code TOTP.");
+      setMfaEnrollFactorId(data.id);
+      setMfaEnrollQrCode(data.totp.qr_code);
+      setMfaEnrollCode("");
+      setMfaStatus("Scanne ce QR code avec ton application d'authentification, puis saisis le code à 6 chiffres pour terminer l'inscription.");
+    } catch (err) {
+      setError(err?.message || "Impossible de démarrer l'inscription MFA.");
+      setMfaStatus("Inscription MFA indisponible.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const verifyMfaEnrollment = async () => {
+    if (!mfaEnrollFactorId || !/^\d{6}$/.test(mfaEnrollCode.trim()) || mfaBusy) return;
+    setMfaBusy(true);
+    setError("");
+    try {
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaEnrollFactorId });
+      if (challengeError) throw challengeError;
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: mfaEnrollFactorId,
+        challengeId: challenge.id,
+        code: mfaEnrollCode.trim()
+      });
+      if (verifyError) throw verifyError;
+      setMfaEnrollFactorId("");
+      setMfaEnrollQrCode("");
+      setMfaEnrollCode("");
+      await loadMfaFactor();
+      setMfaStatus("Application d'authentification enregistrée. Vérifie maintenant un code pour ouvrir l'accès sensible.");
+    } catch (err) {
+      setError(err?.message || "Code TOTP invalide ou expiré. Réessaie.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const startMfaChallenge = async () => {
+    if (!mfaFactorId || mfaBusy) return;
+    setMfaBusy(true);
+    setError("");
+    try {
+      const { data, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
+      if (challengeError) throw challengeError;
+      setMfaChallengeId(data.id);
+      setMfaCode("");
+      setMfaStatus(mfaFactorType === "totp"
+        ? "Saisis le code à 6 chiffres de ton application d'authentification."
+        : "Un code de vérification vient d'être demandé.");
+    } catch (err) {
+      setError(err?.message || "Impossible de démarrer la vérification MFA.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const verifyMfaChallenge = async () => {
+    if (!mfaFactorId || !mfaChallengeId || !/^\d{6,8}$/.test(mfaCode.trim()) || mfaBusy) return;
+    setMfaBusy(true);
+    setError("");
+    try {
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: mfaFactorId,
+        challengeId: mfaChallengeId,
+        code: mfaCode.trim()
+      });
+      if (verifyError) throw verifyError;
+      const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalError) throw aalError;
+      if (aal?.currentLevel !== "aal2") throw new Error("La session n'a pas atteint le niveau MFA AAL2.");
+      setMfaReady(true);
+      setMfaChallengeId("");
+      setMfaCode("");
+      setMfaStatus("MFA validée. La session vient d'être renforcée.");
+      await refreshInventory();
+    } catch (err) {
+      setMfaReady(false);
+      setError(err?.message || "Code MFA invalide ou expiré.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMfaFactor().catch(err => setMfaStatus(err?.message || "Contrôle MFA indisponible."));
+  }, []);
+
+  const prepareOperation = async () => {
+    if (loading || !mfaReady) return;
+    if (operation === "set" && !secretValue.trim()) {
+      setError("Saisis la valeur du secret dans ce formulaire sécurisé.");
+      return;
+    }
     setLoading(true);
     setError("");
-    setReply("");
+    setMessage("");
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("integration-control-agent", { body: { action: "ask", message: question.trim() } });
-      if (invokeError) throw invokeError;
-      setReply(data?.text || "Aucune réponse reçue.");
+      const data = await invoke({ action: "prepare", secretName, operation });
+      setPending(data);
+      setConfirmationInput("");
+      setMessage("Demande préparée. Aucun changement n'a encore été effectué.");
     } catch (err) {
-      setError(err?.message || "L'agent ne répond pas pour le moment.");
+      setError(err?.message || "Impossible de préparer cette opération.");
     } finally {
       setLoading(false);
     }
+  };
+
+  const approveOperation = async () => {
+    if (!pending || loading || !mfaReady) return;
+    setLoading(true);
+    setError("");
+    setMessage("");
+    try {
+      const payload = {
+        action: "approve",
+        operationId: pending.operationId,
+        confirmation: confirmationInput.trim(),
+        ...(pending.operation === "set" ? { secretValue } : {})
+      };
+      const data = await invoke(payload);
+      setMessage(data?.message || "Opération terminée.");
+      setPending(null);
+      setConfirmationInput("");
+      setSecretValue("");
+      await refreshInventory();
+    } catch (err) {
+      // Do not retain a secret in component memory after any approval attempt.
+      setSecretValue("");
+      setError(err?.message || "Validation refusée. Vérifie l'état du secret avant de recommencer.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cancelPending = () => {
+    setPending(null);
+    setConfirmationInput("");
+    setSecretValue("");
+    setError("");
+    setMessage("Demande abandonnée côté interface. Elle expirera automatiquement dans cinq minutes.");
   };
 
   return (
     <section className="page-section">
       <div className="owner-section-heading">
         <span>AGENT TECHNIQUE · SÉCURITÉ</span>
-        <p>Inventaire des connexions et accompagnement de configuration. Réservé au compte OWNER.</p>
+        <p>Gestion contrôlée des secrets côté serveur. Chaque modification exige une demande puis une approbation explicite du compte OWNER avec authentification récente et MFA.</p>
       </div>
       <article className="owner-panel">
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">00</span><h2>Vérification MFA récente</h2></div></div>
+        <p>{mfaStatus}</p>
+        {!mfaFactorId && !mfaEnrollFactorId && (
+          <button type="button" className="primary-button" onClick={startMfaEnrollment} disabled={mfaBusy}>
+            {mfaBusy ? "Préparation…" : "Configurer l'application d'authentification"}
+          </button>
+        )}
+        {mfaEnrollQrCode && (
+          <div className="owner-management-form">
+            <p>Scanne ce QR code avec Google Authenticator, Microsoft Authenticator ou Apple Mots de passe. Ne partage pas ce QR code.</p>
+            <img src={mfaEnrollQrCode} alt="QR code privé d'inscription MFA" width="220" height="220" />
+            <label htmlFor="integration-mfa-enroll-code">Code à 6 chiffres de l'application</label>
+            <input id="integration-mfa-enroll-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaEnrollCode} onChange={event => setMfaEnrollCode(event.target.value.replace(/\D/g, "").slice(0, 6))} disabled={mfaBusy} />
+            <button type="button" className="primary-button" onClick={verifyMfaEnrollment} disabled={mfaBusy || !/^\d{6}$/.test(mfaEnrollCode.trim())}>
+              {mfaBusy ? "Validation…" : "Valider l'inscription MFA"}
+            </button>
+          </div>
+        )}
+        {!mfaReady && mfaFactorId && !mfaChallengeId && (
+          <button type="button" className="primary-button" onClick={startMfaChallenge} disabled={mfaBusy}>
+            {mfaBusy ? "Préparation…" : "Démarrer la vérification MFA"}
+          </button>
+        )}
+        {!mfaReady && mfaChallengeId && (
+          <div className="owner-management-form">
+            <label htmlFor="integration-mfa-code">Code de l'application d'authentification</label>
+            <input id="integration-mfa-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 8))} disabled={mfaBusy} />
+            <button type="button" className="primary-button" onClick={verifyMfaChallenge} disabled={mfaBusy || !/^\d{6,8}$/.test(mfaCode.trim())}>
+              {mfaBusy ? "Vérification…" : "Valider le code MFA"}
+            </button>
+          </div>
+        )}
+        {mfaReady && <p className="owner-agent-reply">Session MFA AAL2 validée. Les opérations sensibles sont déverrouillées pour cette session.</p>}
+      </article>
+      <article className="owner-panel" aria-disabled={!mfaReady}>
         <div className="owner-panel-heading">
-          <div><span className="owner-panel-index">01</span><h2>Clés et accès des services</h2></div>
+          <div><span className="owner-panel-index">01</span><h2>Inventaire des intégrations</h2></div>
           <button type="button" className="secondary-button" onClick={refreshInventory} disabled={loading}>Actualiser</button>
         </div>
-        <p className="owner-empty-state">L'agent vérifie uniquement si les paramètres sont présents côté serveur. Les valeurs des clés ne sont jamais affichées.</p>
-        {loading && inventory.length === 0 && <p>Vérification en cours…</p>}
+        <p className="owner-empty-state">Seuls les noms des paramètres autorisés et leur présence sont consultés. Les valeurs ne sont jamais renvoyées à l'application.</p>
         <div className="owner-record-list">
-          {inventory.map(item => (
-            <article className="owner-catalog-card" key={item.id}>
-              <div><strong>{item.label}</strong><small>{item.group} · {item.required ? "OBLIGATOIRE" : "OPTIONNEL"}</small></div>
-              <span className={item.configured ? "owner-panel-count" : "ad-placement-status"}>{item.configured ? "CONFIGURÉ" : "À CONFIGURER"}</span>
+          {SECRET_OPTIONS.map(item => (
+            <article className="owner-catalog-card" key={item.name}>
+              <div><strong>{item.label}</strong><small>{item.name}</small></div>
+              <span className={configuredNames.includes(item.name) ? "owner-panel-count" : "ad-placement-status"}>
+                {configuredNames.includes(item.name) ? "CONFIGURÉ" : "NON CONFIRMÉ"}
+              </span>
             </article>
           ))}
         </div>
-        {missingRequired.length > 0 && <p className="form-error">Paramètres obligatoires absents : {missingRequired.join(", ")}</p>}
-        {checkedAt && <small>Dernier contrôle : {new Date(checkedAt).toLocaleString("fr-FR")}</small>}
+        {checkedAt && <small>Dernier contrôle : {checkedAt}</small>}
       </article>
       <article className="owner-panel">
-        <div className="owner-panel-heading"><div><span className="owner-panel-index">02</span><h2>Assistant des intégrations</h2></div></div>
-        <form className="owner-management-form" onSubmit={askAgent}>
-          <textarea value={question} onChange={event => setQuestion(event.target.value)} maxLength={3000} rows={4} placeholder="Ex. : explique-moi comment configurer le token Telegram sans l'exposer…" required />
-          <button type="submit" className="primary-button" disabled={loading || !question.trim()}>{loading ? "Analyse en cours…" : "Interroger l'agent"}</button>
-        </form>
-        {error && <p className="form-error">{error}</p>}
-        {reply && <article className="owner-agent-reply"><strong>Réponse de l'agent</strong><p>{reply}</p></article>}
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">02</span><h2>Préparer une opération</h2></div></div>
+        <p>Choisis un paramètre précis. La demande expire après cinq minutes et ne modifie rien tant que tu ne l'as pas approuvée.</p>
+        <div className="owner-management-form">
+          <label htmlFor="integration-secret-name">Paramètre</label>
+          <select id="integration-secret-name" value={secretName} onChange={event => setSecretName(event.target.value)} disabled={loading || Boolean(pending)}>
+            {SECRET_OPTIONS.map(item => <option key={item.name} value={item.name}>{item.label} · {item.name}</option>)}
+          </select>
+          <label htmlFor="integration-operation">Action</label>
+          <select id="integration-operation" value={operation} onChange={event => setOperation(event.target.value)} disabled={loading || Boolean(pending)}>
+            <option value="set">Définir / remplacer</option>
+            <option value="delete">Supprimer</option>
+          </select>
+          {operation === "set" && <>
+            <label htmlFor="integration-secret-value">Nouvelle valeur secrète</label>
+            <input id="integration-secret-value" type="password" autoComplete="new-password" value={secretValue} onChange={event => setSecretValue(event.target.value)} maxLength={8192} placeholder="Saisir ici — ne jamais coller dans le chat" disabled={loading || Boolean(pending)} />
+            <small>La valeur est transmise directement au serveur lors de l'approbation. Elle n'est pas enregistrée dans le navigateur par cette interface.</small>
+          </>}
+          <button type="button" className="primary-button" onClick={prepareOperation} disabled={!mfaReady || loading || Boolean(pending) || (operation === "set" && !secretValue.trim())}>
+            {loading ? "Traitement…" : "Préparer la demande"}
+          </button>
+        </div>
       </article>
+      {pending && <article className="owner-panel">
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">03</span><h2>Approbation OWNER requise</h2></div></div>
+        <p><strong>{pending.operation === "set" ? "Remplacement" : "Suppression"}</strong> du paramètre <strong>{pending.secretName}</strong> sur l'environnement <strong>{pending.environment}</strong>.</p>
+        <p>Pour confirmer, recopie exactement cet identifiant :</p>
+        <code>{pending.confirmationText}</code>
+        <label htmlFor="integration-confirmation">Confirmation de l’opération</label>
+        <input id="integration-confirmation" type="text" autoComplete="off" spellCheck="false" value={confirmationInput} onChange={event => setConfirmationInput(event.target.value)} placeholder="Coller l’identifiant exact" disabled={loading} />
+        <p>Expiration : {new Date(pending.expiresAt).toLocaleString("fr-FR")}</p>
+        <p className="form-error">Attention : cette action modifie la configuration serveur de production. Vérifie le nom et l'action avant de confirmer.</p>
+        <div className="owner-management-form">
+          <button type="button" className="primary-button" onClick={approveOperation} disabled={!mfaReady || loading || confirmationInput.trim() !== pending.confirmationText}>
+            {loading ? "Validation…" : "J'approuve cette opération précise"}
+          </button>
+          <button type="button" className="secondary-button" onClick={cancelPending} disabled={loading}>Annuler</button>
+        </div>
+      </article>}
       <article className="owner-panel">
-        <div className="owner-panel-heading"><div><span className="owner-panel-index">03</span><h2>Protection des secrets</h2></div></div>
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">04</span><h2>Règles de protection</h2></div></div>
         <ul>
-          <li>Aucune clé secrète dans React, les variables VITE_*, GitHub public ou les journaux.</li>
-          <li>Les secrets restent dans Supabase, Cloudflare ou GitHub Actions selon le service.</li>
-          <li>La rotation et les changements de permissions sont confirmés dans le compte officiel du fournisseur.</li>
-          <li>L'agent n'a aucun jeton administrateur universel et ne peut pas modifier les accès fournisseurs.</li>
+          <li>Accès vérifié côté serveur par identifiant OWNER exact et rôle OWNER en base.</li>
+          <li>Authentification récente de moins de cinq minutes et MFA AAL2 obligatoires.</li>
+          <li>Liste blanche stricte, journal d'audit et opération à usage unique.</li>
+          <li>Aucune valeur secrète n'est affichée, journalisée ou stockée dans la table des demandes.</li>
+          <li>Ne colle jamais une clé dans le chat, une capture d'écran ou un dépôt GitHub.</li>
         </ul>
       </article>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="owner-agent-reply" role="status">{message}</p>}
     </section>
   );
 }
@@ -784,7 +1033,23 @@ export default function App() {
     const text = privateChatInput.trim();
     if (!text || privateChatBusy) return;
     if (!canUsePrivateChat) {
-      setNotice("Cet assistant est réservé au compte autorisé.");
+      setNotice("Cet assistant est réservé au compte OWNER.");
+      return;
+    }
+    if (/\\b(cl[eé]s?|secrets?|gestionnaire|tokens?|api keys?)\\b/i.test(text) &&
+        (/\\b(ouvrir|ouvre|acc[eé]der|acc[eé]s|g[eé]rer|gestion|modifier|rotation|r[eé]voquer|configurer)\\b/i.test(text) ||
+          /gestionnaire de cl[eé]s|cl[eé]s\\s*&\\s*acc[eè]s/i.test(text))) {
+      setPrivateChatMessages(messages => [...messages, { role: "user", content: text },
+        { role: "assistant", content: "J’ouvre le gestionnaire sécurisé. Il vérifiera ton authentification renforcée avant toute opération." }]);
+      setPrivateChatInput("");
+      setActivePage("Clés & accès");
+      return;
+    }
+    if (/\\b(tableau|console|espace)\\s*(owner|administration|admin)\\b/i.test(text)) {
+      setPrivateChatMessages(messages => [...messages, { role: "user", content: text },
+        { role: "assistant", content: "J’ouvre la console OWNER pour consulter les outils d’administration disponibles." }]);
+      setPrivateChatInput("");
+      setActivePage("Espace OWNER");
       return;
     }
     if (!supabaseConfigured) {
@@ -2423,23 +2688,23 @@ export default function App() {
   const renderPrivateChat = () => (
     <section className="page-section private-chat-page">
       <div className="page-heading">
-        <p className="eyebrow"><LockKeyhole size={13} /> ASSISTANT PRIVÉ</p>
-        <h1>Parle avec moi</h1>
-        <p>Un espace de conversation personnel. Les messages ne sont pas conservés dans la base Cash Zone.</p>
+        <p className="eyebrow"><LockKeyhole size={13} /> CENTRE DE COMMANDE · OWNER</p>
+        <h1>Assistant OWNER</h1>
+        <p>Ton assistant central pour piloter CASH ZONE, diagnostiquer les services et accéder aux outils d’administration autorisés.</p>
       </div>
 
       <div className="private-chat-panel">
         <div className="private-chat-header">
           <span className="private-chat-avatar"><Sparkles size={19} /></span>
-          <div><strong>Assistant Cash Zone</strong><small>Accès limité à ton compte</small></div>
-          <span className="private-chat-lock"><LockKeyhole size={14} /> PRIVÉ</span>
+          <div><strong>Assistant OWNER</strong><small>Session propriétaire · outils protégés côté serveur</small></div>
+          <span className="private-chat-lock"><LockKeyhole size={14} /> OWNER</span>
         </div>
 
         <div className="private-chat-messages" aria-live="polite" aria-relevant="additions text">
           {privateChatMessages.length === 0 && (
             <article className="private-chat-bubble assistant">
               <small>ASSISTANT</small>
-              <p>Salut ! Je suis là pour discuter, répondre à tes questions et t’aider à utiliser Cash Zone. Que veux-tu faire ?</p>
+              <p>Bonjour. Je suis ton assistant OWNER. Je peux t’aider à superviser CASH ZONE et t’orienter vers les commandes disponibles. Demande par exemple : « ouvre le gestionnaire de clés » ou « ouvre la console OWNER ». Les opérations sensibles restent soumises aux contrôles de sécurité.</p>
             </article>
           )}
           {privateChatMessages.map((message, index) => (
@@ -2457,6 +2722,15 @@ export default function App() {
           <div ref={privateChatEndRef} />
         </div>
 
+        <div className="private-chat-actions">
+          <button type="button" className="secondary-button" onClick={() => setActivePage("Clés & accès")}>
+            <LockKeyhole size={15} /> Gestionnaire de clés
+          </button>
+          <button type="button" className="secondary-button" onClick={() => setActivePage("Espace OWNER")}>
+            <ShieldCheck size={15} /> Console OWNER
+          </button>
+        </div>
+
         <form className="private-chat-form" onSubmit={sendPrivateChatMessage}>
           <label className="sr-only" htmlFor="private-chat-input">Ton message</label>
           <textarea
@@ -2465,7 +2739,7 @@ export default function App() {
             onChange={event => setPrivateChatInput(event.target.value)}
             maxLength={1500}
             rows={2}
-            placeholder="Écris ton message…"
+            placeholder="Ex. Ouvre le gestionnaire de clés…"
             disabled={privateChatBusy}
             required
           />
@@ -2473,7 +2747,7 @@ export default function App() {
             {privateChatBusy ? "Envoi…" : "Envoyer"} <ArrowRight size={16} />
           </button>
         </form>
-        <p className="private-chat-disclaimer">Les messages sont transmis à l’API OpenAI pour générer les réponses. Ne partage pas de mot de passe, clé secrète ou donnée bancaire.</p>
+        <p className="private-chat-disclaimer">L’assistant n’affiche jamais les valeurs des clés. Les modifications de secrets exigent une vérification MFA et une confirmation explicite dans le gestionnaire sécurisé. Ne colle jamais de mot de passe ou de jeton dans le chat.</p>
       </div>
     </section>
   );
@@ -2774,59 +3048,6 @@ export default function App() {
           </button>
         )}
       </nav>
-
-      {isOwner && (
-        <>
-          <button
-            className="owner-assistant-launcher"
-            type="button"
-            aria-label="Ouvrir l'assistant propriétaire"
-            aria-expanded={ownerAssistantOpen}
-            onClick={() => setOwnerAssistantOpen(open => !open)}
-          >
-            {ownerAssistantOpen ? <X size={21} /> : <Sparkles size={21} />}
-          </button>
-          {ownerAssistantOpen && (
-            <section className="owner-assistant-window" aria-label="Assistant propriétaire" aria-live="polite">
-              <header>
-                <div className="assistant-heading">
-                  <span className="assistant-avatar"><Sparkles size={18} /></span>
-                  <span><strong>Assistant OWNER</strong><small>Agent IA sécurisé · lecture seule</small></span>
-                </div>
-                <button type="button" aria-label="Fermer" onClick={() => setOwnerAssistantOpen(false)}><X size={18} /></button>
-              </header>
-              <form onSubmit={submitOwnerAgentTask}>
-                <select name="category" aria-label="Catégorie">
-                  <option value="CONTENU">Contenu</option>
-                  <option value="APPARENCE">Apparence</option>
-                  <option value="ERREUR">Correction d'erreur</option>
-                  <option value="FONCTIONNALITE">Fonctionnalité</option>
-                  <option value="GENERAL">Général</option>
-                </select>
-                <textarea
-                  name="prompt"
-                  rows="3"
-                  required
-                  placeholder="Demandez une modification..."
-                />
-                <button type="submit" className="primary-button" disabled={ownerAgentBusy}>{ownerAgentBusy ? "Analyse en cours…" : "Envoyer à l’agent"} <ArrowRight size={16} /></button>
-              </form>
-              {ownerAgentReply && <article className="owner-agent-reply" aria-live="polite"><strong>Réponse de l’agent</strong><p>{ownerAgentReply}</p></article>}
-              <div className="owner-assistant-tasks" aria-live="polite">
-                {ownerAgentTasks.slice(0, 5).map(task => (
-                  <article key={task.id}>
-                    <small>{task.category} · {task.status}</small>
-                    <p>{task.title}</p>
-                  </article>
-                ))}
-                {ownerAgentTasks.length === 0 && (
-                  <p className="owner-assistant-empty">Aucune demande pour le moment.</p>
-                )}
-              </div>
-            </section>
-          )}
-        </>
-      )}
 
       {authOpen && (
         <div className="modal-backdrop" onMouseDown={() => setAuthOpen(false)}>

@@ -1,5 +1,21 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const hasFreshAal2 = (jwt: string): boolean => {
+  try {
+    const part = jwt.split(".")[1];
+    if (!part) return false;
+    const payload = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    const now = Math.floor(Date.now() / 1000);
+    const recentTotp = Array.isArray(payload.amr) && payload.amr.some((item: { method?: unknown; timestamp?: unknown }) =>
+      item.method === "totp" && typeof item.timestamp === "number" &&
+      Number.isFinite(item.timestamp) && item.timestamp <= now + 30 && now - item.timestamp <= 300
+    );
+    return payload.aal === "aal2" && recentTotp;
+  } catch {
+    return false;
+  }
+};
+
 const getSupabasePublishableKey = () => {
   const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
   if (keysJson) {
@@ -20,6 +36,7 @@ const configuredOrigins = (Deno.env.get("OWNER_AGENT_ALLOWED_ORIGINS") || "")
   .split(",").map(value => value.trim()).filter(Boolean);
 const allowedOrigins = new Set([
   "https://lekmask.github.io",
+  "https://cash-zone.krs93bangbang.workers.dev",
   "https://cash-zone-krs93bangbang-8237.vercel.app",
   ...configuredOrigins
 ]);
@@ -37,6 +54,7 @@ Deno.serve(async request => {
   if(Deno.env.get("OWNER_AGENT_ENABLED")!=="true")return json(503,{code:"OWNER_AGENT_DISABLED",error:"L’agent OWNER est désactivé côté serveur. Active OWNER_AGENT_ENABLED=true dans les secrets Supabase après vérification de la configuration IA."});
   const token=request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if(!token)return json(401,{error:"Connexion OWNER requise."});
+  if(!hasFreshAal2(token))return json(401,{code:"FRESH_MFA_REQUIRED",error:"Une vérification MFA récente est requise pour l’assistant OWNER."});
   const url=Deno.env.get("SUPABASE_URL"), anon=getSupabasePublishableKey();
   const apiKey=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("OPENAI_MODEL");
   const missingConfig = [!url && "SUPABASE_URL", !anon && "SUPABASE_ANON_KEY ou SUPABASE_PUBLISHABLE_KEY", !apiKey && "OPENAI_API_KEY", !model && "OPENAI_MODEL"].filter(Boolean);

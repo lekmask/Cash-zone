@@ -17,17 +17,36 @@ const getSupabasePublishableKey = () => {
   return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
 };
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
+const hasFreshAal2 = (jwt: string): boolean => {
+  try {
+    const part = jwt.split(".")[1];
+    if (!part) return false;
+    const payload = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    const now = Math.floor(Date.now() / 1000);
+    const recentTotp = Array.isArray(payload.amr) && payload.amr.some((item: { method?: unknown; timestamp?: unknown }) =>
+      item.method === "totp" && typeof item.timestamp === "number" &&
+      Number.isFinite(item.timestamp) && item.timestamp <= now + 30 && now - item.timestamp <= 300
+    );
+    return payload.aal === "aal2" && recentTotp;
+  } catch {
+    return false;
+  }
 };
 
-const jsonResponse = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" }
-  });
+const configuredOrigins = (Deno.env.get("PRIVATE_CHAT_ALLOWED_ORIGINS") || "")
+  .split(",").map(value => value.trim()).filter(Boolean);
+const allowedOrigins = new Set([
+  "https://lekmask.github.io",
+  "https://cash-zone.krs93bangbang.workers.dev",
+  "https://cash-zone-krs93bangbang-8237.vercel.app",
+  ...configuredOrigins
+]);
+const corsHeaders = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin"
+});
 
 const isChatMessage = (value: unknown): value is { role: "user" | "assistant"; content: string } =>
   typeof value === "object" &&
@@ -40,8 +59,21 @@ const isChatMessage = (value: unknown): value is { role: "user" | "assistant"; c
   value.content.length <= 1600;
 
 Deno.serve(async request => {
+  const origin = request.headers.get("Origin");
+  const responseHeaders = corsHeaders(origin);
+  const jsonResponse = (status: number, body: Record<string, unknown>) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...responseHeaders, "Content-Type": "application/json" }
+    });
+  if (origin && !allowedOrigins.has(origin)) {
+    return new Response(JSON.stringify({ error: "Origine non autorisée." }), {
+      status: 403,
+      headers: { ...responseHeaders, "Content-Type": "application/json" }
+    });
+  }
   if (request.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: responseHeaders });
   }
   if (request.method !== "POST") {
     return jsonResponse(405, { error: "Méthode non autorisée." });
@@ -51,6 +83,10 @@ Deno.serve(async request => {
   const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) {
     return jsonResponse(401, { error: "Connecte-toi au compte autorisé." });
+  }
+
+  if (!hasFreshAal2(token)) {
+    return jsonResponse(401, { code: "FRESH_MFA_REQUIRED", error: "Une vérification MFA récente est requise pour l’assistant OWNER." });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -142,9 +178,13 @@ Deno.serve(async request => {
         store: false,
         max_output_tokens: 900,
         instructions: [
-          "Tu es l’assistant conversationnel privé de Cash Zone et tu réponds principalement en français.",
-          "Sois chaleureux, clair et concis; réponds à la demande sans prétendre être humain.",
-          "Tu n’as pas accès aux données du compte, aux fichiers de l’application ni aux actions de production.",
+          "Tu es le chatbot central OWNER de CASH ZONE. Tu réponds en français, avec un ton professionnel, clair et orienté administration.",
+          "Tu aides le propriétaire à superviser l’application, diagnostiquer les intégrations et utiliser les espaces d’administration.",
+          "Tu ne disposes pas encore d’outils serveur d’exécution généraux : ne prétends jamais avoir modifié une donnée, un rôle, un portefeuille, un retrait, un déploiement ou une configuration.",
+          "Pour ouvrir le gestionnaire de clés, demande au propriétaire d’écrire : « ouvre le gestionnaire de clés ». L’interface ouvrira l’espace protégé et celui-ci imposera une vérification MFA avant toute opération.",
+          "Pour ouvrir la console d’administration, demande au propriétaire d’écrire : « ouvre la console OWNER ».",
+          "Les valeurs des secrets ne doivent jamais être demandées, affichées, copiées dans la conversation ou envoyées à OpenAI. Le gestionnaire de clés est séparé du contexte IA et ne renvoie que les noms et états de configuration.",
+          "Distingue toujours les outils réellement disponibles des fonctions prévues et des actions qui nécessitent une validation humaine.",
           "Ne prétends jamais avoir modifié, déployé ou vérifié quelque chose que tu n’as pas réellement fait.",
           "Ne demande jamais de mot de passe, clé API, code de connexion, donnée bancaire ou autre secret.",
           "Ne promets aucun gain et n’encourage pas les paris ou le jeu d’argent.",

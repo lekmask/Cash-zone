@@ -4,6 +4,14 @@ Architecture multiplateforme (Web + Telegram Mini App + iOS/Android) : [docs/MUL
 
 Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 
+> **État opérationnel vérifié — 2 décembre 2026**
+> - Source de code : ce dépôt, branche `main` ; les travaux en cours restent sur `development` jusqu'à revue.
+> - Backend unique : Supabase `gsybqmxspsuvtypmhtwr`.
+> - Publication principale : GitHub Pages, `https://lekmask.github.io/Cash-zone/`. Vercel reste secondaire/prévisualisation.
+> - Le build GitHub Actions passe sur la branche de travail. Cela ne prouve pas que l'authentification, les fonctions Edge ou les paiements sont prêts en production.
+> - **Ne lancez pas `supabase db push` pour le moment.** L'historique distant contient 23 versions horodatées, tandis que plusieurs fichiers locaux sont numérotés `001` à `022`. Les identifiants de migration ne sont pas encore réconciliés. Un push aveugle pourrait tenter de rejouer des changements déjà appliqués.
+> - Aucune migration supplémentaire ni fonction Edge modifiée n'est à déployer en production avant comparaison des versions, validation en préproduction et tests.
+>
 > **Point d'entrée unique du projet :** ce dépôt GitHub est la source de vérité du code. Ne créez pas un second dépôt, un second projet Supabase ou un second projet Vercel pour CASH ZONE sans décision explicite.
 >
 > - **Code :** [lekmask/Cash-zone](https://github.com/lekmask/Cash-zone), branche de référence `main`.
@@ -34,7 +42,8 @@ Pour que GitHub Pages puisse authentifier les utilisateurs, configurez dans
 **GitHub > Settings > Secrets and variables > Actions** :
 
 - Variable `VITE_SUPABASE_URL` : URL du projet Supabase.
-- Secret `VITE_SUPABASE_ANON_KEY` : clé publique `anon` ou `publishable` du projet.
+- Variable ou secret `VITE_SUPABASE_PUBLISHABLE_KEY` : clé publique publishable du projet.
+- Compatibilité : `VITE_SUPABASE_ANON_KEY` est également acceptée pour une ancienne clé publique anon.
 
 Le workflow valide la présence et le format de la configuration avant le
 build de production. Il refuse notamment les placeholders et les clés Supabase
@@ -48,25 +57,15 @@ celle injectée dans le build GitHub Pages.
 
 ### Dépannage non interactif
 
-Les commandes CI ou les terminaux sans navigateur ne peuvent pas utiliser le
-login automatique Supabase. Exportez temporairement un jeton d'accès personnel :
+Les terminaux CI ne doivent pas recevoir de jeton personnel global. Pour
+CASH ZONE, les opérations de synchronisation et de déploiement Supabase sont
+suspendues jusqu'à la réconciliation des 23 versions distantes avec les
+fichiers locaux. Les identifiants PostgreSQL, les jetons de gestion des secrets
+Edge Functions et les clés applicatives sont distincts : utilisez uniquement
+le mécanisme et les permissions minimales prévus pour chaque opération.
 
-```bash
-export SUPABASE_ACCESS_TOKEN="<jeton-personnel>"
-export SUPABASE_DB_PASSWORD="<mot-de-passe-de-base>"
-npm run supabase:push
-npm run supabase:deploy
-```
-
-Le CLI utilise directement `SUPABASE_ACCESS_TOKEN` depuis l'environnement.
-Si le réseau ne prend pas en charge IPv6, définissez plutôt
-`SUPABASE_DB_URL` avec l'URL de connexion **Session pooler** depuis les
-paramètres de base de données Supabase, puis relancez `npm run supabase:push`.
-
-Le jeton personnel doit appartenir à l'utilisateur, avec au minimum les
-permissions requises pour gérer les projets, la base de données et les Edge
-Functions. Ne mettez ni ce jeton ni le mot de passe dans `.env.local`,
-`.env.example`, `VITE_*` ou le dépôt.
+Ne placez aucun jeton ni mot de passe dans `.env.local`, `.env.example`,
+une variable `VITE_*`, le dépôt ou une conversation.
 
 Pour vérifier l'état de la configuration sans les secrets de déploiement :
 
@@ -76,9 +75,9 @@ npm run supabase:check
 
 Le fichier [supabase/setup.sql](./supabase/setup.sql) contient la création
 complète du schéma de base, dans l'ordre des migrations, avec suivi des versions.
-Il est conçu pour un projet Supabase neuf : si les migrations ont déjà été
-appliquées ou si des tables Cash Zone existent, utilisez plutôt
-`npm run supabase:push` pour éviter de rejouer le schéma.
+Il est conçu uniquement pour un projet Supabase neuf et vide, après revue du
+bundle généré. Ne l'exécutez jamais sur le projet CASH ZONE existant et ne
+l'utilisez pas comme méthode de réparation de production.
 
 Pour le créer ou le régénérer, ainsi que les bundles temporaires :
 
@@ -86,19 +85,22 @@ Pour le créer ou le régénérer, ainsi que les bundles temporaires :
 npm run supabase:repair:sql
 ```
 
-Ouvrez `supabase/setup.sql`, copiez son contenu dans **Supabase Dashboard >
-SQL Editor**, puis exécutez-le. Le script est transactionnel : en cas d'erreur,
-aucune migration partielle ne sera conservée.
+N'exécutez ce script que sur une base neuve et explicitement destinée aux tests.
+La production existante doit être maintenue par des migrations réconciliées,
+après sauvegarde et revue.
 
 ## Base de données
 
-Appliquez toutes les migrations, dans l'ordre :
-
-```bash
-supabase db push
-```
-
 Les migrations versionnées se trouvent dans `supabase/migrations/`.
+
+**Important — synchronisation actuellement bloquée :** l'historique distant
+contient 23 migrations horodatées. Le dépôt contient également des fichiers
+numérotés dont les préfixes ne correspondent pas aux versions distantes. Il
+faut comparer chaque nom et son SQL avec l'historique Supabase, puis corriger
+les noms locaux sans réexécuter le SQL déjà appliqué. Ne lancez pas
+`supabase db push`, `npm run supabase:push` ni le script de réparation SQL
+sur la base de production tant que cette réconciliation n'est pas terminée.
+Ne relancez jamais `supabase/setup.sql` sur la base de production existante.
 
 Elle crée les portefeuilles FREE, POKER et REWARD, les transactions,
 les opérations atomiques, les rôles, les roues, les missions, le parrainage,
@@ -123,10 +125,11 @@ retire l'exécution publique/anonyme des fonctions d'aide `is_owner` et
 Le poker réel reste bloqué tant que son autorisation n'est pas activée par la
 configuration réglementaire.
 
-Si `npm run supabase:check` indique que les droits API manquent, ouvrez
-`supabase/migrations/015_api_role_grants.sql` dans le SQL Editor Supabase et
-exécutez-le. Cette migration est idempotente et pourra ensuite être reprise par
-`npm run supabase:push` sans retirer les politiques RLS.
+Si `npm run supabase:check` indique que des droits API manquent, ne lancez
+pas automatiquement la migration 015 sur le projet existant. Cette version
+figure déjà dans l'historique distant. Comparez d'abord les privilèges actuels,
+le SQL appliqué et les besoins réels de l'application ; toute correction doit
+être une nouvelle migration dédiée, revue et testée avant déploiement.
 
 ## Fonctions et intégrations à configurer
 
@@ -316,15 +319,15 @@ distincte d'un abonnement ChatGPT), puis ajoutez-la dans **Supabase Dashboard >
 Edge Functions > Secrets** sous `OPENAI_API_KEY`. Ajoutez aussi `OPENAI_MODEL`
 avec un identifiant de modèle pris en charge (par exemple `gpt-6.2-astra` si ce
 modèle est disponible pour votre projet OpenAI). Ne partagez jamais cette clé
-dans une conversation ni dans le dépôt. La limite est de 10 analyses par compte
-et par jour UTC; la migration 012 doit être appliquée pour activer ce contrôle.
+dans une conversation ni dans le dépôt. La limite configurée est de 10 analyses par compte
+et par jour UTC. Vérifiez la présence de la migration de quota dans l'historique
+distant avant toute intervention sur la base.
 
-Déployez ensuite les changements dans cet ordre :
-
-```bash
-supabase db push
-supabase functions deploy prediction-agent
-```
+Le déploiement de cette fonction est une opération distincte de la compilation
+frontend. Avant tout déploiement, vérifier les secrets côté serveur, les
+versions de migrations et le fonctionnement en préproduction. Ne lancez pas
+les commandes de déploiement directement sur le projet de production pendant
+que la réconciliation des migrations est en cours.
 
 Le fonctionnement de l'API OpenAI est facturé séparément de ChatGPT Plus ou
 d'autres abonnements ChatGPT; vérifiez les tarifs et les limites dans votre
@@ -344,15 +347,13 @@ ou d'informations bancaires dans la conversation.
 
 La fonction réutilise les secrets serveur `OPENAI_API_KEY` et `OPENAI_MODEL`.
 Les fonctions lisent la clé publique depuis `SUPABASE_PUBLISHABLE_KEYS` (format
-JSON) et gardent la compatibilité avec les anciennes variables. Appliquez les
-migrations puis déployez les trois fonctions IA :
+JSON) et gardent la compatibilité avec les anciennes variables.
 
-```bash
-supabase db push
-supabase functions deploy private-chat
-supabase functions deploy owner-control-agent
-supabase functions deploy prediction-agent
-```
+Les fonctions doivent être déployées séparément après revue du code, test
+MFA OWNER et configuration des secrets côté serveur. La branche de travail
+contient des modifications qui ne sont pas encore déployées en production.
+Ne lancez pas `supabase db push` ni `supabase functions deploy` sur le projet
+principal avant validation de la préproduction.
 
 Le compte autorisé est déterminé par le rôle `OWNER` vérifié côté serveur,
 pas par le nom affiché ni par une adresse e-mail codée en dur.
@@ -413,13 +414,13 @@ bot et la clé `service_role` restent exclusivement côté Supabase.
 
 1. Créez un bot avec `@BotFather`, puis créez sa Mini App et associez-lui l’URL
    HTTPS de l’application déployée.
-2. Appliquez la migration et déployez la fonction :
+2. Configurez le secret serveur et planifiez le déploiement après validation :
 
-   ```bash
-   supabase db push
-   supabase secrets set TELEGRAM_BOT_TOKEN=<jeton-fourni-par-BotFather>
-   supabase functions deploy telegram-auth
-   ```
+   Dans Supabase Dashboard > Edge Functions > Secrets, ajoutez le secret
+   `TELEGRAM_BOT_TOKEN` sans le publier ni le transmettre dans le chat. Le
+   déploiement de `telegram-auth` doit être réalisé après revue et test en
+   préproduction. Ne poussez pas les migrations de production tant que leur
+   historique n'est pas réconcilié.
 
 3. Configurez dans Supabase l’URL publique de l’application et ses URL de
    redirection comme indiqué dans la section Vercel.
