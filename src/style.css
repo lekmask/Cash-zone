@@ -577,6 +577,36 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .private-chat-bubble.user { align-self: flex-end; border-color: rgba(245,197,66,.28); background: rgba(245,197,66,.08); }
 .private-chat-bubble small { color: #f5c542; font-size: 7px; font-weight: 800; letter-spacing: .8px; }
 .private-chat-bubble p { margin: 5px 0 0; color: #d6deea; font-size: 11px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.private-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 11px 15px 0;
+}
+.private-chat-actions .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  border: 1px solid #35445c;
+  border-radius: 10px;
+  background: #111b2b;
+  color: #dce8f7;
+  padding: 8px 12px;
+  font-size: 10px;
+  font-weight: 750;
+}
+.private-chat-actions .secondary-button:hover {
+  border-color: rgba(124,239,224,.55);
+  color: #9ff5e7;
+}
+@media (max-width: 520px) {
+  .private-chat-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .private-chat-actions .secondary-button { font-size: 9px; padding-inline: 7px; }
+}
+
 .private-chat-form { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 9px; padding: 13px 15px 8px; border-top: 1px solid #263248; }
 .private-chat-form textarea { width: 100%; min-width: 0; resize: vertical; border: 1px solid #39465b; border-radius: 10px; background: #080c16; color: #f7f8fb; padding: 10px 11px; font: inherit; font-size: 11px; line-height: 1.5; }
 .private-chat-form textarea::placeholder { color: #8290a4; }
