@@ -26,7 +26,7 @@
       "verify_jwt": true
     },
     "owner-architecture-inspector": {
-      "verify_jwt": true
+      "verify_jwt": false
     },
     "integration-control-agent": {
       "verify_jwt": true
