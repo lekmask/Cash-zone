@@ -160,7 +160,7 @@ async function runTeam(
 }
 
 type DynamicSpecialist = {
-  slug: string; name: string; team_key: string; instructions: string; version: number;
+  slug: string; name: string; team_key: string; instructions: string; keywords: string[]; version: number;
 };
 
 const specialistKeywords: Record<string, string[]> = {
@@ -281,7 +281,7 @@ Deno.serve(async request => {
     const normalizedPrompt = prompt.trim().toLocaleLowerCase("fr");
     const selectedSpecialists = roster.filter(specialist =>
       mandatorySpecialists.has(specialist.slug)
-      || (specialistKeywords[specialist.slug] || []).some(keyword => normalizedPrompt.includes(keyword))
+      || (specialist.keywords?.length ? specialist.keywords : (specialistKeywords[specialist.slug] || [])).some(keyword => normalizedPrompt.includes(keyword))
     ).slice(0, 12);
 
     const [teamReports, specialistReports] = await Promise.all([
