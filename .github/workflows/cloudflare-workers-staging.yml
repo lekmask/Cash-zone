@@ -60,6 +60,14 @@ jobs:
           test -d dist/assets
           echo "Static build verified."
 
+      - name: Upload verified static build
+        uses: actions/upload-artifact@v4
+        with:
+          name: cash-zone-staging-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
   deploy-staging:
     name: Deploy isolated Cloudflare staging Worker
     if: github.event_name == 'workflow_dispatch'
