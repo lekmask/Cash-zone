@@ -1,4 +1,21 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+
+const getSupabasePublishableKey = () => {
+  const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (keysJson) {
+    try {
+      const keys = JSON.parse(keysJson) as Record<string, unknown>;
+      if (typeof keys.default === "string" && keys.default.trim()) return keys.default;
+      const firstKey = Object.values(keys).find(
+        (value): value is string => typeof value === "string" && Boolean(value.trim())
+      );
+      if (firstKey) return firstKey;
+    } catch {
+      console.error("Supabase publishable key map is invalid JSON.");
+    }
+  }
+  return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+};
 const configuredOrigins = (Deno.env.get("OWNER_AGENT_ALLOWED_ORIGINS") || "")
   .split(",").map(value => value.trim()).filter(Boolean);
 const allowedOrigins = new Set([
@@ -20,10 +37,10 @@ Deno.serve(async request => {
   if(Deno.env.get("OWNER_AGENT_ENABLED")!=="true")return json(503,{code:"OWNER_AGENT_DISABLED",error:"L’agent OWNER est désactivé côté serveur. Active OWNER_AGENT_ENABLED=true dans les secrets Supabase après vérification de la configuration IA."});
   const token=request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if(!token)return json(401,{error:"Connexion OWNER requise."});
-  const url=Deno.env.get("SUPABASE_URL"), anon=Deno.env.get("SUPABASE_ANON_KEY")||Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const url=Deno.env.get("SUPABASE_URL"), anon=getSupabasePublishableKey();
   const apiKey=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("OPENAI_MODEL");
   const missingConfig = [!url && "SUPABASE_URL", !anon && "SUPABASE_ANON_KEY ou SUPABASE_PUBLISHABLE_KEY", !apiKey && "OPENAI_API_KEY", !model && "OPENAI_MODEL"].filter(Boolean);
-  if(missingConfig.length)return json(503,{code:"OWNER_AGENT_CONFIG_MISSING",error:`Configuration serveur incomplète : ${missingConfig.join(", ")}.`});
+  if(!url||!anon||!apiKey||!model)return json(503,{code:"OWNER_AGENT_CONFIG_MISSING",error:`Configuration serveur incomplète : ${missingConfig.join(", ")}.`});
   const client=createClient(url,anon,{auth:{autoRefreshToken:false,persistSession:false},global:{headers:{Authorization:`Bearer ${token}`}}});
   const {data:auth,error:authError}=await client.auth.getUser(token);
   if(authError||!auth.user)return json(401,{error:"Session invalide. Reconnecte-toi."});

@@ -1,5 +1,22 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const getSupabasePublishableKey = () => {
+  const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (keysJson) {
+    try {
+      const keys = JSON.parse(keysJson) as Record<string, unknown>;
+      if (typeof keys.default === "string" && keys.default.trim()) return keys.default;
+      const firstKey = Object.values(keys).find(
+        (value): value is string => typeof value === "string" && Boolean(value.trim())
+      );
+      if (firstKey) return firstKey;
+    } catch {
+      console.error("Supabase publishable key map is invalid JSON.");
+    }
+  }
+  return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+};
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -37,11 +54,22 @@ Deno.serve(async request => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const supabaseKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const supabaseKey = getSupabasePublishableKey();
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   const model = Deno.env.get("OPENAI_MODEL");
+  const missingConfig = [
+    !supabaseUrl && "SUPABASE_URL",
+    !supabaseKey && "SUPABASE_PUBLISHABLE_KEYS (or legacy anon/publishable key)",
+    !apiKey && "OPENAI_API_KEY",
+    !model && "OPENAI_MODEL"
+  ].filter(Boolean);
   if (!supabaseUrl || !supabaseKey || !apiKey || !model) {
-    return jsonResponse(503, { error: "L’assistant privé n’est pas encore configuré côté serveur." });
+    console.error("Private chat configuration missing.", missingConfig);
+    return jsonResponse(503, {
+      code: "PRIVATE_CHAT_CONFIG_MISSING",
+      error: "L’assistant privé n’est pas encore configuré côté serveur.",
+      missing: missingConfig
+    });
   }
 
   const authClient = createClient(supabaseUrl, supabaseKey, {

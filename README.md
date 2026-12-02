@@ -150,10 +150,10 @@ exécutez-le. Cette migration est idempotente et pourra ensuite être reprise pa
   une vérification humaine. Une clé API OpenAI et un modèle autorisé doivent être
   configurés côté Supabase avant utilisation; un abonnement ChatGPT ne comprend
   pas automatiquement l'utilisation de l'API, qui peut être facturée séparément.
-- L'onglet Assistant privé n'est affiché que pour `krs93bangbang@gmail.com`.
-  La fonction `private-chat` revérifie l'adresse du compte authentifié côté
-  serveur et limite l'usage à 30 messages par jour. Elle n'enregistre pas
-  l'historique dans la base Cash Zone.
+- L'onglet Assistant privé est réservé aux profils dont le rôle Supabase est
+  `OWNER`. La fonction `private-chat` revérifie ce rôle côté serveur et limite
+  l'usage à 30 messages par jour. Elle n'enregistre pas l'historique dans les
+  tables Cash Zone. Le quota vérifie le rôle OWNER, sans adresse e-mail codée en dur.
 - Les parrainages sont rattachés lors de l'inscription par le lien `?ref=...`.
 - La page Missions propose des recherches de vidéos éducatives gratuites sur
   YouTube, accessibles sans compte et sans récompense. Les vues ne sont pas
@@ -170,8 +170,8 @@ exécutez-le. Cette migration est idempotente et pourra ensuite être reprise pa
 - L'Agent OWNER répond via l'Edge Function sécurisée `owner-control-agent`
   en mode lecture seule. Pour l'activer, configurer dans Supabase Dashboard >
   Edge Functions > Secrets : `OWNER_AGENT_ENABLED=true`, `OPENAI_API_KEY`
-  et `OPENAI_MODEL`. Les secrets système Supabase `SUPABASE_URL` et
-  `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY` sont fournis par la plateforme ;
+  et `OPENAI_MODEL`. Supabase fournit `SUPABASE_URL` et les clés publiques
+  via `SUPABASE_PUBLISHABLE_KEYS` (format JSON), avec compatibilité des anciennes variables ;
   ne pas les recopier dans le frontend. Vérifier également que le profil du
   propriétaire possède le rôle `OWNER`. Sans cette configuration, la fonction
   renvoie volontairement une erreur explicite HTTP 503. L'agent ne modifie pas
@@ -333,30 +333,29 @@ ou désactivez la fonction dans Supabase.
 
 ## Assistant privé
 
-L'onglet **Assistant** apparaît uniquement quand l'adresse de session est
-`krs93bangbang@gmail.com`. Cette vérification dans l'interface ne sert qu'à
-masquer l'onglet; l'Edge Function `private-chat` vérifie également l'identité
-authentifiée et la migration `013_private_chat_quota.sql` limite l'appel à
-30 messages quotidiens. Les messages sont conservés seulement dans l'état
-temporaire du navigateur, envoyés à l'API OpenAI avec `store: false`, et ne sont
-pas écrits dans les tables Cash Zone. Ne saisissez pas de mots de passe, de clés
+L'onglet **Assistant** est réservé aux profils dont le rôle Supabase
+est `OWNER`. Cette règle est appliquée dans l'interface, dans l'Edge Function
+`private-chat` et dans le quota serveur. La migration
+`020_private_chat_owner_quota.sql` aligne le quota sur ce rôle et limite
+l'utilisation à 30 messages par jour. Les messages restent dans l'état temporaire
+du navigateur, sont envoyés à l'API OpenAI avec `store: false` et ne sont pas
+écrits dans les tables Cash Zone. Ne saisissez pas de mots de passe, de clés
 ou d'informations bancaires dans la conversation.
 
-La fonction réutilise les secrets serveur `OPENAI_API_KEY` et `OPENAI_MODEL`
-décrits ci-dessus. Appliquez toutes les migrations, puis déployez les deux
-fonctions :
+La fonction réutilise les secrets serveur `OPENAI_API_KEY` et `OPENAI_MODEL`.
+Les fonctions lisent la clé publique depuis `SUPABASE_PUBLISHABLE_KEYS` (format
+JSON) et gardent la compatibilité avec les anciennes variables. Appliquez les
+migrations puis déployez les trois fonctions IA :
 
 ```bash
 supabase db push
-supabase functions deploy prediction-agent
 supabase functions deploy private-chat
+supabase functions deploy owner-control-agent
+supabase functions deploy prediction-agent
 ```
 
-Le compte doit se connecter avec cette adresse vérifiée dans le projet Supabase.
-L'accès n'est pas basé sur le nom d'affichage et ne dépend pas du rôle OWNER.
-Si le compte change d'adresse, il faudra modifier l'adresse autorisée dans
-`src/App.jsx`, `supabase/functions/private-chat/index.ts` et la migration 013,
-puis redéployer.
+Le compte autorisé est déterminé par le rôle `OWNER` vérifié côté serveur,
+pas par le nom affiché ni par une adresse e-mail codée en dur.
 
 ## Connexion Google et Apple
 
