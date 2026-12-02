@@ -172,6 +172,10 @@ export default function OwnerStudio() {
     }
   };
 
+  useEffect(() => {
+    if (authState === "owner") runArchitectureInspection("manual");
+  }, [authState]);
+
   const createTask = async event => {
     event.preventDefault();
     if (!supabase || !session?.user?.id || creatingTask) return;
