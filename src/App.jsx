@@ -2342,6 +2342,19 @@ export default function App() {
           </div>
         </header>
 
+        <article className="owner-panel owner-manager-launch">
+          <div className="owner-panel-heading">
+            <div><span className="owner-panel-index">00.1</span><h2>Manager avancé</h2></div>
+            <span className="status">CONSOLE INTERACTIVE</span>
+          </div>
+          <p className="owner-panel-description">Ouvre le poste de pilotage dédié : équipes IA, tâches persistées, file OWNER, services et sécurité.</p>
+          <button type="button" className="primary-button" onClick={() => {
+            const managerUrl = new URL(window.location.href);
+            managerUrl.searchParams.set("owner", "1");
+            window.location.assign(managerUrl.toString());
+          }}>Ouvrir le manager OWNER <ArrowRight size={15} /></button>
+        </article>
+
         <div className="owner-metrics-grid">
           <article className="owner-metric-card"><span>MEMBRES</span><strong>{ownerUsers.length}</strong><small>Comptes connus</small></article>
           <article className="owner-metric-card"><span>MISSIONS EN LIGNE</span><strong>{missions.filter(item => item.active).length}</strong><small>Sur {missions.length} au total</small></article>
