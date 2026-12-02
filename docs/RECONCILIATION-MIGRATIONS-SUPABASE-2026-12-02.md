@@ -9,7 +9,7 @@ Aucune migration n'a été appliquée, rejouée ou marquée comme réconciliée.
 ## Résultat
 
 - 26 migrations distantes et 26 fichiers SQL locaux.
-- 25/26 contenus sont équivalents après retrait des commentaires, normalisation des délimiteurs dollar et différences de mise en forme. La différence restante était l'absence d'un DROP TRIGGER IF EXISTS dans la source locale d'administration des intégrations ; cette idempotence a été restaurée dans le dépôt.
+- 26/26 contenus sont désormais équivalents après retrait des commentaires, normalisation des délimiteurs dollar et différences de mise en forme. La source locale d'administration des intégrations a été corrigée pour rétablir DROP TRIGGER IF EXISTS avant CREATE TRIGGER.
 - 2/26 présentent une différence SQL réelle et doivent être revus avant toute réconciliation.
 - Les 20 premiers fichiers locaux utilisent des préfixes courts (001 à 020), alors que Supabase attend des versions timestampées. Deux autres fichiers locaux utilisent des timestamps différents des versions distantes.
 - La correspondance du nom ne suffit pas à autoriser une migration : il faut conserver les sources historiques exactes et isoler toute évolution SQL dans une nouvelle migration timestampée.
@@ -41,7 +41,7 @@ Aucune migration n'a été appliquée, rejouée ou marquée comme réconciliée.
 | 20261202034515 | private_chat_owner_quota | 020_private_chat_owner_quota.sql | Identique |
 | 20261202035748 | 021_profiles_access_hardening | 20261202035748_021_profiles_access_hardening.sql | Équivalent, commentaire additionnel |
 | 20261202040208 | 022_rls_policy_initplan_optimization | 20261202040208_022_rls_policy_initplan_optimization.sql | Équivalent, commentaire additionnel |
-| 20261202073354 | secure_integration_admin | 20261202073354_secure_integration_admin.sql | Différence d'idempotence corrigée dans le dépôt |
+| 20261202073354 | secure_integration_admin | 20261202073354_secure_integration_admin.sql | Équivalent après correction de l'idempotence dans le dépôt |
 | 20261202075556 | secure_poker_entrypoints | 20261202090000_secure_poker_entrypoints.sql | Équivalent après normalisation ; version locale différente |
 | 20261202075627 | require_auth_for_missions_and_gifts | 20261202090100_require_auth_for_missions_and_gifts.sql | Équivalent après normalisation ; version locale différente |
 
@@ -53,7 +53,7 @@ Le SQL local et celui enregistré en production sont équivalents après normali
 
 ### Administration des intégrations — 20261202073354
 
-Le SQL distant supprime explicitement le trigger avant de le recréer ; cette instruction manquait dans la source locale. Le dépôt a été corrigé pour ajouter DROP TRIGGER IF EXISTS avant CREATE TRIGGER. Cette modification rend le fichier source cohérent avec l'historique distant et améliore sa réexécutabilité. Aucun SQL n'a été exécuté en production.
+Le SQL distant supprime explicitement le trigger avant de le recréer ; cette instruction manquait dans la source locale. Le dépôt a été corrigé pour ajouter DROP TRIGGER IF EXISTS avant CREATE TRIGGER. La comparaison normalisée confirme désormais l'équivalence. Aucun SQL n'a été exécuté en production.
 
 ### Versions Poker et missions/cadeaux
 
