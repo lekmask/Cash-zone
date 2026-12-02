@@ -153,6 +153,7 @@ function IntegrationAccessAgent() {
     { name: "AYET_PUBLISHER_API_KEY", label: "Clé partenaire AYET" }
   ];
   const [configuredNames, setConfiguredNames] = useState([]);
+  const [auditEvents, setAuditEvents] = useState([]);
   const [secretName, setSecretName] = useState("OPENAI_API_KEY");
   const [operation, setOperation] = useState("set");
   const [secretValue, setSecretValue] = useState("");
@@ -184,6 +185,7 @@ function IntegrationAccessAgent() {
     try {
       const data = await invoke({ action: "list" });
       setConfiguredNames(data?.configuredNames || []);
+      setAuditEvents(Array.isArray(data?.auditEvents) ? data.auditEvents : []);
       setCheckedAt(new Date().toLocaleString("fr-FR"));
     } catch (err) {
       setError(err?.message || "Inventaire indisponible. Vérifie la session OWNER et la configuration serveur.");
@@ -360,7 +362,22 @@ function IntegrationAccessAgent() {
         {checkedAt && <small>Dernier contrôle : {checkedAt}</small>}
       </article>
       <article className="owner-panel">
-        <div className="owner-panel-heading"><div><span className="owner-panel-index">02</span><h2>Préparer une opération</h2></div></div>
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">02</span><h2>Historique de sécurité</h2></div></div>
+        <p>Les 20 derniers événements connus, sans aucune valeur secrète.</p>
+        <div className="owner-record-list">
+          {auditEvents.length ? auditEvents.map((event, index) => (
+            <article className="owner-catalog-card" key={`${event.operation_id || "event"}-${event.event_type}-${index}`}>
+              <div>
+                <strong>{event.secret_name} · {event.event_type}</strong>
+                <small>{event.integration} · {event.environment} · {event.outcome_code}</small>
+                <small>{event.created_at ? new Date(event.created_at).toLocaleString("fr-FR") : "Date indisponible"}</small>
+              </div>
+            </article>
+          )) : <p className="owner-empty-state">Aucun événement retourné. Actualise l'inventaire après une opération.</p>}
+        </div>
+      </article>
+      <article className="owner-panel">
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">03</span><h2>Préparer une opération</h2></div></div>
         <p>Choisis un paramètre précis. La demande expire après cinq minutes et ne modifie rien tant que tu ne l'as pas approuvée.</p>
         <div className="owner-management-form">
           <label htmlFor="integration-secret-name">Paramètre</label>
@@ -383,7 +400,7 @@ function IntegrationAccessAgent() {
         </div>
       </article>
       {pending && <article className="owner-panel">
-        <div className="owner-panel-heading"><div><span className="owner-panel-index">03</span><h2>Approbation OWNER requise</h2></div></div>
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">04</span><h2>Approbation OWNER requise</h2></div></div>
         <p><strong>{pending.operation === "set" ? "Remplacement" : "Suppression"}</strong> du paramètre <strong>{pending.secretName}</strong> sur l'environnement <strong>{pending.environment}</strong>.</p>
         <p>Pour confirmer, recopie exactement cet identifiant :</p>
         <code>{pending.confirmationText}</code>
@@ -399,7 +416,7 @@ function IntegrationAccessAgent() {
         </div>
       </article>}
       <article className="owner-panel">
-        <div className="owner-panel-heading"><div><span className="owner-panel-index">04</span><h2>Règles de protection</h2></div></div>
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">05</span><h2>Règles de protection</h2></div></div>
         <ul>
           <li>Accès vérifié côté serveur par identifiant OWNER exact et rôle OWNER en base.</li>
           <li>Authentification récente de moins de cinq minutes et MFA AAL2 obligatoires.</li>
