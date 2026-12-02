@@ -1493,8 +1493,35 @@ export default function App() {
         <div className="page-heading">
           <p className="eyebrow">PASSE À L’ACTION</p>
           <h1>Missions & vidéos</h1>
-          <p>Découvre des vidéos gratuites et suis tes missions au même endroit.</p>
+          <p>Retrouve les offres rémunérées, les sondages et les publicités disponibles selon ton pays et ton appareil.</p>
         </div>
+
+        <section className="offerwall-section" aria-labelledby="offerwall-heading">
+          <div className="section-title">
+            <div><p className="eyebrow">PARTENAIRE RÉCOMPENSES</p><h2 id="offerwall-heading">Missions Offerwall.GG</h2></div>
+            <span className="free-video-badge">OFFRES EXTERNES</span>
+          </div>
+          {!session ? (
+            <div className="auth-required-card"><LockKeyhole size={19} /><div><strong>Connecte-toi pour voir les offres</strong><span>Chaque offre est associée à ton compte CASH ZONE.</span></div></div>
+          ) : import.meta.env.VITE_OFFERWALL_PUBLIC_KEY ? (
+            <>
+              <p className="free-video-intro">Choisis une offre et lis attentivement ses conditions. Les points FREE sont ajoutés uniquement après confirmation sécurisée du partenaire.</p>
+              <div style={{ width: "100%", minHeight: 760, overflow: "hidden", borderRadius: 16, border: "1px solid rgba(255,255,255,.12)", background: "#090d13" }}>
+                <iframe
+                  title="Missions rémunérées Offerwall.GG"
+                  src={"https://offerwall.gg/wall/" + encodeURIComponent(import.meta.env.VITE_OFFERWALL_PUBLIC_KEY) + "?userId=" + encodeURIComponent(session.user.id)}
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  style={{ display: "block", width: "100%", height: 760, border: 0, background: "#090d13" }}
+                  allow="clipboard-write"
+                />
+              </div>
+              <a className="text-link" href={"https://offerwall.gg/wall/" + encodeURIComponent(import.meta.env.VITE_OFFERWALL_PUBLIC_KEY) + "?userId=" + encodeURIComponent(session.user.id)} target="_blank" rel="noreferrer">Ouvrir les offres en plein écran <ArrowUpRight size={15} /></a>
+            </>
+          ) : (
+            <div className="empty-state"><Target size={24} /><strong>Connexion Offerwall.GG en attente</strong><span>La clé publique du placement doit être ajoutée dans VITE_OFFERWALL_PUBLIC_KEY. La clé secrète reste uniquement dans Supabase.</span></div>
+          )}
+        </section>
 
         <section className="free-video-section" aria-labelledby="free-videos-heading">
           <div className="section-title">
