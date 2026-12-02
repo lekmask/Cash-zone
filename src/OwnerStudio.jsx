@@ -69,6 +69,7 @@ export default function OwnerStudio() {
   const [workerBusy, setWorkerBusy] = useState(false);
   const [inspectionBusy, setInspectionBusy] = useState(false);
   const [lastInspection, setLastInspection] = useState(null);
+  const [specialistRoster, setSpecialistRoster] = useState([]);
   const [taskAction, setTaskAction] = useState("");
   const [chat, setChat] = useState([]);
   const [chatPrompt, setChatPrompt] = useState("");
@@ -154,6 +155,7 @@ export default function OwnerStudio() {
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
+      setSpecialistRoster(Array.isArray(data.specialists) ? data.specialists : []);
       setLastInspection({
         snapshotId: data.snapshot_id,
         fingerprint: data.schema_fingerprint,
@@ -341,6 +343,14 @@ export default function OwnerStudio() {
         <div className="om-section-intro"><div><span className="om-eyebrow">ORCHESTRATION HIÉRARCHIQUE</span><h2>Contremaître & équipes spécialisées</h2><p>Le contremaître distribue les missions, chaque responsable délègue à deux sous-agents, puis consolide les résultats.</p></div><span className="om-pill pending">Worker serveur à déployer</span></div>
         <article className="om-foreman"><span><Bot size={25}/></span><div><b>Contremaître OWNER</b><small>Planification · arbitrage · synthèse finale · validation des dépendances</small></div><span className="om-pill">Coordinateur</span></article>
         <div className="om-team-grid">{TEAMS.map(team=>{const Icon=team.icon;return <article className="om-team" key={team.id}><header><Icon size={19}/><span><b>{team.name}</b><small>{team.lead}</small></span><span className="om-team-count">2</span></header>{team.agents.map((agent,index)=><div className="om-subagent" key={agent}><span className="om-agent-dot"/><span><b>{agent}</b><small>Sous-agent {index+1} · analyse consultative</small></span></div>)}</article>})}</div>
+        <article className="om-panel om-specialist-directory">
+          <header><div><small>REGISTRE DYNAMIQUE</small><h3>Métiers spécialisés actifs</h3></div><span className="om-team-count">{specialistRoster.length}</span></header>
+          <p className="om-muted">Le registre serveur est synchronisé depuis le manifeste des métiers. Un métier retiré est archivé ; son historique n’est jamais effacé.</p>
+          {specialistRoster.length
+            ? <div className="om-specialist-list">{specialistRoster.map(agent=><div className="om-specialist-row" key={agent.slug}><span className="om-agent-dot"/><span><b>{agent.name}</b><small>{agent.team_key} · v{agent.version}</small></span><code>{agent.slug}</code></div>)}</div>
+            : <p className="om-muted">Lance une inspection complète pour charger le répertoire dynamique des agents métiers.</p>}
+          <button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Synchroniser et inspecter"}</button>
+        </article>
         <div className="om-note"><CircleAlert size={16}/> Les rôles et délégations sont codés dans la fonction OWNER. Les tâches persistantes et verrous atomiques sont proposés dans une PR séparée ; aucun sous-agent n'a encore de droit autonome d'écriture.</div>
       </div>}
 
