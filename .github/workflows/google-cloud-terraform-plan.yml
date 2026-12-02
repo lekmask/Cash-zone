@@ -1,0 +1,51 @@
+name: Google Cloud Terraform checks
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "infra/google-cloud/**"
+      - ".github/workflows/google-cloud-terraform-plan.yml"
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: google-cloud-terraform-checks
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Format and validate without credentials
+        working-directory: infra/google-cloud
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+
+  plan:
+    if: github.event_name == 'workflow_dispatch' && vars.GCP_TF_STATE_BUCKET != ''
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Authenticate with Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_AUDIT_SERVICE_ACCOUNT }}
+      - name: Terraform plan (only after remote state is configured)
+        working-directory: infra/google-cloud
+        env:
+          TF_STATE_BUCKET: ${{ vars.GCP_TF_STATE_BUCKET }}
+        run: |
+          terraform init -input=false -backend-config="bucket=$TF_STATE_BUCKET" -backend-config="prefix=cash-zone/google-cloud"
+          terraform plan -input=false -lock-timeout=60s

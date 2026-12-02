@@ -1,0 +1,43 @@
+name: Google Cloud read-only audit
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 6 * * *"
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: google-cloud-read-only-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Authenticate with Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_AUDIT_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Verify project access
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$PROJECT_ID"
+          gcloud config set project "$PROJECT_ID" --quiet
+          gcloud projects describe "$PROJECT_ID" --format='table(projectId,projectNumber,lifecycleState)'
+      - name: Summarize IAM without printing member identities
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          gcloud projects get-iam-policy "$PROJECT_ID" --format=json |
+            jq -r '.bindings | group_by(.role) | map({role: .[0].role, member_count: (map(.members | length) | add)}) | .[] | [.role, (.member_count|tostring)] | @tsv' | sort
+      - name: List enabled APIs
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          gcloud services list --enabled --project="$PROJECT_ID" --format='value(config.name)' | sort

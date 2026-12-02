@@ -43,7 +43,12 @@ const PAGES = [
 ];
 
 const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 };
-const AUTH_REDIRECT_URL = "https://cash-zone.krs93bangbang.workers.dev";
+const getAuthRedirectUrl = () => {
+  const currentUrl = new URL(window.location.href);
+  currentUrl.search = "";
+  currentUrl.hash = "";
+  return currentUrl.toString();
+};
 const SOCIAL_AUTH_PROVIDERS = [
   { provider: "google", label: "Continuer avec Google", icon: "G" },
   { provider: "apple", label: "Continuer avec Apple", icon: "●" },
@@ -811,21 +816,37 @@ export default function App() {
 
   const handleAuth = async event => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const email = String(form.get("email") || "").trim();
     const password = String(form.get("password") || "");
     const displayName = String(form.get("displayName") || "").trim();
     const referralCode = getLaunchReferralCode();
     setAuthMessage("");
+
+    // Keep validation feedback inside the modal on mobile browsers instead of
+    // relying on native constraint popovers that can be easy to miss.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setAuthMessage("Saisis une adresse e-mail valide.");
+      return;
+    }
+    if (authMode !== "recovery" && password.length < 6) {
+      setAuthMessage("Le mot de passe doit contenir au moins 6 caractères.");
+      return;
+    }
+    if (authMode === "signup" && !displayName) {
+      setAuthMessage("Choisis un nom affiché pour créer ton compte.");
+      return;
+    }
     if (!supabaseConfigured) {
-      setAuthMessage("Supabase n’est pas configuré dans cette version. Vérifie VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY, puis redémarre Vite ou relance le déploiement.");
+      setAuthMessage("Supabase n’est pas configuré dans cette version. Vérifie VITE_SUPABASE_URL et la clé publique Supabase, puis redémarre Vite ou relance le déploiement.");
       return;
     }
     setAuthBusy(true);
     try {
       if (authMode === "recovery") {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: AUTH_REDIRECT_URL
+          redirectTo: getAuthRedirectUrl()
         });
         if (error) {
           setAuthMessage(formatAuthError(error));
@@ -877,7 +898,7 @@ export default function App() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: AUTH_REDIRECT_URL
+          redirectTo: getAuthRedirectUrl()
         }
       });
       if (error) setAuthMessage(formatAuthError(error));
@@ -3119,7 +3140,7 @@ export default function App() {
 
       {authOpen && (
         <div className="modal-backdrop" onMouseDown={() => setAuthOpen(false)}>
-          <form className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" onSubmit={handleAuth} onMouseDown={event => event.stopPropagation()}>
+          <form className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" noValidate onSubmit={handleAuth} onMouseDown={event => event.stopPropagation()}>
             <button type="button" className="auth-close" aria-label="Fermer" onClick={() => setAuthOpen(false)}><X size={19} /></button>
             <span className="auth-mark"><span className="brand-mark">cz</span></span>
             <p className="eyebrow">
