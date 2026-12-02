@@ -10,9 +10,6 @@
     "telegram-auth": {
       "verify_jwt": false
     },
-    "ayet-rewards": {
-      "verify_jwt": false
-    },
     "prediction-agent": {
       "verify_jwt": true
     },
