@@ -1,0 +1,102 @@
+/* CASH ZONE — progressive UX polish
+ * Additive layer: improves clarity, keyboard/touch use and responsive behavior
+ * without changing business logic, balances, permissions or data flows.
+ */
+:root {
+  color-scheme: dark;
+  --cz-focus: rgba(141, 226, 162, .78);
+  --cz-touch-min: 44px;
+  --cz-ease: cubic-bezier(.2, .75, .25, 1);
+}
+
+/* Consistent, visible interaction states */
+:where(button, a, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--cz-focus);
+  outline-offset: 3px;
+  scroll-margin-block: 6rem;
+}
+:where(button, a, input, select, textarea) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, .primary-button, .secondary-button, .logout-button) {
+  min-height: max(var(--cz-touch-min), 40px);
+  transition:
+    transform .18s var(--cz-ease),
+    border-color .18s var(--cz-ease),
+    background-color .18s var(--cz-ease),
+    box-shadow .18s var(--cz-ease),
+    opacity .18s var(--cz-ease);
+}
+:where(button, .primary-button, .secondary-button):disabled {
+  cursor: not-allowed;
+  opacity: .58;
+  transform: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(button, .primary-button, .secondary-button):not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+}
+:where(button, .primary-button, .secondary-button):active:not(:disabled) {
+  transform: translateY(0) scale(.985);
+}
+
+/* Readability and form ergonomics */
+:where(input, select, textarea) {
+  box-sizing: border-box;
+  min-height: var(--cz-touch-min);
+  max-width: 100%;
+  font: inherit;
+}
+textarea {
+  line-height: 1.55;
+  resize: vertical;
+}
+:where(p, li, .owner-empty-state, .activity-card-copy small) {
+  line-height: 1.55;
+}
+:where(h1, h2, h3) {
+  text-wrap: balance;
+}
+:where(.page-heading, .section-title, .owner-panel-heading) {
+  gap: 12px;
+}
+:where(.page-section, .section-block, .owner-panel, .profile-panel) {
+  min-width: 0;
+}
+
+/* Prevent long labels, IDs and provider errors from breaking mobile cards */
+:where(.owner-catalog-card, .list-card, .activity-card, .profile-identity-card) {
+  min-width: 0;
+}
+:where(.owner-catalog-card strong, .owner-catalog-card small, .form-error, .owner-agent-reply p) {
+  overflow-wrap: anywhere;
+}
+:where(.owner-record-list, .transaction-list, .mission-list) {
+  min-width: 0;
+}
+
+/* Mobile viewport and safe-area refinements */
+@media (max-width: 760px) {
+  :root { --cz-touch-min: 44px; }
+  :where(.main-content, .page-section) { min-width: 0; }
+  :where(.bottom-nav button, .sidebar-nav button) { min-height: 48px; }
+  :where(.auth-modal, .owner-assistant-window) {
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  :where(.hero-feature, .owner-command-hero, .wallet-card, .owner-panel) {
+    scroll-margin-top: 76px;
+  }
+}
+
+/* Motion should support the user, never block them */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
