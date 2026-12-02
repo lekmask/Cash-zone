@@ -53,7 +53,7 @@ Deno.serve(async request => {
   if (request.method === "OPTIONS") return new Response("ok", { headers });
   if (request.method !== "POST") return json(405, { error: "Méthode non autorisée." }, headers);
 
-  const token = request.headers.get("Authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return json(401, { error: "Connexion OWNER requise." }, headers);
 
   const url = Deno.env.get("SUPABASE_URL");
