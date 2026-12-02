@@ -4,6 +4,7 @@
 alter table public.owner_agent_tasks
   add column if not exists task_key text,
   add column if not exists agent_id text,
+  add column if not exists resource_keys text[] not null default '{}'::text[],
   add column if not exists priority integer not null default 100,
   add column if not exists depends_on uuid[] not null default '{}'::uuid[],
   add column if not exists checkpoint text,
@@ -16,6 +17,13 @@ alter table public.owner_agent_tasks
   add column if not exists lock_expires_at timestamptz,
   add column if not exists started_at timestamptz,
   add column if not exists completed_at timestamptz;
+
+alter table public.owner_agent_tasks
+  add constraint owner_agent_tasks_resource_keys_check
+  check (
+    cardinality(resource_keys) <= 20
+    and array_position(resource_keys, null) is null
+  );
 
 create unique index if not exists owner_agent_tasks_owner_task_key_uidx
   on public.owner_agent_tasks(owner_id, task_key)
@@ -63,6 +71,8 @@ set search_path = pg_catalog, public, auth
 as $function$
 declare
   v_task public.owner_agent_tasks%rowtype;
+  v_resource_key text;
+  v_lock_id uuid;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then
     raise exception 'Service role required';
@@ -138,6 +148,35 @@ begin
   from candidate
   where task.id = candidate.id
   returning task.* into v_task;
+
+  -- Acquire every declared resource lease in a stable order. Any collision raises
+  -- and rolls back the task claim and all earlier lock inserts in this transaction.
+  for v_resource_key in
+    select distinct btrim(resource_key)
+    from unnest(coalesce(v_task.resource_keys, '{}'::text[])) as keys(resource_key)
+    where length(btrim(resource_key)) between 1 and 500
+    order by btrim(resource_key)
+  loop
+    insert into public.owner_agent_resource_locks
+      (owner_id, resource_key, task_id, locked_by, expires_at)
+    values
+      (p_owner_id, v_resource_key, v_task.id, p_worker_id,
+       now() + make_interval(secs => p_lease_seconds))
+    on conflict (owner_id, resource_key) do update
+      set task_id = excluded.task_id,
+          locked_by = excluded.locked_by,
+          expires_at = excluded.expires_at
+      where public.owner_agent_resource_locks.expires_at <= now()
+         or (
+           public.owner_agent_resource_locks.task_id = excluded.task_id
+           and public.owner_agent_resource_locks.locked_by = excluded.locked_by
+         )
+    returning id into v_lock_id;
+
+    if v_lock_id is null then
+      raise exception 'Resource lease conflict: %', v_resource_key;
+    end if;
+  end loop;
 
   return v_task;
 end
