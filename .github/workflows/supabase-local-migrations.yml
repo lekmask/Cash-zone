@@ -1,0 +1,52 @@
+name: Supabase local migration test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
+      - "scripts/verify-migration-history.mjs"
+      - ".github/workflows/supabase-local-migrations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cash-zone-supabase-local-migrations-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay-migrations:
+    name: Replay migrations in disposable local Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify local filenames against recorded remote baseline
+        run: npm run supabase:migrations:verify
+
+      - name: Start disposable local Supabase stack
+        run: npx --yes supabase@3.5.0 start
+
+      - name: Replay all migrations on the disposable database
+        run: npx --yes supabase@3.5.0 db reset --local
+
+      - name: Verify local migration history
+        run: npx --yes supabase@3.5.0 migration list --local
+
+      - name: Stop disposable Supabase stack
+        if: always()
+        run: npx --yes supabase@3.5.0 stop --no-backup
