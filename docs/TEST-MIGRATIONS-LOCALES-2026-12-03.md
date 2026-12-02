@@ -19,7 +19,7 @@ Le runner et sa base sont éphémères. Aucune URL, clé ou connexion de product
 - Le replay complet à blanc valide que le schéma peut être construit depuis zéro. Il ne prouve pas à lui seul l'équivalence des données de production, la sécurité multi-utilisateur, les performances, ni la possibilité de restauration d'une sauvegarde.
 - La commande locale ne constitue pas le dry-run Supabase CLI contre la production.
 - Aucun test de restauration de sauvegarde de production n'est effectué ici.
-- Le replay local complet est réussi (GitHub Actions run `46993206302`). Le test de production reste NO-GO jusqu'à la revue SQL des trois migrations, la sauvegarde restaurable, le dry-run distant revu et la validation du plan de retour arrière.
+- Le replay local complet est réussi (GitHub Actions run `46993206302`). Les trois suites pgTAP ont ensuite réussi (run `46994028460`) : les tests d'index FK, de verrous des tâches OWNER et de l'inspecteur d'architecture sont tous marqués `ok`. Le test de production reste NO-GO jusqu'à la revue SQL des trois migrations, la sauvegarde restaurable, le dry-run distant revu et la validation du plan de retour arrière.
 
 ## Inventaire constaté
 Le snapshot versionné `remote-history.json` et le relevé Supabase en lecture seule contiennent 26 versions appliquées en production. Le dépôt contient 29 fichiers SQL : les trois versions locales supplémentaires restent en attente de production :
