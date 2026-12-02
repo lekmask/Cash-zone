@@ -20,6 +20,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Audit npm dependency vulnerabilities
+        run: npm run audit:dependencies
       - run: npm run build
       - name: Verify UX navigation and accessibility guardrails
         run: node scripts/ux-smoke-check.mjs
