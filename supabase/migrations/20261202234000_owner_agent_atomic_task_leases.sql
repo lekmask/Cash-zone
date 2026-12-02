@@ -102,7 +102,7 @@ begin
       updated_at = now()
   where owner_id = p_owner_id
     and status = 'PROCESSING'
-    and lock_expires_at <= now()
+    and (lock_expires_at is null or lock_expires_at <= now())
     and attempt_count >= max_attempts;
 
   with candidate as (
@@ -112,7 +112,7 @@ begin
       and task.attempt_count < task.max_attempts
       and (
         task.status = 'REQUESTED'
-        or (task.status = 'PROCESSING' and task.lock_expires_at <= now())
+        or (task.status = 'PROCESSING' and (task.lock_expires_at is null or task.lock_expires_at <= now()))
       )
       and not exists (
         select 1
