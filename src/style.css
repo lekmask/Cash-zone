@@ -1221,3 +1221,24 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 /* Keep long navigation lists usable on desktop and inside Telegram. */
 .sidebar-nav { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+
+/* OWNER idea discovery workspace */
+.owner-idea-lab { overflow: hidden; }
+.owner-idea-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:16px 0; }
+.owner-idea-toolbar select { flex:1 1 150px; min-width:0; }
+.owner-idea-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.owner-idea-card { display:flex; flex-direction:column; gap:10px; min-width:0; padding:15px; border:1px solid rgba(212,177,93,.22); border-radius:14px; background:linear-gradient(145deg,rgba(18,27,25,.92),rgba(8,12,16,.96)); }
+.owner-idea-card-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.owner-idea-card-top > span { color:#b8a16b; font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+.owner-idea-favorite { display:grid; place-items:center; width:34px; height:34px; border:1px solid rgba(255,255,255,.12); border-radius:50%; color:#aab1ad; background:transparent; cursor:pointer; }
+.owner-idea-favorite.is-favorite { color:#e7c56e; border-color:rgba(231,197,110,.55); }
+.owner-idea-card h3 { margin:0; color:#f4f3ed; font-size:15px; }
+.owner-idea-card p { margin:0; color:#c0c8c2; font-size:12px; line-height:1.55; }
+.owner-idea-card small { margin-top:auto; color:#8f9b94; font-size:10px; line-height:1.45; }
+.owner-idea-use { display:flex; justify-content:center; align-items:center; gap:7px; width:100%; min-height:38px; border:1px solid rgba(212,177,93,.3); border-radius:9px; color:#e7c56e; background:rgba(212,177,93,.07); font-size:11px; font-weight:800; cursor:pointer; }
+.owner-idea-use:hover,.owner-idea-favorite:hover { background:rgba(212,177,93,.15); }
+@media (max-width:560px) {
+  .owner-idea-grid { grid-template-columns:minmax(0,1fr); }
+  .owner-idea-toolbar > button { width:100%; justify-content:center; }
+}

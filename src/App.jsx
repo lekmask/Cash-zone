@@ -2684,6 +2684,57 @@ export default function App() {
           </div>
         </article>
 
+
+        <div className="owner-section-heading">
+          <span>05 / LABORATOIRE D’INNOVATION</span>
+          <p>Découvre, trie, actualise et conserve les idées de croissance de CASH ZONE.</p>
+        </div>
+        <article className="owner-panel owner-idea-lab">
+          <div className="owner-panel-heading">
+            <div><span className="owner-panel-index">05.0</span><h2>Boîte à idées OWNER</h2></div>
+            <span className="owner-panel-count">{ownerIdeaFavorites.length} FAVORIS</span>
+          </div>
+          <p className="owner-panel-description">Une sélection d'idées de produits et de revenus à explorer. Appuie sur une carte pour préparer une demande à l'agent OWNER ; rien n'est publié automatiquement.</p>
+          <div className="owner-idea-toolbar">
+            <select aria-label="Filtrer les idées" value={ownerIdeaCategory} onChange={event => setOwnerIdeaCategory(event.target.value)}>
+              {["Toutes", "Jeu", "Collection", "Communauté", "Bons plans", "Utilité", "IA", "Favoris"].map(category => <option key={category} value={category}>{category}</option>)}
+            </select>
+            <button type="button" className="secondary-button" onClick={() => setOwnerIdeaRefresh(value => value + 1)}><RotateCw size={15} /> Actualiser la sélection</button>
+          </div>
+          <div className="owner-idea-grid">
+            {(() => {
+              const filtered = OWNER_IDEA_BANK.filter(idea =>
+                ownerIdeaCategory === "Toutes" ? true :
+                ownerIdeaCategory === "Favoris" ? ownerIdeaFavorites.includes(idea.id) :
+                idea.category === ownerIdeaCategory
+              );
+              const offset = filtered.length ? ownerIdeaRefresh % filtered.length : 0;
+              const rotated = [...filtered.slice(offset), ...filtered.slice(0, offset)];
+              const visible = ownerIdeaCategory === "Favoris" ? rotated : rotated.slice(0, 6);
+              return visible.map(idea => (
+                <article className="owner-idea-card" key={idea.id}>
+                  <div className="owner-idea-card-top">
+                    <span>{idea.category}</span>
+                    <button type="button" className={ownerIdeaFavorites.includes(idea.id) ? "owner-idea-favorite is-favorite" : "owner-idea-favorite"} aria-label={ownerIdeaFavorites.includes(idea.id) ? "Retirer des favoris" : "Ajouter aux favoris"} aria-pressed={ownerIdeaFavorites.includes(idea.id)} onClick={() => setOwnerIdeaFavorites(current => current.includes(idea.id) ? current.filter(id => id !== idea.id) : [...current, idea.id])}>
+                      <Star size={17} fill={ownerIdeaFavorites.includes(idea.id) ? "currentColor" : "none"} />
+                    </button>
+                  </div>
+                  <h3>{idea.title}</h3>
+                  <p>{idea.summary}</p>
+                  <small>Modèle possible : {idea.model}</small>
+                  <button type="button" className="owner-idea-use" onClick={() => {
+                    if (ownerIdeaPromptRef.current) {
+                      ownerIdeaPromptRef.current.value = "Étudie et prépare un plan concret pour cette idée : " + idea.title + ". Description : " + idea.summary + " Modèle économique envisagé : " + idea.model + ". Évalue le coût, les risques, la conformité, les étapes MVP et les critères de réussite. Ne déploie rien.";
+                      ownerIdeaPromptRef.current.focus();
+                    }
+                    if (ownerIdeaCategoryRef.current) ownerIdeaCategoryRef.current.value = "FONCTIONNALITE";
+                  }}>Préparer avec l’agent <ArrowRight size={14} /></button>
+                </article>
+              ));
+            })()}
+            {ownerIdeaCategory === "Favoris" && ownerIdeaFavorites.length === 0 && <p className="owner-empty-state">Aucun favori pour le moment. Appuie sur l’étoile d’une idée pour la conserver.</p>}
+          </div>
+        </article>
         <div className="owner-section-heading">
           <span>05 / STUDIO IA</span>
           <p>Workflow de développement sur branche, tests puis revue humaine.</p>
@@ -2693,14 +2744,14 @@ export default function App() {
             <div className="owner-panel-heading"><div><span className="owner-panel-index">05.1</span><h2>Agent de développement</h2></div><span className="status disabled">CONNECTEUR À CONFIGURER</span></div>
             <p className="owner-panel-description">Les demandes sont privées et enregistrées. Aucun agent n’a encore accès au dépôt : la connexion GitHub/Copilot devra être configurée côté serveur avant de lancer une branche ou une PR.</p>
             <form className="owner-management-form" onSubmit={submitOwnerAgentTask}>
-              <select name="category" aria-label="Catégorie">
+              <select ref={ownerIdeaCategoryRef} name="category" aria-label="Catégorie">
                 <option value="CONTENU">Contenu</option>
                 <option value="APPARENCE">Apparence</option>
                 <option value="ERREUR">Correction d’erreur</option>
                 <option value="FONCTIONNALITE">Fonctionnalité</option>
                 <option value="GENERAL">Général</option>
               </select>
-              <textarea name="prompt" rows="5" minLength="10" maxLength="4000" required placeholder="Décris la modification à préparer. L’agent devra ouvrir une proposition vérifiable, sans déployer automatiquement." />
+              <textarea ref={ownerIdeaPromptRef} name="prompt" rows="5" minLength="10" maxLength="4000" required placeholder="Choisis une idée ci-dessus ou décris la modification à préparer. L’agent prépare une proposition vérifiable, sans déployer automatiquement." />
               <button type="submit" className="primary-button">Enregistrer la demande</button>
             </form>
           </article>
