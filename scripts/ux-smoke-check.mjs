@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../src/ux-polish.css", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8");
-const walletMigration = await readFile(new URL("../supabase/migrations/008_simulated_poker_deposits.sql", import.meta.url), "utf8");
-const conversionMigration = await readFile(new URL("../supabase/migrations/016_validate_wallet_amounts.sql", import.meta.url), "utf8");
+const walletMigration = await readFile(new URL("../supabase/migrations/20261130193643_008_simulated_poker_deposits.sql", import.meta.url), "utf8");
+const conversionMigration = await readFile(new URL("../supabase/migrations/20261130193707_016_validate_wallet_amounts.sql", import.meta.url), "utf8");
 
 const navBlock = app.match(/const PAGES = \[([\s\S]*?)\];/);
 assert.ok(navBlock, "Primary navigation definition must exist");
