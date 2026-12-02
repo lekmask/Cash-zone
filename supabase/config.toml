@@ -1,4 +1,4 @@
-project_id = "Cash-zone"
+project_id = "cash-zone"
 
 [functions.telegram-auth]
 verify_jwt = false
