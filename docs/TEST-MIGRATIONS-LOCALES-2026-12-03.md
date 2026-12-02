@@ -10,7 +10,8 @@ Le workflow `.github/workflows/supabase-local-migrations.yml` :
 1. vérifie les noms/version locaux contre `supabase/migrations/remote-history.json` ;
 2. démarre une stack Supabase locale dans le runner GitHub Actions ;
 3. rejoue toutes les migrations présentes dans `supabase/migrations` sur la base jetable ;
-4. affiche l'historique local puis arrête la stack.
+4. exécute les assertions pgTAP de schéma et de privilèges dans la base jetable ;
+5. affiche l'historique local puis arrête la stack.
 
 Le runner et sa base sont éphémères. Aucune URL, clé ou connexion de production n'est fournie au workflow.
 
