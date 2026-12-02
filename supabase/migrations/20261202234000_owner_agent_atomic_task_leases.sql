@@ -79,6 +79,19 @@ begin
     raise exception 'OWNER account required';
   end if;
 
+  -- Serialize claims per OWNER and cap concurrent task workers to control AI cost.
+  perform pg_advisory_xact_lock(hashtextextended(p_owner_id::text, 0));
+  -- At most two tasks per OWNER may be actively processed at once.
+  if (
+    select count(*)
+    from public.owner_agent_tasks
+    where owner_id = p_owner_id
+      and status = 'PROCESSING'
+      and lock_expires_at > now()
+  ) >= 2 then
+    return v_task;
+  end if;
+
   -- Exhausted leases become terminal instead of remaining stuck in PROCESSING.
   update public.owner_agent_tasks
   set status = 'FAILED',
