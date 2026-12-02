@@ -20,6 +20,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - uses: denoland/setup-deno@4606d5cc6fb3f673efd4f594850e3f4b3e9d29cd # v2.0.0
+        with:
+          deno-version: 2.x
+      - name: Type-check OWNER Edge Functions
+        run: deno check supabase/functions/owner-control-agent/index.ts supabase/functions/owner-agent-worker/index.ts supabase/functions/owner-architecture-inspector/index.ts
       - name: Validate Supabase CLI v3, JSONC config and migration baseline
         run: |
           set -euo pipefail
@@ -40,10 +45,31 @@ jobs:
           text = re.sub(r",\s*([}\]])", r"\1", text)
           config = json.loads(text)
           assert config["project_id"] == "cash-zone"
-          expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "integration-control-agent": True}
+          expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "owner-agent-worker": True, "owner-architecture-inspector": False, "integration-control-agent": True}
           for name, verify_jwt in expected.items():
               assert config["functions"][name]["verify_jwt"] is verify_jwt, name
           print("Active Supabase JSONC config and JWT settings are valid.")
+          PY
+      - name: Validate dynamic specialist manifest
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          manifest=json.loads(Path("supabase/functions/_shared/owner-agent-domains.json").read_text())
+          assert manifest["version"] == 1
+          entries=manifest["specialists"]
+          slugs=[entry["slug"] for entry in entries]
+          assert len(slugs) == len(set(slugs)), "Duplicate specialist slug"
+          for entry in entries:
+              assert re.fullmatch(r"[a-z0-9][a-z0-9-]{1,59}", entry["slug"])
+              assert 2 <= len(entry["name"]) <= 120
+              assert 10 <= len(entry["instructions"]) <= 4000
+              assert entry["source_ref"] == "owner-agent-domains.json"
+              assert isinstance(entry.get("keywords"), list) and len(entry["keywords"]) <= 20
+              assert all(isinstance(word, str) and 1 <= len(word) <= 80 for word in entry["keywords"])
+          required={"database-architecture","security-rls","queue-orchestration","github-code","ci-quality","documentation-knowledge"}
+          assert required.issubset(set(slugs)), "Missing mandatory governance specialist"
+          print(f"Validated {len(entries)} active specialist definitions.")
           PY
       - name: Audit npm dependency vulnerabilities
         run: npm run audit:dependencies
@@ -64,3 +90,39 @@ jobs:
           for(const asset of assets){const file=resolve(root,asset.replace(/^\.\//,"").replace(/^\//,""));const rel=relative(root,file);if(rel.startsWith("..")||isAbsolute(rel))throw new Error("Asset escapes dist");const info=await stat(file);if(!info.isFile()||!info.size)throw new Error("Missing asset: "+asset);}
           console.log("Production bundle smoke test passed.");
           NODE
+      - name: Notify server-side architecture inspector
+        env:
+          OWNER_INSPECTOR_URL: ${{ secrets.OWNER_INSPECTOR_URL }}
+          OWNER_INSPECTOR_INGEST_KEY: ${{ secrets.OWNER_INSPECTOR_INGEST_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$OWNER_INSPECTOR_URL" || -z "$OWNER_INSPECTOR_INGEST_KEY" ]]; then
+            echo "Architecture inspector CI hook skipped: dedicated secrets are not configured."
+            exit 0
+          fi
+          payload="$(python3 - <<'PY'
+          import json, os, subprocess
+          sha=os.environ["GITHUB_SHA"]
+          paths=subprocess.check_output(["git","show","--format=","--name-only",sha],text=True).splitlines()
+          paths=[p for p in paths if p][:80]
+          message=subprocess.check_output(["git","log","-1","--pretty=%s",sha],text=True).strip()
+          print(json.dumps({
+            "trigger_source":"github_ci",
+            "commit_sha":sha,
+            "source_metadata":{
+              "workflow":os.environ.get("GITHUB_WORKFLOW",""),
+              "run_id":os.environ.get("GITHUB_RUN_ID",""),
+              "branch":os.environ.get("GITHUB_REF_NAME",""),
+              "actor":os.environ.get("GITHUB_ACTOR",""),
+              "commit_message":message[:300],
+              "changed_paths":paths,
+              "ci_checkpoint":"all_quality_steps_passed"
+            }
+          }))
+          PY
+          )"
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -X POST "$OWNER_INSPECTOR_URL" \
+            -H "x-owner-inspector-key: $OWNER_INSPECTOR_INGEST_KEY" \
+            -H "Content-Type: application/json" \
+            --data "$payload"

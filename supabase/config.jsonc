@@ -22,6 +22,12 @@
     "owner-control-agent": {
       "verify_jwt": true
     },
+    "owner-agent-worker": {
+      "verify_jwt": true
+    },
+    "owner-architecture-inspector": {
+      "verify_jwt": false
+    },
     "integration-control-agent": {
       "verify_jwt": true
     }

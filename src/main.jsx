@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
+import OwnerStudio from "./OwnerStudio.jsx";
 import "./style.css";
 import "./ux-polish.css";
 
@@ -68,15 +69,18 @@ class AppErrorBoundary extends React.Component {
 }
 
 const rootElement = document.getElementById("root");
-
 if (!rootElement) {
   throw new Error('Élément racine "#root" introuvable dans index.html.');
 }
 
+const normalizedPath = window.location.pathname.replace(/\/+$/, "");
+const isOwnerStudio = normalizedPath.endsWith("/owner-studio")
+  || new URLSearchParams(window.location.search).get("owner") === "1";
+
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <AppErrorBoundary>
-      <App />
+      {isOwnerStudio ? <OwnerStudio /> : <App />}
     </AppErrorBoundary>
   </React.StrictMode>
 );
