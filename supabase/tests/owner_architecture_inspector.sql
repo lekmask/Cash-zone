@@ -1,67 +1,64 @@
--- Read-only assertions for the server-side architecture inspector.
--- Run only after applying the inspector migration to a disposable local/staging database.
+-- pgTAP assertions for the server-side architecture inspector.
+-- Executed only by the disposable local Supabase migration workflow.
 
-begin;
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(9);
 
-do $test$
-declare
-  v_function oid;
-begin
-  if not exists (
-    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
-    where n.nspname='public' and c.relname='owner_agent_specialists'
-      and c.relrowsecurity
-  ) then
-    raise exception 'Specialist registry must have RLS enabled';
-  end if;
+select extensions.ok(
+  exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='owner_agent_specialists' and c.relrowsecurity),
+  'specialist registry has RLS enabled'
+);
 
-  if not exists (
-    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
-    where n.nspname='public' and c.relname='owner_architecture_snapshots'
-      and c.relrowsecurity
-  ) then
-    raise exception 'Architecture snapshots must have RLS enabled';
-  end if;
+select extensions.ok(
+  exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='owner_architecture_snapshots' and c.relrowsecurity),
+  'architecture snapshots have RLS enabled'
+);
 
-  if has_table_privilege('authenticated','public.owner_agent_specialists','SELECT')
-     or has_table_privilege('authenticated','public.owner_architecture_snapshots','SELECT') then
-    raise exception 'Authenticated role must not read server-only inspector tables';
-  end if;
+select extensions.ok(
+  not has_table_privilege('authenticated','public.owner_agent_specialists','SELECT')
+  and not has_table_privilege('authenticated','public.owner_architecture_snapshots','SELECT'),
+  'authenticated cannot read inspector tables'
+);
 
-  if not has_table_privilege('service_role','public.owner_agent_specialists','SELECT')
-     or not has_table_privilege('service_role','public.owner_architecture_snapshots','INSERT') then
-    raise exception 'Service role is missing required inspector table privileges';
-  end if;
+select extensions.ok(
+  has_table_privilege('service_role','public.owner_agent_specialists','SELECT')
+  and has_table_privilege('service_role','public.owner_agent_specialists','INSERT')
+  and has_table_privilege('service_role','public.owner_agent_specialists','UPDATE')
+  and has_table_privilege('service_role','public.owner_architecture_snapshots','SELECT')
+  and has_table_privilege('service_role','public.owner_architecture_snapshots','INSERT'),
+  'service_role has required inspector table privileges'
+);
 
-  v_function := 'public.owner_architecture_inspect(uuid,text,text,jsonb,jsonb)'::regprocedure;
-  if not (select prosecdef from pg_proc where oid=v_function) then
-    raise exception 'Inspector RPC must be SECURITY DEFINER';
-  end if;
+select extensions.ok(
+  (select prosecdef from pg_proc
+    where oid='public.owner_architecture_inspect(uuid,text,text,jsonb,jsonb)'::regprocedure),
+  'inspector RPC uses SECURITY DEFINER'
+);
 
-  if has_function_privilege('authenticated',v_function,'EXECUTE')
-     or has_function_privilege('anon',v_function,'EXECUTE') then
-    raise exception 'Client roles must not execute the inspector RPC';
-  end if;
+select extensions.ok(
+  not has_function_privilege('authenticated','public.owner_architecture_inspect(uuid,text,text,jsonb,jsonb)'::regprocedure,'EXECUTE')
+  and not has_function_privilege('anon','public.owner_architecture_inspect(uuid,text,text,jsonb,jsonb)'::regprocedure,'EXECUTE'),
+  'client roles cannot execute inspector RPC'
+);
 
-  if not has_function_privilege('service_role',v_function,'EXECUTE') then
-    raise exception 'Service role must execute the inspector RPC';
-  end if;
+select extensions.ok(
+  has_function_privilege('service_role','public.owner_architecture_inspect(uuid,text,text,jsonb,jsonb)'::regprocedure,'EXECUTE'),
+  'service_role can execute inspector RPC'
+);
 
-  if not exists (
-    select 1 from information_schema.columns
+select extensions.ok(
+  exists (select 1 from information_schema.columns
     where table_schema='public' and table_name='owner_agent_specialists'
-      and column_name='keywords' and data_type='ARRAY'
-  ) then
-    raise exception 'Specialist activation keywords column is missing';
-  end if;
+      and column_name='keywords' and data_type='ARRAY'),
+  'specialist keywords array column exists'
+);
 
-  if not exists (
-    select 1 from pg_indexes
-    where schemaname='public' and indexname='owner_agent_specialists_active_team_idx'
-  ) then
-    raise exception 'Active specialist lookup index is missing';
-  end if;
-end
-$test$;
+select extensions.ok(
+  exists (select 1 from pg_indexes
+    where schemaname='public' and indexname='owner_agent_specialists_active_team_idx'),
+  'active specialist lookup index exists'
+);
 
-rollback;
+select * from extensions.finish();
