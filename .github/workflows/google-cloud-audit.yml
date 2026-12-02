@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: google-cloud-read-only-audit
@@ -45,6 +44,9 @@ jobs:
   google-cloud-audit:
     name: Google Cloud read-only audit (optional WIF)
     needs: repository-check
+    permissions:
+      contents: read
+      id-token: write
     if: ${{ vars.GCP_WIF_PROVIDER != '' && vars.GCP_AUDIT_SERVICE_ACCOUNT != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
