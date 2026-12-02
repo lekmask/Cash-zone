@@ -104,7 +104,7 @@ Deno.serve(async req => {
         .filter((name: unknown): name is string => typeof name === "string" && Object.hasOwn(ALLOWLIST, name))
       : [];
     const { data: auditEvents, error: auditReadError } = await admin.from("integration_admin_audit")
-      .select("operation_id,event_type,integration,secret_name,environment,outcome_code,created_at")
+      .select("operation_id,event_type,integration,secret_name,environment,outcome_code,created_at:occurred_at")
       .eq("actor_user_id", actorUserId)
       .order("created_at", { ascending: false })
       .limit(20);
