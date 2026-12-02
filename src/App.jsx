@@ -157,6 +157,7 @@ function IntegrationAccessAgent() {
   const [operation, setOperation] = useState("set");
   const [secretValue, setSecretValue] = useState("");
   const [pending, setPending] = useState(null);
+  const [confirmationInput, setConfirmationInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -198,6 +199,7 @@ function IntegrationAccessAgent() {
     try {
       const data = await invoke({ action: "prepare", secretName, operation });
       setPending(data);
+      setConfirmationInput("");
       setMessage("Demande préparée. Aucun changement n'a encore été effectué.");
     } catch (err) {
       setError(err?.message || "Impossible de préparer cette opération.");
@@ -215,12 +217,13 @@ function IntegrationAccessAgent() {
       const payload = {
         action: "approve",
         operationId: pending.operationId,
-        confirmation: pending.confirmationText,
+        confirmation: confirmationInput.trim(),
         ...(pending.operation === "set" ? { secretValue } : {})
       };
       const data = await invoke(payload);
       setMessage(data?.message || "Opération terminée.");
       setPending(null);
+      setConfirmationInput("");
       setSecretValue("");
       await refreshInventory();
     } catch (err) {
@@ -232,6 +235,7 @@ function IntegrationAccessAgent() {
 
   const cancelPending = () => {
     setPending(null);
+    setConfirmationInput("");
     setSecretValue("");
     setError("");
     setMessage("Demande abandonnée côté interface. Elle expirera automatiquement dans cinq minutes.");
@@ -287,12 +291,14 @@ function IntegrationAccessAgent() {
       {pending && <article className="owner-panel">
         <div className="owner-panel-heading"><div><span className="owner-panel-index">03</span><h2>Approbation OWNER requise</h2></div></div>
         <p><strong>{pending.operation === "set" ? "Remplacement" : "Suppression"}</strong> du paramètre <strong>{pending.secretName}</strong> sur l'environnement <strong>{pending.environment}</strong>.</p>
-        <p>Identifiant exact à confirmer :</p>
+        <p>Pour confirmer, recopie exactement cet identifiant :</p>
         <code>{pending.confirmationText}</code>
+        <label htmlFor="integration-confirmation">Confirmation de l’opération</label>
+        <input id="integration-confirmation" type="text" autoComplete="off" spellCheck="false" value={confirmationInput} onChange={event => setConfirmationInput(event.target.value)} placeholder="Coller l’identifiant exact" disabled={loading} />
         <p>Expiration : {new Date(pending.expiresAt).toLocaleString("fr-FR")}</p>
         <p className="form-error">Attention : cette action modifie la configuration serveur de production. Vérifie le nom et l'action avant de confirmer.</p>
         <div className="owner-management-form">
-          <button type="button" className="primary-button" onClick={approveOperation} disabled={loading}>
+          <button type="button" className="primary-button" onClick={approveOperation} disabled={loading || confirmationInput.trim() !== pending.confirmationText}>
             {loading ? "Validation…" : "J'approuve cette opération précise"}
           </button>
           <button type="button" className="secondary-button" onClick={cancelPending} disabled={loading}>Annuler</button>
