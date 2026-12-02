@@ -21,6 +21,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Verify UX navigation and accessibility guardrails
+        run: node scripts/ux-smoke-check.mjs
       - name: Verify generated HTML and assets
         run: |
           node --input-type=module <<'NODE'
