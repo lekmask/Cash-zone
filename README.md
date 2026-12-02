@@ -42,7 +42,8 @@ Pour que GitHub Pages puisse authentifier les utilisateurs, configurez dans
 **GitHub > Settings > Secrets and variables > Actions** :
 
 - Variable `VITE_SUPABASE_URL` : URL du projet Supabase.
-- Secret `VITE_SUPABASE_ANON_KEY` : clé publique `anon` ou `publishable` du projet.
+- Variable ou secret `VITE_SUPABASE_PUBLISHABLE_KEY` : clé publique publishable du projet.
+- Compatibilité : `VITE_SUPABASE_ANON_KEY` est également acceptée pour une ancienne clé publique anon.
 
 Le workflow valide la présence et le format de la configuration avant le
 build de production. Il refuse notamment les placeholders et les clés Supabase
