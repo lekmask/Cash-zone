@@ -19,7 +19,10 @@ const getPublishableKey = () => {
   return Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 };
 const PUBLISHABLE_KEY = getPublishableKey();
-const ORIGINS = new Set((Deno.env.get("INTEGRATION_ADMIN_ALLOWED_ORIGINS") || "https://lekmask.github.io").split(",").map(x => x.trim()).filter(Boolean));
+const ORIGINS = new Set([
+  "https://cash-zone.krs93bangbang.workers.dev",
+  ...(Deno.env.get("INTEGRATION_ADMIN_ALLOWED_ORIGINS") || "https://lekmask.github.io").split(",").map(x => x.trim()).filter(Boolean)
+]);
 const ALLOWLIST: Record<string, string> = {
   OPENAI_API_KEY: "openai",
   OPENAI_MODEL: "openai",
