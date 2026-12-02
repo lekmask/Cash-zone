@@ -75,9 +75,20 @@ Ces variables servent aux opérations CLI et ne sont pas des variables du naviga
 | `SUPABASE_DB_URL` | URL PostgreSQL de connexion, si le script l'utilise | Session terminal locale uniquement |
 | `SUPABASE_PROJECT_REF` | Référence du projet ciblé par le script de déploiement | `.env.local` ignoré par Git ou environnement du terminal |
 
-Ne pas lancer de migration sur la production tant que l'historique local/distant n'a pas été
-réconcilié et qu'une sauvegarde vérifiée n'existe pas. Ne pas exécuter `supabase/setup.sql`
-sur la base CASH ZONE existante.
+Le CLI Supabase utilisé par les scripts est épinglé à la version `3.5.0`. Le fichier actif est `supabase/config.jsonc`; l'ancien TOML est conservé sous `supabase/config.toml.legacy`.
+
+Les variables suivantes sont des garde-fous locaux (ne pas les enregistrer dans `.env.local` ni dans GitHub Actions sans décision explicite) :
+
+| Nom | Rôle |
+|---|---|
+| `CASH_ZONE_MIGRATIONS_RECONCILED=true` | Confirme la revue du snapshot des 26 versions/noms distants |
+| `CASH_ZONE_MIGRATION_CONTENTS_VERIFIED=true` | Confirme la comparaison des sources SQL |
+| `CASH_ZONE_BACKUP_VERIFIED=true` | Confirme une sauvegarde restaurable et un test de restauration |
+| `CASH_ZONE_APPLY_MIGRATIONS=true` | Opt-in final pour appliquer le push après les trois contrôles précédents |
+| `CASH_ZONE_FUNCTION_SOURCES_VERIFIED=true` | Confirme la comparaison des six Edge Functions locales/distantes |
+| `CASH_ZONE_CONFIRM_FUNCTION_DEPLOY=true` | Confirmation finale du déploiement Edge Functions |
+
+Le push fait un dry-run par défaut; l'application réelle exige les quatre variables de migration. Le déploiement Edge Functions exige les deux variables correspondantes. Ne pas lancer de migration en production tant que staging, sauvegarde/restauration et dry-run ne sont pas validés. Ne pas exécuter `supabase/setup.sql` sur la base CASH ZONE existante.
 
 ## 4. Cloudflare — uniquement si un workflow Cloudflare est activé
 

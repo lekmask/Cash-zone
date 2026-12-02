@@ -1,6 +1,6 @@
 # CASH ZONE — tableau de bord maître et plan de remise en état
 
-Dernière vérification connectée : **2 décembre 2026**. Dépôt : `lekmask/Cash-zone`, branche `main`.
+Dernière vérification connectée : **2 décembre 2026**. Dépôt : `lekmask/Cash-zone`, branche `fix/root-files-audit-2026-12-02`.
 
 Ce document est la source de vérité opérationnelle. Il distingue les éléments vérifiés, les éléments préparés et les actions qui exigent une session du propriétaire. Ne jamais présenter un contrôle de code comme une validation de production.
 
@@ -24,7 +24,7 @@ Ce document est la source de vérité opérationnelle. Il distingue les élémen
 ## Résultats Supabase vérifiés
 
 - Projet actif et sain; 33 tables publiques et RLS activé sur 33/33.
-- 26 migrations distantes et 26 fichiers de migrations locaux; noms comparés et concordants.
+- 26 migrations distantes; les 26 fichiers locaux portent maintenant les versions/noms distants exacts, contrôlés par `supabase/migrations/remote-history.json` et `scripts/verify-migration-history.mjs`. Équivalence SQL comparée; aucune migration appliquée.
 - 6 Edge Functions actives.
 - Aucun avis critique de sécurité retourné au contrôle.
 - Six tables sans politique client sont réservées à un accès serveur/Edge Function selon l'architecture observée : `ayet_reward_events`, `integration_admin_audit`, `integration_admin_operations`, `prediction_agent_usage`, `private_chat_usage`, `telegram_accounts`. RLS sans policy bloque l'accès direct; ne pas ajouter de policy sans besoin démontré.
@@ -37,6 +37,10 @@ Ce document est la source de vérité opérationnelle. Il distingue les élémen
   PostgreSQL combine les politiques permissives par OR. La bonne correction est de vérifier les expressions et rôles, puis de consolider uniquement si l'équivalence est prouvée. Aucune politique n'a été modifiée.
 
 ## Ordre de correction unique
+
+**Configuration active :** `supabase/config.jsonc` est désormais le seul fichier de configuration actif; l'ancien TOML est conservé sous `supabase/config.toml.legacy`. La configuration JSONC déclare les six Edge Functions et leurs règles JWT.
+
+**CLI Supabase :** scripts épinglés sur la CLI v3.5.0. Le push exécute un dry-run par défaut; l'application exige une confirmation de réconciliation, la vérification SQL, une sauvegarde restaurable et un opt-in séparé. Le déploiement Edge Functions exige la comparaison des sources et une confirmation explicite.
 
 ### A. Authentification (action Dashboard)
 1. Ouvrir [Supabase Auth Settings](https://supabase.com/dashboard/project/gsybqmxspsuvtypmhtwr/auth/users), puis Authentication > Settings > Password Security.

@@ -5,7 +5,7 @@ Branche inspectée : `fix/root-files-audit-2026-12-02`
 
 ## Portée et limites
 
-Revue statique des fichiers de configuration, du manifeste et lockfile npm, des workflows GitHub Actions, des scripts CLI Supabase et des six Edge Functions référencées dans `supabase/config.toml`. Aucune connexion au runtime Supabase ou Google Cloud n'a été exécutée dans cette revue. Aucun secret n'a été lu depuis un coffre, aucun déploiement, aucune migration, aucun changement de rôle et aucune modification de solde n'ont été effectués.
+Revue du dépôt, des configurations JSONC, du manifeste/lockfile npm, des workflows GitHub Actions, des scripts CLI Supabase et des six Edge Functions. Le projet Supabase a aussi été interrogé en lecture seule. Aucun secret n'a été lu depuis un coffre; aucun déploiement, aucune migration, aucun changement de rôle et aucune modification de solde n'ont été effectués.
 
 ## Constats confirmés
 
@@ -13,19 +13,19 @@ Revue statique des fichiers de configuration, du manifeste et lockfile npm, des 
 - `package.json` et `package-lock.json` utilisent npm / lockfile v3 ; les versions racines déclarées correspondent au manifeste du lockfile.
 - Le projet exige Node.js `>=22.12.0`. Les workflows Node 22 doivent donc utiliser une version de runner qui fournit au moins 22.12.0.
 - Le dépôt ne contient pas de `pnpm-lock.yaml` ni de `yarn.lock` à la racine ; ne pas mélanger les gestionnaires.
-- La commande `audit:dependencies` existe, mais aucun résultat `npm audit` n'a été obtenu pendant cette revue distante. Le statut des vulnérabilités dépendances reste donc non vérifié.
+- Le workflow qualité précédent a exécuté `npm audit --audit-level=moderate` : 0 vulnérabilité signalée. Un nouveau run doit confirmer le résultat après les derniers commits.
 
 ### GitHub Actions
 - Les workflows définissent déjà `contents: read` au niveau supérieur.
-- Plusieurs actions tierces sont référencées par tags mutables (`@v4`, `@v3`, `@v2`) au lieu de SHA complets. À traiter dans une passe dédiée après vérification des SHA amont.
+- Les actions utilisées ont été épinglées à des SHA complets vérifiés : checkout v7, setup-node v7, Pages v5, Google auth v3, setup-gcloud v3 et setup-terraform v4 (runtimes Node 24).
 - Les workflows Google Cloud accordaient `id-token: write` au niveau du workflow entier, y compris aux jobs de validation sans authentification. Correction appliquée : permission OIDC limitée au job qui utilise Workload Identity Federation.
 - Le workflow Pages ne publie que sur `main` (ou déclenchement manuel sur `main`) ; une poussée sur cette branche d'audit ne déclenche pas la publication Pages.
 - Le workflow Pages utilisait une ancienne clé anon publique codée en dur en plus de la clé publishable. Correction appliquée : l'ancienne clé de compatibilité est désormais lue depuis la variable Actions `VITE_SUPABASE_ANON_KEY`. Cette variable doit être créée uniquement si la clé de compatibilité est réellement nécessaire ; le build utilise prioritairement la clé publishable déjà définie dans le workflow. Les deux valeurs sont publiques et ne doivent jamais être confondues avec une clé service-role.
 
 ### Supabase et scripts
-- `supabase/config.toml` configure `telegram-auth` et `ayet-rewards` avec `verify_jwt = false`. Cela est cohérent avec leurs mécanismes dédiés : vérification HMAC Telegram et signature HMAC AYET côté fonction. Ces fonctions doivent rester protégées par leur validation métier.
+- `supabase/config.jsonc` est le fichier actif; `config.toml` a été conservé sous `config.toml.legacy` pour éviter l'ambiguïté de priorité du CLI. Les six fonctions y sont déclarées : `telegram-auth` et `ayet-rewards` avec `verify_jwt=false`; les quatre autres avec `verify_jwt=true`. Telegram et AYET restent protégées par leurs validations HMAC métier.
 - Les quatre autres fonctions ont `verify_jwt = true`.
-- `scripts/supabase-push.sh` bloque les migrations tant que `CASH_ZONE_MIGRATIONS_RECONCILED=true` n'est pas défini. Conserver cette barrière : les versions distantes et locales ont déjà été signalées comme non alignées.
+- Les 26 versions/noms distants sont alignés avec les noms locaux; `npm run supabase:migrations:verify` vérifie le snapshot. `scripts/supabase-push.sh` utilise Supabase CLI v3.5.0 et un dry-run par défaut. L'application réelle exige `CASH_ZONE_MIGRATIONS_RECONCILED=true`, `CASH_ZONE_MIGRATION_CONTENTS_VERIFIED=true`, `CASH_ZONE_BACKUP_VERIFIED=true` et `CASH_ZONE_APPLY_MIGRATIONS=true`.
 - Correction appliquée dans `scripts/supabase-check.mjs` : un défaut de privilège API ne recommande plus d'appliquer automatiquement une ancienne migration ; le diagnostic demande désormais une revue ciblée des grants, RLS et de l'historique réconcilié.
 - Ne pas exécuter `supabase db push`, `supabase/setup.sql`, ni les scripts de déploiement pendant l'audit.
 
@@ -39,6 +39,12 @@ Revue statique des fichiers de configuration, du manifeste et lockfile npm, des 
 
 ## Corrections appliquées sur cette branche
 
+- Réalignement des 26 fichiers de migration sur les versions/noms distants, sans modifier les blobs SQL.
+- Ajout d'un snapshot d'historique et d'un vérificateur de noms/versions.
+- Migration de la configuration active vers JSONC; TOML conservé en fichier legacy.
+- Mise à jour des actions GitHub vers des versions Node 24 épinglées à SHA complets.
+- Mise à jour Terraform CLI de 1.9.8 à 1.17.2; setup-terraform v4.0.1.
+
 1. Réduction de `id-token: write` au seul job Google Cloud qui s'authentifie réellement dans `google-cloud-audit.yml`.
 2. Réduction de `id-token: write` au seul job Terraform plan dans `google-cloud-terraform-plan.yml`.
 3. Suppression de la clé anon publique historique codée en dur dans le workflow Pages ; compatibilité éventuelle via la variable Actions `VITE_SUPABASE_ANON_KEY`.
@@ -46,8 +52,8 @@ Revue statique des fichiers de configuration, du manifeste et lockfile npm, des 
 
 ## À faire avant toute mise en production
 
-1. Exécuter le workflow de qualité sur cette branche et confirmer le build + smoke tests.
-2. Exécuter `npm audit --audit-level=moderate` dans un environnement contrôlé ; ne pas mettre à jour le lockfile sans examiner les changements.
+1. Relancer le workflow de qualité après les derniers commits et confirmer le build + smoke tests.
+2. Vérifier le résultat `npm audit --audit-level=moderate` dans ce nouveau run; ne pas mettre à jour le lockfile sans examiner les changements.
 3. Vérifier si `VITE_SUPABASE_ANON_KEY` est nécessaire. Si oui, créer la variable Actions de même nom avec la clé publique anon ; sinon laisser la variable absente et utiliser la clé publishable.
 4. Épingler les actions tierces sur des SHA complets vérifiés depuis leurs dépôts officiels, puis activer la politique GitHub correspondante.
 5. Revoir la RPC `consume_prediction_agent_quota`, les politiques RLS et les fonctions `SECURITY DEFINER` individuellement.

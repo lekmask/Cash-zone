@@ -24,13 +24,13 @@ Projet Google Cloud : `scenic-edition-516510-v4`
 | Dépôt GitHub | Vérifié | Branche d'audit accessible, droits push disponibles |
 | CI précédent | Réussi | Run 46962853369 : 9/9 étapes réussies sur le commit précédent |
 | Supabase | Vérifié | Projet `ACTIVE_HEALTHY`, PostgreSQL 17 |
-| Historique des migrations | Bloquant | 26 migrations distantes ; les versions locales ne correspondent pas toutes aux versions distantes |
-| RLS | Partiellement vérifié | RLS activé sur les tables publiques examinées ; tests d'isolation entre deux comptes encore nécessaires |
+| Historique des migrations | Réconcilié côté versions/noms | 26/26 alignées; staging, sauvegarde/restauration et dry-run restent à faire |
+| RLS | Vérifié en lecture seule | RLS activé sur 33/33 tables publiques; tests d'isolation entre deux comptes encore nécessaires |
 | Fonctions SECURITY DEFINER | À revoir | 27 avertissements Supabase ; plusieurs fonctions ont des contrôles OWNER/auth côté serveur, mais revue de grants fonction par fonction nécessaire |
 | Auth | À améliorer | Protection des mots de passe compromis désactivée |
 | Edge Functions | Inventoriées | 6 fonctions actives ; les sources locales doivent être comparées aux versions déployées avant tout redéploiement |
 | Frontend | CI précédent réussi | Nouveau run à vérifier après fusion vers main |
-| GitHub Pages | Non déployé depuis cette branche | Workflow ne publie que sur main ou dispatch main |
+| GitHub Pages | Build et artefact vérifiés sur PR | La publication réelle reste réservée à main après fusion contrôlée |
 | Google Cloud | À vérifier | Le projet est connu ; aucun déploiement infra n'a été exécuté pendant cette phase |
 | Paiements / poker réel | Bloqué volontairement | Configuration FR : real_money_poker_enabled=false, legal_review_required=true, age_verification_required=true, kyc_required=true |
 
@@ -62,30 +62,30 @@ Projet Google Cloud : `scenic-edition-516510-v4`
 - [ ] Vérifier les vues, fonctions, triggers, Storage buckets et grants sur tous les schémas exposés.
 - [ ] Refaire les advisors sécurité/performance/health après chaque correction DDL.
 
-## 3. Migrations — blocage avant production
+## 3. Migrations — versions réconciliées, application encore bloquée
 
-### État observé
+### État vérifié
 
-- Historique distant : 26 versions enregistrées dans Supabase.
-- Le dépôt contient 26 fichiers SQL, mais plusieurs fichiers locaux ont des préfixes courts (`001_...` à `020_...`) au lieu des versions timestamp de l'historique distant.
-- Le fichier local `020_private_chat_owner_quota.sql` correspond au nom distant `private_chat_owner_quota`, mais l'historique distant l'enregistre en version `20261202034515`.
-- Les fichiers `20261202090000_secure_poker_entrypoints.sql` et `20261202090100_require_auth_for_missions_and_gifts.sql` ne portent pas les versions distantes observées `20261202075556` et `20261202075627`.
-- Le script `scripts/supabase-push.sh` contient donc une barrière explicite qui bloque le push tant que la réconciliation n'est pas approuvée. Cette protection doit rester active.
+- Historique Supabase : 26 versions.
+- Les 26 fichiers locaux ont été renommés pour correspondre exactement aux versions et noms distants; les blobs SQL ont été conservés sans modification.
+- Le snapshot de référence est `supabase/migrations/remote-history.json`; `npm run supabase:migrations:verify` contrôle versions, noms et doublons.
+- La comparaison des 26 instructions SQL distantes avec les sources locales conclut à une équivalence après normalisation des commentaires, espaces et délimiteurs dollar. La source `secure_integration_admin` conserve le `DROP TRIGGER IF EXISTS` présent à distance.
+- Le contrôle automatique des noms ne compare pas le contenu SQL; la comparaison détaillée est conservée dans `docs/RECONCILIATION-MIGRATIONS-SUPABASE-2026-12-02.md`.
 
-### Procédure obligatoire
+### Garde-fous et procédure
 
-- [x] Comparer les inventaires de fichiers et l'historique distant.
-- [ ] Établir une table exhaustive version distante ↔ fichier local ↔ nom ↔ SHA-256 du SQL.
-- [ ] Comparer le contenu de chaque migration locale à la définition réelle du schéma distant ; détecter les migrations déjà appliquées sous un autre numéro.
-- [ ] Repérer les DDL destructifs : DROP, TRUNCATE, DELETE, réinitialisation de données, remplacement de fonctions, modifications de contraintes et changements de grants.
-- [ ] Produire une migration de réconciliation non destructive uniquement si nécessaire.
-- [ ] Tester l'ensemble sur un projet Supabase de staging cloné/restauré, jamais directement en production en premier.
-- [ ] Vérifier la sauvegarde et tester la restauration.
-- [ ] Exécuter un dry-run/plan et faire relire le SQL.
-- [ ] Appliquer les migrations en petites étapes, avec vérification après chacune.
-- [ ] Vérifier l'historique distant et les advisors après chaque étape.
+- [x] Comparer les inventaires et les 26 versions/noms distants.
+- [x] Aligner les noms de fichiers locaux sur les versions distantes sans modifier les blobs SQL.
+- [x] Ajouter un vérificateur de migration et un snapshot de référence.
+- [ ] Créer/restaurer une base staging et exécuter les migrations sur cette copie.
+- [ ] Vérifier une sauvegarde de production et effectuer un test de restauration.
+- [ ] Exécuter le dry-run avec Supabase CLI v3.5.0 et examiner le résultat.
+- [ ] Faire valider le plan de retour arrière.
+- [ ] Appliquer les migrations en petites étapes uniquement après les contrôles ci-dessus.
 
-**Interdiction temporaire :** aucun `supabase db push`, aucun `apply_migration`, aucun `supabase/setup.sql` et aucun `supabase/verify-repair.sql` en production avant clôture des étapes ci-dessus. L'historique local/distant n'est pas encore réconcilié ; une application globale pourrait rejouer des opérations et endommager les données.
+Le script `scripts/supabase-push.sh` cible explicitement `--remote` et fait un dry-run par défaut. L'application réelle exige quatre confirmations indépendantes : `CASH_ZONE_MIGRATIONS_RECONCILED=true`, `CASH_ZONE_MIGRATION_CONTENTS_VERIFIED=true`, `CASH_ZONE_BACKUP_VERIFIED=true` et `CASH_ZONE_APPLY_MIGRATIONS=true`.
+
+**NO-GO production maintenu :** aucune migration n'a été appliquée. Ne jamais exécuter `supabase/setup.sql` sur la base existante.
 
 ## 4. Edge Functions et agents IA
 
@@ -183,13 +183,14 @@ Raisons :
 ## Addendum — contrôles et corrections du 2 décembre 2026
 
 - [x] Comparaison en lecture seule des 26 migrations locales avec les 26 migrations Supabase distantes.
-- [x] Équivalence SQL confirmée pour les 26 migrations après normalisation des commentaires, espaces et délimiteurs dollar ; le fichier d'administration des intégrations a été corrigé pour inclure `DROP TRIGGER IF EXISTS`.
-- [ ] Réconcilier les noms de fichiers : 20 fichiers utilisent encore les préfixes courts `001` à `020`, et les fichiers Poker / missions-cadeaux utilisent des timestamps différents de ceux enregistrés à distance.
+- [x] Équivalence SQL confirmée pour les 26 migrations après normalisation; la source d'administration des intégrations inclut le `DROP TRIGGER IF EXISTS` distant.
+- [x] Réaligner les 26 noms locaux sur les versions et noms enregistrés à distance, en conservant les blobs SQL.
+- [x] Ajouter `remote-history.json` et `verify-migration-history.mjs` pour contrôler les versions/noms.
 - [x] Renforcer le générateur de bundles : refus des noms non timestampés et des versions dupliquées ; setup SQL désactivé par défaut ; garde SQL bloquant si l'historique ou le schéma public ne sont pas vides.
-- [x] Conserver le verrou de production `CASH_ZONE_MIGRATIONS_RECONCILED` tant que les noms ne sont pas alignés.
+- [x] Conserver le verrou de production `CASH_ZONE_MIGRATIONS_RECONCILED` jusqu'à validation staging/sauvegarde/dry-run.
 - [x] CI qualité PR #61 : compilation, dépendances, smoke tests UX et contrôles de configuration réussis (run #554).
 - [x] Build GitHub Pages sur PR réussi ; publication ignorée car la branche est une PR, pas `main`.
 - [x] Validation Terraform Google Cloud réussie ; plan ignoré faute de lancement avec credentials.
 - [ ] Staging, sauvegarde/restauration vérifiée, dry-run Supabase, migration et déploiement de production restent à faire.
 
-**État final :** aucune migration SQL, Edge Function, modification de portefeuille ou donnée utilisateur n'a été appliquée en production. La PR #61 reste en brouillon et ne doit pas être fusionnée avant la réconciliation des noms et les tests staging.
+**État final :** aucune migration SQL, Edge Function, modification de portefeuille ou donnée utilisateur n'a été appliquée en production. La PR #61 reste en brouillon et ne doit pas être fusionnée avant la validation staging, la sauvegarde/restauration et le dry-run.

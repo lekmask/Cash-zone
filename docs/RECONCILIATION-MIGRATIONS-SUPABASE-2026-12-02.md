@@ -10,8 +10,8 @@ Aucune migration n'a été appliquée, rejouée ou marquée comme réconciliée.
 
 - 26 migrations distantes et 26 fichiers SQL locaux.
 - 26/26 contenus sont désormais équivalents après retrait des commentaires, normalisation des délimiteurs dollar et différences de mise en forme. La source locale d'administration des intégrations a été corrigée pour rétablir DROP TRIGGER IF EXISTS avant CREATE TRIGGER.
-- 2/26 présentent une différence SQL réelle et doivent être revus avant toute réconciliation.
-- Les 20 premiers fichiers locaux utilisent des préfixes courts (001 à 020), alors que Supabase attend des versions timestampées. Deux autres fichiers locaux utilisent des timestamps différents des versions distantes.
+- Les différences initialement repérées sur AYET et l'administration des intégrations ont été revues : AYET est équivalent après normalisation; la source locale d'administration a été corrigée pour restaurer `DROP TRIGGER IF EXISTS`. Le relevé final conclut à 26/26 équivalences.
+- Au moment du premier relevé, 20 fichiers utilisaient des préfixes courts et deux fichiers des timestamps différents. Ils ont depuis été renommés avec les versions et noms exacts de Supabase; les blobs SQL ont été conservés.
 - La correspondance du nom ne suffit pas à autoriser une migration : il faut conserver les sources historiques exactes et isoler toute évolution SQL dans une nouvelle migration timestampée.
 
 ## Correspondance constatée
@@ -45,7 +45,7 @@ Aucune migration n'a été appliquée, rejouée ou marquée comme réconciliée.
 | 20261202075556 | secure_poker_entrypoints | 20261202090000_secure_poker_entrypoints.sql | Équivalent après normalisation ; version locale différente |
 | 20261202075627 | require_auth_for_missions_and_gifts | 20261202090100_require_auth_for_missions_and_gifts.sql | Équivalent après normalisation ; version locale différente |
 
-## Différences bloquantes
+## Notes de comparaison et corrections
 
 ### AYET — 20261202003642
 
@@ -57,7 +57,7 @@ Le SQL distant supprime explicitement le trigger avant de le recréer ; cette in
 
 ### Versions Poker et missions/cadeaux
 
-Les fichiers locaux portent les versions `20261202090000` et `20261202090100`, alors que la production contient déjà les versions `20261202075556` et `20261202075627`. Leur SQL est équivalent après normalisation, mais les timestamps doivent être clarifiés avant tout push. Ne pas faire coexister deux copies qui pourraient rejouer les mêmes changements.
+Les fichiers locaux portent les versions `20261202090000` et `20261202090100`, alors que la production contient déjà les versions `20261202075556` et `20261202075627`. Leur SQL est équivalent après normalisation. Les fichiers locaux ont été renommés avec les versions distantes exactes; aucun doublon de migration n'a été ajouté.
 
 ## Garde-fous ajoutés au dépôt
 
@@ -83,4 +83,4 @@ La commande `npm run supabase:repair:sql` exprime maintenant explicitement l'opt
 4. Ajouter une base staging, tester les migrations sur une copie de schéma, puis réaliser une sauvegarde et un test de restauration.
 5. Faire un dry-run CLI et une revue finale avant tout push.
 
-Le verrou `CASH_ZONE_MIGRATIONS_RECONCILED` reste actif. Aucun déploiement de production n'a été lancé.
+Le verrou `CASH_ZONE_MIGRATIONS_RECONCILED` reste actif jusqu'à staging, sauvegarde/restauration et dry-run validés. Aucun déploiement de production n'a été lancé.
