@@ -46,7 +46,6 @@ const PAGES = [
 ];
 
 const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 };
-const PRIVATE_CHAT_EMAIL = "krs93bangbang@gmail.com";
 const SOCIAL_AUTH_PROVIDERS = [
   {
     provider: "google",
@@ -173,7 +172,7 @@ export default function App() {
   const privateChatEndRef = useRef(null);
   const privateChatGeneration = useRef(0);
   const isOwner = profile?.role === "OWNER";
-  const canUsePrivateChat = session?.user?.email?.toLowerCase() === PRIVATE_CHAT_EMAIL;
+  const canUsePrivateChat = isOwner;
 
   const navigateToPage = page => {
     if (page !== "Accueil" && !session) {
