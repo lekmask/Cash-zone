@@ -91,6 +91,7 @@ jobs:
           console.log("Production bundle smoke test passed.");
           NODE
       - name: Notify server-side architecture inspector
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           OWNER_INSPECTOR_URL: ${{ secrets.OWNER_INSPECTOR_URL }}
           OWNER_INSPECTOR_INGEST_KEY: ${{ secrets.OWNER_INSPECTOR_INGEST_KEY }}
