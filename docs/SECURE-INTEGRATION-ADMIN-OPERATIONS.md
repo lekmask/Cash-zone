@@ -15,7 +15,7 @@ Actions API :
 - `SUPABASE_ACCESS_TOKEN` : Personal Access Token Supabase finement limité à ce projet et aux permissions Edge Function secrets read/write (`edge_functions_secrets_read`, `edge_functions_secrets_write`).
 - `INTEGRATION_ADMIN_ALLOWED_ORIGINS` : liste exacte des origines web autorisées, séparées par des virgules.
 
-Le runtime doit également disposer de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et de `SUPABASE_PUBLISHABLE_KEY` ou `SUPABASE_ANON_KEY`. Le jeton de gestion Supabase est un secret à privilèges : ne pas utiliser de PAT classique à portée globale si un jeton finement limité est disponible.
+Le runtime doit également disposer de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et de `SUPABASE_PUBLISHABLE_KEYS` (JSON map), `SUPABASE_PUBLISHABLE_KEY` ou `SUPABASE_ANON_KEY`. Le jeton de gestion Supabase est un secret à privilèges : ne pas utiliser de PAT classique à portée globale si un jeton finement limité est disponible.
 
 ## Secrets gérés par la première version
 - `OPENAI_API_KEY`, `OPENAI_MODEL`
