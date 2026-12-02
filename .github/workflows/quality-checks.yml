@@ -14,33 +14,36 @@ jobs:
   build-and-smoke-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Validate Supabase deployment scripts and CLI config
+      - name: Validate Supabase CLI v3, JSONC config and migration baseline
         run: |
+          set -euo pipefail
           bash -n scripts/supabase-deploy.sh scripts/supabase-push.sh
-          grep -Fq 'functions deploy --project-ref "$project_ref" --use-api' scripts/supabase-deploy.sh
-          grep -Fq 'db push --db-url "$database_url"' scripts/supabase-push.sh
-          grep -Fq 'db push --linked' scripts/supabase-push.sh
-          ! grep -Fq 'db push --remote' scripts/supabase-push.sh
-          grep -Fq '[functions.telegram-auth]' supabase/config.toml
-          grep -Fq 'verify_jwt = false' supabase/config.toml
-          grep -Fq '[functions.ayet-rewards]' supabase/config.toml
-          grep -Fq '[functions.integration-control-agent]' supabase/config.toml
+          grep -Fq 'functions deploy --remote="$project_ref" --use-api --yes' scripts/supabase-deploy.sh
+          grep -Fq 'db push --dry-run --remote="$target"' scripts/supabase-push.sh
+          grep -Fq 'db push --remote="$target" --yes' scripts/supabase-push.sh
+          ! grep -Fq -- '--prune' scripts/supabase-deploy.sh
+          test ! -e supabase/config.toml
+          npm run supabase:migrations:verify
+          npx --yes supabase@3.5.0 config validate
           python3 - <<'PY'
-          import tomllib
-          with open("supabase/config.toml", "rb") as config_file:
-              config = tomllib.load(config_file)
-          functions = config["functions"]
-          assert functions["telegram-auth"]["verify_jwt"] is False
-          assert functions["ayet-rewards"]["verify_jwt"] is False
-          for name in ("prediction-agent", "private-chat", "owner-control-agent", "integration-control-agent"):
-              assert functions[name]["verify_jwt"] is True
-          print("Supabase TOML configuration is valid.")
+          import json
+          import re
+          from pathlib import Path
+          text = Path("supabase/config.jsonc").read_text()
+          text = re.sub(r"(?m)^\s*//.*$", "", text)
+          text = re.sub(r",\s*([}\]])", r"\1", text)
+          config = json.loads(text)
+          assert config["project_id"] == "cash-zone"
+          expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "integration-control-agent": True}
+          for name, verify_jwt in expected.items():
+              assert config["functions"][name]["verify_jwt"] is verify_jwt, name
+          print("Active Supabase JSONC config and JWT settings are valid.")
           PY
       - name: Audit npm dependency vulnerabilities
         run: npm run audit:dependencies
