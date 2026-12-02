@@ -188,6 +188,8 @@ export default function OwnerStudio() {
     setCreatingTask(true);
     setTaskError("");
     try {
+      const inspection = await runArchitectureInspection("task_created");
+      if (!inspection) throw new Error("Inspection obligatoire indisponible : la tâche n’a pas été créée.");
       const { error } = await supabase.from("owner_agent_tasks").insert({
         owner_id: session.user.id,
         title,
@@ -198,10 +200,7 @@ export default function OwnerStudio() {
       if (error) throw error;
       setTaskTitle("");
       setTaskPrompt("");
-      const inspection = await runArchitectureInspection("task_created");
-      setNotice(inspection
-        ? "Tâche enregistrée et inspection complète de la base effectuée."
-        : "Tâche enregistrée. Attention : l’inspection automatique a échoué ; vérifie le service avant traitement.");
+      setNotice("Tâche enregistrée après inspection complète de la base.");
       await loadTasks();
     } catch (error) {
       setTaskError(error?.message || "La tâche n’a pas pu être enregistrée.");
@@ -218,16 +217,17 @@ export default function OwnerStudio() {
     setTaskAction(task.id);
     setTaskError("");
     try {
+      const inspection = await runArchitectureInspection("task_updated");
+      if (!inspection) throw new Error("Inspection obligatoire indisponible : la tâche n’a pas été modifiée.");
       const { error } = await supabase.from("owner_agent_tasks")
         .update({ status: nextStatus, updated_at: new Date().toISOString() })
         .eq("id", task.id)
         .eq("owner_id", session.user.id)
         .eq("status", task.status);
       if (error) throw error;
-      const inspection = await runArchitectureInspection("task_created");
-      setNotice(inspection
-        ? (nextStatus === "CANCELLED" ? "Tâche annulée ; inspection actualisée." : "Tâche remise en attente ; inspection actualisée.")
-        : "Tâche mise à jour, mais l’inspection automatique a échoué.");
+      setNotice(nextStatus === "CANCELLED"
+        ? "Tâche annulée après inspection complète."
+        : "Tâche remise en attente après inspection complète.");
       await loadTasks();
     } catch (error) {
       setTaskError(error?.message || "Impossible de modifier cette tâche.");
