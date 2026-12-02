@@ -1,18 +1,15 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const APP_ORIGIN = "https://lekmask.github.io";
-const corsHeaders = {
-  "Access-Control-Allow-Origin": APP_ORIGIN,
+const ALLOWED_ORIGINS = new Set([
+  "https://lekmask.github.io",
+  "https://cash-zone.krs93bangbang.workers.dev"
+]);
+const getCorsHeaders = (origin: string | null) => ({
+  ...(origin && ALLOWED_ORIGINS.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin"
-};
-
-const jsonResponse = (status: number, body: Record<string, string>) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" }
-  });
+});
 
 const bytesToHex = (bytes: Uint8Array) =>
   Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
@@ -77,7 +74,13 @@ async function validateInitData(initData: string, botToken: string) {
 
 Deno.serve(async request => {
   const requestOrigin = request.headers.get("Origin");
-  if (requestOrigin && requestOrigin !== APP_ORIGIN) {
+  const corsHeaders = getCorsHeaders(requestOrigin);
+  const jsonResponse = (status: number, body: Record<string, unknown>) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
+  if (requestOrigin && !ALLOWED_ORIGINS.has(requestOrigin)) {
     return new Response(JSON.stringify({ error: "Origine non autorisée." }), {
       status: 403,
       headers: { ...corsHeaders, "Content-Type": "application/json" }
