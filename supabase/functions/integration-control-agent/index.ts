@@ -41,9 +41,12 @@ function freshAuth(jwt: string): boolean {
     const part = jwt.split(".")[1];
     if (!part) return false;
     const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
-    const authTime = claims.auth_time;
     const now = Math.floor(Date.now() / 1000);
-    return claims.aal === "aal2" && Number.isInteger(authTime) && authTime <= now + 30 && now - authTime <= 300;
+    const recentTotp = Array.isArray(claims.amr) && claims.amr.some((item: { method?: unknown; timestamp?: unknown }) =>
+      item.method === "totp" && typeof item.timestamp === "number" &&
+      Number.isFinite(item.timestamp) && item.timestamp <= now + 30 && now - item.timestamp <= 300
+    );
+    return claims.aal === "aal2" && recentTotp;
   } catch { return false; }
 }
 
