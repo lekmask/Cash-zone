@@ -30,7 +30,7 @@ Ne pas créer de second projet Supabase pour contourner une erreur de connexion.
 
 - Projet : `cash-zone`, région Paris `eu-west-3`.
 - PostgreSQL 17.
-- L'historique Supabase contient 26 versions de migration. La branche de travail restaure les quatre sources manquantes de `main` ; la correspondance finale doit encore être validée avant toute commande de migration.
+- Le dernier historique distant consulté contient 26 migrations appliquées. Le dépôt contient 29 fichiers SQL : 26 versions correspondent au snapshot et 3 migrations nouvelles restent en attente de test et de revue. Aucune des trois ne doit être appliquée en production à ce stade.
 - 31 tables publiques ont été recensées ; RLS est activé sur les 31.
 - Les données, profils, portefeuilles et historiques existants doivent être conservés.
 - Les clés `publishable` / `anon` sont publiques et peuvent être utilisées dans le navigateur avec RLS. Les clés `service_role`, `sb_secret_`, jetons Telegram et clés API privées restent côté serveur uniquement.
@@ -143,3 +143,19 @@ Ne jamais copier une valeur privée dans `VITE_*`, un fichier commité, une capt
 - La validation réelle de la connexion, de la récupération de compte, des deux accès OWNER, des parcours Web/iPhone et de Telegram reste à effectuer.
 
 La compilation et le déploiement réussis ne signifient pas que tous les parcours fonctionnels sont validés. Aucune modification de données, de soldes, de comptes ou de secrets ne doit être faite pendant les correctifs d'interface sans autorisation distincte.
+
+
+## 10. Vérification complémentaire au 3 décembre 2026
+
+Cette section remplace les anciennes indications de statut uniquement pour les éléments revérifiés le 3 décembre ; les constats historiques ci-dessus restent datés.
+
+- Dépôt GitHub : 148 entrées dans l'arbre Git au relevé, branche par défaut `main`.
+- Supabase : projet `cash-zone` en état `ACTIVE_HEALTHY`, PostgreSQL 17.12, région `eu-west-3`.
+- Migrations : 26 versions présentes dans l'historique distant ; 29 fichiers SQL locaux. Trois fichiers sont donc en attente par rapport à ce snapshot : `20261202234000_owner_agent_atomic_task_leases.sql`, `20261202234500_add_foreign_key_indexes.sql`, `20261202235000_owner_architecture_inspector.sql`. Le contrôle des noms réussit, mais cela ne valide pas leur exécution ni leur innocuité sur les données existantes.
+- Edge Functions : six fonctions actives ont été retournées par l'inventaire distant (`prediction-agent` v14, `telegram-auth` v12, `integration-control-agent` v9, `private-chat` v16, `owner-control-agent` v16, `ayet-rewards` v11). Le fichier de configuration local déclare aussi `owner-agent-worker` et `owner-architecture-inspector` ; leur absence de l'inventaire distant doit être expliquée avant tout déploiement de fonctions.
+- Cloudflare : le Worker `cash-zone` existe ; le dernier déploiement retourné est à 100 % du trafic et date du 2 décembre 2026 à 23:08 UTC. Le paramètre observability est absent/null et Logpush est désactivé dans les réglages lus. Évaluer les journaux et traces dans une PR séparée avant de modifier la configuration de production.
+- CI sur la PR de test local #74 : replay des 29 migrations réussi (run #46993206302) et trois suites pgTAP réussies (run #46994028460) pour les index FK, verrous OWNER et inspecteur d'architecture.
+- Sauvegarde/restauration de production, tests d'accès multi-utilisateurs, vérification de bout en bout sur iPhone/Telegram et comparaison exhaustive du code local avec les Edge Functions distantes : non prouvés par ces contrôles.
+- Le package contient un script de build et un smoke test UX, mais aucun runner de tests unitaires/intégration frontend standard déclaré dans `package.json`. Trois suites pgTAP SQL sont maintenant exécutées par la PR #74 ; ajouter des tests de parcours progressivement sans remplacer les parcours existants.
+
+**Décision : NO-GO pour pousser les trois migrations ou redéployer globalement en production** tant que le replay local n'a pas réussi, que le SQL n'a pas été revu, qu'une sauvegarde n'a pas été restaurée en environnement isolé et que le plan de retour arrière n'est pas validé.

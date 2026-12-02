@@ -24,11 +24,11 @@ jobs:
         with:
           deno-version: 2.x
       - name: Type-check OWNER Edge Functions
-        run: deno check supabase/functions/owner-control-agent/index.ts supabase/functions/owner-agent-worker/index.ts supabase/functions/owner-architecture-inspector/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/owner-control-agent/index.ts supabase/functions/owner-agent-worker/index.ts supabase/functions/owner-architecture-inspector/index.ts supabase/functions/integration-control-agent/index.ts supabase/functions/telegram-auth/index.ts supabase/functions/ayet-rewards/index.ts supabase/functions/prediction-agent/index.ts supabase/functions/private-chat/index.ts
       - name: Validate Supabase CLI v3, JSONC config and migration baseline
         run: |
           set -euo pipefail
-          bash -n scripts/supabase-deploy.sh scripts/supabase-push.sh
+          bash -n scripts/supabase-deploy.sh scripts/supabase-push.sh scripts/cash-zone-command-hub.sh
           grep -Fq 'functions deploy --remote="$project_ref" --use-api --yes' scripts/supabase-deploy.sh
           grep -Fq 'db push --dry-run --remote="$target"' scripts/supabase-push.sh
           grep -Fq 'db push --remote="$target" --yes' scripts/supabase-push.sh
