@@ -833,7 +833,7 @@ export default function App() {
     try {
       if (authMode === "recovery") {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: import.meta.env.VITE_SITE_URL || window.location.origin
+          redirectTo: window.location.origin
         });
         if (error) {
           setAuthMessage(formatAuthError(error));
@@ -885,7 +885,7 @@ export default function App() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: import.meta.env.VITE_SITE_URL || window.location.origin
+          redirectTo: window.location.origin
         }
       });
       if (error) setAuthMessage(formatAuthError(error));
