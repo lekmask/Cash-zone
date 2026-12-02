@@ -54,7 +54,7 @@ Le contrôle catalogue a également observé que `authenticated` ne possède auc
 
 ### P1 — fonctions SECURITY DEFINER
 
-Supabase Advisor signale 27 fonctions SECURITY DEFINER exécutables par `authenticated`. L'inspection de `pg_proc` a confirmé des fonctions métier et OWNER exposées à ce rôle, dont plusieurs vérifient explicitement `public.is_owner()` ou `auth.uid()`. Cette exposition n'est pas, à elle seule, une preuve d'escalade ; chaque signature doit être évaluée selon son contrat.
+Supabase Advisor signale 27 fonctions SECURITY DEFINER exécutables par `authenticated`. Le contrôle direct de `pg_proc` confirme 34 fonctions SECURITY DEFINER dans `public` : 27 exécutables par `authenticated`, zéro par `anon`, zéro sans `search_path` fixé. Le rôle `authenticated`, le rôle `anon` et `PUBLIC` n'ont pas le privilège CREATE sur le schéma `public`. L'inspection statique des 27 définitions exécutables a retrouvé des contrôles d'identité (`auth.uid()`, `public.is_owner()` ou `public.is_privileged()` qui délègue à `is_owner()`) ; cela réduit le risque de shadowing et d'appel anonyme, sans remplacer les tests positifs/négatifs par signature. Cette exposition n'est pas, à elle seule, une preuve d'escalade ; chaque signature doit être évaluée selon son contrat.
 
 Contrôles observés :
 - `apply_ayet_reward`, `credit_free`, `record_owner_bonus`, `record_referral_commission` et `verify_ad_view` : EXECUTE refusé à authenticated et anon ; ACL observée limitée à postgres/service_role.
