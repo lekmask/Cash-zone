@@ -66,6 +66,7 @@ export default function OwnerStudio() {
   const [taskPrompt, setTaskPrompt] = useState("");
   const [taskCategory, setTaskCategory] = useState("GENERAL");
   const [creatingTask, setCreatingTask] = useState(false);
+  const [workerBusy, setWorkerBusy] = useState(false);
   const [taskAction, setTaskAction] = useState("");
   const [chat, setChat] = useState([]);
   const [chatPrompt, setChatPrompt] = useState("");
@@ -196,6 +197,28 @@ export default function OwnerStudio() {
     }
   };
 
+  const processNextTask = async () => {
+    if (!supabase || workerBusy) return;
+    setWorkerBusy(true);
+    setTaskError("");
+    setNotice("");
+    try {
+      const { data, error } = await supabase.functions.invoke("owner-agent-worker", { body: {} });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (data?.no_task) {
+        setNotice(data.message || "Aucune tâche éligible dans la file.");
+      } else {
+        setNotice(`Tâche « ${data?.title || "OWNER"} » terminée par les équipes IA.`);
+      }
+      await loadTasks();
+    } catch (error) {
+      setTaskError(error?.message || "Worker indisponible. Vérifie que la migration et la fonction serveur sont activées.");
+    } finally {
+      setWorkerBusy(false);
+    }
+  };
+
   const sendToAgent = async event => {
     event.preventDefault();
     const message = chatPrompt.trim();
@@ -282,14 +305,14 @@ export default function OwnerStudio() {
       </div>}
 
       {section === "Équipes IA" && <div className="om-page">
-        <div className="om-section-intro"><div><span className="om-eyebrow">ORCHESTRATION HIÉRARCHIQUE</span><h2>Contremaître & équipes spécialisées</h2><p>Le contremaître distribue les missions, chaque responsable délègue à deux sous-agents, puis consolide les résultats.</p></div><span className="om-pill pending">Activation serveur requise</span></div>
+        <div className="om-section-intro"><div><span className="om-eyebrow">ORCHESTRATION HIÉRARCHIQUE</span><h2>Contremaître & équipes spécialisées</h2><p>Le contremaître distribue les missions, chaque responsable délègue à deux sous-agents, puis consolide les résultats.</p></div><span className="om-pill pending">Worker serveur à déployer</span></div>
         <article className="om-foreman"><span><Bot size={25}/></span><div><b>Contremaître OWNER</b><small>Planification · arbitrage · synthèse finale · validation des dépendances</small></div><span className="om-pill">Coordinateur</span></article>
         <div className="om-team-grid">{TEAMS.map(team=>{const Icon=team.icon;return <article className="om-team" key={team.id}><header><Icon size={19}/><span><b>{team.name}</b><small>{team.lead}</small></span><span className="om-team-count">2</span></header>{team.agents.map((agent,index)=><div className="om-subagent" key={agent}><span className="om-agent-dot"/><span><b>{agent}</b><small>Sous-agent {index+1} · analyse consultative</small></span></div>)}</article>})}</div>
         <div className="om-note"><CircleAlert size={16}/> Les rôles et délégations sont codés dans la fonction OWNER. Les tâches persistantes et verrous atomiques sont proposés dans une PR séparée ; aucun sous-agent n'a encore de droit autonome d'écriture.</div>
       </div>}
 
       {section === "Tâches" && <div className="om-page">
-        <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et annule ou relance les tâches non terminées.</p></div><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button></div>
+        <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button" onClick={processNextTask} disabled={workerBusy || counts.requested===0}>{workerBusy?"Traitement…":"Traiter la prochaine tâche"} <ArrowRight size={15}/></button></div></div>
         <div className="om-task-layout">
           <form className="om-panel om-task-form" onSubmit={createTask}>
             <header><div><small>NOUVELLE MISSION</small><h3>Donner une tâche au contremaître</h3></div><Plus size={18}/></header>
