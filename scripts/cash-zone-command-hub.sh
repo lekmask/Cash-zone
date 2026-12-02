@@ -67,7 +67,7 @@ if has supabase; then
   if supabase projects list >/dev/null 2>&1; then ok "Supabase CLI authentifié et accès aux projets confirmé"
   else warn "Supabase CLI présent mais connexion à vérifier — lancer: supabase login"; fi
 else warn "Supabase CLI absent — utiliser la CLI officielle dans Cloud Shell ou l'environnement de développement"; fi
-if [[ -f "supabase/config.toml" ]]; then ok "Configuration Supabase locale présente"; else warn "supabase/config.toml absent"; fi
+if [[ -f "supabase/config.jsonc" ]]; then ok "Configuration Supabase JSONC locale présente"; else warn "supabase/config.jsonc absent"; fi
 printf '  Projet cible configuré : %s\n' "$SUPABASE_PROJECT_REF"
 
 section "Cloudflare / Wrangler"
