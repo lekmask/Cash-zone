@@ -1218,3 +1218,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .sidebar-nav { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .referral-link-value { display: block; overflow-wrap: anywhere; margin: 10px 0; padding: 10px; border-radius: 9px; background: #070b08; color: #d7b86a; font-size: 11px; }
 }
+
+/* Keep long navigation lists usable on desktop and inside Telegram. */
+.sidebar-nav { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
