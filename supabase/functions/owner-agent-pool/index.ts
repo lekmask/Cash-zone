@@ -29,7 +29,20 @@ Deno.serve(async request => {
 
   const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  let publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (keysJson) {
+    try {
+      const keys = JSON.parse(keysJson) as Record<string, unknown>;
+      if (typeof keys.default === "string" && keys.default.trim()) publishableKey = keys.default;
+      else {
+        const first = Object.values(keys).find((value): value is string => typeof value === "string" && Boolean(value.trim()));
+        if (first) publishableKey = first;
+      }
+    } catch {
+      console.error("Publishable key map is invalid JSON.");
+    }
+  }
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!token || !supabaseUrl || !publishableKey || !serviceRoleKey) {
     return json(401, { error: "Session OWNER ou configuration serveur manquante." });
