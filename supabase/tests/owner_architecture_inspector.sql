@@ -48,6 +48,14 @@ begin
   end if;
 
   if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='owner_agent_specialists'
+      and column_name='keywords' and data_type='ARRAY'
+  ) then
+    raise exception 'Specialist activation keywords column is missing';
+  end if;
+
+  if not exists (
     select 1 from pg_indexes
     where schemaname='public' and indexname='owner_agent_specialists_active_team_idx'
   ) then
