@@ -11,4 +11,4 @@ if [ -z "$project_ref" ]; then
   exit 1
 fi
 
-npx --yes supabase functions deploy --project-ref "$project_ref" --use-api
+npx --yes supabase functions deploy --remote="$project_ref" --use-api
