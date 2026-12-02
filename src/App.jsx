@@ -188,7 +188,12 @@ function IntegrationAccessAgent() {
   };
 
   return (
-    <section className="page-section">
+    <section className="page-section integration-agent-page">
+      <header className="integration-agent-hero">
+        <div className="integration-agent-orb"><LockKeyhole size={27} /></div>
+        <div><span className="integration-agent-kicker">CASH ZONE · CENTRE DE CONTRÔLE</span><h1>Clés &amp; accès</h1><p>Un poste de pilotage unique pour surveiller les connexions de tes services.</p></div>
+        <span className="integration-agent-live"><i /> ACCÈS OWNER</span>
+      </header>
       <div className="owner-section-heading">
         <span>AGENT TECHNIQUE · SÉCURITÉ</span>
         <p>Inventaire des connexions et accompagnement de configuration. Réservé au compte OWNER.</p>
