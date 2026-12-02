@@ -100,3 +100,44 @@ textarea {
     transition-duration: .01ms !important;
   }
 }
+
+/* Clear navigation hierarchy: five persistent destinations, all other modules in Plus. */
+.plus-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.plus-card > p {
+  flex: 1 1 auto;
+}
+.plus-card-open {
+  min-width: 112px;
+  min-height: 44px;
+  margin-top: 2px;
+}
+.bottom-nav button {
+  min-height: 48px;
+}
+.bottom-nav button.active {
+  background: rgba(141, 226, 162, .09);
+}
+.bottom-nav button:focus-visible {
+  outline-offset: -2px;
+}
+.notice {
+  z-index: 70;
+}
+@media (max-width: 760px) {
+  .plus-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .plus-card-open {
+    width: 100%;
+  }
+}
+@media (max-width: 390px) {
+  .plus-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
