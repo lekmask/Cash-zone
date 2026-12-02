@@ -12,7 +12,7 @@ const REPO = "https://github.com/lekmask/Cash-zone";
 const SUPABASE_DASHBOARD = "https://supabase.com/dashboard/project/gsybqmxspsuvtypmhtwr";
 const VERCEL_PROJECT = "https://vercel.com/krs93bangbang-8237/cash-zone";
 const GCP_PROJECT = "https://console.cloud.google.com/home/dashboard?project=scenic-edition-516510-v4";
-const APP_HOME = window.location.pathname.replace(/owner-studio\\/?$/, "") || "/";
+const APP_HOME = window.location.pathname.replace(/owner-studio\/?$/, "") || "/";
 const OWNER_STUDIO_URL = `${APP_HOME.endsWith("/") ? APP_HOME : `${APP_HOME}/`}owner-studio`;
 
 const NAV = [
