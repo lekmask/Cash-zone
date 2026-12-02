@@ -33,7 +33,7 @@ Architecture à valider avant implémentation :
 5. Séparer strictement les revenus partenaire, le compte de bonus OWNER, les commissions de parrainage et les portefeuilles FREE / POKER / REWARD.
 6. Ne créditer un portefeuille qu'après vérification serveur de l'événement admissible. Les clics non qualifiés, événements simulés et callbacks répétés ne créent aucun crédit.
 
-Le taux de parrainage n'est pas encore défini : aucune valeur ne doit être inventée ou activée par défaut. La définition comptable du « brut » (notamment taxes, remboursements et frais partenaires) doit être validée avant calcul. Le bonus OWNER doit rester une écriture distincte et ne pas être confondu avec un crédit REWARD.
+**Taux de parrainage choisi par l'OWNER : 15 %** des revenus bruts admissibles effectivement générés par l'utilisateur parrainé, après validation serveur de l'événement. Ce taux est une règle métier à implémenter dans le futur pipeline, pas une activation en production. La définition comptable du « brut » (notamment taxes, remboursements, annulations et frais partenaires) doit être validée avec les contrats partenaires avant calcul. Une même base de revenu ne doit pas être commissionnée plusieurs fois. Le bonus OWNER de 30 % reste une écriture distincte et ne doit pas être confondu avec un crédit REWARD. Les commissions doivent être annulées/compensées proportionnellement lorsqu'un revenu admissible est remboursé ou rétrofacturé.
 
 ## AYET — tests requis avant toute migration
 
@@ -57,7 +57,8 @@ La protection contre les mots de passe compromis doit être activée dans les pa
 - `npm ci`
 - `npm run build`
 - smoke test des fichiers de `dist`
-- revue manuelle des migrations et tests Edge en environnement isolé
+- Tests Edge : l'OWNER indique qu'ils sont terminés et réussis ; conserver les rapports CI/logs de tests comme preuve avant activation.
+- Revue manuelle des migrations et tests Edge en environnement isolé
 
 Aucun résultat de build ou test Edge ne doit être déclaré réussi avant exécution réelle.
 
