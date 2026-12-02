@@ -104,7 +104,12 @@ begin
        or length(coalesce(v_item->>'instructions','')) not between 10 and 4000
        or length(coalesce(v_item->>'team','')) not between 2 and 80
        or jsonb_typeof(coalesce(v_item->'keywords','[]'::jsonb)) <> 'array'
-       or jsonb_array_length(coalesce(v_item->'keywords','[]'::jsonb)) > 20 then
+       or jsonb_array_length(coalesce(v_item->'keywords','[]'::jsonb)) > 20
+       or exists (
+         select 1 from jsonb_array_elements(coalesce(v_item->'keywords','[]'::jsonb)) keyword(value)
+         where jsonb_typeof(keyword.value) <> 'string'
+            or length(keyword.value #>> '{}') not between 1 and 80
+       ) then
       raise exception 'Invalid specialist manifest entry';
     end if;
 
