@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: google-cloud-read-only-audit
@@ -20,7 +19,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate repository structure
         shell: bash
         run: |
@@ -45,6 +44,9 @@ jobs:
   google-cloud-audit:
     name: Google Cloud read-only audit (optional WIF)
     needs: repository-check
+    permissions:
+      contents: read
+      id-token: write
     if: ${{ vars.GCP_WIF_PROVIDER != '' && vars.GCP_AUDIT_SERVICE_ACCOUNT != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -72,14 +74,14 @@ jobs:
           }
 
       - name: Authenticate with Workload Identity Federation
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_AUDIT_SERVICE_ACCOUNT }}
 
       - name: Set up Google Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
 
       - name: Verify project access
         run: |

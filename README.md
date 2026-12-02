@@ -17,13 +17,13 @@ Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 
 ## Prérequis
 
-- Node.js 20.19 ou supérieur (ou 22.12 ou supérieur)
-- npm
+- Node.js **22.12.0 ou supérieur** (Vite 8 et Supabase JS 2.120 l'exigent conjointement)
+- npm 10 ou supérieur
 
 ## Installation
 
 ```bash
-npm install
+npm ci
 cp .env.example .env.local
 ```
 
@@ -33,7 +33,7 @@ Pour que la publication de secours GitHub Pages puisse authentifier les utilisat
 **GitHub > Settings > Secrets and variables > Actions** :
 
 - Variable `VITE_SUPABASE_URL` : URL du projet Supabase.
-- Secret `VITE_SUPABASE_ANON_KEY` : clé publique `anon` ou `publishable` du projet.
+- Variable ou secret `VITE_SUPABASE_PUBLISHABLE_KEY` (recommandé), ou ancien nom `VITE_SUPABASE_ANON_KEY` : clé publique `publishable`/`anon` du projet. Ces clés sont conçues pour le navigateur et ne sont pas des secrets d'administration.
 
 Le workflow valide la présence et le format de la configuration avant le
 build de production. Il refuse notamment les placeholders et les clés Supabase
@@ -80,7 +80,7 @@ complète du schéma de base pour un projet Supabase neuf uniquement.
 contient 26 versions. Les préfixes des fichiers locaux ne correspondent pas
 encore tous aux versions enregistrées dans Supabase. La commande
 `npm run supabase:push` est donc volontairement bloquée jusqu'à ce qu'une
-correspondance exacte soit auditée et versionnée. Ne lancez pas `supabase db push`,
+correspondance exacte soit auditée et versionnée. Ne lancez pas `npm run supabase:push` sans réconciliation,
 ne copiez pas le bundle `setup.sql` dans le projet de production et ne tentez
 pas de réparer l'historique manuellement. Aucun schéma de production ne doit
 être rejoué pendant cette réconciliation.
@@ -91,19 +91,24 @@ Pour le créer ou le régénérer, ainsi que les bundles temporaires :
 npm run supabase:repair:sql
 ```
 
-Ouvrez `supabase/setup.sql`, copiez son contenu dans **Supabase Dashboard >
-SQL Editor**, puis exécutez-le. Le script est transactionnel : en cas d'erreur,
-aucune migration partielle ne sera conservée.
+**Attention :** `supabase/setup.sql` est un script d'initialisation destiné
+uniquement à une base réellement neuve et vide. Ne l'exécutez jamais sur le
+projet CASH ZONE existant : il ne remplace pas une migration versionnée et
+pourrait modifier des objets déjà présents. Pour CASH ZONE, conservez le verrou
+de `npm run supabase:push` jusqu'à validation complète de la correspondance
+entre chaque fichier local et les 26 versions distantes.
 
 ## Base de données
 
-Appliquez toutes les migrations, dans l'ordre :
+**Ne lancez pas directement les migrations de production.** L'historique distant et les noms de fichiers locaux doivent d'abord être réconciliés. Le script `npm run supabase:push` contient un verrou de sécurité et refuse l'exécution tant que cette revue n'a pas été validée. N'essayez pas de contourner ce verrou.
 
-```bash
-supabase db push
-```
-
-Les migrations versionnées se trouvent dans `supabase/migrations/`.
+Les migrations versionnées se trouvent dans `supabase/migrations/`. Les
+réglages des fonctions pour la CLI Supabase sont définis dans
+`supabase/config.toml` (format lu par la CLI) ; `supabase/config.jsonc`
+reste un fichier de configuration/édition complémentaire. Les webhooks
+`telegram-auth` et `ayet-rewards` désactivent la vérification JWT Supabase
+car ils valident eux-mêmes leurs signatures côté serveur. Les autres fonctions
+conservent la vérification JWT.
 
 Elle crée les portefeuilles FREE, POKER et REWARD, les transactions,
 les opérations atomiques, les rôles, les roues, les missions, le parrainage,
@@ -128,10 +133,7 @@ retire l'exécution publique/anonyme des fonctions d'aide `is_owner` et
 Le poker réel reste bloqué tant que son autorisation n'est pas activée par la
 configuration réglementaire.
 
-Si `npm run supabase:check` indique que les droits API manquent, ouvrez
-`supabase/migrations/015_api_role_grants.sql` dans le SQL Editor Supabase et
-exécutez-le. Cette migration est idempotente et pourra ensuite être reprise par
-`npm run supabase:push` sans retirer les politiques RLS.
+Si `npm run supabase:check` signale des privilèges API manquants, ne lancez pas une migration isolée sur la production. Vérifiez d'abord le schéma et l'historique distant, puis faites examiner la migration correspondante avant toute application.
 
 ## Fonctions et intégrations à configurer
 
@@ -319,15 +321,16 @@ et ne pas présenter une analyse comme un conseil financier ou un résultat gara
 Pour l'activer, créez une clé API dans la plateforme API OpenAI (elle est
 distincte d'un abonnement ChatGPT), puis ajoutez-la dans **Supabase Dashboard >
 Edge Functions > Secrets** sous `OPENAI_API_KEY`. Ajoutez aussi `OPENAI_MODEL`
-avec un identifiant de modèle pris en charge (par exemple `gpt-6.2-astra` si ce
-modèle est disponible pour votre projet OpenAI). Ne partagez jamais cette clé
+avec l'identifiant exact d'un modèle actuellement disponible et autorisé dans
+votre projet API OpenAI. Ne partagez jamais cette clé
 dans une conversation ni dans le dépôt. La limite est de 10 analyses par compte
 et par jour UTC; la migration 012 doit être appliquée pour activer ce contrôle.
 
 Déployez ensuite les changements dans cet ordre :
 
 ```bash
-supabase db push
+# À exécuter uniquement après réconciliation et validation des migrations :
+npm run supabase:push
 supabase functions deploy prediction-agent
 ```
 
@@ -347,13 +350,14 @@ du navigateur, sont envoyés à l'API OpenAI avec `store: false` et ne sont pas
 écrits dans les tables Cash Zone. Ne saisissez pas de mots de passe, de clés
 ou d'informations bancaires dans la conversation.
 
-La fonction réutilise les secrets serveur `OPENAI_API_KEY` et `OPENAI_MODEL`.
+La fonction réutilise les secrets serveur `OPENAI_API_KEY` et `OPENAI_MODEL`, comme l'agent OWNER et l'agent de pronostics. Si `OPENAI_API_KEY` manque, l'Assistant privé renvoie `503 PRIVATE_CHAT_CONFIG_MISSING`. Ajoutez la clé uniquement dans **Supabase Dashboard > Edge Functions > Secrets** ; ne la mettez jamais dans `.env.local`, `VITE_*`, Git ou le chat.
 Les fonctions lisent la clé publique depuis `SUPABASE_PUBLISHABLE_KEYS` (format
 JSON) et gardent la compatibilité avec les anciennes variables. Appliquez les
 migrations puis déployez les trois fonctions IA :
 
 ```bash
-supabase db push
+# À exécuter uniquement après réconciliation et validation des migrations :
+npm run supabase:push
 supabase functions deploy private-chat
 supabase functions deploy owner-control-agent
 supabase functions deploy prediction-agent
@@ -391,9 +395,12 @@ Ne placez jamais les secrets Google ou Apple dans `VITE_*` ou dans le dépôt.
 ## Vérification
 
 ```bash
-npm run build
+npm run check:ci
+npm run audit:dependencies
 npm run preview
 ```
+
+`npm ci` reproduit les versions du fichier `package-lock.json`. `npm run audit:dependencies` interroge le registre npm pour signaler les vulnérabilités connues; il nécessite un accès réseau et son résultat doit être examiné avant toute mise à jour.
 
 ## Déploiement
 
@@ -408,12 +415,15 @@ bot et la clé `service_role` restent exclusivement côté Supabase.
 
 1. Créez un bot avec `@BotFather`, puis créez sa Mini App et associez-lui l’URL
    HTTPS de l’application déployée.
-2. Appliquez la migration et déployez la fonction :
+2. Vérifiez d'abord que le schéma et l'historique du projet distant sont
+   synchronisés. **Ne lancez pas `npm run supabase:push` sur le projet existant**
+   tant que le verrou de réconciliation n'est pas levé après revue. Configurez
+   le secret côté Supabase, puis déployez uniquement après tests sur un projet
+   de développement :
 
    ```bash
-   supabase db push
    supabase secrets set TELEGRAM_BOT_TOKEN=<jeton-fourni-par-BotFather>
-   supabase functions deploy telegram-auth
+   supabase functions deploy telegram-auth --project-ref <PROJECT_REF>
    ```
 
 3. Configurez dans Supabase l’URL publique de l’application et ses URL de
@@ -422,3 +432,10 @@ bot et la clé `service_role` restent exclusivement côté Supabase.
 La première connexion Telegram crée un compte dédié à cet identifiant Telegram.
 Elle ne fusionne pas automatiquement un compte e-mail déjà existant : une
 association de comptes doit passer par un parcours de vérification distinct.
+
+
+## Configuration des variables et secrets
+
+La liste complète des variables, leur fonction, les emplacements exacts et les précautions
+de sécurité sont documentés dans [docs/CONFIGURATION-SECRETS.md](docs/CONFIGURATION-SECRETS.md).
+Le fichier `.env.example` ne contient que les variables publiques du navigateur.

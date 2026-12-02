@@ -9,9 +9,12 @@
     "preview": "vite preview",
     "supabase:check": "node scripts/supabase-check.mjs",
     "supabase:migrations:bundle": "node scripts/bundle-supabase-migrations.mjs",
-    "supabase:repair:sql": "node scripts/bundle-supabase-migrations.mjs",
+    "supabase:migrations:verify": "node scripts/verify-migration-history.mjs",
+    "supabase:repair:sql": "CASH_ZONE_ALLOW_EMPTY_PROJECT_SETUP=true node scripts/bundle-supabase-migrations.mjs",
     "supabase:push": "bash scripts/supabase-push.sh",
-    "supabase:deploy": "bash scripts/supabase-deploy.sh"
+    "supabase:deploy": "bash scripts/supabase-deploy.sh",
+    "audit:dependencies": "npm audit --audit-level=moderate",
+    "check:ci": "npm run build && node scripts/ux-smoke-check.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -25,6 +28,6 @@
     "vite": "^8.4.0"
   },
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": ">=22.12.0"
   }
 }

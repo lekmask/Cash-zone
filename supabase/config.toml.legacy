@@ -1,0 +1,19 @@
+project_id = "cash-zone"
+
+[functions.telegram-auth]
+verify_jwt = false
+
+[functions.ayet-rewards]
+verify_jwt = false
+
+[functions.prediction-agent]
+verify_jwt = true
+
+[functions.private-chat]
+verify_jwt = true
+
+[functions.owner-control-agent]
+verify_jwt = true
+
+[functions.integration-control-agent]
+verify_jwt = true

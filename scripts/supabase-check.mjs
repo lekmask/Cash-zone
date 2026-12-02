@@ -105,12 +105,12 @@ for (const { table, response } of results) {
 }
 
 if (missingTable) {
-  console.error("One or more app tables are missing; apply the Supabase migrations.");
+  console.error("One or more app tables are missing; inspect the schema and migration history before proposing a change.");
   process.exit(2);
 }
 if (missingPrivileges) {
   console.error(
-    "Supabase is reachable, but API table privileges are missing. Apply migration 015_api_role_grants.sql."
+    "Supabase is reachable, but API table privileges are missing. Review the specific table grants, RLS policies, and reconciled migration history; do not apply or replay a migration automatically."
   );
   process.exit(3);
 }

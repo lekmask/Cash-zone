@@ -1,6 +1,6 @@
 # CASH ZONE — tableau de bord maître et plan de remise en état
 
-Dernière vérification connectée : **2 décembre 2026**. Dépôt : `lekmask/Cash-zone`, branche `main`.
+Dernière vérification connectée : **2 décembre 2026**. Dépôt : `lekmask/Cash-zone`, branche `fix/root-files-audit-2026-12-02`.
 
 Ce document est la source de vérité opérationnelle. Il distingue les éléments vérifiés, les éléments préparés et les actions qui exigent une session du propriétaire. Ne jamais présenter un contrôle de code comme une validation de production.
 
@@ -8,12 +8,12 @@ Ce document est la source de vérité opérationnelle. Il distingue les élémen
 
 | Domaine | État observé | Prochaine action |
 |---|---|---|
-| GitHub / CI | Compilation, smoke tests et publication Pages réussis sur le dernier commit vérifié | Conserver les contrôles avant fusion |
+| GitHub / CI | Qualité, build, smoke tests et artefact Pages réussis sur PR; publication réelle ignorée comme prévu | Conserver les contrôles avant fusion vers main |
 | Supabase DB | Projet actif, 33 tables publiques avec RLS | Maintenir l'audit en lecture seule |
 | Supabase Auth | Protection des mots de passe compromis désactivée | Activer dans Dashboard > Authentication > Settings > Password Security |
 | Fonctions SQL | 27 avertissements SECURITY DEFINER / authenticated | Examiner les 27 fonctions et tester USER / OWNER avant toute révocation |
 | Politiques RLS | Avertissements de politiques permissives multiples | Examiner les politiques listées plus bas; ne pas les supprimer en bloc |
-| Edge Functions | 6 fonctions actives lors du contrôle précédent | Vérifier les secrets et les parcours avec appels réels |
+| Edge Functions | 6 fonctions actives; 6/6 sources locales comparées et équivalentes après retrait des commentaires locaux | Vérifier les secrets et les parcours réels avant déploiement |
 | Cloudflare | Worker `cash-zone` actif, version 23 observée | Tester l'URL en navigateur et comparer la réponse à Pages |
 | Google Cloud | IAM/WIF rédigés et validés en CI; ressources réelles non confirmées | Exécuter le bootstrap et le plan depuis Cloud Shell du compte propriétaire |
 | Telegram | Fonction `telegram-auth` active; BotFather et Mini App non entièrement testés | Vérifier le domaine Mini App, le token serveur et le parcours de connexion |
@@ -24,7 +24,7 @@ Ce document est la source de vérité opérationnelle. Il distingue les élémen
 ## Résultats Supabase vérifiés
 
 - Projet actif et sain; 33 tables publiques et RLS activé sur 33/33.
-- 26 migrations distantes et 26 fichiers de migrations locaux; noms comparés et concordants.
+- 26 migrations distantes; les 26 fichiers locaux portent maintenant les versions/noms distants exacts, contrôlés par `supabase/migrations/remote-history.json` et `scripts/verify-migration-history.mjs`. Équivalence SQL comparée; aucune migration appliquée.
 - 6 Edge Functions actives.
 - Aucun avis critique de sécurité retourné au contrôle.
 - Six tables sans politique client sont réservées à un accès serveur/Edge Function selon l'architecture observée : `ayet_reward_events`, `integration_admin_audit`, `integration_admin_operations`, `prediction_agent_usage`, `private_chat_usage`, `telegram_accounts`. RLS sans policy bloque l'accès direct; ne pas ajouter de policy sans besoin démontré.
@@ -37,6 +37,10 @@ Ce document est la source de vérité opérationnelle. Il distingue les élémen
   PostgreSQL combine les politiques permissives par OR. La bonne correction est de vérifier les expressions et rôles, puis de consolider uniquement si l'équivalence est prouvée. Aucune politique n'a été modifiée.
 
 ## Ordre de correction unique
+
+**Configuration active :** `supabase/config.jsonc` est désormais le seul fichier de configuration actif; l'ancien TOML est conservé sous `supabase/config.toml.legacy`. La configuration JSONC déclare les six Edge Functions et leurs règles JWT.
+
+**CLI Supabase :** scripts épinglés sur la CLI v3.5.0. Le push exécute un dry-run par défaut; l'application exige une confirmation de réconciliation, la vérification SQL, une sauvegarde restaurable et un opt-in séparé. Le déploiement Edge Functions exige la comparaison des sources et une confirmation explicite.
 
 ### A. Authentification (action Dashboard)
 1. Ouvrir [Supabase Auth Settings](https://supabase.com/dashboard/project/gsybqmxspsuvtypmhtwr/auth/users), puis Authentication > Settings > Password Security.

@@ -22,10 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
@@ -40,7 +40,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://gsybqmxspsuvtypmhtwr.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SXRuPmibZoEjyjRcjezCiw_CV8pEMT-
-          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdzeWJxbXhzcHN1dnR5cG1odHdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNDI1MDksImV4cCI6MjExMTYxODUwOX0.tD1K4t5ltrPvrnjjOyle6zZ2CGuCUpCRsiqmNJBb5SY
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
         run: |
           node --input-type=module <<'NODE'
           const url = process.env.VITE_SUPABASE_URL?.trim();
@@ -75,7 +75,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://gsybqmxspsuvtypmhtwr.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SXRuPmibZoEjyjRcjezCiw_CV8pEMT-
-          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdzeWJxbXhzcHN1dnR5cG1odHdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNDI1MDksImV4cCI6MjExMTYxODUwOX0.tD1K4t5ltrPvrnjjOyle6zZ2CGuCUpCRsiqmNJBb5SY
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_SITE_URL: https://lekmask.github.io/Cash-zone/
         run: npm run build
 
@@ -90,7 +90,7 @@ jobs:
           touch dist/.nojekyll
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
 
@@ -109,4 +109,4 @@ jobs:
     steps:
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
