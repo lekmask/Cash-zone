@@ -121,13 +121,13 @@ async function askModel(
 
 async function runSubagent(
   apiKey: string, model: string, role: string, task: string, request: string,
-  signal: AbortSignal
+  architectureReport: string, signal: AbortSignal
 ): Promise<AgentResult> {
   try {
     const text = await askModel(
       apiKey, model,
       `${FOREMAN_RULES} Tu es un sous-agent spécialisé : ${role}. Ta mission unique : ${task} Donne constats, incertitudes, risques et recommandations concises.`,
-      `Demande OWNER :\n${request}\n\nPérimètre de cette sous-tâche : ${task}`,
+      `Demande OWNER :\n${request}\n\nInspection architecture/base de données :\n${architectureReport}\n\nPérimètre de cette sous-tâche : ${task}`,
       350, signal
     );
     return { role, task, text, ok: true };
@@ -138,10 +138,10 @@ async function runSubagent(
 
 async function runTeam(
   apiKey: string, model: string, team: typeof teams[number], request: string,
-  signal: AbortSignal
+  architectureReport: string, signal: AbortSignal
 ): Promise<{ role: string; report: string; agents: AgentResult[] }> {
   const agents = await Promise.all(team.tasks.map(([role, task]) =>
-    runSubagent(apiKey, model, role, task, request, signal)
+    runSubagent(apiKey, model, role, task, request, architectureReport, signal)
   ));
   const evidence = agents.map(agent =>
     `### ${agent.role} — ${agent.ok ? "résultat" : "indisponible"}\nTâche : ${agent.task}\n${agent.text}`
@@ -150,12 +150,54 @@ async function runTeam(
     const report = await askModel(
       apiKey, model,
       `${FOREMAN_RULES} Tu es ${team.role}. Tu consolides les rapports de tes deux sous-agents. Distingue faits et hypothèses, supprime les doublons, expose les conflits et priorise les actions. Tu ne peux pas inventer de vérification.`,
-      `Demande OWNER :\n${request}\n\nRapports des sous-agents :\n${evidence}`,
+      `Demande OWNER :\n${request}\n\nRapport d’inspection architecture/base de données :\n${architectureReport}\n\nRapports des sous-agents :\n${evidence}`,
       500, signal
     );
     return { role: team.role, report, agents };
   } catch {
     return { role: team.role, report: evidence, agents };
+  }
+}
+
+type DynamicSpecialist = {
+  slug: string; name: string; team_key: string; instructions: string; version: number;
+};
+
+const specialistKeywords: Record<string, string[]> = {
+  "frontend-ux": ["interface", "ui", "ux", "mobile", "responsive", "écran", "design"],
+  "telegram-miniapp": ["telegram", "bot", "mini app", "initdata"],
+  "wallet-accounting": ["wallet", "portefeuille", "solde", "transaction", "retrait", "comptabilité"],
+  "rewards-ads": ["mission", "vidéo", "publicité", "ayet", "récompense", "offerwall"],
+  "referral-growth": ["parrainage", "commission", "filleul", "revenu"],
+  "poker-compliance": ["poker", "kyc", "aml", "licence", "conformité"],
+  "cloudflare-edge": ["cloudflare", "worker", "edge", "binding"],
+  "vercel-hosting": ["vercel", "hébergement", "déploiement"],
+  "google-cloud-iam": ["google cloud", "gcp", "iam", "workload identity", "monitoring"],
+  "integrations-api": ["api", "webhook", "fournisseur", "intégration"],
+  "fraud-risk": ["fraude", "abus", "multi-compte", "anti-fraude"]
+};
+
+const mandatorySpecialists = new Set([
+  "database-architecture", "security-rls", "queue-orchestration",
+  "github-code", "ci-quality", "documentation-knowledge"
+]);
+
+async function runDynamicSpecialist(
+  apiKey: string, model: string, specialist: DynamicSpecialist,
+  request: string, architectureReport: string, signal: AbortSignal
+): Promise<AgentResult> {
+  const role = specialist.name;
+  const task = specialist.instructions;
+  try {
+    const text = await askModel(
+      apiKey, model,
+      `${FOREMAN_RULES} Tu es l'agent métier ${specialist.slug}, équipe ${specialist.team_key}. Périmètre : ${task} Tu es consultatif et en lecture seule. Ne prétends pas avoir accès à des systèmes ou exécuté des actions.`,
+      `Demande OWNER :\n${request}\n\nRapport complet de l'inspecteur :\n${architectureReport}\n\nExamine ton domaine et renvoie preuves, risques, conflits et recommandations.`,
+      420, signal
+    );
+    return { role, task, text, ok: true };
+  } catch (error) {
+    return { role, task, text: error instanceof Error ? error.message : "Agent métier indisponible", ok: false };
   }
 }
 
@@ -206,31 +248,77 @@ Deno.serve(async request => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 105000);
   try {
-    // Deux sous-agents par équipe travaillent en parallèle, puis leur responsable consolide.
-    const teamReports = await Promise.all(teams.map(team =>
-      runTeam(apiKey, model, team, prompt.trim(), controller.signal)
-    ));
+    // Chaque action OWNER commence par un inventaire réel de la base et du registre des métiers.
+    const inspectorResponse = await fetch(`${url}/functions/v1/owner-architecture-inspector`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: anon,
+        "Content-Type": "application/json"
+      },
+      signal: controller.signal,
+      body: JSON.stringify({ trigger_source: "owner_action" })
+    });
+    if (!inspectorResponse.ok) {
+      console.error("Architecture inspector unavailable.", inspectorResponse.status);
+      return json(503, {
+        code: "ARCHITECTURE_INSPECTION_REQUIRED",
+        error: "L’inspecteur de schéma n’est pas disponible. La coordination est suspendue pour éviter une action sans contrôle de la base."
+      });
+    }
+    const inspection = await inspectorResponse.json();
+    if (typeof inspection?.report !== "string" || !Array.isArray(inspection?.specialists)) {
+      return json(503, { code: "ARCHITECTURE_INSPECTION_INVALID", error: "Rapport d’inspection incomplet ; aucune tâche n’a été lancée." });
+    }
+    const architectureReport = inspection.report as string;
+    const roster = inspection.specialists as DynamicSpecialist[];
+
+    // Les métiers de gouvernance sont systématiques ; les autres sont activés selon le sujet.
+    const normalizedPrompt = prompt.trim().toLocaleLowerCase("fr");
+    const selectedSpecialists = roster.filter(specialist =>
+      mandatorySpecialists.has(specialist.slug)
+      || (specialistKeywords[specialist.slug] || []).some(keyword => normalizedPrompt.includes(keyword))
+    ).slice(0, 12);
+
+    const [teamReports, specialistReports] = await Promise.all([
+      Promise.all(teams.map(team =>
+        runTeam(apiKey, model, team, prompt.trim(), architectureReport, controller.signal)
+      )),
+      Promise.all(selectedSpecialists.map(specialist =>
+        runDynamicSpecialist(apiKey, model, specialist, prompt.trim(), architectureReport, controller.signal)
+      ))
+    ]);
     const teamContext = teamReports.map(team =>
       `## ${team.role}\n${team.report}`
     ).join("\n\n");
+    const specialistContext = specialistReports.map(agent =>
+      `## Métier ${agent.role} — ${agent.ok ? "rapport" : "indisponible"}\n${agent.text}`
+    ).join("\n\n");
     const finalText = await askModel(
       apiKey, model, FOREMAN_RULES,
-      `Demande OWNER :\n${prompt.trim()}\n\nRapports consolidés des cinq responsables :\n${teamContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, dépendances, conflits éventuels, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
-      1200, controller.signal
+      `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapports des cinq responsables :\n${teamContext}\n\nAgents métiers activés :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
+      1500, controller.signal
     );
     const successfulAgents = teamReports.reduce((count, team) =>
-      count + team.agents.filter(agent => agent.ok).length, 0);
+      count + team.agents.filter(agent => agent.ok).length, 0)
+      + specialistReports.filter(agent => agent.ok).length;
     return json(200, {
       text: finalText,
-      mode: "read_only_parallel_hierarchy",
+      mode: "server_inspected_dynamic_specialist_hierarchy",
+      inspection: {
+        snapshot_id: inspection.snapshot_id,
+        schema_fingerprint: inspection.schema_fingerprint,
+        active_specialists: inspection.specialist_count
+      },
       hierarchy: {
         foreman: "OWNER Foreman",
         teamLeads: teamReports.map(team => ({
           role: team.role,
           subagents: team.agents.map(agent => ({ role: agent.role, ok: agent.ok }))
         })),
+        métierAgents: specialistReports.map(agent => ({ role: agent.role, ok: agent.ok })),
         completedSubagents: successfulAgents,
-        totalSubagents: 10
+        totalSubagents: 10 + specialistReports.length
       },
       createdAt: new Date().toISOString()
     });
