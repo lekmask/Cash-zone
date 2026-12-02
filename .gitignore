@@ -7,3 +7,9 @@ dist/
 !.env.example
 
 .vercel
+
+# Terraform local state, cache, and plans
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfplan

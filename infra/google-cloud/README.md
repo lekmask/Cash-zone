@@ -1,54 +1,90 @@
 # CASH ZONE — Google Cloud automation
 
-## Scope
-This Terraform setup creates a GitHub Workload Identity Federation pool/provider and a dedicated `cash-zone-gha-audit` service account. It grants only read-only roles: Viewer, Logging Viewer, Monitoring Viewer, and Service Usage Viewer. Only `lekmask/Cash-zone` on `refs/heads/main` can impersonate it.
+## Scope and security model
 
-It does NOT elevate or reuse `cash-zone-chatgpt-admin`. It grants no Owner, Editor, IAM administration, key creation, billing, resource deletion, deployment, or secret access.
+This configuration provisions GitHub Workload Identity Federation (WIF) and a dedicated `cash-zone-gha-audit` service account for read-only inspection of Google Cloud project `scenic-edition-516510-v4`.
 
-## Authentication and autonomy
-GitHub Actions uses OIDC and short-lived credentials. No RSA JSON key or long-lived service-account key is stored in GitHub. Google recommends Workload Identity Federation and dedicated, least-privilege service identities.
+The identity receives only:
+- `roles/viewer`
+- `roles/logging.viewer`
+- `roles/monitoring.viewer`
+- `roles/serviceusage.serviceUsageViewer`
 
-The first Terraform apply is a one-time bootstrap by an authorized human project administrator in Google Cloud Shell. Unattended automation starts only after this bootstrap and GitHub variables are configured.
+The WIF provider is restricted to repository `lekmask/Cash-zone` and branch `refs/heads/main`. GitHub uses short-lived OIDC credentials; no RSA service-account key is required.
 
-## One-time bootstrap
-In Google Cloud Console, select project `scenic-edition-516510-v4`, open Cloud Shell, then run:
+This does not grant ChatGPT direct Google Cloud access and does not create an OWNER/admin identity. It grants no Owner, Editor, IAM administration, key creation, billing, resource deletion, deployment, or application-secret access.
+
+## Phase 1 — Bootstrap a private Terraform state bucket
+
+Terraform cannot create the bucket that it needs as its own remote backend before that backend is initialized. Therefore, create the bucket first with a separate, local-state bootstrap configuration.
+
+Run from the repository root in an authenticated Google Cloud Shell session as an authorized project administrator:
 
 ```bash
-git clone https://github.com/lekmask/Cash-zone.git
-cd Cash-zone/infra/google-cloud
+cd infra/google-cloud/bootstrap
 terraform init
 terraform fmt -check
 terraform validate
-terraform plan -out=cash-zone-gcp-bootstrap.tfplan
+terraform plan -out=bootstrap.tfplan
 ```
 
-Review the plan carefully. It should create the dedicated audit identity, federation pool/provider, four read-only role bindings, and enable the required APIs. It must not change existing service accounts or grant Owner/Editor.
+Review the plan. It should enable the Cloud Storage API and create one private state bucket with uniform bucket-level access, public access prevention, object versioning, and deletion protection. Then apply:
+
+```bash
+terraform apply bootstrap.tfplan
+terraform output -raw state_bucket_name
+```
+
+Keep the bootstrap state file private and back it up securely. Do not commit `*.tfstate`, `*.tfstate.*`, or plan files.
+
+## Phase 2 — Initialize the main Terraform configuration with GCS state
+
+From the repository root:
+
+```bash
+cd infra/google-cloud
+terraform init -backend-config="bucket=cash-zone-tfstate-scenic-edition-516510-v4" -backend-config="prefix=terraform/state"
+terraform fmt -check
+terraform validate
+terraform plan -out=cash-zone-gcp-wif.tfplan
+```
+
+The bucket name is configurable in `bootstrap/variables.tf`. If you change it, use the actual output value in the `terraform init -backend-config` command.
+
+Review the plan. It should create the dedicated audit service account, WIF pool/provider, four read-only role bindings, and required APIs. It must not change existing service accounts or grant Owner/Editor.
 
 Only after review:
 
 ```bash
-terraform apply cash-zone-gcp-bootstrap.tfplan
+terraform apply cash-zone-gcp-wif.tfplan
 terraform output
 ```
 
-Keep Terraform state private. Before team use, create a restricted Cloud Storage bucket with versioning and uniform bucket-level access, then configure a GCS backend. Never commit state or plan files.
+## Phase 3 — Configure GitHub Actions repository variables
 
-## GitHub Actions variables (not secrets)
-Set these repository Actions variables from Terraform outputs:
+In GitHub → Settings → Secrets and variables → Actions → Variables, create:
+
 - `GCP_PROJECT_ID` = `scenic-edition-516510-v4`
-- `GCP_PROJECT_NUMBER` = output `project_number`
-- `GCP_WIF_PROVIDER` = output `workload_identity_provider`
-- `GCP_AUDIT_SERVICE_ACCOUNT` = output `audit_service_account`
+- `GCP_WIF_PROVIDER` = Terraform output `workload_identity_provider`
+- `GCP_AUDIT_SERVICE_ACCOUNT` = Terraform output `audit_service_account`
 
-For Terraform plans, also set `GCP_TF_STATE_BUCKET` after the private state bucket is created.
+Optional:
+- `GCP_PROJECT_NUMBER` = Terraform output `project_number`
 
-## Guardrails
-- Federation is restricted to this repository and main branch.
-- The identity is read-only and cannot change IAM, create keys, delete resources, deploy workloads, or read application secrets.
+These are resource identifiers, not credentials, so use repository Variables. Do not add a service-account JSON key.
+
+Then run **Google Cloud read-only audit** from Actions → Google Cloud read-only audit → Run workflow. The authenticated job is conditional on the two required variables being present.
+
+## Guardrails and future write access
+
+- Keep the audit identity read-only and separate from any OWNER account.
 - Do not broaden roles to Owner or Editor to make a workflow pass.
-- Each future write operation needs a separate service identity and resource-specific roles.
-- Destructive operations and production changes must require a protected GitHub Environment and human review.
+- Each future write operation needs a separate service identity and resource-specific roles, ideally scoped to individual resources.
+- Production changes and destructive operations must require a protected GitHub Environment and human approval.
 - Never paste private keys, access tokens, PATs, or credential JSON into chat or source control.
 
-## Revocation
-Remove the GitHub Actions variables to stop workflow authentication. Revoke federation by disabling the provider or removing the `roles/iam.workloadIdentityUser` binding. Review audit logs and dependencies before deleting resources.
+## Verification and revocation
+
+Verify the workflow's project description, IAM role summary, and enabled API list in its run logs. A successful repository-only job does not prove Google Cloud authentication; only a successful authenticated job does.
+
+To stop GitHub authentication, remove the repository variables and/or remove the `roles/iam.workloadIdentityUser` binding or disable the WIF provider. Review audit logs and dependencies before deleting infrastructure.
