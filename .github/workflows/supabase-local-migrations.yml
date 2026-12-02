@@ -44,6 +44,9 @@ jobs:
       - name: Replay all migrations on the disposable database
         run: npx --yes supabase@3.5.0 db reset --local
 
+      - name: Run database security and schema assertions
+        run: npx --yes supabase@3.5.0 test db --local
+
       - name: Verify local migration history
         run: npx --yes supabase@3.5.0 migration list --local
 
