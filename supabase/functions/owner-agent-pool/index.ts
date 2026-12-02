@@ -75,15 +75,22 @@ Deno.serve(async request => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
-  const { count, error: countError } = await admin.from("owner_agent_tasks")
-    .select("id", { count: "exact", head: true })
-    .eq("owner_id", auth.user.id).eq("status", "REQUESTED");
-  if (countError) return json(503, { error: "Impossible de mesurer la charge de la file." });
-
-  const pending = count || 0;
-  if (pending === 0) return json(200, { pending: 0, dispatched: 0, workers: [], message: "Aucune tâche en attente." });
-  // Elastic but bounded: one ephemeral invocation per up to two queued tasks, max eight.
-  const desired = Math.min(MAX_WORKERS, Math.max(1, Math.ceil(pending / 2)));
+  const { data: capacityRows, error: capacityError } = await admin.rpc("owner_agent_pool_capacity", {
+    p_owner_id: auth.user.id
+  });
+  if (capacityError) return json(503, { error: "Impossible de mesurer la capacité réelle de la file." });
+  const capacity = Array.isArray(capacityRows) ? capacityRows[0] : capacityRows;
+  const eligible = Number(capacity?.eligible_tasks || 0);
+  const active = Number(capacity?.active_workers || 0);
+  if (!Number.isSafeInteger(eligible) || !Number.isSafeInteger(active) || eligible < 0 || active < 0) {
+    return json(503, { error: "Mesure de capacité invalide." });
+  }
+  const availableSlots = Math.max(0, MAX_WORKERS - active);
+  const desired = Math.min(availableSlots, eligible);
+  if (desired === 0) return json(200, {
+    eligible_tasks: eligible, active_workers: active, dispatched: 0, workers: [],
+    message: eligible === 0 ? "Aucune tâche éligible." : "Capacité maximale déjà utilisée."
+  });
   const endpoint = `${supabaseUrl}/functions/v1/owner-agent-worker`;
   const outcomes = await Promise.allSettled(Array.from({ length: desired }, async (_, index) => {
     const response = await fetch(endpoint, {
@@ -101,7 +108,8 @@ Deno.serve(async request => {
     ? { slot: index + 1, status: outcome.value?.status || (outcome.value?.no_task ? "IDLE" : "OK"), task_id: outcome.value?.task_id || null }
     : { slot: index + 1, status: "ERROR", error: outcome.reason instanceof Error ? outcome.reason.message : "Worker failure" });
   return json(200, {
-    pending_at_dispatch: pending,
+    eligible_tasks_at_dispatch: eligible,
+    active_workers_at_dispatch: active,
     dispatched: desired,
     completed: results.filter(r => r.status === "COMPLETED").length,
     idle: results.filter(r => r.status === "IDLE").length,
