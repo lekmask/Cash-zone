@@ -124,7 +124,8 @@ Deno.serve(async request => {
       },
       signal: controller.signal,
       body: JSON.stringify({
-        message: `TÂCHE OWNER : ${task.title}\nCATÉGORIE : ${task.category}\n\n${prompt}\n\nRetourne un rapport actionnable, les risques, les critères d’acceptation et les actions qui exigent une approbation. N’affirme pas qu’un changement a été exécuté.`
+        message: `TÂCHE OWNER : ${task.title}\nCATÉGORIE : ${task.category}\n\n${prompt}\n\nRetourne un rapport actionnable, les risques, les critères d’acceptation et les actions qui exigent une approbation. N’affirme pas qu’un changement a été exécuté.`,
+        trigger_source: "queue_worker"
       })
     });
 
