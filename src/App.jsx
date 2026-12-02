@@ -40,6 +40,7 @@ const PAGES = [
   { label: "Crypto", icon: Cpu },
   { label: "Pronos", icon: Sparkles },
   { label: "Assistant", icon: MessageCircle },
+  { label: "Clés & accès", icon: LockKeyhole },
   { label: "Roue", icon: RotateCw },
   { label: "Missions", icon: Target },
   { label: "Plus", icon: Menu }
@@ -140,6 +141,98 @@ const getReferralUrl = referralCode => {
   return referralUrl.toString();
 };
 
+
+
+function IntegrationAccessAgent() {
+  const [inventory, setInventory] = useState([]);
+  const [missingRequired, setMissingRequired] = useState([]);
+  const [question, setQuestion] = useState("");
+  const [reply, setReply] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [checkedAt, setCheckedAt] = useState("");
+
+  const refreshInventory = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("integration-control-agent", { body: { action: "inventory" } });
+      if (invokeError) throw invokeError;
+      setInventory(data?.inventory || []);
+      setMissingRequired(data?.missingRequired || []);
+      setCheckedAt(data?.checkedAt || "");
+    } catch (err) {
+      setError(err?.message || "Impossible de vérifier les intégrations.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { refreshInventory(); }, []);
+
+  const askAgent = async event => {
+    event.preventDefault();
+    if (!question.trim() || loading) return;
+    setLoading(true);
+    setError("");
+    setReply("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("integration-control-agent", { body: { action: "ask", message: question.trim() } });
+      if (invokeError) throw invokeError;
+      setReply(data?.text || "Aucune réponse reçue.");
+    } catch (err) {
+      setError(err?.message || "L'agent ne répond pas pour le moment.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="page-section">
+      <div className="owner-section-heading">
+        <span>AGENT TECHNIQUE · SÉCURITÉ</span>
+        <p>Inventaire des connexions et accompagnement de configuration. Réservé au compte OWNER.</p>
+      </div>
+      <article className="owner-panel">
+        <div className="owner-panel-heading">
+          <div><span className="owner-panel-index">01</span><h2>Clés et accès des services</h2></div>
+          <button type="button" className="secondary-button" onClick={refreshInventory} disabled={loading}>Actualiser</button>
+        </div>
+        <p className="owner-empty-state">L'agent vérifie uniquement si les paramètres sont présents côté serveur. Les valeurs des clés ne sont jamais affichées.</p>
+        {loading && inventory.length === 0 && <p>Vérification en cours…</p>}
+        <div className="owner-record-list">
+          {inventory.map(item => (
+            <article className="owner-catalog-card" key={item.id}>
+              <div><strong>{item.label}</strong><small>{item.group} · {item.required ? "OBLIGATOIRE" : "OPTIONNEL"}</small></div>
+              <span className={item.configured ? "owner-panel-count" : "ad-placement-status"}>{item.configured ? "CONFIGURÉ" : "À CONFIGURER"}</span>
+            </article>
+          ))}
+        </div>
+        {missingRequired.length > 0 && <p className="form-error">Paramètres obligatoires absents : {missingRequired.join(", ")}</p>}
+        {checkedAt && <small>Dernier contrôle : {new Date(checkedAt).toLocaleString("fr-FR")}</small>}
+      </article>
+      <article className="owner-panel">
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">02</span><h2>Assistant des intégrations</h2></div></div>
+        <form className="owner-management-form" onSubmit={askAgent}>
+          <textarea value={question} onChange={event => setQuestion(event.target.value)} maxLength={3000} rows={4} placeholder="Ex. : explique-moi comment configurer le token Telegram sans l'exposer…" required />
+          <button type="submit" className="primary-button" disabled={loading || !question.trim()}>{loading ? "Analyse en cours…" : "Interroger l'agent"}</button>
+        </form>
+        {error && <p className="form-error">{error}</p>}
+        {reply && <article className="owner-agent-reply"><strong>Réponse de l'agent</strong><p>{reply}</p></article>}
+      </article>
+      <article className="owner-panel">
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">03</span><h2>Protection des secrets</h2></div></div>
+        <ul>
+          <li>Aucune clé secrète dans React, les variables VITE_*, GitHub public ou les journaux.</li>
+          <li>Les secrets restent dans Supabase, Cloudflare ou GitHub Actions selon le service.</li>
+          <li>La rotation et les changements de permissions sont confirmés dans le compte officiel du fournisseur.</li>
+          <li>L'agent n'a aucun jeton administrateur universel et ne peut pas modifier les accès fournisseurs.</li>
+        </ul>
+      </article>
+    </section>
+  );
+}
+
 export default function App() {
   const [activePage, setActivePage] = useState("Accueil");
   const [session, setSession] = useState(null);
@@ -198,6 +291,10 @@ export default function App() {
       return;
     }
     if (page === "Espace OWNER" && !isOwner) {
+      setNotice("Cet espace est réservé au compte OWNER.");
+      return;
+    }
+    if (page === "Clés & accès" && !isOwner) {
       setNotice("Cet espace est réservé au compte OWNER.");
       return;
     }
@@ -2598,6 +2695,7 @@ export default function App() {
     if (activePage !== "Accueil" && !session) return renderHome();
     if (activePage === "Espace OWNER" && !isOwner) return renderHome();
     if (activePage === "Assistant" && !canUsePrivateChat) return renderHome();
+    if (activePage === "Clés & accès" && !isOwner) return renderHome();
     if (activePage === "Accueil") return renderHome();
     if (activePage === "Portefeuille") return renderWallet();
     if (activePage === "Gains") return renderEarnings();
@@ -2607,6 +2705,7 @@ export default function App() {
     if (activePage === "Roue") return renderWheel();
     if (activePage === "Missions") return renderMissions();
     if (activePage === "Espace OWNER") return renderOwner();
+    if (activePage === "Clés & accès") return <IntegrationAccessAgent />;
     if (activePage === "Profil") return renderProfile();
     return renderPlus();
   };
@@ -2620,7 +2719,7 @@ export default function App() {
         </button>
         <p className="sidebar-label">ESPACE PERSONNEL</p>
         <nav className="sidebar-nav" aria-label="Navigation principale">
-          {PAGES.filter(page => page.label !== "Assistant" || canUsePrivateChat).map(({ label, icon: Icon }) => (
+          {PAGES.filter(page => (page.label !== "Assistant" || canUsePrivateChat) && (page.label !== "Clés & accès" || isOwner)).map(({ label, icon: Icon }) => (
             <button key={label} className={activePage === label ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={activePage === label ? "page" : undefined}>
               <Icon size={19} strokeWidth={1.8} /><span>{label}</span>{activePage === label && <span className="nav-active-mark" />}
             </button>
