@@ -72,6 +72,7 @@ declare
   v_active_count integer := 0;
   v_archived_count integer := 0;
   v_snapshot_id uuid;
+  v_commit_sha text := p_commit_sha;
   v_queue record;
   v_queue_statuses jsonb;
   v_expired_lease_count bigint := 0;
@@ -101,7 +102,7 @@ begin
   end if;
 
   if p_commit_sha is null then
-    select s.commit_sha into p_commit_sha
+    select s.commit_sha into v_commit_sha
     from public.owner_architecture_snapshots s
     where s.owner_id = p_owner_id and s.commit_sha is not null
     order by s.created_at desc
@@ -298,7 +299,7 @@ begin
     ),
     'source', jsonb_build_object(
       'trigger', p_trigger_source,
-      'commit_sha', p_commit_sha,
+      'commit_sha', v_commit_sha,
       'metadata', coalesce(p_source_metadata,'{}'::jsonb)
     ),
     'specialists', jsonb_build_object(
@@ -310,7 +311,7 @@ begin
   insert into public.owner_architecture_snapshots
     (owner_id,trigger_source,commit_sha,schema_fingerprint,snapshot,specialist_count)
   values
-    (p_owner_id,p_trigger_source,p_commit_sha,v_fingerprint,v_snapshot,v_active_count)
+    (p_owner_id,p_trigger_source,v_commit_sha,v_fingerprint,v_snapshot,v_active_count)
   returning id into v_snapshot_id;
 
   return jsonb_build_object(
