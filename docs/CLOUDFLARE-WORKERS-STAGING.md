@@ -6,24 +6,36 @@ Déployer une copie isolée du frontend sur un Worker séparé nommé `cash-zone
 
 ## Déclenchement
 
-Le workflow `.github/workflows/cloudflare-workers-staging.yml` est volontairement manuel (`workflow_dispatch`). Il construit l'application, vérifie `dist/index.html` et `dist/assets`, puis déploie uniquement avec `wrangler.staging.toml`.
+Le workflow `.github/workflows/cloudflare-workers-staging.yml` :
+- construit et vérifie l'application sur les pull requests et les pushes concernés ;
+- déploie uniquement sur déclenchement manuel (`workflow_dispatch`), après succès du build.
+
+Le compte Cloudflare est défini dans `wrangler.staging.toml` (identifiant non secret). Le seul secret GitHub nécessaire est `CLOUDFLARE_API_TOKEN`.
 
 ## Préparation requise dans GitHub
 
-Dans le dépôt GitHub, ouvrir **Settings → Secrets and variables → Actions** et ajouter :
+Dans le dépôt GitHub, ouvrir **Settings → Secrets and variables → Actions → New repository secret** et ajouter :
 
-- Secret `CLOUDFLARE_API_TOKEN` : jeton API Cloudflare limité au compte concerné avec la permission **Workers Scripts: Edit**. Ajouter les permissions additionnelles seulement si Cloudflare les réclame explicitement.
-- Variable `CLOUDFLARE_ACCOUNT_ID` : identifiant du compte Cloudflare.
+- Nom : `CLOUDFLARE_API_TOKEN`
+- Valeur : le jeton API Cloudflare décrit ci-dessous.
 
 Ne jamais mettre le jeton dans le dépôt, un fichier `.env`, Vite, une issue ou une conversation.
 
+## Création du jeton Cloudflare
+
+Dans Cloudflare, ouvrir **Manage Account → API Tokens → Create Token**.
+
+Choisir le modèle officiel **Edit Cloudflare Workers**, puis limiter les ressources au seul compte CASH ZONE. Ce modèle est plus large que le strict droit de déploiement d'un Worker déjà existant, mais le premier déploiement doit créer `cash-zone-staging`. Une fois le Worker créé, remplacer ce jeton par un jeton limité au rôle **Editor** sur le seul Worker `cash-zone-staging`, si l'interface Cloudflare permet cette portée pour le jeton.
+
+Copier le jeton lors de sa création et le coller directement dans le formulaire GitHub Secret. Cloudflare ne l'affiche qu'une seule fois. Ne pas le transmettre par message.
+
 ## Sécurité du compte Cloudflare
 
-L'audit du compte a montré que l'application de l'authentification à deux facteurs au niveau du compte n'est pas imposée. Activer la 2FA sur le compte et conserver les codes de récupération hors du dépôt avant d'utiliser les déploiements.
+L'audit du compte a montré que l'authentification à deux facteurs n'est pas imposée au niveau du compte. Activer la 2FA sur le compte Cloudflare et conserver les codes de récupération hors du dépôt avant d'utiliser les déploiements.
 
 ## Déploiement
 
-Après configuration des deux valeurs :
+Après configuration du secret :
 
 1. Ouvrir **Actions → CASH ZONE - Cloudflare Workers staging**.
 2. Choisir **Run workflow** sur la branche de préproduction.
