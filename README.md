@@ -428,3 +428,9 @@ bot et la clé `service_role` restent exclusivement côté Supabase.
 La première connexion Telegram crée un compte dédié à cet identifiant Telegram.
 Elle ne fusionne pas automatiquement un compte e-mail déjà existant : une
 association de comptes doit passer par un parcours de vérification distinct.
+
+
+## Tests locaux Supabase
+
+Voir [docs/LOCAL-SUPABASE-TESTS.md](./docs/LOCAL-SUPABASE-TESTS.md) pour démarrer la base locale Docker, reconstruire les migrations sans toucher à la production et comprendre les limites des tests CI.
+
