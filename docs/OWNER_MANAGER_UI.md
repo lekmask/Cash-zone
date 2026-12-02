@@ -13,7 +13,7 @@
 - Création d'une tâche avec titre, catégorie et consigne ; elle est persistée dans `public.owner_agent_tasks` au statut `REQUESTED`.
 - Consultation de la file, filtrage par état, annulation d'une tâche en attente et remise en attente d'une tâche en échec.
 - Chat du contremaître via le point d'entrée existant `owner-control-agent`.
-- Vue des cinq équipes et de leurs dix sous-agents.
+- Vue hiérarchique des cinq équipes et registre dynamique des métiers spécialisés.
 - Liens directs vers GitHub, Supabase, Cloudflare, Vercel et Google Cloud.
 - Tableau de constats de sécurité datés, avec limites explicites.
 
@@ -23,7 +23,9 @@
 - Les RPC atomiques et verrous de ressources sont proposés dans la PR #67 ; ils ne sont pas appliqués à la base connectée. Le worker dépend de cette migration.
 - Les fonctions de modification de secrets, IAM, migrations, portefeuille, paiements et production ne sont pas exposées dans l'interface.
 - Les liens vers les consoles externes n'accordent aucun privilège et ne remplacent pas leur authentification.
-- Le chat et les agents métiers sont consultatifs ; les modèles n'ont pas d'outils d'écriture.\n- L'agent \`owner-architecture-inspector\` inspecte les métadonnées des schémas, contraintes, index, RLS, fonctions SECURITY DEFINER et files, puis conserve un instantané serveur.\n- Le registre \`owner_agent_specialists\` est synchronisé depuis \`owner-agent-domains.json\` ; les métiers retirés sont archivés, pas supprimés.
+- Le chat et les agents métiers sont consultatifs ; les modèles n'ont pas d'outils d'écriture.
+- L'agent `owner-architecture-inspector` inspecte les métadonnées des schémas, contraintes, index, RLS, fonctions SECURITY DEFINER et files, puis conserve un instantané serveur.
+- Le registre `owner_agent_specialists` est synchronisé depuis `owner-agent-domains.json` ; les métiers retirés sont archivés, pas supprimés.
 
 ## Recette à effectuer
 
