@@ -12,6 +12,8 @@ const REPO = "https://github.com/lekmask/Cash-zone";
 const SUPABASE_DASHBOARD = "https://supabase.com/dashboard/project/gsybqmxspsuvtypmhtwr";
 const VERCEL_PROJECT = "https://vercel.com/krs93bangbang-8237/cash-zone";
 const GCP_PROJECT = "https://console.cloud.google.com/home/dashboard?project=scenic-edition-516510-v4";
+const APP_HOME = window.location.pathname.replace(/owner-studio\\/?$/, "") || "/";
+const OWNER_STUDIO_URL = `${APP_HOME.endsWith("/") ? APP_HOME : `${APP_HOME}/`}owner-studio`;
 
 const NAV = [
   ["Vue générale", LayoutDashboard],
@@ -222,7 +224,7 @@ export default function OwnerStudio() {
 
   const signOut = async () => {
     await supabase?.auth.signOut();
-    window.location.assign("/");
+    window.location.assign(APP_HOME);
   };
 
   if (authState !== "owner") {
@@ -235,14 +237,14 @@ export default function OwnerStudio() {
         <p>{authState === "unauthenticated" ? "Connecte-toi avec ton compte OWNER depuis CASH ZONE, puis ouvre ce manager." :
           authState === "forbidden" ? "Ton profil n’a pas le rôle OWNER. Aucun accès aux données de gestion n’a été accordé." :
           authError || "La session et le rôle sont vérifiés côté Supabase."}</p>
-        <a className="om-button" href="/">Retour à CASH ZONE</a>
+        <a className="om-button" href={APP_HOME}>Retour à CASH ZONE</a>
       </section>
     </main>;
   }
 
   return <main className="owner-manager">
     <aside className="om-sidebar">
-      <a className="om-brand" href="/owner-studio">CASH ZONE <i>/</i> MANAGER</a>
+      <a className="om-brand" href={OWNER_STUDIO_URL}>CASH ZONE <i>/</i> MANAGER</a>
       <div className="om-user"><span>{(profile?.display_name || "OWNER").slice(0,1).toUpperCase()}</span><div><b>{profile?.display_name || "OWNER"}</b><small>Accès propriétaire vérifié</small></div></div>
       <nav>{NAV.map(([label, Icon]) => <button key={label} className={section === label ? "selected" : ""} onClick={() => setSection(label)}><Icon size={17}/>{label}<ChevronRight size={14}/></button>)}</nav>
       <div className="om-sidebar-bottom"><span className="om-live-dot"/> Session sécurisée <button onClick={signOut}><LogOut size={14}/> Déconnexion</button></div>
