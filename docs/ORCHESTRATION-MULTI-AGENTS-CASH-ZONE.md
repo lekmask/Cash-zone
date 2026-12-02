@@ -38,7 +38,7 @@ Découper le programme CASH ZONE en chantiers autonomes, avec un orchestrateur, 
 
 ## Priorités adaptées à l'état actuel
 ### P0 — sécuriser et rendre les tests reproductibles
-- Faire tourner le workflow Supabase local de la PR #74 et corriger ses erreurs éventuelles.
+- Faire tourner le workflow Supabase local de la PR #83 et corriger ses erreurs éventuelles.
 - Vérifier l'inventaire exact des migrations : le snapshot de production contient 26 versions et le dépôt doit être comparé à nouveau avant toute migration annoncée comme nouvelle.
 - Compléter les tests d'isolation RLS avec deux comptes jetables ; si aucun compte de test n'est disponible, documenter le blocage plutôt que simuler un résultat.
 - Revoir chaque fonction SECURITY DEFINER et les grants ; ne pas révoquer en bloc.
@@ -73,7 +73,7 @@ Copier ce brief dans le fil correspondant :
 |---|---|
 | CZ-00 Orchestration | Plan créé ; coordination multi-fils à activer |
 | CZ-01 Architecture | Audit à consolider |
-| CZ-02 GitHub/CI | Workflows existants ; tests locaux migrations proposés dans PR #74 |
+| CZ-02 GitHub/CI | Workflows existants ; tests locaux migrations proposés dans PR #83 |
 | CZ-03 Supabase | 26 migrations distantes au snapshot ; staging/restore/dry-run non validés |
 | CZ-04 Sécurité | Revue grants/RLS/SECURITY DEFINER et tests multi-comptes à poursuivre |
 | CZ-05 Backend | Six Edge Functions inventoriées ; tests fonctionnels/secrets à vérifier |
@@ -86,3 +86,12 @@ Copier ce brief dans le fil correspondant :
 
 ## Décision actuelle
 **NO-GO pour migrations et déploiement global en production.** La priorité est de faire exécuter et relire les tests isolés, de prouver une restauration et de terminer les contrôles d'accès. Les environnements locaux/éphémères ne doivent jamais être présentés comme une validation de production.
+
+
+## Mise à jour du suivi — 3 décembre 2026
+- PR #82 est fusionnée dans main : stabilisation de la racine, documentation et CI étendue.
+- PR #83 remplace l'ancienne PR #74 fermée ; elle est rebasée sur le main actualisé.
+- Le replay complet des 29 migrations et les trois suites pgTAP ont réussi sur le commit équivalent de l'ancienne branche (runs #46993206302 et #46994028460). La PR #83 doit confirmer ces résultats sur son propre commit avant fusion.
+- Production Supabase reste à 26 migrations ; trois migrations locales sont en attente. Aucun SQL n'a été appliqué à la production.
+- Le Worker Cloudflare cash-zone reste à la version 26, 100 % du trafic ; aucun déploiement Worker n'a été déclenché par ces changements de documentation/CI.
+- Les chantiers sécurité, sauvegarde/restauration, tests multi-comptes, recette iPhone/Telegram et conformité restent ouverts.
