@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { hasAal2 } from "../_shared/owner-mfa.ts";
 import specialistManifest from "../_shared/owner-agent-domains.json" with { type: "json" };
 
 type Json = Record<string, unknown>;
@@ -169,6 +170,10 @@ Deno.serve(async request => {
     });
     const { data: auth, error: authError } = await userClient.auth.getUser(token);
     if (authError || !auth.user) return json(401, { error: "Session invalide." });
+    if (!hasAal2(token)) return json(403, {
+      code: "OWNER_MFA_REQUIRED",
+      error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
+    });
     const { data: profile, error } = await userClient.from("profiles")
       .select("role").eq("id", auth.user.id).maybeSingle();
     if (error) return json(503, { error: "Impossible de vérifier le rôle OWNER." });
