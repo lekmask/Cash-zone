@@ -149,6 +149,14 @@ begin
   where task.id = candidate.id
   returning task.* into v_task;
 
+  if exists (
+    select 1
+    from unnest(coalesce(v_task.resource_keys, '{}'::text[])) as keys(resource_key)
+    where length(btrim(resource_key)) not between 1 and 500
+  ) then
+    raise exception 'Invalid task resource key';
+  end if;
+
   -- Acquire every declared resource lease in a stable order. Any collision raises
   -- and rolls back the task claim and all earlier lock inserts in this transaction.
   for v_resource_key in
