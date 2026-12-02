@@ -144,25 +144,41 @@ const getReferralUrl = referralCode => {
 
 
 function IntegrationAccessAgent() {
-  const [inventory, setInventory] = useState([]);
-  const [missingRequired, setMissingRequired] = useState([]);
-  const [question, setQuestion] = useState("");
-  const [reply, setReply] = useState("");
+  const SECRET_OPTIONS = [
+    { name: "OPENAI_API_KEY", label: "Clé API OpenAI" },
+    { name: "OPENAI_MODEL", label: "Modèle OpenAI" },
+    { name: "OWNER_AGENT_ENABLED", label: "Activation agent OWNER" },
+    { name: "OWNER_AGENT_ALLOWED_ORIGINS", label: "Origines autorisées agent OWNER" },
+    { name: "TELEGRAM_BOT_TOKEN", label: "Jeton Telegram" },
+    { name: "AYET_PUBLISHER_API_KEY", label: "Clé partenaire AYET" }
+  ];
+  const [configuredNames, setConfiguredNames] = useState([]);
+  const [secretName, setSecretName] = useState("OPENAI_API_KEY");
+  const [operation, setOperation] = useState("set");
+  const [secretValue, setSecretValue] = useState("");
+  const [pending, setPending] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
+
+  const invoke = async body => {
+    const { data, error: invokeError } = await supabase.functions.invoke("integration-control-agent", { body });
+    if (invokeError) throw invokeError;
+    if (data?.error) throw new Error(data.error);
+    return data;
+  };
 
   const refreshInventory = async () => {
     setLoading(true);
     setError("");
+    setMessage("");
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("integration-control-agent", { body: { action: "inventory" } });
-      if (invokeError) throw invokeError;
-      setInventory(data?.inventory || []);
-      setMissingRequired(data?.missingRequired || []);
-      setCheckedAt(data?.checkedAt || "");
+      const data = await invoke({ action: "list" });
+      setConfiguredNames(data?.configuredNames || []);
+      setCheckedAt(new Date().toLocaleString("fr-FR"));
     } catch (err) {
-      setError(err?.message || "Impossible de vérifier les intégrations.");
+      setError(err?.message || "Inventaire indisponible. Vérifie la session OWNER et la configuration serveur.");
     } finally {
       setLoading(false);
     }
@@ -170,65 +186,130 @@ function IntegrationAccessAgent() {
 
   useEffect(() => { refreshInventory(); }, []);
 
-  const askAgent = async event => {
-    event.preventDefault();
-    if (!question.trim() || loading) return;
+  const prepareOperation = async () => {
+    if (loading) return;
+    if (operation === "set" && !secretValue.trim()) {
+      setError("Saisis la valeur du secret dans ce formulaire sécurisé.");
+      return;
+    }
     setLoading(true);
     setError("");
-    setReply("");
+    setMessage("");
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("integration-control-agent", { body: { action: "ask", message: question.trim() } });
-      if (invokeError) throw invokeError;
-      setReply(data?.text || "Aucune réponse reçue.");
+      const data = await invoke({ action: "prepare", secretName, operation });
+      setPending(data);
+      setMessage("Demande préparée. Aucun changement n'a encore été effectué.");
     } catch (err) {
-      setError(err?.message || "L'agent ne répond pas pour le moment.");
+      setError(err?.message || "Impossible de préparer cette opération.");
     } finally {
       setLoading(false);
     }
+  };
+
+  const approveOperation = async () => {
+    if (!pending || loading) return;
+    setLoading(true);
+    setError("");
+    setMessage("");
+    try {
+      const payload = {
+        action: "approve",
+        operationId: pending.operationId,
+        confirmation: pending.confirmationText,
+        ...(pending.operation === "set" ? { secretValue } : {})
+      };
+      const data = await invoke(payload);
+      setMessage(data?.message || "Opération terminée.");
+      setPending(null);
+      setSecretValue("");
+      await refreshInventory();
+    } catch (err) {
+      setError(err?.message || "Validation refusée. Vérifie l'état du secret avant de recommencer.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cancelPending = () => {
+    setPending(null);
+    setSecretValue("");
+    setError("");
+    setMessage("Demande abandonnée côté interface. Elle expirera automatiquement dans cinq minutes.");
   };
 
   return (
     <section className="page-section">
       <div className="owner-section-heading">
         <span>AGENT TECHNIQUE · SÉCURITÉ</span>
-        <p>Inventaire des connexions et accompagnement de configuration. Réservé au compte OWNER.</p>
+        <p>Gestion contrôlée des secrets côté serveur. Chaque modification exige une demande puis une approbation explicite du compte OWNER avec authentification récente et MFA.</p>
       </div>
       <article className="owner-panel">
         <div className="owner-panel-heading">
-          <div><span className="owner-panel-index">01</span><h2>Clés et accès des services</h2></div>
+          <div><span className="owner-panel-index">01</span><h2>Inventaire des intégrations</h2></div>
           <button type="button" className="secondary-button" onClick={refreshInventory} disabled={loading}>Actualiser</button>
         </div>
-        <p className="owner-empty-state">L'agent vérifie uniquement si les paramètres sont présents côté serveur. Les valeurs des clés ne sont jamais affichées.</p>
-        {loading && inventory.length === 0 && <p>Vérification en cours…</p>}
+        <p className="owner-empty-state">Seuls les noms des paramètres autorisés et leur présence sont consultés. Les valeurs ne sont jamais renvoyées à l'application.</p>
         <div className="owner-record-list">
-          {inventory.map(item => (
-            <article className="owner-catalog-card" key={item.id}>
-              <div><strong>{item.label}</strong><small>{item.group} · {item.required ? "OBLIGATOIRE" : "OPTIONNEL"}</small></div>
-              <span className={item.configured ? "owner-panel-count" : "ad-placement-status"}>{item.configured ? "CONFIGURÉ" : "À CONFIGURER"}</span>
+          {SECRET_OPTIONS.map(item => (
+            <article className="owner-catalog-card" key={item.name}>
+              <div><strong>{item.label}</strong><small>{item.name}</small></div>
+              <span className={configuredNames.includes(item.name) ? "owner-panel-count" : "ad-placement-status"}>
+                {configuredNames.includes(item.name) ? "CONFIGURÉ" : "NON CONFIRMÉ"}
+              </span>
             </article>
           ))}
         </div>
-        {missingRequired.length > 0 && <p className="form-error">Paramètres obligatoires absents : {missingRequired.join(", ")}</p>}
-        {checkedAt && <small>Dernier contrôle : {new Date(checkedAt).toLocaleString("fr-FR")}</small>}
+        {checkedAt && <small>Dernier contrôle : {checkedAt}</small>}
       </article>
       <article className="owner-panel">
-        <div className="owner-panel-heading"><div><span className="owner-panel-index">02</span><h2>Assistant des intégrations</h2></div></div>
-        <form className="owner-management-form" onSubmit={askAgent}>
-          <textarea value={question} onChange={event => setQuestion(event.target.value)} maxLength={3000} rows={4} placeholder="Ex. : explique-moi comment configurer le token Telegram sans l'exposer…" required />
-          <button type="submit" className="primary-button" disabled={loading || !question.trim()}>{loading ? "Analyse en cours…" : "Interroger l'agent"}</button>
-        </form>
-        {error && <p className="form-error">{error}</p>}
-        {reply && <article className="owner-agent-reply"><strong>Réponse de l'agent</strong><p>{reply}</p></article>}
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">02</span><h2>Préparer une opération</h2></div></div>
+        <p>Choisis un paramètre précis. La demande expire après cinq minutes et ne modifie rien tant que tu ne l'as pas approuvée.</p>
+        <div className="owner-management-form">
+          <label htmlFor="integration-secret-name">Paramètre</label>
+          <select id="integration-secret-name" value={secretName} onChange={event => setSecretName(event.target.value)} disabled={loading || Boolean(pending)}>
+            {SECRET_OPTIONS.map(item => <option key={item.name} value={item.name}>{item.label} · {item.name}</option>)}
+          </select>
+          <label htmlFor="integration-operation">Action</label>
+          <select id="integration-operation" value={operation} onChange={event => setOperation(event.target.value)} disabled={loading || Boolean(pending)}>
+            <option value="set">Définir / remplacer</option>
+            <option value="delete">Supprimer</option>
+          </select>
+          {operation === "set" && <>
+            <label htmlFor="integration-secret-value">Nouvelle valeur secrète</label>
+            <input id="integration-secret-value" type="password" autoComplete="new-password" value={secretValue} onChange={event => setSecretValue(event.target.value)} maxLength={8192} placeholder="Saisir ici — ne jamais coller dans le chat" disabled={loading || Boolean(pending)} />
+            <small>La valeur est transmise directement au serveur lors de l'approbation. Elle n'est pas enregistrée dans le navigateur par cette interface.</small>
+          </>}
+          <button type="button" className="primary-button" onClick={prepareOperation} disabled={loading || Boolean(pending) || (operation === "set" && !secretValue.trim())}>
+            {loading ? "Traitement…" : "Préparer la demande"}
+          </button>
+        </div>
       </article>
+      {pending && <article className="owner-panel">
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">03</span><h2>Approbation OWNER requise</h2></div></div>
+        <p><strong>{pending.operation === "set" ? "Remplacement" : "Suppression"}</strong> du paramètre <strong>{pending.secretName}</strong> sur l'environnement <strong>{pending.environment}</strong>.</p>
+        <p>Identifiant exact à confirmer :</p>
+        <code>{pending.confirmationText}</code>
+        <p>Expiration : {new Date(pending.expiresAt).toLocaleString("fr-FR")}</p>
+        <p className="form-error">Attention : cette action modifie la configuration serveur de production. Vérifie le nom et l'action avant de confirmer.</p>
+        <div className="owner-management-form">
+          <button type="button" className="primary-button" onClick={approveOperation} disabled={loading}>
+            {loading ? "Validation…" : "J'approuve cette opération précise"}
+          </button>
+          <button type="button" className="secondary-button" onClick={cancelPending} disabled={loading}>Annuler</button>
+        </div>
+      </article>}
       <article className="owner-panel">
-        <div className="owner-panel-heading"><div><span className="owner-panel-index">03</span><h2>Protection des secrets</h2></div></div>
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">04</span><h2>Règles de protection</h2></div></div>
         <ul>
-          <li>Aucune clé secrète dans React, les variables VITE_*, GitHub public ou les journaux.</li>
-          <li>Les secrets restent dans Supabase, Cloudflare ou GitHub Actions selon le service.</li>
-          <li>La rotation et les changements de permissions sont confirmés dans le compte officiel du fournisseur.</li>
-          <li>L'agent n'a aucun jeton administrateur universel et ne peut pas modifier les accès fournisseurs.</li>
+          <li>Accès vérifié côté serveur par identifiant OWNER exact et rôle OWNER en base.</li>
+          <li>Authentification récente de moins de cinq minutes et MFA AAL2 obligatoires.</li>
+          <li>Liste blanche stricte, journal d'audit et opération à usage unique.</li>
+          <li>Aucune valeur secrète n'est affichée, journalisée ou stockée dans la table des demandes.</li>
+          <li>Ne colle jamais une clé dans le chat, une capture d'écran ou un dépôt GitHub.</li>
         </ul>
       </article>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="owner-agent-reply" role="status">{message}</p>}
     </section>
   );
 }
