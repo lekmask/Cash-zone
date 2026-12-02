@@ -39,3 +39,26 @@ Améliorer progressivement la lisibilité, l'accessibilité, la navigation mobil
 
 ## Limites de cette livraison
 Cette couche est volontairement additive. Elle ne modifie aucun RPC, solde, portefeuille, compte, règle de récompense, clé, migration ou fonction Edge. Aucun déploiement ni changement Supabase n'est effectué.
+
+## Améliorations de navigation réalisées ensuite
+- Navigation principale ramenée à cinq destinations persistantes : Accueil, Missions, Portefeuille, Roue et Plus.
+- Les modules secondaires sont accessibles depuis Plus avec une action explicite « Ouvrir ».
+- La destination Plus reste visuellement active lorsqu'un écran secondaire est ouvert.
+- Les accès OWNER et Clés & accès sont proposés uniquement au compte OWNER; les contrôles d'autorisation dans `navigateToPage` sont conservés.
+- La barre mobile reste à cinq entrées, y compris pour le compte OWNER, afin d'éviter le débordement horizontal.
+
+## Vérification automatisée ajoutée
+Le script `scripts/ux-smoke-check.mjs` vérifie les cinq destinations principales, la découvrabilité des modules, la mise en évidence de Plus, les barrières OWNER, la séparation des portefeuilles et quelques garde-fous d'accessibilité. Il est exécuté par le workflow `quality-checks.yml`.
+
+## Checklist de recette manuelle
+- [ ] iPhone Safari : 320, 375/390 et 430 px.
+- [ ] Telegram Mini App : ouverture, expansion, bouton retour et barre de navigation.
+- [ ] Navigation : chaque destination secondaire est accessible depuis Plus; Plus reste actif.
+- [ ] OWNER : Clés & accès et Espace OWNER invisibles/inaccessibles pour un compte standard.
+- [ ] Formulaires : clavier iOS, champs obligatoires, erreurs serveur, doubles soumissions.
+- [ ] Portefeuilles : FREE, POKER et REWARD restent séparés à l'écran.
+- [ ] Réduction des animations : activer « Réduire les animations » sur iOS.
+- [ ] Réseau lent / hors ligne : vérifier les états de chargement, erreur et reprise.
+
+## Optimisations volontairement différées
+La décomposition du composant racine `App.jsx`, la mise en cache des requêtes, l'annulation des appels asynchrones et le découpage du bundle demandent une campagne de tests fonctionnels plus large. Elles ne doivent pas être faites à l'aveugle sur les flux de portefeuilles, d'authentification ou OWNER.
