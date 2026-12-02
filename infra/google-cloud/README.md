@@ -18,7 +18,14 @@ This does not grant ChatGPT direct Google Cloud access and does not create an OW
 
 Terraform cannot create the bucket that it needs as its own remote backend before that backend is initialized. Therefore, create the bucket first with a separate, local-state bootstrap configuration.
 
-Run from the repository root in an authenticated Google Cloud Shell session as an authorized project administrator:
+Open Google Cloud Shell, authenticate with the authorized project administrator account, then clone the repository and enter its folder:
+
+```bash
+git clone https://github.com/lekmask/Cash-zone.git
+cd Cash-zone
+```
+
+Run the bootstrap from the repository root:
 
 ```bash
 cd infra/google-cloud/bootstrap
