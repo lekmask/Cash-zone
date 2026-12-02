@@ -965,7 +965,22 @@ export default function App() {
     const text = privateChatInput.trim();
     if (!text || privateChatBusy) return;
     if (!canUsePrivateChat) {
-      setNotice("Cet assistant est réservé au compte autorisé.");
+      setNotice("Cet assistant est réservé au compte OWNER.");
+      return;
+    }
+    if (/\\b(cl[eé]s?|secrets?|gestionnaire|tokens?|api keys?)\\b/i.test(text) &&
+        /\\b(ouvrir|acc[eé]der|g[eé]rer|gestion|modifier|rotation|r[eé]voquer|configurer)\\b/i.test(text)) {
+      setPrivateChatMessages(messages => [...messages, { role: "user", content: text },
+        { role: "assistant", content: "J’ouvre le gestionnaire sécurisé. Il vérifiera ton authentification renforcée avant toute opération." }]);
+      setPrivateChatInput("");
+      setActivePage("Clés & accès");
+      return;
+    }
+    if (/\\b(tableau|console|espace)\\s*(owner|administration|admin)\\b/i.test(text)) {
+      setPrivateChatMessages(messages => [...messages, { role: "user", content: text },
+        { role: "assistant", content: "J’ouvre la console OWNER pour consulter les outils d’administration disponibles." }]);
+      setPrivateChatInput("");
+      setActivePage("Espace OWNER");
       return;
     }
     if (!supabaseConfigured) {
@@ -2602,23 +2617,23 @@ export default function App() {
   const renderPrivateChat = () => (
     <section className="page-section private-chat-page">
       <div className="page-heading">
-        <p className="eyebrow"><LockKeyhole size={13} /> ASSISTANT PRIVÉ</p>
-        <h1>Parle avec moi</h1>
-        <p>Un espace de conversation personnel. Les messages ne sont pas conservés dans la base Cash Zone.</p>
+        <p className="eyebrow"><LockKeyhole size={13} /> CENTRE DE COMMANDE · OWNER</p>
+        <h1>Assistant OWNER</h1>
+        <p>Ton assistant central pour piloter CASH ZONE, diagnostiquer les services et accéder aux outils d’administration autorisés.</p>
       </div>
 
       <div className="private-chat-panel">
         <div className="private-chat-header">
           <span className="private-chat-avatar"><Sparkles size={19} /></span>
-          <div><strong>Assistant Cash Zone</strong><small>Accès limité à ton compte</small></div>
-          <span className="private-chat-lock"><LockKeyhole size={14} /> PRIVÉ</span>
+          <div><strong>Assistant OWNER</strong><small>Session propriétaire · outils protégés côté serveur</small></div>
+          <span className="private-chat-lock"><LockKeyhole size={14} /> OWNER</span>
         </div>
 
         <div className="private-chat-messages" aria-live="polite" aria-relevant="additions text">
           {privateChatMessages.length === 0 && (
             <article className="private-chat-bubble assistant">
               <small>ASSISTANT</small>
-              <p>Salut ! Je suis là pour discuter, répondre à tes questions et t’aider à utiliser Cash Zone. Que veux-tu faire ?</p>
+              <p>Bonjour. Je suis ton assistant OWNER. Je peux t’aider à superviser CASH ZONE et t’orienter vers les commandes disponibles. Demande par exemple : « ouvre le gestionnaire de clés » ou « ouvre la console OWNER ». Les opérations sensibles restent soumises aux contrôles de sécurité.</p>
             </article>
           )}
           {privateChatMessages.map((message, index) => (
@@ -2636,6 +2651,15 @@ export default function App() {
           <div ref={privateChatEndRef} />
         </div>
 
+        <div className="private-chat-actions">
+          <button type="button" className="secondary-button" onClick={() => setActivePage("Clés & accès")}>
+            <LockKeyhole size={15} /> Gestionnaire de clés
+          </button>
+          <button type="button" className="secondary-button" onClick={() => setActivePage("Espace OWNER")}>
+            <ShieldCheck size={15} /> Console OWNER
+          </button>
+        </div>
+
         <form className="private-chat-form" onSubmit={sendPrivateChatMessage}>
           <label className="sr-only" htmlFor="private-chat-input">Ton message</label>
           <textarea
@@ -2644,7 +2668,7 @@ export default function App() {
             onChange={event => setPrivateChatInput(event.target.value)}
             maxLength={1500}
             rows={2}
-            placeholder="Écris ton message…"
+            placeholder="Ex. Ouvre le gestionnaire de clés…"
             disabled={privateChatBusy}
             required
           />
@@ -2652,7 +2676,7 @@ export default function App() {
             {privateChatBusy ? "Envoi…" : "Envoyer"} <ArrowRight size={16} />
           </button>
         </form>
-        <p className="private-chat-disclaimer">Les messages sont transmis à l’API OpenAI pour générer les réponses. Ne partage pas de mot de passe, clé secrète ou donnée bancaire.</p>
+        <p className="private-chat-disclaimer">L’assistant n’affiche jamais les valeurs des clés. Les modifications de secrets exigent une vérification MFA et une confirmation explicite dans le gestionnaire sécurisé. Ne colle jamais de mot de passe ou de jeton dans le chat.</p>
       </div>
     </section>
   );
@@ -2953,59 +2977,6 @@ export default function App() {
           </button>
         )}
       </nav>
-
-      {isOwner && (
-        <>
-          <button
-            className="owner-assistant-launcher"
-            type="button"
-            aria-label="Ouvrir l'assistant propriétaire"
-            aria-expanded={ownerAssistantOpen}
-            onClick={() => setOwnerAssistantOpen(open => !open)}
-          >
-            {ownerAssistantOpen ? <X size={21} /> : <Sparkles size={21} />}
-          </button>
-          {ownerAssistantOpen && (
-            <section className="owner-assistant-window" aria-label="Assistant propriétaire" aria-live="polite">
-              <header>
-                <div className="assistant-heading">
-                  <span className="assistant-avatar"><Sparkles size={18} /></span>
-                  <span><strong>Assistant OWNER</strong><small>Agent IA sécurisé · lecture seule</small></span>
-                </div>
-                <button type="button" aria-label="Fermer" onClick={() => setOwnerAssistantOpen(false)}><X size={18} /></button>
-              </header>
-              <form onSubmit={submitOwnerAgentTask}>
-                <select name="category" aria-label="Catégorie">
-                  <option value="CONTENU">Contenu</option>
-                  <option value="APPARENCE">Apparence</option>
-                  <option value="ERREUR">Correction d'erreur</option>
-                  <option value="FONCTIONNALITE">Fonctionnalité</option>
-                  <option value="GENERAL">Général</option>
-                </select>
-                <textarea
-                  name="prompt"
-                  rows="3"
-                  required
-                  placeholder="Demandez une modification..."
-                />
-                <button type="submit" className="primary-button" disabled={ownerAgentBusy}>{ownerAgentBusy ? "Analyse en cours…" : "Envoyer à l’agent"} <ArrowRight size={16} /></button>
-              </form>
-              {ownerAgentReply && <article className="owner-agent-reply" aria-live="polite"><strong>Réponse de l’agent</strong><p>{ownerAgentReply}</p></article>}
-              <div className="owner-assistant-tasks" aria-live="polite">
-                {ownerAgentTasks.slice(0, 5).map(task => (
-                  <article key={task.id}>
-                    <small>{task.category} · {task.status}</small>
-                    <p>{task.title}</p>
-                  </article>
-                ))}
-                {ownerAgentTasks.length === 0 && (
-                  <p className="owner-assistant-empty">Aucune demande pour le moment.</p>
-                )}
-              </div>
-            </section>
-          )}
-        </>
-      )}
 
       {authOpen && (
         <div className="modal-backdrop" onMouseDown={() => setAuthOpen(false)}>
