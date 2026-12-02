@@ -1,7 +1,0 @@
-project_id = "Cash-zone"
-
-[functions.telegram-auth]
-verify_jwt = false
-
-[functions.ayet-rewards]
-verify_jwt = false
