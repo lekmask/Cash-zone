@@ -4,7 +4,7 @@
 Conception préparatoire sur une branche isolée. Aucun secret n'est lu, créé, modifié ou déployé. Aucun changement de production n'est effectué par ce document.
 
 ## Objectif
-Fournir un agent d'administration des intégrations, distinct de l'agent OWNER conversationnel, réservé au compte OWNER vérifié en base (Jeny Wap). L'agent peut préparer une opération, mais un moteur serveur indépendant décide si elle est autorisée. L'IA ne reçoit jamais de pouvoir d'exécution libre.
+Fournir un chatbot central Assistant OWNER, réservé au compte OWNER vérifié côté serveur, qui sert d'interface conversationnelle vers les outils d'administration. Le chatbot peut orienter vers la console OWNER et le gestionnaire de clés. Les opérations sensibles restent exécutées par des API serveur spécialisées, indépendantes du modèle IA ; l'IA ne reçoit jamais de pouvoir d'exécution libre.
 
 ## Règles non négociables
 1. Autorisation côté serveur sur chaque requête : JWT Supabase valide, utilisateur authentifié, rôle `profiles.role = 'OWNER'`, et identité OWNER correspondant à l'identifiant immuable configuré côté serveur. Ne jamais se fier au nom affiché, à `user_metadata`, à un e-mail fourni par le client ou à l'interface.
@@ -19,6 +19,7 @@ Fournir un agent d'administration des intégrations, distinct de l'agent OWNER c
 10. Les changements de production ne sont jamais automatiques : approbation humaine explicite et confirmation séparée avant toute action de production.
 
 ## Architecture cible
+- Chatbot Assistant OWNER : interface centrale, raccourcis vers la console OWNER et le gestionnaire de clés ; les commandes de navigation sont traitées dans l'interface.
 - Interface « Clés & accès » : état non sensible, préparation d'une demande, écran de confirmation détaillé.
 - Agent IA d'administration : aide à diagnostiquer et prépare une proposition structurée ; aucune capacité réseau ou outil direct de modification des secrets.
 - API serveur d'administration : authentifie, vérifie le rôle OWNER, valide la liste blanche, crée les propositions et consomme les approbations.
@@ -46,6 +47,7 @@ Toute extension (droits, domaines, paiements, migrations, déploiement, accès u
 - Le fournisseur doit exposer une API officielle de gestion des secrets.
 - Le jeton d'administration correspondant doit être ajouté directement dans le gestionnaire de secrets du fournisseur par un OWNER ; il ne doit jamais être collé dans le chat.
 - La fonction `integration-control-agent` est préparée sur cette branche mais n'est pas déployée. La fonction `owner-control-agent` existante est en lecture seule.
+- Le chatbot `private-chat` reste conversationnel et sans outils généraux d'exécution. Il peut ouvrir les espaces protégés depuis l'interface, mais ne peut pas encore exécuter librement toutes les opérations de gestion de CASH ZONE. Les outils métier devront être ajoutés un par un côté serveur, avec autorisations et tests dédiés.
 - L'agent d'administration ne doit pas être déclaré opérationnel tant que l'adaptateur, la vérification d'identité immuable, la réauthentification, les tests de sécurité et les secrets serveur ne sont pas configurés et validés.
 
 ## Tests obligatoires avant toute mise en production
