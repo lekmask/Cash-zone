@@ -76,14 +76,15 @@ npm run supabase:check
 Le fichier [supabase/setup.sql](./supabase/setup.sql) contient la création
 complète du schéma de base pour un projet Supabase neuf uniquement.
 
-**Important — migrations de production :** l'historique distant de CASH ZONE
-contient 26 versions. Les préfixes des fichiers locaux ne correspondent pas
-encore tous aux versions enregistrées dans Supabase. La commande
-`npm run supabase:push` est donc volontairement bloquée jusqu'à ce qu'une
-correspondance exacte soit auditée et versionnée. Ne lancez pas `npm run supabase:push` sans réconciliation,
-ne copiez pas le bundle `setup.sql` dans le projet de production et ne tentez
-pas de réparer l'historique manuellement. Aucun schéma de production ne doit
-être rejoué pendant cette réconciliation.
+**Important — migrations de production :** le dernier relevé Supabase en
+lecture seule contient 26 migrations appliquées. Le dépôt contient 29 fichiers
+SQL : 26 correspondent au snapshot distant et 3 sont nouvelles et encore en
+attente de validation (`owner_agent_atomic_task_leases`,
+`add_foreign_key_indexes`, `owner_architecture_inspector`). Elles ne sont
+pas considérées comme appliquées en production. Le workflow de test local doit
+rejouer l'ensemble des migrations avant toute décision. Ne lancez pas
+`npm run supabase:push` sur la production et ne tentez pas de marquer
+manuellement ces migrations comme appliquées.
 
 Pour le créer ou le régénérer, ainsi que les bundles temporaires :
 
@@ -95,17 +96,17 @@ npm run supabase:repair:sql
 uniquement à une base réellement neuve et vide. Ne l'exécutez jamais sur le
 projet CASH ZONE existant : il ne remplace pas une migration versionnée et
 pourrait modifier des objets déjà présents. Pour CASH ZONE, conservez le verrou
-de `npm run supabase:push` jusqu'à validation complète de la correspondance
-entre chaque fichier local et les 26 versions distantes.
+de `npm run supabase:push` jusqu'à validation des 26 migrations historiques,
+des 3 migrations en attente, d'une sauvegarde restaurable et d'un dry-run relu.
 
 ## Base de données
 
 **Ne lancez pas directement les migrations de production.** L'historique distant et les noms de fichiers locaux doivent d'abord être réconciliés. Le script `npm run supabase:push` contient un verrou de sécurité et refuse l'exécution tant que cette revue n'a pas été validée. N'essayez pas de contourner ce verrou.
 
-Les migrations versionnées se trouvent dans `supabase/migrations/`. Les
-réglages des fonctions pour la CLI Supabase sont définis dans
-`supabase/config.toml` (format lu par la CLI) ; `supabase/config.jsonc`
-reste un fichier de configuration/édition complémentaire. Les webhooks
+Les migrations versionnées se trouvent dans `supabase/migrations/`. Le fichier
+actif de configuration locale est `supabase/config.jsonc` ; l'ancien
+`config.toml` est conservé sous `config.toml.legacy` et ne doit pas être
+réactivé sans revue de compatibilité. Les webhooks
 `telegram-auth` et `ayet-rewards` désactivent la vérification JWT Supabase
 car ils valident eux-mêmes leurs signatures côté serveur. Les autres fonctions
 conservent la vérification JWT.
