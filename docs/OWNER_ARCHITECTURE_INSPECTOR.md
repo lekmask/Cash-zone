@@ -49,7 +49,7 @@ Configurer dans GitHub Actions (après déploiement contrôlé de la fonction) :
 
 Configurer la même valeur `OWNER_INSPECTOR_INGEST_KEY` dans les secrets de la fonction Edge. Le webhook CI n'accepte qu'une clé dédiée, n'exécute aucune écriture métier et ne peut pas appeler les RPC de tâches. Il est désactivé tant que ces secrets ne sont pas fournis.
 
-Les métadonnées CI transmises sont limitées au workflow, run, branche, PR, acteur et chemins modifiés. Ne jamais transmettre de secrets, logs contenant des secrets ou fichiers d'environnement.
+Les métadonnées CI transmises sont limitées au workflow, run, branche, PR, acteur, message de commit et chemins modifiés. L'inspecteur lit aussi le commit GitHub indiqué (ou le dernier commit main) et récupère les statistiques de fichiers ainsi que les patches Markdown uniquement ; les patches de documentation sont tronqués et les motifs de secrets connus sont masqués. Un jeton serveur optionnel `GITHUB_READ_TOKEN` augmente la limite API et permet les dépôts privés. Ne jamais transmettre de secrets, logs contenant des secrets ou fichiers d'environnement.
 
 ## Non-conflit et sécurité
 
