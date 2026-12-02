@@ -1,5 +1,7 @@
 # Cash-zone
 
+Architecture multiplateforme (Web + Telegram Mini App + iOS/Android) : [docs/MULTIPLATFORM-ARCHITECTURE.md](./docs/MULTIPLATFORM-ARCHITECTURE.md).
+
 Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 
 > **Point d'entrée unique du projet :** ce dépôt GitHub est la source de vérité du code. Ne créez pas un second dépôt, un second projet Supabase ou un second projet Vercel pour CASH ZONE sans décision explicite.
