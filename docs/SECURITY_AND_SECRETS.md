@@ -55,7 +55,18 @@ Les secrets Supabase ne sont pas lisibles en clair depuis l'application. L'inter
 - Ne pas désactiver RLS pour contourner une erreur.
 - Toute fonction SQL SECURITY DEFINER doit avoir des droits EXECUTE strictement limités selon son usage réel.
 - Ne pas exposer les détails internes ni les valeurs des secrets dans les erreurs et les logs.
+- Les politiques RLS qui utilisent `auth.uid()` doivent privilégier `(select auth.uid())` pour éviter de réévaluer cette fonction pour chaque ligne.
+
+## Gouvernance OWNER
+
+À la date de cet audit, le contrôle de la base de production confirme un seul profil avec le rôle `OWNER`. L'attribution actuelle est Jeny Wap. Les changements de rôle doivent rester des actions administratives explicites et contrôlées ; aucune migration ne doit coder en dur l'identifiant d'un utilisateur ni modifier les rôles existants.
 
 ## État de cet audit
+
+- La migration `021_profiles_access_hardening.sql` restreint les mises à jour de profil au seul champ `display_name` pour l'utilisateur connecté.
+- La migration `022_rls_policy_initplan_optimization.sql` optimise les expressions RLS sans changer les rôles, commandes ou conditions d'accès.
+- La protection des mots de passe compromis est encore signalée comme désactivée dans Supabase Auth ; elle doit être activée dans les paramètres Auth du projet.
+- Les avertissements SECURITY DEFINER doivent être traités fonction par fonction : certaines RPC sont nécessaires aux parcours utilisateur ou OWNER et leurs contrôles internes doivent être testés avant toute révocation de droits.
+- Les recommandations d'index de clés étrangères et de politiques permissives multiples nécessitent une revue d'impact avant changement.
 
 Ce document décrit la politique cible. Il ne prouve pas qu'une clé est déjà enregistrée, valide ou correctement renouvelée. Vérifier la configuration dans Supabase et exécuter un test réel après chaque changement.
