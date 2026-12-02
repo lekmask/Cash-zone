@@ -68,6 +68,7 @@ declare
   v_fingerprint text;
   v_active_count integer := 0;
   v_archived_count integer := 0;
+  v_snapshot_id uuid;
   v_item jsonb;
   v_slug text;
   v_now timestamptz := now();
@@ -244,16 +245,15 @@ begin
     )
   ) into v_snapshot;
 
-  v_fingerprint := md5(v_snapshot->'database'::text);
+  v_fingerprint := md5((v_snapshot->'database')::text);
   insert into public.owner_architecture_snapshots
     (owner_id,trigger_source,commit_sha,schema_fingerprint,snapshot,specialist_count)
   values
-    (p_owner_id,p_trigger_source,p_commit_sha,v_fingerprint,v_snapshot,v_active_count);
+    (p_owner_id,p_trigger_source,p_commit_sha,v_fingerprint,v_snapshot,v_active_count)
+  returning id into v_snapshot_id;
 
   return jsonb_build_object(
-    'snapshot_id', (select id from public.owner_architecture_snapshots
-      where owner_id=p_owner_id and schema_fingerprint=v_fingerprint
-      order by created_at desc limit 1),
+    'snapshot_id', v_snapshot_id,
     'schema_fingerprint',v_fingerprint,
     'snapshot',v_snapshot
   );
