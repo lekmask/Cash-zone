@@ -56,27 +56,15 @@ celle injectée dans le build GitHub Pages.
 
 ### Dépannage non interactif
 
-Les commandes CI ou les terminaux sans navigateur ne peuvent pas utiliser le
-login automatique Supabase. Exportez temporairement un jeton d'accès personnel :
+Les terminaux CI ne doivent pas recevoir de jeton personnel global. Pour
+CASH ZONE, les opérations de synchronisation et de déploiement Supabase sont
+suspendues jusqu'à la réconciliation des 23 versions distantes avec les
+fichiers locaux. Les identifiants PostgreSQL, les jetons de gestion des secrets
+Edge Functions et les clés applicatives sont distincts : utilisez uniquement
+le mécanisme et les permissions minimales prévus pour chaque opération.
 
-```bash
-export SUPABASE_ACCESS_TOKEN="<jeton-personnel>"
-export SUPABASE_DB_PASSWORD="<mot-de-passe-de-base>"
-npm run supabase:push
-npm run supabase:deploy
-```
-
-Le CLI utilise directement `SUPABASE_ACCESS_TOKEN` depuis l'environnement.
-Si le réseau ne prend pas en charge IPv6, définissez plutôt
-`SUPABASE_DB_URL` avec l'URL de connexion **Session pooler** depuis les
-paramètres de base de données Supabase, puis relancez `npm run supabase:push`.
-
-N'utilisez pas un jeton personnel global pour automatiser la production. Les
-jetons de gestion des secrets Edge Functions et les identifiants de connexion
-PostgreSQL sont distincts et doivent être limités au strict nécessaire. Ne
-mettez aucun jeton ni mot de passe dans `.env.local`, `.env.example`, `VITE_*`
-ou le dépôt. Pour CASH ZONE, la synchronisation des migrations est suspendue
-jusqu'à la réconciliation des 23 versions distantes avec les fichiers locaux.
+Ne placez aucun jeton ni mot de passe dans `.env.local`, `.env.example`,
+une variable `VITE_*`, le dépôt ou une conversation.
 
 Pour vérifier l'état de la configuration sans les secrets de déploiement :
 
@@ -86,9 +74,9 @@ npm run supabase:check
 
 Le fichier [supabase/setup.sql](./supabase/setup.sql) contient la création
 complète du schéma de base, dans l'ordre des migrations, avec suivi des versions.
-Il est conçu pour un projet Supabase neuf : si les migrations ont déjà été
-appliquées ou si des tables Cash Zone existent, utilisez plutôt
-`npm run supabase:push` pour éviter de rejouer le schéma.
+Il est conçu uniquement pour un projet Supabase neuf et vide, après revue du
+bundle généré. Ne l'exécutez jamais sur le projet CASH ZONE existant et ne
+l'utilisez pas comme méthode de réparation de production.
 
 Pour le créer ou le régénérer, ainsi que les bundles temporaires :
 
@@ -96,9 +84,9 @@ Pour le créer ou le régénérer, ainsi que les bundles temporaires :
 npm run supabase:repair:sql
 ```
 
-Ouvrez `supabase/setup.sql`, copiez son contenu dans **Supabase Dashboard >
-SQL Editor**, puis exécutez-le. Le script est transactionnel : en cas d'erreur,
-aucune migration partielle ne sera conservée.
+N'exécutez ce script que sur une base neuve et explicitement destinée aux tests.
+La production existante doit être maintenue par des migrations réconciliées,
+après sauvegarde et revue.
 
 ## Base de données
 
@@ -329,8 +317,9 @@ distincte d'un abonnement ChatGPT), puis ajoutez-la dans **Supabase Dashboard >
 Edge Functions > Secrets** sous `OPENAI_API_KEY`. Ajoutez aussi `OPENAI_MODEL`
 avec un identifiant de modèle pris en charge (par exemple `gpt-6.2-astra` si ce
 modèle est disponible pour votre projet OpenAI). Ne partagez jamais cette clé
-dans une conversation ni dans le dépôt. La limite est de 10 analyses par compte
-et par jour UTC; la migration 012 doit être appliquée pour activer ce contrôle.
+dans une conversation ni dans le dépôt. La limite configurée est de 10 analyses par compte
+et par jour UTC. Vérifiez la présence de la migration de quota dans l'historique
+distant avant toute intervention sur la base.
 
 Le déploiement de cette fonction est une opération distincte de la compilation
 frontend. Avant tout déploiement, vérifier les secrets côté serveur, les
@@ -356,8 +345,7 @@ ou d'informations bancaires dans la conversation.
 
 La fonction réutilise les secrets serveur `OPENAI_API_KEY` et `OPENAI_MODEL`.
 Les fonctions lisent la clé publique depuis `SUPABASE_PUBLISHABLE_KEYS` (format
-JSON) et gardent la compatibilité avec les anciennes variables. Appliquez les
-migrations puis déployez les trois fonctions IA :
+JSON) et gardent la compatibilité avec les anciennes variables.
 
 Les fonctions doivent être déployées séparément après revue du code, test
 MFA OWNER et configuration des secrets côté serveur. La branche de travail
@@ -424,7 +412,7 @@ bot et la clé `service_role` restent exclusivement côté Supabase.
 
 1. Créez un bot avec `@BotFather`, puis créez sa Mini App et associez-lui l’URL
    HTTPS de l’application déployée.
-2. Appliquez la migration et déployez la fonction :
+2. Configurez le secret serveur et planifiez le déploiement après validation :
 
    Dans Supabase Dashboard > Edge Functions > Secrets, ajoutez le secret
    `TELEGRAM_BOT_TOKEN` sans le publier ni le transmettre dans le chat. Le
