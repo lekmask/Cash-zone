@@ -162,6 +162,9 @@ function IntegrationAccessAgent() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
+  const [mfaEnrollFactorId, setMfaEnrollFactorId] = useState("");
+  const [mfaEnrollQrCode, setMfaEnrollQrCode] = useState("");
+  const [mfaEnrollCode, setMfaEnrollCode] = useState("");
   const [mfaFactorId, setMfaFactorId] = useState("");
   const [mfaFactorType, setMfaFactorType] = useState("");
   const [mfaChallengeId, setMfaChallengeId] = useState("");
@@ -208,6 +211,55 @@ function IntegrationAccessAgent() {
     setMfaFactorId(verified.id);
     setMfaFactorType(verified.factor_type);
     setMfaStatus("Facteur MFA trouvé. Lance une vérification récente pour accéder à la gestion des clés.");
+  };
+
+  const startMfaEnrollment = async () => {
+    if (mfaBusy) return;
+    setMfaBusy(true);
+    setError("");
+    setMfaStatus("Création d'un facteur TOTP…");
+    try {
+      const { data, error: enrollError } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "CASH ZONE OWNER"
+      });
+      if (enrollError) throw enrollError;
+      if (!data?.id || !data?.totp?.qr_code) throw new Error("Supabase n'a pas fourni le QR code TOTP.");
+      setMfaEnrollFactorId(data.id);
+      setMfaEnrollQrCode(data.totp.qr_code);
+      setMfaEnrollCode("");
+      setMfaStatus("Scanne ce QR code avec ton application d'authentification, puis saisis le code à 6 chiffres pour terminer l'inscription.");
+    } catch (err) {
+      setError(err?.message || "Impossible de démarrer l'inscription MFA.");
+      setMfaStatus("Inscription MFA indisponible.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const verifyMfaEnrollment = async () => {
+    if (!mfaEnrollFactorId || !/^\\d{6}$/.test(mfaEnrollCode.trim()) || mfaBusy) return;
+    setMfaBusy(true);
+    setError("");
+    try {
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaEnrollFactorId });
+      if (challengeError) throw challengeError;
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: mfaEnrollFactorId,
+        challengeId: challenge.id,
+        code: mfaEnrollCode.trim()
+      });
+      if (verifyError) throw verifyError;
+      setMfaEnrollFactorId("");
+      setMfaEnrollQrCode("");
+      setMfaEnrollCode("");
+      await loadMfaFactor();
+      setMfaStatus("Application d'authentification enregistrée. Vérifie maintenant un code pour ouvrir l'accès sensible.");
+    } catch (err) {
+      setError(err?.message || "Code TOTP invalide ou expiré. Réessaie.");
+    } finally {
+      setMfaBusy(false);
+    }
   };
 
   const startMfaChallenge = async () => {
@@ -325,6 +377,22 @@ function IntegrationAccessAgent() {
       <article className="owner-panel">
         <div className="owner-panel-heading"><div><span className="owner-panel-index">00</span><h2>Vérification MFA récente</h2></div></div>
         <p>{mfaStatus}</p>
+        {!mfaFactorId && !mfaEnrollFactorId && (
+          <button type="button" className="primary-button" onClick={startMfaEnrollment} disabled={mfaBusy}>
+            {mfaBusy ? "Préparation…" : "Configurer l'application d'authentification"}
+          </button>
+        )}
+        {mfaEnrollQrCode && (
+          <div className="owner-management-form">
+            <p>Scanne ce QR code avec Google Authenticator, Microsoft Authenticator ou Apple Mots de passe. Ne partage pas ce QR code.</p>
+            <img src={mfaEnrollQrCode} alt="QR code privé d'inscription MFA" width="220" height="220" />
+            <label htmlFor="integration-mfa-enroll-code">Code à 6 chiffres de l'application</label>
+            <input id="integration-mfa-enroll-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaEnrollCode} onChange={event => setMfaEnrollCode(event.target.value.replace(/\\D/g, "").slice(0, 6))} disabled={mfaBusy} />
+            <button type="button" className="primary-button" onClick={verifyMfaEnrollment} disabled={mfaBusy || !/^\\d{6}$/.test(mfaEnrollCode.trim())}>
+              {mfaBusy ? "Validation…" : "Valider l'inscription MFA"}
+            </button>
+          </div>
+        )}
         {!mfaReady && mfaFactorId && !mfaChallengeId && (
           <button type="button" className="primary-button" onClick={startMfaChallenge} disabled={mfaBusy}>
             {mfaBusy ? "Préparation…" : "Démarrer la vérification MFA"}
