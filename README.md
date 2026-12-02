@@ -150,10 +150,10 @@ exécutez-le. Cette migration est idempotente et pourra ensuite être reprise pa
   une vérification humaine. Une clé API OpenAI et un modèle autorisé doivent être
   configurés côté Supabase avant utilisation; un abonnement ChatGPT ne comprend
   pas automatiquement l'utilisation de l'API, qui peut être facturée séparément.
-- L'onglet Assistant privé n'est affiché que pour `krs93bangbang@gmail.com`.
-  La fonction `private-chat` revérifie l'adresse du compte authentifié côté
-  serveur et limite l'usage à 30 messages par jour. Elle n'enregistre pas
-  l'historique dans la base Cash Zone.
+- L'onglet Assistant privé est réservé aux profils dont le rôle Supabase est
+  `OWNER`. La fonction `private-chat` revérifie ce rôle côté serveur et limite
+  l'usage à 30 messages par jour. Elle n'enregistre pas l'historique dans les
+  tables Cash Zone. Le quota vérifie le rôle OWNER, sans adresse e-mail codée en dur.
 - Les parrainages sont rattachés lors de l'inscription par le lien `?ref=...`.
 - La page Missions propose des recherches de vidéos éducatives gratuites sur
   YouTube, accessibles sans compte et sans récompense. Les vues ne sont pas
@@ -170,8 +170,8 @@ exécutez-le. Cette migration est idempotente et pourra ensuite être reprise pa
 - L'Agent OWNER répond via l'Edge Function sécurisée `owner-control-agent`
   en mode lecture seule. Pour l'activer, configurer dans Supabase Dashboard >
   Edge Functions > Secrets : `OWNER_AGENT_ENABLED=true`, `OPENAI_API_KEY`
-  et `OPENAI_MODEL`. Les secrets système Supabase `SUPABASE_URL` et
-  `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY` sont fournis par la plateforme ;
+  et `OPENAI_MODEL`. Supabase fournit `SUPABASE_URL` et les clés publiques
+  via `SUPABASE_PUBLISHABLE_KEYS` (format JSON), avec compatibilité des anciennes variables ;
   ne pas les recopier dans le frontend. Vérifier également que le profil du
   propriétaire possède le rôle `OWNER`. Sans cette configuration, la fonction
   renvoie volontairement une erreur explicite HTTP 503. L'agent ne modifie pas
