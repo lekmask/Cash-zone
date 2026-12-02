@@ -4,6 +4,14 @@ Architecture multiplateforme (Web + Telegram Mini App + iOS/Android) : [docs/MUL
 
 Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 
+> **État opérationnel vérifié — 2 décembre 2026**
+> - Source de code : ce dépôt, branche `main` ; les travaux en cours restent sur `development` jusqu'à revue.
+> - Backend unique : Supabase `gsybqmxspsuvtypmhtwr`.
+> - Publication principale : GitHub Pages, `https://lekmask.github.io/Cash-zone/`. Vercel reste secondaire/prévisualisation.
+> - Le build GitHub Actions passe sur la branche de travail. Cela ne prouve pas que l'authentification, les fonctions Edge ou les paiements sont prêts en production.
+> - **Ne lancez pas `supabase db push` pour le moment.** L'historique distant contient 23 versions horodatées, tandis que plusieurs fichiers locaux sont numérotés `001` à `022`. Les identifiants de migration ne sont pas encore réconciliés. Un push aveugle pourrait tenter de rejouer des changements déjà appliqués.
+> - Aucune migration supplémentaire ni fonction Edge modifiée n'est à déployer en production avant comparaison des versions, validation en préproduction et tests.
+>
 > **Point d'entrée unique du projet :** ce dépôt GitHub est la source de vérité du code. Ne créez pas un second dépôt, un second projet Supabase ou un second projet Vercel pour CASH ZONE sans décision explicite.
 >
 > - **Code :** [lekmask/Cash-zone](https://github.com/lekmask/Cash-zone), branche de référence `main`.
@@ -63,10 +71,12 @@ Si le réseau ne prend pas en charge IPv6, définissez plutôt
 `SUPABASE_DB_URL` avec l'URL de connexion **Session pooler** depuis les
 paramètres de base de données Supabase, puis relancez `npm run supabase:push`.
 
-Le jeton personnel doit appartenir à l'utilisateur, avec au minimum les
-permissions requises pour gérer les projets, la base de données et les Edge
-Functions. Ne mettez ni ce jeton ni le mot de passe dans `.env.local`,
-`.env.example`, `VITE_*` ou le dépôt.
+N'utilisez pas un jeton personnel global pour automatiser la production. Les
+jetons de gestion des secrets Edge Functions et les identifiants de connexion
+PostgreSQL sont distincts et doivent être limités au strict nécessaire. Ne
+mettez aucun jeton ni mot de passe dans `.env.local`, `.env.example`, `VITE_*`
+ou le dépôt. Pour CASH ZONE, la synchronisation des migrations est suspendue
+jusqu'à la réconciliation des 23 versions distantes avec les fichiers locaux.
 
 Pour vérifier l'état de la configuration sans les secrets de déploiement :
 
@@ -92,13 +102,16 @@ aucune migration partielle ne sera conservée.
 
 ## Base de données
 
-Appliquez toutes les migrations, dans l'ordre :
-
-```bash
-supabase db push
-```
-
 Les migrations versionnées se trouvent dans `supabase/migrations/`.
+
+**Important — synchronisation actuellement bloquée :** l'historique distant
+contient 23 migrations horodatées. Le dépôt contient également des fichiers
+numérotés dont les préfixes ne correspondent pas aux versions distantes. Il
+faut comparer chaque nom et son SQL avec l'historique Supabase, puis corriger
+les noms locaux sans réexécuter le SQL déjà appliqué. Ne lancez pas
+`supabase db push`, `npm run supabase:push` ni le script de réparation SQL
+sur la base de production tant que cette réconciliation n'est pas terminée.
+Ne relancez jamais `supabase/setup.sql` sur la base de production existante.
 
 Elle crée les portefeuilles FREE, POKER et REWARD, les transactions,
 les opérations atomiques, les rôles, les roues, les missions, le parrainage,
@@ -319,12 +332,11 @@ modèle est disponible pour votre projet OpenAI). Ne partagez jamais cette clé
 dans une conversation ni dans le dépôt. La limite est de 10 analyses par compte
 et par jour UTC; la migration 012 doit être appliquée pour activer ce contrôle.
 
-Déployez ensuite les changements dans cet ordre :
-
-```bash
-supabase db push
-supabase functions deploy prediction-agent
-```
+Le déploiement de cette fonction est une opération distincte de la compilation
+frontend. Avant tout déploiement, vérifier les secrets côté serveur, les
+versions de migrations et le fonctionnement en préproduction. Ne lancez pas
+les commandes de déploiement directement sur le projet de production pendant
+que la réconciliation des migrations est en cours.
 
 Le fonctionnement de l'API OpenAI est facturé séparément de ChatGPT Plus ou
 d'autres abonnements ChatGPT; vérifiez les tarifs et les limites dans votre
@@ -347,12 +359,11 @@ Les fonctions lisent la clé publique depuis `SUPABASE_PUBLISHABLE_KEYS` (format
 JSON) et gardent la compatibilité avec les anciennes variables. Appliquez les
 migrations puis déployez les trois fonctions IA :
 
-```bash
-supabase db push
-supabase functions deploy private-chat
-supabase functions deploy owner-control-agent
-supabase functions deploy prediction-agent
-```
+Les fonctions doivent être déployées séparément après revue du code, test
+MFA OWNER et configuration des secrets côté serveur. La branche de travail
+contient des modifications qui ne sont pas encore déployées en production.
+Ne lancez pas `supabase db push` ni `supabase functions deploy` sur le projet
+principal avant validation de la préproduction.
 
 Le compte autorisé est déterminé par le rôle `OWNER` vérifié côté serveur,
 pas par le nom affiché ni par une adresse e-mail codée en dur.
@@ -415,11 +426,11 @@ bot et la clé `service_role` restent exclusivement côté Supabase.
    HTTPS de l’application déployée.
 2. Appliquez la migration et déployez la fonction :
 
-   ```bash
-   supabase db push
-   supabase secrets set TELEGRAM_BOT_TOKEN=<jeton-fourni-par-BotFather>
-   supabase functions deploy telegram-auth
-   ```
+   Dans Supabase Dashboard > Edge Functions > Secrets, ajoutez le secret
+   `TELEGRAM_BOT_TOKEN` sans le publier ni le transmettre dans le chat. Le
+   déploiement de `telegram-auth` doit être réalisé après revue et test en
+   préproduction. Ne poussez pas les migrations de production tant que leur
+   historique n'est pas réconcilié.
 
 3. Configurez dans Supabase l’URL publique de l’application et ses URL de
    redirection comme indiqué dans la section Vercel.
