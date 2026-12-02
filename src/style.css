@@ -1042,3 +1042,62 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+
+/* Telegram Mini App + iOS viewport and safe-area compatibility.
+   Telegram supplies --tg-viewport-height dynamically; normal browsers fall back to dvh/vh. */
+:root {
+  --cash-zone-viewport-height: var(--tg-viewport-height, 100dvh);
+  --cash-zone-safe-top: env(safe-area-inset-top, 0px);
+  --cash-zone-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@supports not (height: 100dvh) {
+  :root { --cash-zone-viewport-height: var(--tg-viewport-height, 100vh); }
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  min-height: var(--cash-zone-viewport-height);
+}
+
+.app-shell,
+.app-main {
+  min-height: var(--cash-zone-viewport-height);
+}
+
+@media (max-width: 760px) {
+  .app-main {
+    min-height: var(--cash-zone-viewport-height);
+  }
+
+  .topbar {
+    box-sizing: border-box;
+    height: calc(66px + var(--cash-zone-safe-top));
+    padding-top: var(--cash-zone-safe-top);
+  }
+
+  .main-content {
+    min-height: calc(var(--cash-zone-viewport-height) - 66px - var(--cash-zone-safe-top));
+    padding-bottom: calc(88px + var(--cash-zone-safe-bottom));
+  }
+
+  .bottom-nav {
+    min-height: calc(62px + var(--cash-zone-safe-bottom));
+    padding-bottom: calc(7px + var(--cash-zone-safe-bottom));
+  }
+
+  .owner-assistant-launcher {
+    bottom: calc(76px + var(--cash-zone-safe-bottom));
+  }
+
+  .owner-assistant-window {
+    bottom: calc(136px + var(--cash-zone-safe-bottom));
+    max-height: min(510px, calc(var(--cash-zone-viewport-height) - 160px - var(--cash-zone-safe-top)));
+  }
+}
