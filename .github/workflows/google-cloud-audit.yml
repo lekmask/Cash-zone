@@ -1,40 +1,75 @@
 name: Google Cloud read-only audit
+
 on:
   workflow_dispatch:
   schedule:
     - cron: "23 6 * * *"
+
 permissions:
   contents: read
   id-token: write
+
 concurrency:
   group: google-cloud-read-only-audit
   cancel-in-progress: false
+
 jobs:
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Validate required GitHub repository variables
+        shell: bash
+        env:
+          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          GCP_AUDIT_SERVICE_ACCOUNT: ${{ vars.GCP_AUDIT_SERVICE_ACCOUNT }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ -n "$GCP_WIF_PROVIDER" ]] || missing+=("GCP_WIF_PROVIDER")
+          [[ -n "$GCP_AUDIT_SERVICE_ACCOUNT" ]] || missing+=("GCP_AUDIT_SERVICE_ACCOUNT")
+          [[ -n "$GCP_PROJECT_ID" ]] || missing+=("GCP_PROJECT_ID")
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error title=Missing GitHub Actions variables::Configure these repository variables: %s\n' "${missing[*]}"
+            exit 1
+          fi
+          [[ "$GCP_WIF_PROVIDER" == projects/*/locations/*/workloadIdentityPools/*/providers/* ]] || {
+            echo "::error title=Invalid WIF provider::GCP_WIF_PROVIDER must be the full Google Workload Identity Provider resource name."
+            exit 1
+          }
+          [[ "$GCP_AUDIT_SERVICE_ACCOUNT" == *@*.iam.gserviceaccount.com ]] || {
+            echo "::error title=Invalid service account::GCP_AUDIT_SERVICE_ACCOUNT must be a Google service-account email."
+            exit 1
+          }
+
       - name: Authenticate with Workload Identity Federation
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3
         with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_AUDIT_SERVICE_ACCOUNT }}
-      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
       - name: Verify project access
         env:
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
           set -euo pipefail
-          test -n "$PROJECT_ID"
           gcloud config set project "$PROJECT_ID" --quiet
           gcloud projects describe "$PROJECT_ID" --format='table(projectId,projectNumber,lifecycleState)'
+
       - name: Summarize IAM without printing member identities
         env:
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
           set -euo pipefail
           gcloud projects get-iam-policy "$PROJECT_ID" --format=json |
-            jq -r '.bindings | group_by(.role) | map({role: .[0].role, member_count: (map(.members | length) | add)}) | .[] | [.role, (.member_count|tostring)] | @tsv' | sort
+            jq -r '.bindings | group_by(.role) | map({role: .[0].role, member_count: (map(.members | length) | add)}) | .[] | [.role, (.member_count|tostring)] | @tsv' |
+            sort
+
       - name: List enabled APIs
         env:
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
