@@ -269,7 +269,7 @@ begin
       'policies', coalesce((
         select jsonb_agg(jsonb_build_object(
           'schema',schemaname,'table',tablename,'name',policyname,
-          'roles',roles,'command',cmd,'using',qual,'with_check',with_check
+          'roles',roles,'permissive',permissive,'command',cmd,'using',qual,'with_check',with_check
         ) order by schemaname,tablename,policyname)
         from pg_policies where schemaname not in ('pg_catalog','information_schema')
       ), '[]'::jsonb),
@@ -277,7 +277,9 @@ begin
         select jsonb_agg(jsonb_build_object(
           'schema',n.nspname,'name',p.proname,
           'arguments',pg_get_function_identity_arguments(p.oid),
-          'acl',coalesce(array_to_string(p.proacl,','),'default')
+          'acl',coalesce(array_to_string(p.proacl,','),'default'),
+          'authenticated_can_execute',has_function_privilege('authenticated',p.oid,'EXECUTE'),
+          'anon_can_execute',has_function_privilege('anon',p.oid,'EXECUTE')
         ) order by n.nspname,p.proname)
         from pg_proc p join pg_namespace n on n.oid=p.pronamespace
         where p.prosecdef and n.nspname !~ '^pg_'
