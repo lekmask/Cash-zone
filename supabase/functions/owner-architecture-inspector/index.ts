@@ -5,7 +5,7 @@ type Json = Record<string, unknown>;
 const manifest = specialistManifest as {
   version: number;
   specialists: Array<{
-    slug: string; name: string; team: string; instructions: string; source_ref: string;
+    slug: string; name: string; team: string; instructions: string; source_ref: string; keywords: string[];
   }>;
 };
 
