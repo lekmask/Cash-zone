@@ -79,6 +79,9 @@ jobs:
           VITE_SITE_URL: https://lekmask.github.io/Cash-zone/
         run: npm run build
 
+      - name: Run UX and wallet safety smoke checks
+        run: node scripts/ux-smoke-check.mjs
+
       - name: Prepare GitHub Pages artifact
         run: |
           test -f dist/index.html
