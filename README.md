@@ -350,7 +350,7 @@ du navigateur, sont envoyés à l'API OpenAI avec `store: false` et ne sont pas
 écrits dans les tables Cash Zone. Ne saisissez pas de mots de passe, de clés
 ou d'informations bancaires dans la conversation.
 
-La fonction réutilise les secrets serveur `OPENAI_API_KEY` et `OPENAI_MODEL`.
+La fonction réutilise les secrets serveur `OPENAI_API_KEY` et `OPENAI_MODEL`, comme l'agent OWNER et l'agent de pronostics. Si `OPENAI_API_KEY` manque, l'Assistant privé renvoie `503 PRIVATE_CHAT_CONFIG_MISSING`. Ajoutez la clé uniquement dans **Supabase Dashboard > Edge Functions > Secrets** ; ne la mettez jamais dans `.env.local`, `VITE_*`, Git ou le chat.
 Les fonctions lisent la clé publique depuis `SUPABASE_PUBLISHABLE_KEYS` (format
 JSON) et gardent la compatibilité avec les anciennes variables. Appliquez les
 migrations puis déployez les trois fonctions IA :
