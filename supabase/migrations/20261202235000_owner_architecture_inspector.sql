@@ -6,6 +6,7 @@ create table if not exists public.owner_agent_specialists (
   name text not null,
   team_key text not null,
   instructions text not null,
+  keywords text[] not null default '{}'::text[],
   source_ref text not null default 'owner-agent-domains.json',
   status text not null default 'ACTIVE'
     check (status in ('ACTIVE','ARCHIVED')),
@@ -18,7 +19,9 @@ create table if not exists public.owner_agent_specialists (
   constraint owner_agent_specialists_name_check
     check (length(btrim(name)) between 2 and 120),
   constraint owner_agent_specialists_instructions_check
-    check (length(btrim(instructions)) between 10 and 4000)
+    check (length(btrim(instructions)) between 10 and 4000),
+  constraint owner_agent_specialists_keywords_check
+    check (cardinality(keywords) <= 20)
 );
 
 create index if not exists owner_agent_specialists_active_team_idx
@@ -99,25 +102,30 @@ begin
     if v_slug is null or v_slug !~ '^[a-z0-9][a-z0-9-]{1,59}$'
        or length(coalesce(v_item->>'name','')) not between 2 and 120
        or length(coalesce(v_item->>'instructions','')) not between 10 and 4000
-       or length(coalesce(v_item->>'team','')) not between 2 and 80 then
+       or length(coalesce(v_item->>'team','')) not between 2 and 80
+       or jsonb_typeof(coalesce(v_item->'keywords','[]'::jsonb)) <> 'array'
+       or jsonb_array_length(coalesce(v_item->'keywords','[]'::jsonb)) > 20 then
       raise exception 'Invalid specialist manifest entry';
     end if;
 
     insert into public.owner_agent_specialists
-      (slug, name, team_key, instructions, source_ref, status, version, updated_at, archived_at)
+      (slug, name, team_key, instructions, keywords, source_ref, status, version, updated_at, archived_at)
     values
       (v_slug, v_item->>'name', v_item->>'team', v_item->>'instructions',
+       array(select jsonb_array_elements_text(coalesce(v_item->'keywords','[]'::jsonb))),
        coalesce(v_item->>'source_ref','owner-agent-domains.json'), 'ACTIVE', 1, v_now, null)
     on conflict (slug) do update
       set name = excluded.name,
           team_key = excluded.team_key,
           instructions = excluded.instructions,
+          keywords = excluded.keywords,
           source_ref = excluded.source_ref,
           status = 'ACTIVE',
           version = case
             when public.owner_agent_specialists.name is distinct from excluded.name
               or public.owner_agent_specialists.team_key is distinct from excluded.team_key
               or public.owner_agent_specialists.instructions is distinct from excluded.instructions
+              or public.owner_agent_specialists.keywords is distinct from excluded.keywords
             then public.owner_agent_specialists.version + 1
             else public.owner_agent_specialists.version
           end,
