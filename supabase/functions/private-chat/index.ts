@@ -17,6 +17,19 @@ const getSupabasePublishableKey = () => {
   return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
 };
 
+const hasFreshAal2 = (jwt: string): boolean => {
+  try {
+    const part = jwt.split(".")[1];
+    if (!part) return false;
+    const payload = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    const authTime = payload.auth_time;
+    const now = Math.floor(Date.now() / 1000);
+    return payload.aal === "aal2" && Number.isInteger(authTime) && authTime <= now + 30 && now - authTime <= 300;
+  } catch {
+    return false;
+  }
+};
+
 const configuredOrigins = (Deno.env.get("PRIVATE_CHAT_ALLOWED_ORIGINS") || "")
   .split(",").map(value => value.trim()).filter(Boolean);
 const allowedOrigins = new Set([
@@ -67,6 +80,10 @@ Deno.serve(async request => {
   const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) {
     return jsonResponse(401, { error: "Connecte-toi au compte autorisé." });
+  }
+
+  if (!hasFreshAal2(token)) {
+    return jsonResponse(401, { code: "FRESH_MFA_REQUIRED", error: "Une vérification MFA récente est requise pour l’assistant OWNER." });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
