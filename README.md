@@ -17,13 +17,13 @@ Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 
 ## Prérequis
 
-- Node.js 20.19 ou supérieur (ou 22.12 ou supérieur)
-- npm
+- Node.js **22.12.0 ou supérieur** (Vite 8 et Supabase JS 2.120 l'exigent conjointement)
+- npm 10 ou supérieur
 
 ## Installation
 
 ```bash
-npm install
+npm ci
 cp .env.example .env.local
 ```
 
@@ -33,7 +33,7 @@ Pour que la publication de secours GitHub Pages puisse authentifier les utilisat
 **GitHub > Settings > Secrets and variables > Actions** :
 
 - Variable `VITE_SUPABASE_URL` : URL du projet Supabase.
-- Secret `VITE_SUPABASE_ANON_KEY` : clé publique `anon` ou `publishable` du projet.
+- Variable ou secret `VITE_SUPABASE_PUBLISHABLE_KEY` (recommandé), ou ancien nom `VITE_SUPABASE_ANON_KEY` : clé publique `publishable`/`anon` du projet. Ces clés sont conçues pour le navigateur et ne sont pas des secrets d'administration.
 
 Le workflow valide la présence et le format de la configuration avant le
 build de production. Il refuse notamment les placeholders et les clés Supabase
@@ -80,7 +80,7 @@ complète du schéma de base pour un projet Supabase neuf uniquement.
 contient 26 versions. Les préfixes des fichiers locaux ne correspondent pas
 encore tous aux versions enregistrées dans Supabase. La commande
 `npm run supabase:push` est donc volontairement bloquée jusqu'à ce qu'une
-correspondance exacte soit auditée et versionnée. Ne lancez pas `supabase db push`,
+correspondance exacte soit auditée et versionnée. Ne lancez pas `npm run supabase:push` sans réconciliation,
 ne copiez pas le bundle `setup.sql` dans le projet de production et ne tentez
 pas de réparer l'historique manuellement. Aucun schéma de production ne doit
 être rejoué pendant cette réconciliation.
@@ -97,11 +97,7 @@ aucune migration partielle ne sera conservée.
 
 ## Base de données
 
-Appliquez toutes les migrations, dans l'ordre :
-
-```bash
-supabase db push
-```
+**Ne lancez pas directement les migrations de production.** L'historique distant et les noms de fichiers locaux doivent d'abord être réconciliés. Le script `npm run supabase:push` contient un verrou de sécurité et refuse l'exécution tant que cette revue n'a pas été validée. N'essayez pas de contourner ce verrou.
 
 Les migrations versionnées se trouvent dans `supabase/migrations/`.
 
@@ -128,10 +124,7 @@ retire l'exécution publique/anonyme des fonctions d'aide `is_owner` et
 Le poker réel reste bloqué tant que son autorisation n'est pas activée par la
 configuration réglementaire.
 
-Si `npm run supabase:check` indique que les droits API manquent, ouvrez
-`supabase/migrations/015_api_role_grants.sql` dans le SQL Editor Supabase et
-exécutez-le. Cette migration est idempotente et pourra ensuite être reprise par
-`npm run supabase:push` sans retirer les politiques RLS.
+Si `npm run supabase:check` signale des privilèges API manquants, ne lancez pas une migration isolée sur la production. Vérifiez d'abord le schéma et l'historique distant, puis faites examiner la migration correspondante avant toute application.
 
 ## Fonctions et intégrations à configurer
 
@@ -327,7 +320,8 @@ et par jour UTC; la migration 012 doit être appliquée pour activer ce contrôl
 Déployez ensuite les changements dans cet ordre :
 
 ```bash
-supabase db push
+# À exécuter uniquement après réconciliation et validation des migrations :
+npm run supabase:push
 supabase functions deploy prediction-agent
 ```
 
@@ -353,7 +347,8 @@ JSON) et gardent la compatibilité avec les anciennes variables. Appliquez les
 migrations puis déployez les trois fonctions IA :
 
 ```bash
-supabase db push
+# À exécuter uniquement après réconciliation et validation des migrations :
+npm run supabase:push
 supabase functions deploy private-chat
 supabase functions deploy owner-control-agent
 supabase functions deploy prediction-agent
@@ -391,9 +386,12 @@ Ne placez jamais les secrets Google ou Apple dans `VITE_*` ou dans le dépôt.
 ## Vérification
 
 ```bash
-npm run build
+npm run check:ci
+npm run audit:dependencies
 npm run preview
 ```
+
+`npm ci` reproduit les versions du fichier `package-lock.json`. `npm run audit:dependencies` interroge le registre npm pour signaler les vulnérabilités connues; il nécessite un accès réseau et son résultat doit être examiné avant toute mise à jour.
 
 ## Déploiement
 
@@ -411,7 +409,7 @@ bot et la clé `service_role` restent exclusivement côté Supabase.
 2. Appliquez la migration et déployez la fonction :
 
    ```bash
-   supabase db push
+   npm run supabase:push
    supabase secrets set TELEGRAM_BOT_TOKEN=<jeton-fourni-par-BotFather>
    supabase functions deploy telegram-auth
    ```

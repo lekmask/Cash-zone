@@ -13,3 +13,10 @@ dist/
 **/*.tfstate
 **/*.tfstate.*
 **/*.tfplan
+
+coverage/
+*.log
+npm-debug.log*
+.wrangler/
+.dev.vars
+.dev.vars.*
