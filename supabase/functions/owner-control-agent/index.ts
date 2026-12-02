@@ -17,12 +17,13 @@ Deno.serve(async request => {
   if(origin&&!allowedOrigins.has(origin))return json(403,{error:"Origine non autorisée."});
   if(request.method==="OPTIONS")return new Response("ok",{headers});
   if(request.method!=="POST")return json(405,{error:"Méthode non autorisée."});
-  if(Deno.env.get("OWNER_AGENT_ENABLED")!=="true")return json(503,{error:"L’agent OWNER n’est pas encore activé côté serveur."});
+  if(Deno.env.get("OWNER_AGENT_ENABLED")!=="true")return json(503,{code:"OWNER_AGENT_DISABLED",error:"L’agent OWNER est désactivé côté serveur. Active OWNER_AGENT_ENABLED=true dans les secrets Supabase après vérification de la configuration IA."});
   const token=request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if(!token)return json(401,{error:"Connexion OWNER requise."});
   const url=Deno.env.get("SUPABASE_URL"), anon=Deno.env.get("SUPABASE_ANON_KEY")||Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   const apiKey=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("OPENAI_MODEL");
-  if(!url||!anon||!apiKey||!model)return json(503,{error:"Configuration serveur incomplète."});
+  const missingConfig = [!url && "SUPABASE_URL", !anon && "SUPABASE_ANON_KEY ou SUPABASE_PUBLISHABLE_KEY", !apiKey && "OPENAI_API_KEY", !model && "OPENAI_MODEL"].filter(Boolean);
+  if(missingConfig.length)return json(503,{code:"OWNER_AGENT_CONFIG_MISSING",error:`Configuration serveur incomplète : ${missingConfig.join(", ")}.`});
   const client=createClient(url,anon,{auth:{autoRefreshToken:false,persistSession:false},global:{headers:{Authorization:`Bearer ${token}`}}});
   const {data:auth,error:authError}=await client.auth.getUser(token);
   if(authError||!auth.user)return json(401,{error:"Session invalide. Reconnecte-toi."});

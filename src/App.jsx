@@ -1898,8 +1898,21 @@ export default function App() {
       const { data: agentData, error: agentError } = await supabase.functions.invoke(
         "owner-control-agent", { body: { message: `[Catégorie: ${category}] ${prompt}` } }
       );
-      if (agentError || !agentData?.text) {
-        setNotice(`Agent OWNER indisponible : ${agentData?.error || agentError?.message || "service non configuré"}`);
+      if (agentError) {
+        let message = agentError.message || "Le service sécurisé a refusé la demande.";
+        if (agentError.context instanceof Response) {
+          try {
+            const errorBody = await agentError.context.clone().json();
+            if (typeof errorBody?.error === "string") message = errorBody.error;
+          } catch {
+            // Keep the safe generic message when the server response is not JSON.
+          }
+        }
+        setNotice(`Agent OWNER : ${message}`);
+        return;
+      }
+      if (!agentData?.text) {
+        setNotice("Agent OWNER : le serveur n’a pas renvoyé de réponse exploitable.");
         return;
       }
       setOwnerAgentReply(agentData.text);

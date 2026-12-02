@@ -167,8 +167,15 @@ exécutez-le. Cette migration est idempotente et pourra ensuite être reprise pa
   FREE après validation. Les emplacements de bannières rémunérées et de petites
   publicités sont visibles comme désactivés; ils ne diffusent rien et ne
   suivent aucune interaction avant l'intégration d'un partenaire validé.
-- L'assistant OWNER enregistre les demandes, mais n'exécute pas de modifications
-  de code sans intégration serveur dédiée.
+- L'Agent OWNER répond via l'Edge Function sécurisée `owner-control-agent`
+  en mode lecture seule. Pour l'activer, configurer dans Supabase Dashboard >
+  Edge Functions > Secrets : `OWNER_AGENT_ENABLED=true`, `OPENAI_API_KEY`
+  et `OPENAI_MODEL`. Les secrets système Supabase `SUPABASE_URL` et
+  `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY` sont fournis par la plateforme ;
+  ne pas les recopier dans le frontend. Vérifier également que le profil du
+  propriétaire possède le rôle `OWNER`. Sans cette configuration, la fonction
+  renvoie volontairement une erreur explicite HTTP 503. L'agent ne modifie pas
+  le code, les soldes, les comptes ou les paramètres de production.
 - WhiteCasino, les jeux et paiements en argent réel restent en attente de
   vérification fournisseur, contrats et autorisations juridiques.
 
