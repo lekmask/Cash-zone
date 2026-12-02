@@ -338,6 +338,34 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  // Keep Telegram's native BackButton in sync with the current in-app page.
+  useEffect(() => {
+    const telegram = window.Telegram?.WebApp;
+    const backButton = telegram?.BackButton;
+    if (!backButton) return undefined;
+
+    const handleTelegramBack = () => {
+      if (authOpen) {
+        setAuthOpen(false);
+        return;
+      }
+      if (activePage !== "Accueil") {
+        setActivePage("Accueil");
+        return;
+      }
+      telegram.close?.();
+    };
+
+    if (activePage === "Accueil" && !authOpen) backButton.hide();
+    else backButton.show();
+
+    backButton.onClick(handleTelegramBack);
+    return () => {
+      backButton.offClick(handleTelegramBack);
+      backButton.hide();
+    };
+  }, [activePage, authOpen]);
+
   useEffect(() => {
     if (!supabaseConfigured) return;
     runSupabase(supabase.from("missions").select("id").limit(1)).then(({ error }) => {
