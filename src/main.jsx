@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
+import OwnerStudio from "./OwnerStudio.jsx";
 import "./style.css";
 import "./ux-polish.css";
 
@@ -21,62 +22,28 @@ class AppErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <main
-          role="alert"
-          style={{
-            minHeight: "100vh",
-            display: "grid",
-            placeContent: "center",
-            gap: "14px",
-            padding: "28px",
-            background: "#080c16",
-            color: "#f7f8fb",
-            fontFamily: "system-ui, sans-serif",
-            textAlign: "center"
-          }}
-        >
-          <div style={{ color: "#f5c542", fontSize: "12px", fontWeight: 800, letterSpacing: "2px" }}>
-            CASH ZONE
-          </div>
+        <main role="alert" style={{ minHeight: "100vh", display: "grid", placeContent: "center", gap: "14px", padding: "28px", background: "#080c16", color: "#f7f8fb", fontFamily: "system-ui, sans-serif", textAlign: "center" }}>
+          <div style={{ color: "#f5c542", fontSize: "12px", fontWeight: 800, letterSpacing: "2px" }}>CASH ZONE</div>
           <h1 style={{ margin: 0, fontSize: "24px" }}>Un problème a interrompu l’affichage</h1>
-          <p style={{ maxWidth: "420px", margin: 0, color: "#9ba8bd", lineHeight: 1.6 }}>
-            L’application a rencontré une erreur inattendue. Recharge la page. Si le problème revient,
-            contacte le support avec l’heure de l’erreur.
-          </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            style={{
-              minHeight: "44px",
-              padding: "0 18px",
-              border: 0,
-              borderRadius: "10px",
-              background: "#f5c542",
-              color: "#111827",
-              fontWeight: 800,
-              cursor: "pointer"
-            }}
-          >
-            Recharger CASH ZONE
-          </button>
+          <p style={{ maxWidth: "420px", margin: 0, color: "#9ba8bd", lineHeight: 1.6 }}>L’application a rencontré une erreur inattendue. Recharge la page. Si le problème revient, contacte le support avec l’heure de l’erreur.</p>
+          <button type="button" onClick={() => window.location.reload()} style={{ minHeight: "44px", padding: "0 18px", border: 0, borderRadius: "10px", background: "#f5c542", color: "#111827", fontWeight: 800, cursor: "pointer" }}>Recharger CASH ZONE</button>
         </main>
       );
     }
-
     return this.props.children;
   }
 }
 
 const rootElement = document.getElementById("root");
+if (!rootElement) throw new Error('Élément racine "#root" introuvable dans index.html.');
 
-if (!rootElement) {
-  throw new Error('Élément racine "#root" introuvable dans index.html.');
-}
+const isOwnerStudio = window.location.pathname.replace(/\/$/, "") === "/owner-studio"
+  || new URLSearchParams(window.location.search).get("owner") === "1";
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <AppErrorBoundary>
-      <App />
+      {isOwnerStudio ? <OwnerStudio /> : <App />}
     </AppErrorBoundary>
   </React.StrictMode>
 );
