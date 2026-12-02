@@ -46,7 +46,7 @@ if (!isValidUrl(url) || !isSafePublicKey(key)) {
   process.exit(1);
 }
 
-const normalizedUrl = url.trim().replace(/\\/+$/, "");
+const normalizedUrl = url.trim().replace(/\/+$/, "");
 const normalizedKey = key.trim();
 const projectRef = new URL(normalizedUrl).hostname.split(".")[0];
 console.log(`Project ref: ${projectRef}`);
