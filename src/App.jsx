@@ -969,7 +969,8 @@ export default function App() {
       return;
     }
     if (/\\b(cl[eé]s?|secrets?|gestionnaire|tokens?|api keys?)\\b/i.test(text) &&
-        /\\b(ouvrir|acc[eé]der|g[eé]rer|gestion|modifier|rotation|r[eé]voquer|configurer)\\b/i.test(text)) {
+        (/\\b(ouvrir|ouvre|acc[eé]der|acc[eé]s|g[eé]rer|gestion|modifier|rotation|r[eé]voquer|configurer)\\b/i.test(text) ||
+          /gestionnaire de cl[eé]s|cl[eé]s\\s*&\\s*acc[eè]s/i.test(text))) {
       setPrivateChatMessages(messages => [...messages, { role: "user", content: text },
         { role: "assistant", content: "J’ouvre le gestionnaire sécurisé. Il vérifiera ton authentification renforcée avant toute opération." }]);
       setPrivateChatInput("");
