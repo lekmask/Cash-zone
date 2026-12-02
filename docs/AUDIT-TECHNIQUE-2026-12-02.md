@@ -52,6 +52,13 @@ Revue du dépôt, des configurations JSONC, du manifeste/lockfile npm, des workf
 
 ## À faire avant toute mise en production
 
+1. Activer la protection contre les mots de passe compromis dans Supabase Auth et configurer MFA/AAL2 OWNER.
+2. Vérifier la présence des secrets requis côté serveur (noms uniquement, sans exposer les valeurs) et tester les parcours privés.
+3. Tester 401/403, les quotas, les callbacks Telegram/AYET signés et les contrôles OWNER dans un environnement de test.
+4. Créer/restaurer un environnement staging, vérifier une sauvegarde restaurable et exécuter le dry-run Supabase avant toute migration.
+5. Exécuter le plan Terraform Google Cloud depuis une session WIF autorisée; aucun `apply` n'est prévu dans cette étape.
+6. Confirmer les origines CORS/Auth finales pour Pages, Cloudflare et Telegram avant la recette réelle.
+
 1. Relancer le workflow de qualité après les derniers commits et confirmer le build + smoke tests.
 2. Vérifier le résultat `npm audit --audit-level=moderate` dans ce nouveau run; ne pas mettre à jour le lockfile sans examiner les changements.
 3. Vérifier si `VITE_SUPABASE_ANON_KEY` est nécessaire. Si oui, créer la variable Actions de même nom avec la clé publique anon ; sinon laisser la variable absente et utiliser la clé publishable.
@@ -63,4 +70,12 @@ Revue du dépôt, des configurations JSONC, du manifeste/lockfile npm, des workf
 
 ## Statut
 
-Les corrections effectuées sont limitées aux workflows et au diagnostic local. Aucun changement de données ou de configuration distante n'a été réalisé. Le résultat du build n'est pas déclaré réussi tant que le workflow de qualité n'a pas terminé.
+Après le commit `1ad2241`, les workflows ont confirmé :
+- qualité : run `46973748119` et run PR `46973762072` réussis;
+- `npm audit` : 0 vulnérabilité;
+- configuration Supabase JSONC et vérification des 26 versions/noms : réussies;
+- build Vite, UX smoke checks et vérification du bundle : réussis;
+- GitHub Pages : build/artefact réussis, publication ignorée car la branche est une PR;
+- Terraform fmt/validate : réussis; plan ignoré faute de déclenchement manuel et de contexte WIF.
+
+Aucun changement de données, aucune migration, aucun déploiement Edge Function, aucun `terraform apply` et aucune publication en production n'ont été effectués.

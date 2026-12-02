@@ -8,12 +8,12 @@ Ce document est la source de vérité opérationnelle. Il distingue les élémen
 
 | Domaine | État observé | Prochaine action |
 |---|---|---|
-| GitHub / CI | Compilation, smoke tests et publication Pages réussis sur le dernier commit vérifié | Conserver les contrôles avant fusion |
+| GitHub / CI | Qualité, build, smoke tests et artefact Pages réussis sur PR; publication réelle ignorée comme prévu | Conserver les contrôles avant fusion vers main |
 | Supabase DB | Projet actif, 33 tables publiques avec RLS | Maintenir l'audit en lecture seule |
 | Supabase Auth | Protection des mots de passe compromis désactivée | Activer dans Dashboard > Authentication > Settings > Password Security |
 | Fonctions SQL | 27 avertissements SECURITY DEFINER / authenticated | Examiner les 27 fonctions et tester USER / OWNER avant toute révocation |
 | Politiques RLS | Avertissements de politiques permissives multiples | Examiner les politiques listées plus bas; ne pas les supprimer en bloc |
-| Edge Functions | 6 fonctions actives lors du contrôle précédent | Vérifier les secrets et les parcours avec appels réels |
+| Edge Functions | 6 fonctions actives; 6/6 sources locales comparées et équivalentes après retrait des commentaires locaux | Vérifier les secrets et les parcours réels avant déploiement |
 | Cloudflare | Worker `cash-zone` actif, version 23 observée | Tester l'URL en navigateur et comparer la réponse à Pages |
 | Google Cloud | IAM/WIF rédigés et validés en CI; ressources réelles non confirmées | Exécuter le bootstrap et le plan depuis Cloud Shell du compte propriétaire |
 | Telegram | Fonction `telegram-auth` active; BotFather et Mini App non entièrement testés | Vérifier le domaine Mini App, le token serveur et le parcours de connexion |

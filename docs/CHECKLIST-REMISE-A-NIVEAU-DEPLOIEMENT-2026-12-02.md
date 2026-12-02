@@ -22,14 +22,14 @@ Projet Google Cloud : `scenic-edition-516510-v4`
 | Domaine | État | Résultat / action |
 |---|---|---|
 | Dépôt GitHub | Vérifié | Branche d'audit accessible, droits push disponibles |
-| CI précédent | Réussi | Run 46962853369 : 9/9 étapes réussies sur le commit précédent |
+| CI après corrections | Réussi | Runs 46973748119 et 46973762072 : qualité, npm audit, build, UX smoke et assets réussis |
 | Supabase | Vérifié | Projet `ACTIVE_HEALTHY`, PostgreSQL 17 |
 | Historique des migrations | Réconcilié côté versions/noms | 26/26 alignées; staging, sauvegarde/restauration et dry-run restent à faire |
 | RLS | Vérifié en lecture seule | RLS activé sur 33/33 tables publiques; tests d'isolation entre deux comptes encore nécessaires |
 | Fonctions SECURITY DEFINER | À revoir | 27 avertissements Supabase ; plusieurs fonctions ont des contrôles OWNER/auth côté serveur, mais revue de grants fonction par fonction nécessaire |
 | Auth | À améliorer | Protection des mots de passe compromis désactivée |
-| Edge Functions | Inventoriées | 6 fonctions actives ; les sources locales doivent être comparées aux versions déployées avant tout redéploiement |
-| Frontend | CI précédent réussi | Nouveau run à vérifier après fusion vers main |
+| Edge Functions | Sources comparées | 6/6 entrypoints locaux équivalents aux versions actives après retrait des commentaires locaux AYET; secrets et tests fonctionnels restent à vérifier |
+| Frontend | CI vérifiée sur PR | Build Vite, UX smoke et bundle HTML/assets réussis; aucun déploiement de production effectué |
 | GitHub Pages | Build et artefact vérifiés sur PR | La publication réelle reste réservée à main après fusion contrôlée |
 | Google Cloud | À vérifier | Le projet est connu ; aucun déploiement infra n'a été exécuté pendant cette phase |
 | Paiements / poker réel | Bloqué volontairement | Configuration FR : real_money_poker_enabled=false, legal_review_required=true, age_verification_required=true, kyc_required=true |
@@ -92,7 +92,7 @@ Le script `scripts/supabase-push.sh` cible explicitement `--remote` et fait un d
 Fonctions actives observées : `ayet-rewards`, `owner-control-agent`, `integration-control-agent`, `prediction-agent`, `telegram-auth`, `private-chat`.
 
 - [x] Inventorier les six fonctions actives et leurs paramètres `verify_jwt`.
-- [ ] Comparer le code local à la version déployée (version et hash) pour chaque fonction.
+- [x] Comparer les six entrypoints locaux aux versions déployées; équivalence confirmée après normalisation des commentaires (AYET : deux commentaires locaux supplémentaires).
 - [ ] Tester les réponses 401/403 sans JWT et avec JWT invalide sur les fonctions JWT protégées.
 - [ ] Tester le rôle OWNER et l'AAL2 sur les opérations d'intégration.
 - [ ] Tester quotas, limites de taille, validation d'entrées, erreurs fournisseur et protection anti-abus.
@@ -193,4 +193,4 @@ Raisons :
 - [x] Validation Terraform Google Cloud réussie ; plan ignoré faute de lancement avec credentials.
 - [ ] Staging, sauvegarde/restauration vérifiée, dry-run Supabase, migration et déploiement de production restent à faire.
 
-**État final :** aucune migration SQL, Edge Function, modification de portefeuille ou donnée utilisateur n'a été appliquée en production. La PR #61 reste en brouillon et ne doit pas être fusionnée avant la validation staging, la sauvegarde/restauration et le dry-run.
+**État final :** aucune migration SQL, Edge Function, modification de portefeuille ou donnée utilisateur n'a été appliquée en production. Les sources Edge Functions sont comparées; leur redéploiement reste en attente de vérification des secrets et des tests réels. La PR #61 reste en brouillon et ne doit pas être fusionnée avant la validation staging, la sauvegarde/restauration et le dry-run.
