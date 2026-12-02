@@ -100,6 +100,14 @@ begin
     raise exception 'Invalid specialist manifest';
   end if;
 
+  if p_commit_sha is null then
+    select s.commit_sha into p_commit_sha
+    from public.owner_architecture_snapshots s
+    where s.owner_id = p_owner_id and s.commit_sha is not null
+    order by s.created_at desc
+    limit 1;
+  end if;
+
   -- Sync only the manifest namespace. Missing métier are archived, never deleted.
   for v_item in select value from jsonb_array_elements(coalesce(p_specialists, '[]'::jsonb))
   loop
