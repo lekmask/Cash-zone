@@ -6,7 +6,7 @@ Dépôt : `lekmask/Cash-zone`
 
 Ce document consigne uniquement les observations obtenues en lecture seule. Il ne vaut ni validation de production ni autorisation de modification.
 
-## État des services
+## Audit Google Cloud local\n\nLe script `scripts/owner-audit.sh` fournit deux modes sans écriture : `--static` vérifie la structure et la syntaxe ; `--full` interroge le projet GCP, les rôles IAM (noms uniquement), les comptes de service, les pools WIF et les APIs activées. Il nécessite une session `gcloud` active et `jq`. La CI exécute uniquement `--static`. Le mode complet doit être lancé par l'utilisateur dans Cloud Shell après vérification de son compte et du projet.\n\n## État des services
 
 | Service | État observé | Conséquence |
 |---|---|---|
