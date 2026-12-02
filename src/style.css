@@ -1191,3 +1191,30 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .bottom-nav button { font-size: 8px; }
   .activity-card { gap: 7px; padding: 9px; }
 }
+
+
+/* Telegram mobile navigation: keep every main section reachable by horizontal swipe. */
+@media (max-width: 760px) {
+  .bottom-nav {
+    display: flex !important;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .bottom-nav::-webkit-scrollbar { display: none; }
+  .bottom-nav button {
+    flex: 0 0 64px !important;
+    min-width: 64px !important;
+    width: 64px !important;
+    font-size: 8px;
+  }
+  .bottom-nav button svg { width: 18px; height: 18px; }
+  .sidebar-nav { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .referral-link-value { display: block; overflow-wrap: anywhere; margin: 10px 0; padding: 10px; border-radius: 9px; background: #070b08; color: #d7b86a; font-size: 11px; }
+}
