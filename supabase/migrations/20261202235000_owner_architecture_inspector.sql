@@ -166,7 +166,7 @@ begin
   select count(*) into v_archived_count
   from public.owner_agent_specialists where status = 'ARCHIVED';
 
-  -- Read queue metadata only: grouped statuses, counts, priority ceiling and expired leases.
+  -- Read queue metadata only: grouped statuses, counts, priority values and expired leases.
   -- Task prompts, results, payloads and user/financial rows are never selected.
   for v_queue in
     select n.nspname as schema_name, c.relname as table_name, c.oid as table_oid,
