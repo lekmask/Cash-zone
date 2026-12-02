@@ -63,7 +63,7 @@ Deno.serve(async request => {
     !apiKey && "OPENAI_API_KEY",
     !model && "OPENAI_MODEL"
   ].filter(Boolean);
-  if (missingConfig.length) {
+  if (!supabaseUrl || !supabaseKey || !apiKey || !model) {
     console.error("Private chat configuration missing.", missingConfig);
     return jsonResponse(503, {
       code: "PRIVATE_CHAT_CONFIG_MISSING",
