@@ -2,7 +2,7 @@
 
 Dernier audit : 2 décembre 2026  
 Dépôt de référence : `lekmask/Cash-zone`  
-Branche de travail : `architecture/cloudflare-first-no-vercel` (PR #43, non fusionnée)  
+Branche de production : `main`  
 Branche de production : `main`
 
 ## 1. Règle principale : un seul projet CASH ZONE
@@ -37,7 +37,7 @@ Ne pas créer de second projet Supabase pour contourner une erreur de connexion.
 
 ### Authentification
 
-Le client React utilise `src/supabase.js`. L'application utilise Supabase Auth pour l'inscription, la connexion, la restauration de session et la récupération du mot de passe. Les routes privées et les vues OWNER sont filtrées dans `src/App.jsx`, mais les autorisations réelles doivent également être appliquées dans PostgreSQL et les Edge Functions.
+Le client React utilise `src/supabase.js`. L'application utilise Supabase Auth pour l'inscription, la connexion, la restauration de session et la récupération du mot de passe. Les redirections d'authentification doivent utiliser l'origine courante de l'application (`window.location.origin`) ; ne pas injecter une URL locale fixe dans le build de production. Les routes privées et les vues OWNER sont filtrées dans `src/App.jsx`, mais les autorisations réelles doivent également être appliquées dans PostgreSQL et les Edge Functions.
 
 Avant la recette complète, vérifier dans le Dashboard Supabase :
 1. Site URL et Redirect URLs pour le domaine de production et localhost.
@@ -108,7 +108,6 @@ Variables publiques frontend :
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY` (préférée)
 - `VITE_SUPABASE_ANON_KEY` (nom historique encore accepté par compatibilité)
-- `VITE_SITE_URL`
 
 Variables privées (serveur uniquement, selon les fonctions activées) :
 - `SUPABASE_SERVICE_ROLE_KEY` ou clés secrètes Supabase équivalentes
@@ -132,12 +131,15 @@ Ne jamais copier une valeur privée dans `VITE_*`, un fichier commité, une capt
 
 ## 9. État vérifié au 2 décembre 2026
 
-- PR #43 (`architecture/cloudflare-first-no-vercel` vers `main`) : ouverte, en brouillon, non fusionnée.
-- Dernier commit de la PR : `6e9d493f4fcc17ba1c926a151703264e12471ad9`.
-- Contrôles GitHub Actions : `CASH ZONE - Quality checks` et `Deploy Cash Zone to GitHub Pages` réussis sur ce commit.
-- Cloudflare : prévisualisation générée pour ce commit à l'URL https://df8f2cc4-cash-zone.krs93bangbang.workers.dev ; tests fonctionnels iPhone/Web/Telegram non encore confirmés.
-- Supabase : les deux profils OWNER autorisés sont configurés ; `integration-control-agent` v9 est actif avec `verify_jwt=true`.
-- Les autres fonctions actives sont listées dans la section précédente. Aucune migration SQL n'a été exécutée dans le cadre de cette reprise.
-- La PR ne doit pas être fusionnée et la production Cloudflare ne doit pas être remplacée avant la recette fonctionnelle et l'accord explicite.
+- PR #43 est fusionnée dans `main` : commit `52e98f440493f83226f472d3918fe8d2362fdb35`.
+- Cloudflare Workers Builds est actif sur `main`. Dernier build vérifié : succès ; déploiement Worker version 10 actif à 100 %.
+- Production : https://cash-zone.krs93bangbang.workers.dev.
+- Supabase : projet `cash-zone` actif et sain ; 26 migrations visibles dans l'historique distant. Les sources manquantes ont été restaurées dans le dépôt. Aucune nouvelle migration SQL n'a été exécutée pendant cette mise à jour ; ne pas relancer l'historique sans réconciliation des sources et de l'état distant.
+- Six Edge Functions sont actives : `owner-control-agent` v16, `private-chat` v16, `prediction-agent` v14, `telegram-auth` v12, `ayet-rewards` v11 et `integration-control-agent` v9.
+- Les deux comptes OWNER autorisés restent configurés. Ne pas modifier les rôles sans validation explicite.
+- Contrôles Supabase : aucun problème critique signalé lors de cette vérification ; avertissements à traiter : protection contre les mots de passe compromis désactivée, 27 fonctions `SECURITY DEFINER` appelables par `authenticated`, 19 groupes de politiques RLS permissives multiples. Examiner les fonctions une par une ; ne pas révoquer les droits en bloc.
+- Les journaux Auth du 2 décembre montrent qu'une demande de récupération a été redirigée vers `http://localhost:3000`, puis qu'un jeton à usage unique était introuvable. Une PR #44 corrige les redirections frontend en supprimant l'override `VITE_SITE_URL` au profit de l'origine courante. Elle doit passer les contrôles avant fusion et déploiement.
+- Deux anciens contrôles Vercel apparaissent encore dans les statuts GitHub. Le nettoyage du projet Vercel et de l'application GitHub doit être vérifié séparément ; le code du dépôt et le déploiement principal sont désormais sur Cloudflare.
+- La validation réelle de la connexion, de la récupération de compte, des deux accès OWNER, des parcours Web/iPhone et de Telegram reste à effectuer.
 
-La compilation verte et l'existence d'une prévisualisation ne suffisent pas à déclarer CASH ZONE terminée. Les tests de connexion, récupération de compte, droits OWNER, navigation mobile et liaison Telegram doivent encore être exécutés.
+La compilation et le déploiement réussis ne signifient pas que tous les parcours fonctionnels sont validés. Aucune modification de données, de soldes, de comptes ou de secrets ne doit être faite pendant les correctifs d'interface sans autorisation distincte.
