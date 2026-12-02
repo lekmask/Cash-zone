@@ -821,6 +821,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .social-button > span { font-family: Arial,sans-serif; font-size: 15px; font-weight: 800; }
 .google-button { background: #fff; color: #202124; }
 .apple-button { background: #050505; color: #fff; }
+.github-button { background: #171717; color: #fff; }
+.social-button:disabled { cursor: wait; opacity: .65; }
 .text-button { padding: 7px; border: 0; background: transparent; color: #f5c542; font-size: 11px; font-weight: 700; }
 
 .profile-back-link { margin: 0 0 21px; }
