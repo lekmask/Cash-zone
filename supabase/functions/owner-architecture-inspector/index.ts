@@ -141,7 +141,7 @@ Deno.serve(async request => {
   }
 
   const { data: roster, error: rosterError } = await admin.from("owner_agent_specialists")
-    .select("slug,name,team_key,instructions,version")
+    .select("slug,name,team_key,instructions,keywords,version")
     .eq("status", "ACTIVE").order("team_key").order("slug");
   if (rosterError) {
     console.error("Specialist registry could not be loaded.");
