@@ -29,6 +29,8 @@ jobs:
         run: |
           set -euo pipefail
           bash -n scripts/supabase-deploy.sh scripts/supabase-push.sh
+          bash -n scripts/owner-audit.sh
+          bash scripts/owner-audit.sh --static
           grep -Fq 'functions deploy --remote="$project_ref" --use-api --yes' scripts/supabase-deploy.sh
           grep -Fq 'db push --dry-run --remote="$target"' scripts/supabase-push.sh
           grep -Fq 'db push --remote="$target" --yes' scripts/supabase-push.sh
