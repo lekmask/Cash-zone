@@ -17,16 +17,25 @@ const getSupabasePublishableKey = () => {
   return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
 };
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+const configuredOrigins = (Deno.env.get("PRIVATE_CHAT_ALLOWED_ORIGINS") || "")
+  .split(",").map(value => value.trim()).filter(Boolean);
+const allowedOrigins = new Set([
+  "https://lekmask.github.io",
+  "https://cash-zone.krs93bangbang.workers.dev",
+  "https://cash-zone-krs93bangbang-8237.vercel.app",
+  ...configuredOrigins
+]);
+const corsHeaders = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
-};
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin"
+});
 
 const jsonResponse = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" }
+    headers: { ...responseHeaders, "Content-Type": "application/json" }
   });
 
 const isChatMessage = (value: unknown): value is { role: "user" | "assistant"; content: string } =>
@@ -40,8 +49,16 @@ const isChatMessage = (value: unknown): value is { role: "user" | "assistant"; c
   value.content.length <= 1600;
 
 Deno.serve(async request => {
+  const origin = request.headers.get("Origin");
+  const responseHeaders = corsHeaders(origin);
+  if (origin && !allowedOrigins.has(origin)) {
+    return new Response(JSON.stringify({ error: "Origine non autorisée." }), {
+      status: 403,
+      headers: { ...responseHeaders, "Content-Type": "application/json" }
+    });
+  }
   if (request.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: responseHeaders });
   }
   if (request.method !== "POST") {
     return jsonResponse(405, { error: "Méthode non autorisée." });
