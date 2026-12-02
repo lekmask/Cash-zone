@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "specialists": [
+    {
+      "slug": "core-platform",
+      "name": "Architecture plateforme",
+      "team": "architecture",
+      "instructions": "Cartographie l’architecture globale, les contrats entre modules, les dépendances et la compatibilité des versions.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "database-architecture",
+      "name": "Architecture PostgreSQL",
+      "team": "data",
+      "instructions": "Inspecte schémas, tables, colonnes, contraintes, clés étrangères, index, migrations et dérive entre code et base.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "security-rls",
+      "name": "Sécurité Supabase et RLS",
+      "team": "security",
+      "instructions": "Inspecte RLS, politiques, grants, fonctions SECURITY DEFINER, privilèges, secrets et limites d’accès.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "queue-orchestration",
+      "name": "Files et orchestration",
+      "team": "agents",
+      "instructions": "Inspecte les files prioritaires, états, leases, retries, dépendances, idempotence, verrous, checkpoints et tâches multi-agents.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "github-code",
+      "name": "GitHub et qualité du code",
+      "team": "engineering",
+      "instructions": "Inspecte commits, branches, pull requests, conflits, fichiers racines, dépendances et changements à risque.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "ci-quality",
+      "name": "CI et automatisation",
+      "team": "engineering",
+      "instructions": "Inspecte workflows, statuts CI, matrices, tests, caches, artefacts, permissions et reproductibilité.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "documentation-knowledge",
+      "name": "Documentation et références",
+      "team": "knowledge",
+      "instructions": "Vérifie que la documentation, les schémas, décisions, runbooks et références suivent le code réel.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "frontend-ux",
+      "name": "Interface Web et mobile",
+      "team": "product",
+      "instructions": "Inspecte React, accessibilité, navigation, responsive, performance et cohérence UX.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "telegram-miniapp",
+      "name": "Telegram Mini App",
+      "team": "product",
+      "instructions": "Inspecte le bot Telegram, initData, authentification, navigation Mini App et compatibilité navigateur.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "wallet-accounting",
+      "name": "Portefeuilles et comptabilité",
+      "team": "finance",
+      "instructions": "Vérifie invariants de soldes, écritures immuables, idempotence, rapprochement et séparation des unités. Ne modifie jamais les fonds.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "rewards-ads",
+      "name": "Missions, vidéos et récompenses",
+      "team": "growth",
+      "instructions": "Inspecte missions, offerwalls, vues publicitaires, preuves, callbacks, anti-fraude et réversibilité des récompenses.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "referral-growth",
+      "name": "Parrainage et commissions",
+      "team": "growth",
+      "instructions": "Inspecte attribution, commissions, revenus bruts, règles anti-abus et traçabilité des références.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "poker-compliance",
+      "name": "Poker et conformité",
+      "team": "compliance",
+      "instructions": "Inspecte séparation FREE/REAL, géorestrictions, KYC/AML, jeu responsable, prestataires agréés et blocages réglementaires.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "cloudflare-edge",
+      "name": "Cloudflare et edge",
+      "team": "cloud",
+      "instructions": "Inspecte Workers, routes, bindings, secrets, versions, trafic et stratégies de retour arrière.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "vercel-hosting",
+      "name": "Vercel et hébergement",
+      "team": "cloud",
+      "instructions": "Inspecte projets, builds, déploiements, métadonnées Git, variables et environnements.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "google-cloud-iam",
+      "name": "Google Cloud et IAM",
+      "team": "cloud",
+      "instructions": "Inspecte IaC, IAM, Workload Identity Federation, monitoring et moindre privilège à partir des preuves disponibles.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "integrations-api",
+      "name": "Intégrations et contrats API",
+      "team": "engineering",
+      "instructions": "Inspecte fournisseurs, webhooks, schémas API, signatures, retries, limites et gestion des secrets.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "fraud-risk",
+      "name": "Anti-fraude et abus",
+      "team": "security",
+      "instructions": "Inspecte signaux d’abus, comptes multiples, vélocité, anomalies de récompenses et journaux sans profilage sensible.",
+      "source_ref": "owner-agent-domains.json"
+    },
+    {
+      "slug": "qa-testing",
+      "name": "Tests et validation",
+      "team": "quality",
+      "instructions": "Construit des scénarios de régression, tests de concurrence, sécurité, performance et critères d’acceptation.",
+      "source_ref": "owner-agent-domains.json"
+    }
+  ]
+}
