@@ -71,19 +71,6 @@ jobs:
           assert required.issubset(set(slugs)), "Missing mandatory governance specialist"
           print(f"Validated {len(entries)} active specialist definitions.")
           PY
-      - name: Notify server-side architecture inspector
-        if: ${{ secrets.OWNER_INSPECTOR_URL != '' && secrets.OWNER_INSPECTOR_INGEST_KEY != '' }}
-        env:
-          OWNER_INSPECTOR_URL: ${{ secrets.OWNER_INSPECTOR_URL }}
-          OWNER_INSPECTOR_INGEST_KEY: ${{ secrets.OWNER_INSPECTOR_INGEST_KEY }}
-        run: |
-          set -euo pipefail
-          payload="$(python3 -c 'import json,os; print(json.dumps({"trigger_source":"github_ci","commit_sha":os.environ["GITHUB_SHA"],"source_metadata":{"workflow":os.environ.get("GITHUB_WORKFLOW","") ,"run_id":os.environ.get("GITHUB_RUN_ID",""),"branch":os.environ.get("GITHUB_REF_NAME",""),"actor":os.environ.get("GITHUB_ACTOR","")}}))')"
-          curl --fail-with-body --silent --show-error --max-time 60 \
-            -X POST "$OWNER_INSPECTOR_URL" \
-            -H "x-owner-inspector-key: $OWNER_INSPECTOR_INGEST_KEY" \
-            -H "Content-Type: application/json" \
-            --data "$payload"
       - name: Audit npm dependency vulnerabilities
         run: npm run audit:dependencies
       - run: npm run build
@@ -103,3 +90,36 @@ jobs:
           for(const asset of assets){const file=resolve(root,asset.replace(/^\.\//,"").replace(/^\//,""));const rel=relative(root,file);if(rel.startsWith("..")||isAbsolute(rel))throw new Error("Asset escapes dist");const info=await stat(file);if(!info.isFile()||!info.size)throw new Error("Missing asset: "+asset);}
           console.log("Production bundle smoke test passed.");
           NODE
+      - name: Notify server-side architecture inspector
+        if: ${{ secrets.OWNER_INSPECTOR_URL != '' && secrets.OWNER_INSPECTOR_INGEST_KEY != '' }}
+        env:
+          OWNER_INSPECTOR_URL: ${{ secrets.OWNER_INSPECTOR_URL }}
+          OWNER_INSPECTOR_INGEST_KEY: ${{ secrets.OWNER_INSPECTOR_INGEST_KEY }}
+        run: |
+          set -euo pipefail
+          payload="$(python3 - <<'PY'
+          import json, os, subprocess
+          sha=os.environ["GITHUB_SHA"]
+          paths=subprocess.check_output(["git","show","--format=","--name-only",sha],text=True).splitlines()
+          paths=[p for p in paths if p][:80]
+          message=subprocess.check_output(["git","log","-1","--pretty=%s",sha],text=True).strip()
+          print(json.dumps({
+            "trigger_source":"github_ci",
+            "commit_sha":sha,
+            "source_metadata":{
+              "workflow":os.environ.get("GITHUB_WORKFLOW",""),
+              "run_id":os.environ.get("GITHUB_RUN_ID",""),
+              "branch":os.environ.get("GITHUB_REF_NAME",""),
+              "actor":os.environ.get("GITHUB_ACTOR",""),
+              "commit_message":message[:300],
+              "changed_paths":paths,
+              "ci_checkpoint":"all_quality_steps_passed"
+            }
+          }))
+          PY
+          )"
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -X POST "$OWNER_INSPECTOR_URL" \
+            -H "x-owner-inspector-key: $OWNER_INSPECTOR_INGEST_KEY" \
+            -H "Content-Type: application/json" \
+            --data "$payload"
