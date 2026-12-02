@@ -36,3 +36,13 @@
 
 .om-task-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media(max-width:760px){.om-task-toolbar{width:100%}.om-task-toolbar .om-button{flex:1}}
+
+.om-inspection-status{margin:0 0 14px;padding:11px 14px;border:1px solid rgba(75,220,150,.22);border-radius:12px;background:rgba(75,220,150,.06);color:#9fe2c2;font-size:12px;line-height:1.5}
+.om-specialist-directory{margin-top:18px}
+.om-specialist-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.om-specialist-row{display:flex;align-items:center;gap:9px;min-width:0;padding:10px 11px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025)}
+.om-specialist-row>span:nth-child(2){display:grid;gap:3px;min-width:0;flex:1}
+.om-specialist-row b{font-size:12px;color:#eef2f8}
+.om-specialist-row small{font-size:10px;color:#8e9aae}
+.om-specialist-row code{font-size:9px;color:#8fd8b6;overflow-wrap:anywhere}
+@media(max-width:760px){.om-specialist-list{grid-template-columns:1fr}}
