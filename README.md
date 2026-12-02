@@ -312,8 +312,8 @@ et ne pas présenter une analyse comme un conseil financier ou un résultat gara
 Pour l'activer, créez une clé API dans la plateforme API OpenAI (elle est
 distincte d'un abonnement ChatGPT), puis ajoutez-la dans **Supabase Dashboard >
 Edge Functions > Secrets** sous `OPENAI_API_KEY`. Ajoutez aussi `OPENAI_MODEL`
-avec un identifiant de modèle pris en charge (par exemple `gpt-6.2-astra` si ce
-modèle est disponible pour votre projet OpenAI). Ne partagez jamais cette clé
+avec l'identifiant exact d'un modèle actuellement disponible et autorisé dans
+votre projet API OpenAI. Ne partagez jamais cette clé
 dans une conversation ni dans le dépôt. La limite est de 10 analyses par compte
 et par jour UTC; la migration 012 doit être appliquée pour activer ce contrôle.
 
