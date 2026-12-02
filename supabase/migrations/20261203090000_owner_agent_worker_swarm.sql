@@ -29,3 +29,58 @@ begin
   execute v_updated;
 end
 $migration$;
+
+-- Return only dispatchable work and active leases, avoiding empty worker fan-out.
+create or replace function public.owner_agent_pool_capacity(p_owner_id uuid)
+returns table(eligible_tasks bigint, active_workers bigint)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $function$
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Service role required';
+  end if;
+  if p_owner_id is null or not exists (
+    select 1 from public.profiles where id = p_owner_id and role = 'OWNER'
+  ) then
+    raise exception 'OWNER account required';
+  end if;
+
+  return query
+  select
+    count(*) filter (
+      where task.attempt_count < task.max_attempts
+        and (
+          task.status = 'REQUESTED'
+          or (task.status = 'PROCESSING' and (task.lock_expires_at is null or task.lock_expires_at <= now()))
+        )
+        and not exists (
+          select 1
+          from unnest(coalesce(task.resource_keys, '{}'::text[])) requested(resource_key)
+          join public.owner_agent_resource_locks held
+            on held.owner_id = task.owner_id
+           and held.resource_key = requested.resource_key
+           and held.expires_at > now()
+        )
+        and not exists (
+          select 1
+          from unnest(coalesce(task.depends_on, '{}'::uuid[])) dependency_ref(dependency_id)
+          left join public.owner_agent_tasks dependency
+            on dependency.id = dependency_ref.dependency_id
+           and dependency.owner_id = task.owner_id
+          where dependency.id is null
+             or dependency.status <> 'COMPLETED'
+             or dependency.checkpoint is null
+        )
+    )::bigint,
+    count(*) filter (
+      where task.status = 'PROCESSING' and task.lock_expires_at > now()
+    )::bigint
+  from public.owner_agent_tasks task
+  where task.owner_id = p_owner_id;
+end
+$function$;
+
+revoke all on function public.owner_agent_pool_capacity(uuid) from public, anon, authenticated;
+grant execute on function public.owner_agent_pool_capacity(uuid) to service_role;
