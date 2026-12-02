@@ -234,7 +234,7 @@ begin
         from pg_constraint con
         join pg_class r on r.oid=con.conrelid
         join pg_namespace n on n.oid=r.relnamespace
-        where n.nspname not in ('pg_catalog','information_schema')
+        where n.nspname !~ '^pg_'
       ), '[]'::jsonb),
       'indexes', coalesce((
         select jsonb_agg(jsonb_build_object(
@@ -256,13 +256,13 @@ begin
           'acl',coalesce(array_to_string(p.proacl,','),'default')
         ) order by n.nspname,p.proname)
         from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-        where p.prosecdef and n.nspname not in ('pg_catalog','information_schema')
+        where p.prosecdef and n.nspname !~ '^pg_'
       ), '[]'::jsonb),
       'rls_tables_without_policies', coalesce((
         select jsonb_agg(format('%I.%I',n.nspname,c.relname) order by n.nspname,c.relname)
         from pg_class c join pg_namespace n on n.oid=c.relnamespace
         where c.relkind='r' and c.relrowsecurity
-          and n.nspname not in ('pg_catalog','information_schema')
+          and n.nspname !~ '^pg_'
           and not exists (
             select 1 from pg_policies pol
             where pol.schemaname=n.nspname and pol.tablename=c.relname
@@ -281,7 +281,7 @@ begin
         join pg_class src on src.oid=con.conrelid
         join pg_namespace n on n.oid=src.relnamespace
         where con.contype='f'
-          and n.nspname not in ('pg_catalog','information_schema')
+          and n.nspname !~ '^pg_'
           and not exists (
             select 1 from pg_index i
             where i.indrelid=con.conrelid and i.indisvalid and i.indisready
