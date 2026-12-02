@@ -1101,3 +1101,161 @@ body {
     max-height: min(510px, calc(var(--cash-zone-viewport-height) - 160px - var(--cash-zone-safe-top)));
   }
 }
+
+
+/* CASH ZONE — Integration access console: clear, premium, futuristic */
+.integration-agent-page {
+  --ia-ink: #122332;
+  --ia-muted: #607484;
+  --ia-line: rgba(25, 68, 79, .12);
+  --ia-green: #8dff45;
+  color: var(--ia-ink);
+}
+.integration-agent-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 174px;
+  margin: 0 0 24px;
+  padding: clamp(22px, 4vw, 34px);
+  overflow: hidden;
+  border: 1px solid rgba(134,255,90,.25);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(141,255,69,.20), transparent 30%),
+    radial-gradient(circle at 70% 120%, rgba(57,205,190,.18), transparent 35%),
+    linear-gradient(118deg, #f8fff4 0%, #edf7f6 48%, #e8f0f8 100%);
+  box-shadow: 0 18px 48px rgba(24,62,69,.09), inset 0 1px rgba(255,255,255,.9);
+}
+.integration-agent-hero::after {
+  content: "";
+  position: absolute;
+  width: 230px;
+  height: 230px;
+  right: 7%;
+  top: -135px;
+  border: 1px solid rgba(63,159,130,.18);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px rgba(63,159,130,.035), 0 0 0 48px rgba(63,159,130,.025);
+  pointer-events: none;
+}
+.integration-agent-orb {
+  display: grid;
+  width: 62px;
+  height: 62px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(73,154,109,.3);
+  border-radius: 19px;
+  background: linear-gradient(145deg,#172e35,#244d45);
+  color: #a8ff67;
+  box-shadow: 0 8px 24px rgba(26,69,55,.2), inset 0 1px rgba(255,255,255,.2);
+}
+.integration-agent-hero > div:nth-child(2) { position: relative; z-index: 1; min-width: 0; }
+.integration-agent-kicker { color: #527a67; font-size: 9px; font-weight: 850; letter-spacing: 1.8px; }
+.integration-agent-hero h1 { margin: 7px 0 5px; color: #132d35; font: 800 clamp(26px,4vw,37px)/1.08 "Manrope",sans-serif; letter-spacing: -1.4px; }
+.integration-agent-hero p { margin: 0; color: #5e7580; font-size: 13px; line-height: 1.55; }
+.integration-agent-live {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 9px 12px;
+  border: 1px solid rgba(56,129,86,.2);
+  border-radius: 999px;
+  background: rgba(255,255,255,.7);
+  color: #326c4c;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .8px;
+  white-space: nowrap;
+}
+.integration-agent-live i { width: 7px; height: 7px; border-radius: 50%; background: #54c878; box-shadow: 0 0 0 4px rgba(84,200,120,.13),0 0 12px rgba(84,200,120,.55); }
+.integration-agent-page .owner-section-heading { margin: 24px 2px 12px; }
+.integration-agent-page .owner-section-heading > span { color: #368b65; font-size: 10px; letter-spacing: 1.4px; }
+.integration-agent-page .owner-section-heading > p { color: #657b88; font-size: 11px; }
+.integration-agent-page .owner-panel {
+  margin-bottom: 14px;
+  padding: clamp(18px,2.7vw,25px);
+  border: 1px solid var(--ia-line);
+  border-radius: 18px;
+  background: linear-gradient(145deg,#ffffff,#f7fbfa);
+  box-shadow: 0 12px 32px rgba(21,54,64,.055), inset 0 1px #fff;
+  color: var(--ia-ink);
+}
+.integration-agent-page .owner-panel-heading h2 { color: #183541; font-size: 17px; }
+.integration-agent-page .owner-panel-index { color: #3eaa75; font-size: 10px; }
+.integration-agent-page .owner-panel-count {
+  border-color: rgba(61,166,111,.2);
+  background: #effaf2;
+  color: #36794f;
+  font-size: 9px;
+}
+.integration-agent-page .owner-empty-state,
+.integration-agent-page .owner-panel > p,
+.integration-agent-page .owner-panel li { color: var(--ia-muted); font-size: 12px; line-height: 1.7; }
+.integration-agent-page .owner-record-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 14px 0; }
+.integration-agent-page .owner-catalog-card {
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid rgba(27,76,82,.10);
+  border-radius: 12px;
+  background: #f5faf8;
+}
+.integration-agent-page .owner-catalog-card strong { color: #1d3943; font-size: 12px; }
+.integration-agent-page .owner-catalog-card small { color: #71858e; font-size: 10px; }
+.integration-agent-page .owner-panel-count { color: #2e8053; }
+.integration-agent-page .ad-placement-status { color: #a45b28; font-size: 9px; font-weight: 850; letter-spacing: .4px; }
+.integration-agent-page .owner-management-form textarea {
+  min-height: 104px;
+  border: 1px solid rgba(31,83,86,.17);
+  border-radius: 12px;
+  background: #f8fbfa;
+  color: #183541;
+  padding: 14px;
+  font: inherit;
+  font-size: 13px;
+}
+.integration-agent-page .owner-management-form textarea:focus {
+  outline: 3px solid rgba(100,211,137,.17);
+  border-color: #69b98a;
+}
+.integration-agent-page .owner-management-form .primary-button {
+  min-height: 44px;
+  border: 1px solid #254d3e;
+  border-radius: 11px;
+  background: linear-gradient(110deg,#183d34,#28684b);
+  color: #efffe9;
+  box-shadow: 0 7px 18px rgba(32,94,64,.16);
+  font-size: 12px;
+  letter-spacing: .2px;
+}
+.integration-agent-page .owner-management-form .primary-button:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.integration-agent-page .owner-agent-reply {
+  margin-top: 14px;
+  padding: 15px;
+  border: 1px solid rgba(73,163,111,.2);
+  border-radius: 12px;
+  background: #f0faf3;
+  color: #355a47;
+}
+.integration-agent-page .owner-agent-reply strong { color: #236a43; font-size: 12px; }
+.integration-agent-page .owner-agent-reply p { color: #526e60; font-size: 12px; line-height: 1.7; white-space: pre-wrap; }
+.integration-agent-page .form-error { color: #a13e43; font-size: 12px; }
+.integration-agent-page .owner-panel > small { color: #758992; font-size: 10px; }
+.integration-agent-page .owner-panel ul { display: grid; gap: 9px; padding-left: 19px; }
+@media (max-width: 640px) {
+  .integration-agent-hero { align-items: flex-start; gap: 13px; min-height: 0; padding: 20px 16px; border-radius: 18px; }
+  .integration-agent-orb { width: 45px; height: 45px; border-radius: 14px; }
+  .integration-agent-orb svg { width: 21px; }
+  .integration-agent-kicker { font-size: 8px; letter-spacing: 1px; }
+  .integration-agent-hero h1 { font-size: 25px; }
+  .integration-agent-hero p { font-size: 11px; }
+  .integration-agent-live { position: absolute; right: 12px; bottom: 12px; padding: 6px 8px; font-size: 7px; }
+  .integration-agent-hero > div:nth-child(2) { padding-bottom: 15px; }
+  .integration-agent-page .owner-record-list { grid-template-columns: 1fr; }
+  .integration-agent-page .owner-catalog-card { align-items: flex-start; }
+}
