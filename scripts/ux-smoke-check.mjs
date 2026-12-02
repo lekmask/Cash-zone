@@ -25,4 +25,10 @@ assert.ok(css.includes(":focus-visible"), "Visible keyboard focus styles must ex
 assert.ok(css.includes("prefers-reduced-motion"), "Reduced-motion preference must be respected");
 assert.ok(css.includes("env(safe-area-inset-bottom"), "iOS safe-area support must exist");
 
+
+assert.ok(app.includes('noValidate onSubmit={handleAuth}'), "Auth form must show inline validation feedback on mobile");
+assert.ok(app.includes('const getAuthRedirectUrl = () => {'), "Auth callbacks must return to the current app URL");
+assert.ok(app.includes('redirectTo: getAuthRedirectUrl()'), "Recovery and social auth must use the current app URL");
+assert.ok(app.includes('Le mot de passe doit contenir au moins 6 caractères.'), "Auth form must validate password length explicitly");
+
 console.log("CASH ZONE UX smoke checks passed.");
