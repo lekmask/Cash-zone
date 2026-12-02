@@ -178,3 +178,18 @@ Raisons :
 - Aucun SQL d'écriture exécuté.
 - Aucun déploiement effectué.
 - Aucun compte, rôle, solde ou donnée utilisateur modifié.
+
+
+## Addendum — contrôles et corrections du 2 décembre 2026
+
+- [x] Comparaison en lecture seule des 26 migrations locales avec les 26 migrations Supabase distantes.
+- [x] Équivalence SQL confirmée pour les 26 migrations après normalisation des commentaires, espaces et délimiteurs dollar ; le fichier d'administration des intégrations a été corrigé pour inclure `DROP TRIGGER IF EXISTS`.
+- [ ] Réconcilier les noms de fichiers : 20 fichiers utilisent encore les préfixes courts `001` à `020`, et les fichiers Poker / missions-cadeaux utilisent des timestamps différents de ceux enregistrés à distance.
+- [x] Renforcer le générateur de bundles : refus des noms non timestampés et des versions dupliquées ; setup SQL désactivé par défaut ; garde SQL bloquant si l'historique ou le schéma public ne sont pas vides.
+- [x] Conserver le verrou de production `CASH_ZONE_MIGRATIONS_RECONCILED` tant que les noms ne sont pas alignés.
+- [x] CI qualité PR #61 : compilation, dépendances, smoke tests UX et contrôles de configuration réussis (run #554).
+- [x] Build GitHub Pages sur PR réussi ; publication ignorée car la branche est une PR, pas `main`.
+- [x] Validation Terraform Google Cloud réussie ; plan ignoré faute de lancement avec credentials.
+- [ ] Staging, sauvegarde/restauration vérifiée, dry-run Supabase, migration et déploiement de production restent à faire.
+
+**État final :** aucune migration SQL, Edge Function, modification de portefeuille ou donnée utilisateur n'a été appliquée en production. La PR #61 reste en brouillon et ne doit pas être fusionnée avant la réconciliation des noms et les tests staging.
