@@ -148,7 +148,7 @@ Deno.serve(async request => {
   try { body = await request.json(); }
   catch { return json(400, { error: "Requête JSON invalide." }); }
   const trigger = typeof body?.trigger_source === "string" ? body.trigger_source : "owner_action";
-  if (!/^(owner_action|queue_worker|task_created|github_ci|manual)$/.test(trigger)) {
+  if (!/^(owner_action|queue_worker|task_created|task_updated|github_ci|manual)$/.test(trigger)) {
     return json(400, { error: "Source de déclenchement non autorisée." });
   }
   const commitSha = typeof body?.commit_sha === "string" ? body.commit_sha : null;
