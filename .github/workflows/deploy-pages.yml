@@ -40,7 +40,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://gsybqmxspsuvtypmhtwr.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SXRuPmibZoEjyjRcjezCiw_CV8pEMT-
-          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdzeWJxbXhzcHN1dnR5cG1odHdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNDI1MDksImV4cCI6MjExMTYxODUwOX0.tD1K4t5ltrPvrnjjOyle6zZ2CGuCUpCRsiqmNJBb5SY
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
         run: |
           node --input-type=module <<'NODE'
           const url = process.env.VITE_SUPABASE_URL?.trim();
@@ -75,7 +75,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://gsybqmxspsuvtypmhtwr.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SXRuPmibZoEjyjRcjezCiw_CV8pEMT-
-          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdzeWJxbXhzcHN1dnR5cG1odHdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNDI1MDksImV4cCI6MjExMTYxODUwOX0.tD1K4t5ltrPvrnjjOyle6zZ2CGuCUpCRsiqmNJBb5SY
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_SITE_URL: https://lekmask.github.io/Cash-zone/
         run: npm run build
 
