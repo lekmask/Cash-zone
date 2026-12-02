@@ -57,8 +57,11 @@ async function provider(path: string, method: string, body?: unknown): Promise<R
 
 Deno.serve(async req => {
   const origin = req.headers.get("Origin");
-  if (origin && !ORIGINS.has(origin)) return reply(403, { error: "Origine non autorisée." }, origin);
-  if (req.method === "OPTIONS") return new Response("ok", { headers: headers(origin) });
+  // This endpoint is browser-only: reject missing and unlisted origins, not just CORS-hide them.
+  if (!origin || !ORIGINS.has(origin)) return reply(403, { error: "Origine absente ou non autorisée." }, origin);
+  if (req.method === "OPTIONS") return new Response("ok", {
+    headers: { ...headers(origin), "Cache-Control": "no-store" },
+  });
   if (req.method !== "POST") return reply(405, { error: "Méthode non autorisée." }, origin);
 
   if (!/^[a-z]{20}$/.test(PROJECT_REF) || !OWNER_USER_ID || !MANAGEMENT_TOKEN ||
@@ -77,8 +80,23 @@ Deno.serve(async req => {
   const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", OWNER_USER_ID).maybeSingle();
   if (profileError || profile?.role !== "OWNER") return reply(403, { error: "Rôle OWNER non confirmé." }, origin);
 
+  if (!(req.headers.get("Content-Type") ?? "").toLowerCase().includes("application/json")) {
+    return reply(415, { error: "Content-Type application/json requis." }, origin);
+  }
   let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return reply(400, { error: "JSON invalide." }, origin); }
+  try {
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16_384) {
+      return reply(413, { error: "Requête trop volumineuse." }, origin);
+    }
+    const parsed: unknown = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return reply(400, { error: "Objet JSON invalide." }, origin);
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return reply(400, { error: "JSON invalide." }, origin);
+  }
 
   if (body.action === "list") {
     const result = await provider("/secrets", "GET");
