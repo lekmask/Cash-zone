@@ -62,7 +62,7 @@ const safeMetadata = (value: unknown): Json => {
 
 const redactDocumentationPatch = (patch: string) => patch
   .replace(/(?:sk-[A-Za-z0-9_-]{20,}|sb_secret_[A-Za-z0-9_-]{20,})/g, "[REDACTED_SECRET]")
-  .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]")
+  .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]")
   .slice(0, 2200);
 
 async function loadGitEvidence(commitSha: string | null) {
@@ -87,7 +87,7 @@ async function loadGitEvidence(commitSha: string | null) {
     const files = Array.isArray(commit.files) ? commit.files.slice(0, 40) : [];
     const documentationPatches = files
       .filter((file: any) => typeof file.filename === "string"
-        && /(^docs\\/|\\.md$)/i.test(file.filename)
+        && /(^docs\/|\.md$)/i.test(file.filename)
         && typeof file.patch === "string")
       .slice(0, 8)
       .map((file: any) => ({
