@@ -24,6 +24,9 @@ jobs:
         run: |
           bash -n scripts/supabase-deploy.sh scripts/supabase-push.sh
           grep -Fq 'functions deploy --project-ref "$project_ref" --use-api' scripts/supabase-deploy.sh
+          grep -Fq 'db push --db-url "$database_url"' scripts/supabase-push.sh
+          grep -Fq 'db push --linked' scripts/supabase-push.sh
+          ! grep -Fq 'db push --remote' scripts/supabase-push.sh
           grep -Fq '[functions.telegram-auth]' supabase/config.toml
           grep -Fq 'verify_jwt = false' supabase/config.toml
           grep -Fq '[functions.ayet-rewards]' supabase/config.toml
