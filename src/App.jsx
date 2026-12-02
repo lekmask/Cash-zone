@@ -13,6 +13,7 @@ import {
   Crown,
   Cpu,
   Gift,
+  Gamepad2,
   Home,
   LockKeyhole,
   LogOut,
@@ -26,6 +27,8 @@ import {
   Sparkles,
   Target,
   UserRound,
+  Users,
+  Video,
   Wallet,
   X
 } from "lucide-react";
@@ -35,14 +38,18 @@ import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 
 const PAGES = [
   { label: "Accueil", icon: Home },
+  { label: "Missions", icon: Target },
+  { label: "Vidéos", icon: Video },
+  { label: "Casino", icon: Gamepad2 },
+  { label: "Parrainage", icon: Users },
   { label: "Portefeuille", icon: Wallet },
+  { label: "Profil", icon: UserRound },
+  { label: "Roue", icon: RotateCw },
   { label: "Gains", icon: Banknote },
   { label: "Crypto", icon: Cpu },
   { label: "Pronos", icon: Sparkles },
   { label: "Assistant", icon: MessageCircle },
   { label: "Clés & accès", icon: LockKeyhole },
-  { label: "Roue", icon: RotateCw },
-  { label: "Missions", icon: Target },
   { label: "Plus", icon: Menu }
 ];
 
@@ -533,7 +540,7 @@ export default function App() {
   const canUsePrivateChat = isOwner;
 
   const navigateToPage = page => {
-    if (page !== "Accueil" && !session) {
+    if (page !== "Accueil" && page !== "Vidéos" && !session) {
       setAuthMode("login");
       setAuthMessage("Connecte-toi pour accéder à cet espace.");
       setAuthOpen(true);
@@ -1696,11 +1703,11 @@ export default function App() {
         <div className="activity-grid">
           {[
             [Target, "Missions", "Actions et récompenses", "Missions"],
-            [Play, "Vidéos", "Contenus et partenaires", "Missions"],
+            [Play, "Vidéos", "Contenus et partenaires", "Vidéos"],
             [RotateCw, "La roue", "Récompenses configurées", "Roue"],
             [Gift, "Cartes cadeaux", "Catalogue et avantages", "Plus"],
-            [Cpu, "Casino démo", "Jeux virtuels uniquement", "Plus"],
-            [ArrowDownLeft, "Parrainage", "Ton lien personnel", "Plus"]
+            [Gamepad2, "Casino démo", "Jeux virtuels uniquement", "Casino"],
+            [ArrowDownLeft, "Parrainage", "Ton lien personnel", "Parrainage"]
           ].map(([Icon, title, subtitle, page]) => (
             <button className="activity-card" key={title} onClick={() => navigateToPage(page)} aria-label={`Ouvrir ${title}`}>
               <span className="activity-icon"><Icon size={20} /></span>
@@ -2078,6 +2085,88 @@ export default function App() {
           </article>
         </>
       )}
+    </section>
+  );
+
+  const renderVideos = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">CONTENUS & PARTENAIRES</p>
+        <h1>Vidéos</h1>
+        <p>Consulte les contenus éducatifs et retrouve ici les campagnes partenaires lorsqu’un fournisseur sera connecté.</p>
+      </div>
+      <section className="free-video-section" aria-labelledby="telegram-free-videos">
+        <div className="section-title">
+          <div><p className="eyebrow">APPRENDRE À TON RYTHME</p><h2 id="telegram-free-videos">Vidéos gratuites</h2></div>
+          <span className="free-video-badge">GRATUIT</span>
+        </div>
+        <div className="free-video-grid">
+          {FREE_VIDEO_TOPICS.map(({ title, description, search }) => (
+            <article className="free-video-card" key={title}>
+              <span className="free-video-icon"><Play size={18} fill="currentColor" /></span>
+              <div className="free-video-copy"><h3>{title}</h3><p>{description}</p></div>
+              <a className="secondary-button free-video-link" href={"https://www.youtube.com/results?search_query="+encodeURIComponent(search)} target="_blank" rel="noreferrer">Regarder <ArrowUpRight size={15} /></a>
+            </article>
+          ))}
+        </div>
+        <p className="free-video-disclaimer">Ces vidéos gratuites ne génèrent pas de points. CASH ZONE ne prétend pas suivre leur visionnage.</p>
+      </section>
+      <AdPlacement variant="banner" />
+      <article className="earnings-readiness-card" role="status">
+        <span className="earnings-readiness-icon"><LockKeyhole size={21} /></span>
+        <div><span className="earnings-status-label">CAMPAGNES RÉMUNÉRÉES</span><h2>Partenaire publicitaire non connecté</h2><p>Les vidéos rémunérées seront activées uniquement après intégration du fournisseur et confirmation serveur de chaque visionnage. Aucun gain n’est simulé.</p></div>
+      </article>
+    </section>
+  );
+
+  const renderReferral = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">INVITE & PARTAGE</p>
+        <h1>Parrainage</h1>
+        <p>Partage ton lien personnel. Les commissions éventuelles reposent sur les revenus réellement validés du compte parrainé.</p>
+      </div>
+      <article className="owner-panel">
+        <div className="owner-panel-heading"><div><span className="owner-panel-index">01</span><h2>Ton lien personnel</h2></div></div>
+        {session && profile?.referral_code ? (
+          <>
+            <code className="referral-link-value">{getReferralUrl(profile.referral_code)}</code>
+            <button type="button" className="primary-button" onClick={copyReferralLink}><Copy size={16} /> Copier mon lien</button>
+            <p className="owner-empty-state">Ton code : <strong>{profile.referral_code}</strong>. Le rattachement se fait lors de l’inscription via le lien Telegram signé ou le lien web.</p>
+          </>
+        ) : (
+          <div className="auth-required-card"><LockKeyhole size={19} /><div><strong>Connecte-toi pour obtenir ton lien</strong><span>Ton lien sera associé à ton compte CASH ZONE.</span></div><button className="primary-button" onClick={() => setAuthOpen(true)}>Se connecter</button></div>
+        )}
+      </article>
+      <article className="payout-readiness-card"><div><p className="eyebrow">COMMISSIONS</p><h2>Revenus vérifiés uniquement</h2></div><p>Les commissions sont calculées sur les revenus générés et validés par les partenaires. Aucun pourcentage ni montant n’est affiché comme acquis tant que les événements partenaires ne sont pas confirmés.</p></article>
+    </section>
+  );
+
+  const renderCasino = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">ESPACE DE JEU</p>
+        <h1>Casino</h1>
+        <p>Les jeux disponibles ici utilisent uniquement des jetons virtuels sans valeur monétaire.</p>
+      </div>
+      <article className="plus-card">
+        <h3><Gamepad2 size={18} /> Machine à sous de démonstration</h3>
+        <p>Mise fixe : 10 jetons POKER. Aucun dépôt, retrait ou paiement réel.</p>
+        <div className="catalog-status">
+          <span>Solde : {Number(wallets.POKER).toLocaleString("fr-FR")} jetons test</span>
+          <div className="slot-reels" aria-live="polite" aria-label="Résultat du dernier tour">
+            {(slotsResult?.symbols || ["?", "?", "?"]).map((symbol, index) => <span key={index}>{symbol}</span>)}
+          </div>
+          {slotsResult && <small>{slotsResult.payout > 0 ? "Gain de "+slotsResult.payout+" jetons test" : "Mise de "+slotsResult.bet+" jetons test utilisée"}</small>}
+          <button className="primary-button" disabled={!session || slotsBusy || Number(wallets.POKER) < 10} onClick={playDemoSlots}>{slotsBusy ? "En cours…" : "Jouer pour 10 jetons test"}</button>
+          {!session && <small>Connecte-toi pour utiliser le jeu de démonstration.</small>}
+        </div>
+      </article>
+      <article className="plus-card">
+        <h3>Poker gratuit</h3><p>Texas Hold’em, tournois et tables privées via un prestataire compatible.</p>
+        <div className="catalog-status"><span>Prestataire : {pokerProviderConfig.provider}</span><button className="primary-button" disabled={pokerProviderConfig.provider === "not_configured"} onClick={() => openPokerTable("FREE")}>{pokerProviderConfig.provider === "not_configured" ? "Prestataire à configurer" : "Préparer une table"}</button></div>
+      </article>
+      <article className="earnings-readiness-card" role="status"><span className="earnings-readiness-icon"><ShieldCheck size={21} /></span><div><span className="earnings-status-label">ARGENT RÉEL DÉSACTIVÉ</span><h2>Pas de jeu d’argent réel</h2><p>Cette fonction restera bloquée jusqu’à la validation réglementaire en France et l’intégration d’un opérateur dûment autorisé. Aucun dépôt réel n’est possible.</p></div></article>
     </section>
   );
 
@@ -2968,11 +3057,14 @@ export default function App() {
     if (authInitializing) {
       return <section className="page-section" aria-live="polite"><p>Vérification de ta session sécurisée…</p></section>;
     }
-    if (activePage !== "Accueil" && !session) return renderHome();
+    if (activePage !== "Accueil" && activePage !== "Vidéos" && !session) return renderHome();
     if (activePage === "Espace OWNER" && !isOwner) return renderHome();
     if (activePage === "Assistant" && !canUsePrivateChat) return renderHome();
     if (activePage === "Clés & accès" && !isOwner) return renderHome();
     if (activePage === "Accueil") return renderHome();
+    if (activePage === "Vidéos") return renderVideos();
+    if (activePage === "Casino") return renderCasino();
+    if (activePage === "Parrainage") return renderReferral();
     if (activePage === "Portefeuille") return renderWallet();
     if (activePage === "Gains") return renderEarnings();
     if (activePage === "Crypto") return renderCrypto();
@@ -3037,7 +3129,7 @@ export default function App() {
       </div>
 
       <nav className="bottom-nav" aria-label="Navigation principale">
-        {PAGES.filter(page => ["Accueil", "Missions", "Portefeuille", "Roue", "Plus"].includes(page.label)).map(({ label, icon: Icon }) => (
+        {PAGES.filter(page => (page.label !== "Assistant" || canUsePrivateChat) && (page.label !== "Clés & accès" || isOwner)).map(({ label, icon: Icon }) => (
           <button key={label} className={activePage === label ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={activePage === label ? "page" : undefined}>
             <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
           </button>
