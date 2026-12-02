@@ -24,7 +24,7 @@ jobs:
         with:
           deno-version: 2.x
       - name: Type-check OWNER Edge Functions
-        run: deno check supabase/functions/owner-control-agent/index.ts supabase/functions/owner-agent-worker/index.ts
+        run: deno check supabase/functions/owner-control-agent/index.ts supabase/functions/owner-agent-worker/index.ts supabase/functions/owner-architecture-inspector/index.ts
       - name: Validate Supabase CLI v3, JSONC config and migration baseline
         run: |
           set -euo pipefail
@@ -45,11 +45,43 @@ jobs:
           text = re.sub(r",\s*([}\]])", r"\1", text)
           config = json.loads(text)
           assert config["project_id"] == "cash-zone"
-          expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "owner-agent-worker": True, "integration-control-agent": True}
+          expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "owner-agent-worker": True, "owner-architecture-inspector": True, "integration-control-agent": True}
           for name, verify_jwt in expected.items():
               assert config["functions"][name]["verify_jwt"] is verify_jwt, name
           print("Active Supabase JSONC config and JWT settings are valid.")
           PY
+      - name: Validate dynamic specialist manifest
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          manifest=json.loads(Path("supabase/functions/_shared/owner-agent-domains.json").read_text())
+          assert manifest["version"] == 1
+          entries=manifest["specialists"]
+          slugs=[entry["slug"] for entry in entries]
+          assert len(slugs) == len(set(slugs)), "Duplicate specialist slug"
+          for entry in entries:
+              assert re.fullmatch(r"[a-z0-9][a-z0-9-]{1,59}", entry["slug"])
+              assert 2 <= len(entry["name"]) <= 120
+              assert 10 <= len(entry["instructions"]) <= 4000
+              assert entry["source_ref"] == "owner-agent-domains.json"
+          required={"database-architecture","security-rls","queue-orchestration","github-code","ci-quality","documentation-knowledge"}
+          assert required.issubset(set(slugs)), "Missing mandatory governance specialist"
+          print(f"Validated {len(entries)} active specialist definitions.")
+          PY
+      - name: Notify server-side architecture inspector
+        if: ${{ secrets.OWNER_INSPECTOR_URL != '' && secrets.OWNER_INSPECTOR_INGEST_KEY != '' }}
+        env:
+          OWNER_INSPECTOR_URL: ${{ secrets.OWNER_INSPECTOR_URL }}
+          OWNER_INSPECTOR_INGEST_KEY: ${{ secrets.OWNER_INSPECTOR_INGEST_KEY }}
+        run: |
+          set -euo pipefail
+          payload="$(python3 -c 'import json,os; print(json.dumps({"trigger_source":"github_ci","commit_sha":os.environ["GITHUB_SHA"],"source_metadata":{"workflow":os.environ.get("GITHUB_WORKFLOW","") ,"run_id":os.environ.get("GITHUB_RUN_ID",""),"branch":os.environ.get("GITHUB_REF_NAME",""),"actor":os.environ.get("GITHUB_ACTOR","")}}))')"
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -X POST "$OWNER_INSPECTOR_URL" \
+            -H "x-owner-inspector-key: $OWNER_INSPECTOR_INGEST_KEY" \
+            -H "Content-Type: application/json" \
+            --data "$payload"
       - name: Audit npm dependency vulnerabilities
         run: npm run audit:dependencies
       - run: npm run build
