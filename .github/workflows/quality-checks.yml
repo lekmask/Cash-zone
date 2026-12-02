@@ -64,7 +64,7 @@ jobs:
               assert re.fullmatch(r"[a-z0-9][a-z0-9-]{1,59}", entry["slug"])
               assert 2 <= len(entry["name"]) <= 120
               assert 10 <= len(entry["instructions"]) <= 4000
-              assert entry["source_ref"] == "owner-agent-domains.json"
+              assert entry["source_ref"] == "owner-agent-domains.json"\n              assert isinstance(entry.get("keywords"), list) and len(entry["keywords"]) <= 20\n              assert all(isinstance(word, str) and 1 <= len(word) <= 80 for word in entry["keywords"])
           required={"database-architecture","security-rls","queue-orchestration","github-code","ci-quality","documentation-knowledge"}
           assert required.issubset(set(slugs)), "Missing mandatory governance specialist"
           print(f"Validated {len(entries)} active specialist definitions.")
