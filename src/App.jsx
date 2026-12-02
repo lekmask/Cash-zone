@@ -98,7 +98,7 @@ function AdPlacement({ variant = "compact" }) {
 
 const formatBackendError = error => {
   if (["PGRST202", "PGRST205", "42P01"].includes(error?.code)) {
-    return "La base Supabase liée à l’application n’a pas toutes les migrations. Vérifie le projet configuré, puis applique les migrations avec supabase db push.";
+    return "Le schéma Supabase attendu est indisponible. L'équipe technique doit comparer les migrations et vérifier l'environnement avant toute correction.";
   }
   if (error?.code === "PGRST116") {
     return "Supabase n’a pas renvoyé exactement une ligne pour cette opération. Vérifie que l’enregistrement existe et que les règles d’accès sont à jour.";
@@ -1695,12 +1695,14 @@ export default function App() {
         </div>
         <div className="activity-grid">
           {[
-            [Target, "Missions", "Des actions, des récompenses", "Missions"],
-            [RotateCw, "La roue", "Tente ta chance chaque jour", "Roue"],
-            [Gift, "Avantages", "Découvre les options disponibles", "Plus"],
-            [ArrowDownLeft, "Parrainage", "Partage ton lien personnel", "Plus"]
+            [Target, "Missions", "Actions et récompenses", "Missions"],
+            [Play, "Vidéos", "Contenus et partenaires", "Missions"],
+            [RotateCw, "La roue", "Récompenses configurées", "Roue"],
+            [Gift, "Cartes cadeaux", "Catalogue et avantages", "Plus"],
+            [Cpu, "Casino démo", "Jeux virtuels uniquement", "Plus"],
+            [ArrowDownLeft, "Parrainage", "Ton lien personnel", "Plus"]
           ].map(([Icon, title, subtitle, page]) => (
-            <button className="activity-card" key={title} onClick={() => setActivePage(page)}>
+            <button className="activity-card" key={title} onClick={() => navigateToPage(page)} aria-label={`Ouvrir ${title}`}>
               <span className="activity-icon"><Icon size={20} /></span>
               <span className="activity-card-copy">
                 <strong>{title}</strong>
@@ -3035,7 +3037,7 @@ export default function App() {
       </div>
 
       <nav className="bottom-nav" aria-label="Navigation principale">
-        {PAGES.filter(page => (page.label !== "Assistant" || canUsePrivateChat) && (page.label !== "Clés & accès" || isOwner)).map(({ label, icon: Icon }) => (
+        {PAGES.filter(page => ["Accueil", "Missions", "Portefeuille", "Roue", "Plus"].includes(page.label)).map(({ label, icon: Icon }) => (
           <button key={label} className={activePage === label ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={activePage === label ? "page" : undefined}>
             <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
           </button>
