@@ -91,12 +91,15 @@ jobs:
           console.log("Production bundle smoke test passed.");
           NODE
       - name: Notify server-side architecture inspector
-        if: ${{ secrets.OWNER_INSPECTOR_URL != '' && secrets.OWNER_INSPECTOR_INGEST_KEY != '' }}
         env:
           OWNER_INSPECTOR_URL: ${{ secrets.OWNER_INSPECTOR_URL }}
           OWNER_INSPECTOR_INGEST_KEY: ${{ secrets.OWNER_INSPECTOR_INGEST_KEY }}
         run: |
           set -euo pipefail
+          if [[ -z "$OWNER_INSPECTOR_URL" || -z "$OWNER_INSPECTOR_INGEST_KEY" ]]; then
+            echo "Architecture inspector CI hook skipped: dedicated secrets are not configured."
+            exit 0
+          fi
           payload="$(python3 - <<'PY'
           import json, os, subprocess
           sha=os.environ["GITHUB_SHA"]
