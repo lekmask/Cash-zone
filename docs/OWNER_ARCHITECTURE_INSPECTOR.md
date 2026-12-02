@@ -10,7 +10,7 @@ Chaque requête du contremaître appelle d'abord l'inspecteur. Si l'inspection �
 ## Périmètre inspecté
 
 Le RPC server-only `owner_architecture_inspect` lit les métadonnées des schémas non système :
-- tables, RLS activé/forcé et estimations de lignes ;
+- tables, colonnes, types, nullabilité, colonnes générées/identity, RLS activé/forcé et estimations de lignes ;
 - contraintes PK, FK, UNIQUE et CHECK ;
 - index et définitions ;
 - politiques RLS, rôles, commandes, USING et WITH CHECK ;
