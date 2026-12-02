@@ -28,8 +28,8 @@ Pendant la migration, GitHub Pages peut rester une solution de secours temporair
 
 ### Supabase
 - Projet `cash-zone`, région `eu-west-3`, PostgreSQL 17, statut `ACTIVE_HEALTHY`.
-- 26 migrations figurent dans l’historique distant.
-- L’arborescence de migrations actuellement visible dans GitHub contient 22 fichiers. Quatre migrations distantes ne sont pas présentes sous forme de fichiers dans `main` : `add_ayet_rewards_integration`, `021_profiles_access_hardening`, `022_rls_policy_initplan_optimization` et `secure_integration_admin`.
+- 26 migrations figurent dans l’historique distant et 26 fichiers SQL sont présents dans `supabase/migrations/` sur `main`.
+- Les six migrations ajoutées après les 20 premiers fichiers portent des préfixes horodatés cohérents avec l’historique distant. Les 20 premiers fichiers conservent des préfixes courts (`001_` à `020_`) alors que Supabase enregistre des versions horodatées. Les noms permettent d’établir une correspondance candidate, mais le contenu de chaque fichier doit encore être comparé à la version réellement appliquée avant de lever le verrou de `supabase:push`.
 - Six Edge Functions sont actives : `integration-control-agent`, `private-chat`, `prediction-agent`, `owner-control-agent`, `ayet-rewards` et `telegram-auth`.
 - Les contrôles Supabase signalent la protection des mots de passe compromis désactivée, 27 fonctions SECURITY DEFINER accessibles au rôle authenticated et plusieurs politiques RLS permissives redondantes. Ces alertes doivent être analysées fonction par fonction ; aucune révocation globale n’est autorisée.
 
