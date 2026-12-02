@@ -60,6 +60,69 @@ const safeMetadata = (value: unknown): Json => {
   return output;
 };
 
+const redactDocumentationPatch = (patch: string) => patch
+  .replace(/(?:sk-[A-Za-z0-9_-]{20,}|sb_secret_[A-Za-z0-9_-]{20,})/g, "[REDACTED_SECRET]")
+  .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]")
+  .slice(0, 2200);
+
+async function loadGitEvidence(commitSha: string | null) {
+  const repository = Deno.env.get("OWNER_GITHUB_REPOSITORY") || "lekmask/Cash-zone";
+  const ref = commitSha || "main";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const headers: Record<string, string> = {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "cash-zone-owner-architecture-inspector"
+    };
+    const readToken = Deno.env.get("GITHUB_READ_TOKEN");
+    if (readToken) headers.Authorization = `Bearer ${readToken}`;
+    const response = await fetch(
+      `https://api.github.com/repos/${repository}/commits/${encodeURIComponent(ref)}`,
+      { headers, signal: controller.signal }
+    );
+    if (!response.ok) return { available: false, repository, ref, reason: `GitHub API status ${response.status}` };
+    const commit = await response.json();
+    const files = Array.isArray(commit.files) ? commit.files.slice(0, 40) : [];
+    const documentationPatches = files
+      .filter((file: any) => typeof file.filename === "string"
+        && /(^docs\\/|\\.md$)/i.test(file.filename)
+        && typeof file.patch === "string")
+      .slice(0, 8)
+      .map((file: any) => ({
+        path: file.filename,
+        status: file.status,
+        patch: redactDocumentationPatch(file.patch)
+      }));
+    return {
+      available: true,
+      repository,
+      commit_sha: commit.sha,
+      message: String(commit.commit?.message || "").slice(0, 300),
+      author: String(commit.author?.login || commit.commit?.author?.name || "unknown").slice(0, 100),
+      files: files.map((file: any) => ({
+        path: String(file.filename || "").slice(0, 240),
+        status: String(file.status || "unknown"),
+        additions: Number(file.additions || 0),
+        deletions: Number(file.deletions || 0)
+      })),
+      documentation_patches: documentationPatches
+    };
+  } catch (error) {
+    return {
+      available: false,
+      repository,
+      ref,
+      reason: error instanceof DOMException && error.name === "AbortError"
+        ? "GitHub API timeout"
+        : "GitHub API unavailable"
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 Deno.serve(async request => {
   const origin = request.headers.get("Origin"), headers = cors(origin);
   const json = (status: number, body: Json) => new Response(JSON.stringify(body), {
@@ -149,6 +212,7 @@ Deno.serve(async request => {
   }
 
   const snapshot = inspection.snapshot;
+  const gitEvidence = await loadGitEvidence(commitSha || snapshot?.source?.commit_sha || null);
   const compact = {
     captured_at: snapshot.captured_at,
     source: snapshot.source,
@@ -182,8 +246,9 @@ Deno.serve(async request => {
           schema_fingerprint: inspection.schema_fingerprint,
           snapshot: compact,
           active_specialists: roster,
+          git_commit_and_documentation_evidence: gitEvidence,
           ci_metadata: metadata,
-          instruction: "Inspecte l'ensemble de cet instantané. Le registre de métiers détermine les spécialistes disponibles ; les métiers absents sont archivés sans effacer leur historique."
+          instruction: "Inspecte l'ensemble de cet instantané et les preuves GitHub du commit courant : fichiers modifiés, workflows et patches de documentation fournis. Le registre de métiers détermine les spécialistes disponibles ; les métiers absents sont archivés sans effacer leur historique."
         })
       })
     });
@@ -198,6 +263,8 @@ Deno.serve(async request => {
       mode: isCi ? "server_side_ci_inspection" : "server_side_owner_inspection",
       snapshot_id: inspection.snapshot_id,
       schema_fingerprint: inspection.schema_fingerprint,
+      git_commit: gitEvidence.available ? gitEvidence.commit_sha : null,
+      git_evidence_available: gitEvidence.available,
       specialist_count: roster.length,
       specialists: roster.map(({ slug, name, team_key, version }) => ({ slug, name, team_key, version })),
       report
