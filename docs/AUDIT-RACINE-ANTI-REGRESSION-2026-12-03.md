@@ -62,3 +62,15 @@ Sur la PR #74, au dernier relevé :
 
 ## Décision
 **NO-GO pour le déploiement global en production à cette date.** Les contrôles de construction sont encourageants, mais les trois migrations locales, la sauvegarde restaurable, les accès multi-comptes et les parcours réels ne sont pas encore validés.
+
+
+## Avis Supabase complémentaires en lecture seule
+Relevés Advisor observés le 2 décembre 2026 à 23:22 UTC :
+- 6 tables RLS sans politique (ayet_reward_events, integration_admin_audit, integration_admin_operations, prediction_agent_usage, private_chat_usage, telegram_accounts). Vérifier que les grants les réservent réellement aux fonctions serveur.
+- 27 fonctions SECURITY DEFINER exécutables par authenticated. Revue fonction par fonction obligatoire ; plusieurs sont des RPC métier légitimes et ne doivent pas être révoquées en bloc.
+- Protection contre les mots de passe compromis désactivée.
+- 24 clés étrangères sans index couvrant. La migration locale 20261202234500_add_foreign_key_indexes.sql propose 24 index, mais elle reste non appliquée en production.
+- 19 groupes de politiques RLS permissives multiples à examiner pour optimiser sans élargir ni restreindre accidentellement l'accès.
+- 5 index signalés inutilisés ; aucune suppression proposée sans données d'usage plus longues.
+
+Aucune modification de privilège, politique, mot de passe, compte ou donnée n'a été appliquée pendant ces vérifications.
