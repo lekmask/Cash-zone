@@ -320,7 +320,6 @@ export default function App() {
             }
 
             const { data: authData, error: authError } = await supabase.auth.verifyOtp({
-              email: telegramAuth.email,
               token_hash: telegramAuth.token_hash,
               type: "magiclink"
             });
