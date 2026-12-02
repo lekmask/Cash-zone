@@ -336,7 +336,7 @@ ou désactivez la fonction dans Supabase.
 L'onglet **Assistant** est réservé aux profils dont le rôle Supabase
 est `OWNER`. Cette règle est appliquée dans l'interface, dans l'Edge Function
 `private-chat` et dans le quota serveur. La migration
-`019_private_chat_owner_quota.sql` aligne le quota sur ce rôle et limite
+`020_private_chat_owner_quota.sql` aligne le quota sur ce rôle et limite
 l'utilisation à 30 messages par jour. Les messages restent dans l'état temporaire
 du navigateur, sont envoyés à l'API OpenAI avec `store: false` et ne sont pas
 écrits dans les tables Cash Zone. Ne saisissez pas de mots de passe, de clés
