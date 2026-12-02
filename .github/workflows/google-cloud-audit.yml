@@ -30,6 +30,12 @@ jobs:
           echo "Repository files are present."
           node --version
           npm --version
+      - name: Test internal OWNER audit (static, no cloud access)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/owner-audit.sh
+          bash scripts/owner-audit.sh --static
       - name: Report Google Cloud setup status
         env:
           GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
