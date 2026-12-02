@@ -69,4 +69,4 @@ section "APIs activées"
 gcloud services list --enabled --project="$PROJECT_ID" --format='value(config.name)' | sort
 
 section "Fin"
-printf 'Audit terminé. Ce script n'a exécuté aucune commande de création, modification, suppression, déploiement ou migration.\n'
+printf 'Audit terminé. Aucune commande de création, modification, suppression, déploiement ou migration exécutée.\\n'
