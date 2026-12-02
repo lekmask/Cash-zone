@@ -12,6 +12,8 @@ Actions API :
 À ajouter directement dans Supabase Edge Function Secrets, jamais dans le frontend, Git ou un chat :
 - `SUPABASE_PROJECT_REF` : référence du projet Supabase CASH ZONE.
 - `OWNER_USER_ID` : UUID exact du compte OWNER autorisé, vérifié depuis `profiles.id`. Ne pas utiliser le nom affiché ou un e-mail.
+
+L'approbation exige une session Supabase récente (moins de 5 minutes) avec assurance MFA `aal2`. Activer et tester MFA pour le compte OWNER avant d'exposer l'interface d'administration.
 - `SUPABASE_ACCESS_TOKEN` : Personal Access Token Supabase finement limité à ce projet et aux permissions Edge Function secrets read/write (`edge_functions_secrets_read`, `edge_functions_secrets_write`).
 - `INTEGRATION_ADMIN_ALLOWED_ORIGINS` : liste exacte des origines web autorisées, séparées par des virgules.
 
@@ -36,7 +38,7 @@ Ne pas utiliser les vrais secrets de production pour les tests. Utiliser un proj
 | Sans JWT | 401 |
 | Utilisateur standard | 403 |
 | OWNER avec UUID différent de `OWNER_USER_ID` | 403 |
-| Session dont `auth_time` dépasse 5 minutes | 401 |
+| Session dont `auth_time` dépasse 5 minutes ou sans assurance MFA `aal2` | 401 |
 | Origine non autorisée | 403 |
 | Secret hors liste blanche | 400 |
 | Proposition expirée | 409 |
@@ -55,5 +57,6 @@ Ne pas utiliser les vrais secrets de production pour les tests. Utiliser un proj
 - Les secrets et le jeton fournisseur ne sont pas configurés.
 - Les tests dynamiques et la revue indépendante ne sont pas exécutés.
 - Le premier déploiement doit se faire dans un projet de préproduction, puis être validé avant toute activation en production.
+- Le serveur limite les demandes de proposition à 10 par période glissante de 10 minutes pour le compte OWNER.
 - La valeur secrète d'une opération `set` doit être saisie uniquement dans une interface dédiée et protégée de CASH ZONE ; ne pas appeler l'action depuis le chat IA.
 - L'interface de confirmation doit afficher le nom du secret, l'action, l'environnement, l'expiration et demander une nouvelle authentification. Sans cette interface, ne pas exposer l'action `approve` à l'utilisateur final.
