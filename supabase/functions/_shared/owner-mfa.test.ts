@@ -1,4 +1,3 @@
-import { assertEquals } from "jsr:@std/assert@1";
 import { hasAal2 } from "./owner-mfa.ts";
 
 function tokenWithAal(aal: string): string {
@@ -7,16 +6,16 @@ function tokenWithAal(aal: string): string {
   return `header.${payload}.signature`;
 }
 
-Deno.test("accepts a verified-token payload with AAL2", () => {
-  assertEquals(hasAal2(tokenWithAal("aal2")), true);
+Deno.test("AAL2 claim parser accepts AAL2", () => {
+  if (!hasAal2(tokenWithAal("aal2"))) throw new Error("Expected AAL2 to be accepted");
 });
 
-Deno.test("rejects AAL1 and missing assurance claims", () => {
-  assertEquals(hasAal2(tokenWithAal("aal1")), false);
-  assertEquals(hasAal2(tokenWithAal("")), false);
+Deno.test("AAL2 claim parser rejects AAL1 and missing assurance", () => {
+  if (hasAal2(tokenWithAal("aal1"))) throw new Error("AAL1 must be rejected");
+  if (hasAal2(tokenWithAal(""))) throw new Error("Missing assurance must be rejected");
 });
 
-Deno.test("rejects malformed JWTs safely", () => {
-  assertEquals(hasAal2("not-a-jwt"), false);
-  assertEquals(hasAal2("header.@@@.signature"), false);
+Deno.test("AAL2 claim parser rejects malformed JWTs", () => {
+  if (hasAal2("not-a-jwt")) throw new Error("Malformed JWT must be rejected");
+  if (hasAal2("header.@@@.signature")) throw new Error("Malformed payload must be rejected");
 });
