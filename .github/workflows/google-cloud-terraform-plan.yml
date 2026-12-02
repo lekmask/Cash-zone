@@ -7,7 +7,6 @@ on:
       - ".github/workflows/google-cloud-terraform-plan.yml"
 permissions:
   contents: read
-  id-token: write
 concurrency:
   group: google-cloud-terraform-checks
   cancel-in-progress: true
@@ -30,6 +29,9 @@ jobs:
   plan:
     if: github.event_name == 'workflow_dispatch' && vars.GCP_TF_STATE_BUCKET != ''
     needs: validate
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
