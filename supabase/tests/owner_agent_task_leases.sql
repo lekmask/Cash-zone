@@ -1,95 +1,118 @@
--- Read-only schema/grant assertions for owner-agent task leases.
--- Run after the corresponding migration in a disposable local/staging database:
--- supabase test db
+-- pgTAP assertions for server-managed OWNER task leases.
+-- Executed only by the disposable local Supabase migration workflow.
 
-begin;
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(12);
 
-do $test$
-declare
-  v_function regprocedure;
-  v_functions text[] := array[
-    'public.owner_agent_claim_task(uuid,text,integer)',
-    'public.owner_agent_acquire_resource_lock(uuid,uuid,text,text,integer)',
-    'public.owner_agent_heartbeat_task(uuid,uuid,text,integer)',
-    'public.owner_agent_release_resource_lock(uuid,uuid,text,text)',
-    'public.owner_agent_finish_task(uuid,uuid,text,text,text,jsonb,text,text,boolean)'
-  ];
-  v_signature text;
-begin
-  if not exists (
-    select 1 from pg_class
-    where oid = 'public.owner_agent_resource_locks'::regclass
-      and relrowsecurity
-  ) then
-    raise exception 'Resource lock table must have RLS enabled';
-  end if;
+select extensions.ok(
+  exists (select 1 from pg_class where oid='public.owner_agent_resource_locks'::regclass and relrowsecurity),
+  'resource lock table has RLS enabled'
+);
 
-  if has_table_privilege('authenticated', 'public.owner_agent_resource_locks', 'SELECT')
-     or has_table_privilege('authenticated', 'public.owner_agent_resource_locks', 'INSERT')
-     or has_table_privilege('authenticated', 'public.owner_agent_resource_locks', 'UPDATE')
-     or has_table_privilege('authenticated', 'public.owner_agent_resource_locks', 'DELETE') then
-    raise exception 'Authenticated role must not access resource locks directly';
-  end if;
+select extensions.ok(
+  not has_table_privilege('authenticated','public.owner_agent_resource_locks','SELECT')
+  and not has_table_privilege('authenticated','public.owner_agent_resource_locks','INSERT')
+  and not has_table_privilege('authenticated','public.owner_agent_resource_locks','UPDATE')
+  and not has_table_privilege('authenticated','public.owner_agent_resource_locks','DELETE'),
+  'authenticated cannot access resource locks directly'
+);
 
-  if not has_table_privilege('service_role', 'public.owner_agent_resource_locks', 'SELECT')
-     or not has_table_privilege('service_role', 'public.owner_agent_resource_locks', 'INSERT')
-     or not has_table_privilege('service_role', 'public.owner_agent_resource_locks', 'UPDATE')
-     or not has_table_privilege('service_role', 'public.owner_agent_resource_locks', 'DELETE') then
-    raise exception 'Service role must manage resource locks';
-  end if;
+select extensions.ok(
+  has_table_privilege('service_role','public.owner_agent_resource_locks','SELECT')
+  and has_table_privilege('service_role','public.owner_agent_resource_locks','INSERT')
+  and has_table_privilege('service_role','public.owner_agent_resource_locks','UPDATE')
+  and has_table_privilege('service_role','public.owner_agent_resource_locks','DELETE'),
+  'service_role can manage resource locks'
+);
 
-  foreach v_signature in array v_functions loop
-    v_function := to_regprocedure(v_signature);
-    if v_function is null then
-      raise exception 'Missing worker RPC: %', v_signature;
-    end if;
-    if has_function_privilege('authenticated', v_function, 'EXECUTE') then
-      raise exception 'Authenticated role must not execute worker RPC: %', v_signature;
-    end if;
-    if not has_function_privilege('service_role', v_function, 'EXECUTE') then
-      raise exception 'Service role must execute worker RPC: %', v_signature;
-    end if;
-    if not (select prosecdef from pg_proc where oid = v_function) then
-      raise exception 'Worker RPC must be SECURITY DEFINER: %', v_signature;
-    end if;
-  end loop;
+select extensions.ok(
+  not exists (
+    select 1 from unnest(array[
+      'public.owner_agent_claim_task(uuid,text,integer)',
+      'public.owner_agent_acquire_resource_lock(uuid,uuid,text,text,integer)',
+      'public.owner_agent_heartbeat_task(uuid,uuid,text,integer)',
+      'public.owner_agent_release_resource_lock(uuid,uuid,text,text)',
+      'public.owner_agent_finish_task(uuid,uuid,text,text,text,jsonb,text,text,boolean)'
+    ]) signature
+    where to_regprocedure(signature) is null
+  ),
+  'all five task worker RPCs exist'
+);
 
-  if not exists (
-    select 1 from information_schema.columns
+select extensions.ok(
+  not exists (
+    select 1 from unnest(array[
+      'public.owner_agent_claim_task(uuid,text,integer)',
+      'public.owner_agent_acquire_resource_lock(uuid,uuid,text,text,integer)',
+      'public.owner_agent_heartbeat_task(uuid,uuid,text,integer)',
+      'public.owner_agent_release_resource_lock(uuid,uuid,text,text)',
+      'public.owner_agent_finish_task(uuid,uuid,text,text,text,jsonb,text,text,boolean)'
+    ]) signature
+    where has_function_privilege('authenticated',to_regprocedure(signature),'EXECUTE')
+  ),
+  'authenticated cannot execute task worker RPCs'
+);
+
+select extensions.ok(
+  not exists (
+    select 1 from unnest(array[
+      'public.owner_agent_claim_task(uuid,text,integer)',
+      'public.owner_agent_acquire_resource_lock(uuid,uuid,text,text,integer)',
+      'public.owner_agent_heartbeat_task(uuid,uuid,text,integer)',
+      'public.owner_agent_release_resource_lock(uuid,uuid,text,text)',
+      'public.owner_agent_finish_task(uuid,uuid,text,text,text,jsonb,text,text,boolean)'
+    ]) signature
+    where not has_function_privilege('service_role',to_regprocedure(signature),'EXECUTE')
+  ),
+  'service_role can execute task worker RPCs'
+);
+
+select extensions.ok(
+  not exists (
+    select 1 from unnest(array[
+      'public.owner_agent_claim_task(uuid,text,integer)',
+      'public.owner_agent_acquire_resource_lock(uuid,uuid,text,text,integer)',
+      'public.owner_agent_heartbeat_task(uuid,uuid,text,integer)',
+      'public.owner_agent_release_resource_lock(uuid,uuid,text,text)',
+      'public.owner_agent_finish_task(uuid,uuid,text,text,text,jsonb,text,text,boolean)'
+    ]) signature
+    where not (select prosecdef from pg_proc where oid=to_regprocedure(signature))
+  ),
+  'all task worker RPCs use SECURITY DEFINER'
+);
+
+select extensions.ok(
+  exists (select 1 from information_schema.columns
     where table_schema='public' and table_name='owner_agent_tasks'
-      and column_name='resource_keys' and data_type='ARRAY'
-  ) then
-    raise exception 'Task resource_keys column is missing';
-  end if;
+      and column_name='resource_keys' and data_type='ARRAY'),
+  'task resource_keys array column exists'
+);
 
-  if not exists (
-    select 1 from pg_constraint
+select extensions.ok(
+  exists (select 1 from pg_constraint
     where conrelid='public.owner_agent_tasks'::regclass
-      and conname='owner_agent_tasks_resource_keys_check'
-  ) then
-    raise exception 'Task resource key validation constraint is missing';
-  end if;
+      and conname='owner_agent_tasks_resource_keys_check'),
+  'task resource key validation constraint exists'
+);
 
-  if position('owner_agent_resource_locks' in pg_get_functiondef(
+select extensions.ok(
+  position('owner_agent_resource_locks' in pg_get_functiondef(
     'public.owner_agent_claim_task(uuid,text,integer)'::regprocedure
-  )) = 0 then
-    raise exception 'Task claim must atomically acquire resource locks';
-  end if;
+  )) > 0,
+  'claim RPC acquires resource locks'
+);
 
-  if position('held.expires_at > now()' in pg_get_functiondef(
+select extensions.ok(
+  position('held.expires_at > now()' in pg_get_functiondef(
     'public.owner_agent_claim_task(uuid,text,integer)'::regprocedure
-  )) = 0 then
-    raise exception 'Task claim must skip currently leased resources';
-  end if;
+  )) > 0,
+  'claim RPC skips active resource leases'
+);
 
-  if not exists (
-    select 1 from pg_indexes
-    where schemaname = 'public'
-      and indexname = 'owner_agent_resource_locks_owner_resource_uidx'
-  ) then
-    raise exception 'Unique owner/resource lease index is missing';
-  end if;
-end
-$test$;
+select extensions.ok(
+  exists (select 1 from pg_indexes
+    where schemaname='public' and indexname='owner_agent_resource_locks_owner_resource_uidx'),
+  'unique owner/resource lease index exists'
+);
 
-rollback;
+select * from extensions.finish();
