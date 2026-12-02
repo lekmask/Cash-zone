@@ -1,5 +1,22 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const getSupabasePublishableKey = () => {
+  const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (keysJson) {
+    try {
+      const keys = JSON.parse(keysJson) as Record<string, unknown>;
+      if (typeof keys.default === "string" && keys.default.trim()) return keys.default;
+      const firstKey = Object.values(keys).find(
+        (value): value is string => typeof value === "string" && Boolean(value.trim())
+      );
+      if (firstKey) return firstKey;
+    } catch {
+      console.error("Supabase publishable key map is invalid JSON.");
+    }
+  }
+  return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+};
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -25,11 +42,20 @@ Deno.serve(async request => {
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   const model = Deno.env.get("OPENAI_MODEL");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const supabaseKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const supabaseKey = getSupabasePublishableKey();
   const authorization = request.headers.get("Authorization");
-  if (!apiKey || !model || !supabaseUrl || !supabaseKey) {
+  const missingConfig = [
+    !apiKey && "OPENAI_API_KEY",
+    !model && "OPENAI_MODEL",
+    !supabaseUrl && "SUPABASE_URL",
+    !supabaseKey && "SUPABASE_PUBLISHABLE_KEYS (or legacy anon/publishable key)"
+  ].filter(Boolean);
+  if (missingConfig.length) {
+    console.error("Prediction agent configuration missing.", missingConfig);
     return jsonResponse(503, {
-      error: "L’agent IA n’est pas encore configuré côté serveur."
+      code: "PREDICTION_AGENT_CONFIG_MISSING",
+      error: "L’agent IA n’est pas encore configuré côté serveur.",
+      missing: missingConfig
     });
   }
   if (!authorization) {
