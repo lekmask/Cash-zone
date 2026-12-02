@@ -60,3 +60,21 @@ La protection contre les mots de passe compromis doit être activée dans les pa
 - revue manuelle des migrations et tests Edge en environnement isolé
 
 Aucun résultat de build ou test Edge ne doit être déclaré réussi avant exécution réelle.
+
+## Assistant OWNER et gestionnaire de clés
+
+- `owner-control-agent` reste un copilote en lecture seule : il analyse et prépare, mais ne dispose pas d'outils généraux d'exécution.
+- `integration-control-agent` est un service distinct réservé à l'OWNER exact, avec session récente, MFA TOTP AAL2, liste blanche de secrets, approbation UUID à usage unique et journal d'audit.
+- La migration `20261202060000_secure_integration_admin.sql` et la fonction `integration-control-agent` ne sont pas appliquées/déployées en production.
+- Le fichier `supabase/config.toml` impose maintenant `verify_jwt = true` pour cette fonction lors d'un futur déploiement.
+- Avant son activation, configurer directement dans Supabase (jamais dans le chat) les noms de variables requis par la fonction : `CASH_ZONE_PROJECT_REF`, `OWNER_USER_ID`, `CASH_ZONE_SUPABASE_PAT`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`, une clé publique Supabase et `INTEGRATION_ADMIN_ALLOWED_ORIGINS`.
+- Les assistants privés exigent également une authentification MFA récente AAL2. Le compte OWNER doit d'abord enrôler TOTP et obtenir une session AAL2. Aucun secret ne doit être transmis au modèle IA.
+
+## Résultats de l'audit Supabase (lecture seule)
+
+Le dernier contrôle a relevé :
+- protection contre les mots de passe compromis désactivée ;
+- 27 fonctions `SECURITY DEFINER` exécutables par `authenticated` ;
+- 19 groupes de politiques RLS permissives multiples (optimisation/performance à revoir).
+
+Ces alertes ne justifient pas une révocation globale : plusieurs RPC sont volontairement destinées aux utilisateurs connectés ou vérifient le rôle OWNER dans leur corps. Il faut examiner chaque fonction et tester un utilisateur normal et l'OWNER avant de changer les grants. La protection des mots de passe compromis se règle dans les paramètres Auth Supabase ; elle n'a pas été modifiée en production.
