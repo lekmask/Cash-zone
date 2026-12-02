@@ -40,7 +40,7 @@ Deno.serve(async request => {
   const url=Deno.env.get("SUPABASE_URL"), anon=getSupabasePublishableKey();
   const apiKey=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("OPENAI_MODEL");
   const missingConfig = [!url && "SUPABASE_URL", !anon && "SUPABASE_ANON_KEY ou SUPABASE_PUBLISHABLE_KEY", !apiKey && "OPENAI_API_KEY", !model && "OPENAI_MODEL"].filter(Boolean);
-  if(missingConfig.length)return json(503,{code:"OWNER_AGENT_CONFIG_MISSING",error:`Configuration serveur incomplète : ${missingConfig.join(", ")}.`});
+  if(!url||!anon||!apiKey||!model)return json(503,{code:"OWNER_AGENT_CONFIG_MISSING",error:`Configuration serveur incomplète : ${missingConfig.join(", ")}.`});
   const client=createClient(url,anon,{auth:{autoRefreshToken:false,persistSession:false},global:{headers:{Authorization:`Bearer ${token}`}}});
   const {data:auth,error:authError}=await client.auth.getUser(token);
   if(authError||!auth.user)return json(401,{error:"Session invalide. Reconnecte-toi."});
