@@ -32,12 +32,6 @@ const corsHeaders = (origin: string | null) => ({
   "Vary": "Origin"
 });
 
-const jsonResponse = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...responseHeaders, "Content-Type": "application/json" }
-  });
-
 const isChatMessage = (value: unknown): value is { role: "user" | "assistant"; content: string } =>
   typeof value === "object" &&
   value !== null &&
@@ -51,6 +45,11 @@ const isChatMessage = (value: unknown): value is { role: "user" | "assistant"; c
 Deno.serve(async request => {
   const origin = request.headers.get("Origin");
   const responseHeaders = corsHeaders(origin);
+  const jsonResponse = (status: number, body: Record<string, unknown>) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...responseHeaders, "Content-Type": "application/json" }
+    });
   if (origin && !allowedOrigins.has(origin)) {
     return new Response(JSON.stringify({ error: "Origine non autorisée." }), {
       status: 403,
