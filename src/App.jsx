@@ -200,7 +200,7 @@ function IntegrationAccessAgent() {
     setMfaStatus("Recherche d'un facteur MFA vérifié…");
     const { data, error: factorError } = await supabase.auth.mfa.listFactors();
     if (factorError) throw factorError;
-    const verified = [...(data?.totp || []), ...(data?.phone || [])]
+    const verified = (data?.totp || [])
       .find(factor => factor.status === "verified");
     if (!verified) {
       setMfaFactorId("");
