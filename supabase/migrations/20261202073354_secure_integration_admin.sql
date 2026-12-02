@@ -69,6 +69,8 @@ end;
 $$;
 
 revoke all on function public.prevent_integration_admin_audit_mutation() from public, anon, authenticated;
+drop trigger if exists integration_admin_audit_no_update_delete on public.integration_admin_audit;
+
 create trigger integration_admin_audit_no_update_delete
 before update or delete on public.integration_admin_audit
 for each row execute function public.prevent_integration_admin_audit_mutation();
