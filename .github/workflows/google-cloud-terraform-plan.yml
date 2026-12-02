@@ -28,7 +28,7 @@ jobs:
           terraform validate
 
   plan:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && vars.GCP_TF_STATE_BUCKET != ''
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -43,7 +43,6 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_AUDIT_SERVICE_ACCOUNT }}
       - name: Terraform plan (only after remote state is configured)
-        if: ${{ vars.GCP_TF_STATE_BUCKET != '' }}
         working-directory: infra/google-cloud
         env:
           TF_STATE_BUCKET: ${{ vars.GCP_TF_STATE_BUCKET }}
