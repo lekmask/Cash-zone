@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../src/ux-polish.css", import.meta.url), "utf8");
+const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8");
 
 const navBlock = app.match(/const PAGES = \[([\s\S]*?)\];/);
 assert.ok(navBlock, "Primary navigation definition must exist");
@@ -30,5 +31,11 @@ assert.ok(app.includes('noValidate onSubmit={handleAuth}'), "Auth form must show
 assert.ok(app.includes('const getAuthRedirectUrl = () => {'), "Auth callbacks must return to the current app URL");
 assert.ok(app.includes('redirectTo: getAuthRedirectUrl()'), "Recovery and social auth must use the current app URL");
 assert.ok(app.includes('Le mot de passe doit contenir au moins 6 caractères.'), "Auth form must validate password length explicitly");
+assert.ok(app.includes('if (!supabaseConfigured)'), "Auth must stop with a visible message when Supabase is not configured");
+assert.ok(app.includes('setAuthBusy(true);') && app.includes('finally {\n      setAuthBusy(false);'), "Auth busy state must always be reset after a request");
+assert.ok(app.includes('authMessage && <p className={`auth-message') && app.includes('role="status">{authMessage}</p>'), "Auth feedback must be announced to assistive technology");
+assert.ok(app.includes('disabled={authBusy}'), "Auth submit controls must prevent duplicate submissions while busy");
+assert.ok(main.includes('class AppErrorBoundary extends React.Component'), "A React error boundary must protect the application shell");
+assert.ok(main.includes('window.location.reload()'), "The error boundary must offer a recovery action");
 
 console.log("CASH ZONE UX smoke checks passed.");
