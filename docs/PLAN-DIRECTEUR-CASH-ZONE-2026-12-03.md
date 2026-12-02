@@ -109,6 +109,39 @@ Les audits documentaires, tests locaux, analyses de code et runbooks peuvent ava
 
 Aucune PR historique n'est fermée automatiquement dans cette vague. Examiner diff, commits, contenu déjà intégré et éléments uniques avant fermeture. Fermer uniquement après migration des éléments utiles et validation du propriétaire.
 
+## 5 bis. Triage vérifié des branches historiques (lecture GitHub)
+
+Les références et fichiers ont été relus le 2026-12-03. Les décisions ci-dessous complètent le triage initial ; elles ne ferment aucune PR et ne fusionnent aucune branche.
+
+| PR | Base observée | État observé | Décision opérationnelle |
+|---|---|---|---|
+| #73 | `feat/owner-governance-inspector-stack-2026-12-02` (branche de #71) | Ouverte, mergeable vers sa base actuelle | PR empilée : ne pas fusionner séparément ; réconcilier avec #71 et les leases |
+| #71 | `feat/owner-agent-atomic-task-leases-2026-12-02` | Ouverte, mergeable vers sa base actuelle | Fondation multi-agents/inspecteur, mais dépend de la migration leases ; rebase vers main seulement après extraction des commits utiles et tests |
+| #70 | `main` | Ouverte, non mergeable | Agrégat OWNER concurrent ; comparer à #71/#73 et extraire uniquement les différences uniques |
+| #60 | `main` | Ouverte, mergeable | Documentation control-plane + contrôle statique ; comparer le script et workflow à main avant extraction |
+| #59 | `main` | Ouverte, mergeable | Documentation d'orchestration qui chevauche le cahier des charges #85 ; ne pas fusionner en doublon |
+| #11 | `fix/stability-and-ci` | Ouverte, mergeable vers sa base actuelle | Ancien agent OWNER empilé ; ne pas fusionner avant comparaison avec le runtime actuel et #71 |
+| #31 | `main` | Ouverte, non mergeable | Gestionnaire d'intégrations avec migration historique `20261202060000`; main contient déjà la migration active `20261202073354` et la fonction active v9 ; ne pas réintroduire l'ancienne migration |
+| #30 | `main` | Draft, non mergeable | Documentation liée à #31 ; récupérer les exigences uniques seulement |
+| #28 | `main` | Ouverte, mergeable | Contient un workflow Gitleaks et une politique de secrets utiles, mais aussi deux migrations de profil/RLS qui recouvrent l'historique déjà intégré ; extraire le scan et la documentation après revue/pinning des actions |
+| #35 | `main` | Ouverte, non mergeable | Lot de préproduction ancien avec `config.toml`, migration initiale complète et ancienne migration d'intégration ; ne pas fusionner |
+| #32 | `main` | Ouverte, non mergeable | Branche `development` divergente reprenant le lot historique de #35 ; ne pas fusionner en bloc |
+| #39 | `preproduction/local-validation-2026-12-02` | Ouverte, mergeable vers sa base actuelle | Piste Worker staging isolé, mais empilée ; revoir actions non épinglées, cible et secret d'environnement avant retarget |
+| #8 | `main` | Ouverte, mergeable | Ancienne piste Cloudflare Pages staging ; ne pas cumuler avec #39 sans décision d'hébergement |
+| #38 | `feat/owner-idea-lab` | Draft, mergeable vers sa base actuelle | Garde-fous opérations distantes/pronostics ; comparer aux scripts et protections déjà présents dans main avant extraction |
+| #22 | `main` | Ouverte, non mergeable | Offre Offerwall.GG distincte ; intégration non activée, callback/migration et idempotence à revoir avant toute adoption |
+| #17 | `main` | Ouverte, non mergeable | Navigation Telegram/parrainage ; valider le flux complet avec initData signé côté serveur avant extraction |
+| #16 | `main` | Ouverte, mergeable | Rapport fournisseur daté avec baseline ancienne (19 migrations) ; documentation de référence obsolète, ne pas fusionner telle quelle |
+
+### Règles de consolidation
+
+- Les statuts « mergeable » décrivent uniquement la possibilité de fusionner vers la base actuelle de la PR ; ils ne signifient pas que la PR est sûre ou prête pour `main`.
+- Les PR empilées (#71/#73, #39, #38, #11) doivent être rebasées sur main dans un ordre explicite avant toute revue finale.
+- Les migrations historiques qui ont un autre numéro mais le même objectif ne doivent jamais être réintroduites pour contourner l'historique distant.
+- Pour #28, préserver éventuellement le workflow Gitleaks et les règles de secrets dans une PR autonome, avec actions épinglées et contrôles sur forks.
+- Pour #31/#30, #70/#71/#73, #32/#35 et #8/#39, conserver un seul propriétaire par livrable et fermer les doublons seulement après extraction/validation des éléments uniques.
+- Aucune fermeture automatique ni fusion de ces PR n'est autorisée par le présent triage.
+
 ## 6. Prévention des conflits
 
 - Un responsable par domaine ; un seul éditeur actif par fichier.
