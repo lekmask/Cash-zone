@@ -8,7 +8,7 @@ Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 >
 > - **Code :** [lekmask/Cash-zone](https://github.com/lekmask/Cash-zone), branche de référence `main`.
 > - **Base et authentification :** projet Supabase `cash-zone`, région Paris (`eu-west-3`), référence `gsybqmxspsuvtypmhtwr`.
-> - **Publication principale actuellement utilisée :** GitHub Pages, [lekmask.github.io/Cash-zone](https://lekmask.github.io/Cash-zone/).
+> - **Hébergement cible :** Cloudflare Worker `cash-zone`, https://cash-zone.krs93bangbang.workers.dev (recette et bascule du domaine encore à valider). **Publication de secours actuelle :** GitHub Pages, [lekmask.github.io/Cash-zone](https://lekmask.github.io/Cash-zone/).
 > - **Architecture, domaines, migrations et état des fonctionnalités :** voir [docs/PROJECT-MAP.md](./docs/PROJECT-MAP.md).
 > - **Spécification fonctionnelle :** [docs/CAHIER-DES-CHARGES.md](./docs/CAHIER-DES-CHARGES.md).
 >
@@ -29,7 +29,7 @@ cp .env.example .env.local
 
 Renseignez ensuite les variables Supabase dans `.env.local`.
 
-Pour que GitHub Pages puisse authentifier les utilisateurs, configurez dans
+Pour que la publication de secours GitHub Pages puisse authentifier les utilisateurs, configurez dans
 **GitHub > Settings > Secrets and variables > Actions** :
 
 - Variable `VITE_SUPABASE_URL` : URL du projet Supabase.
@@ -74,10 +74,16 @@ npm run supabase:check
 ```
 
 Le fichier [supabase/setup.sql](./supabase/setup.sql) contient la création
-complète du schéma de base, dans l'ordre des migrations, avec suivi des versions.
-Il est conçu pour un projet Supabase neuf : si les migrations ont déjà été
-appliquées ou si des tables Cash Zone existent, utilisez plutôt
-`npm run supabase:push` pour éviter de rejouer le schéma.
+complète du schéma de base pour un projet Supabase neuf uniquement.
+
+**Important — migrations de production :** l'historique distant de CASH ZONE
+contient 26 versions. Les préfixes des fichiers locaux ne correspondent pas
+encore tous aux versions enregistrées dans Supabase. La commande
+`npm run supabase:push` est donc volontairement bloquée jusqu'à ce qu'une
+correspondance exacte soit auditée et versionnée. Ne lancez pas `supabase db push`,
+ne copiez pas le bundle `setup.sql` dans le projet de production et ne tentez
+pas de réparer l'historique manuellement. Aucun schéma de production ne doit
+être rejoué pendant cette réconciliation.
 
 Pour le créer ou le régénérer, ainsi que les bundles temporaires :
 
@@ -391,7 +397,7 @@ npm run preview
 
 ## Déploiement
 
-La publication Web est assurée par GitHub Pages via le workflow `.github/workflows/deploy-pages.yml`. Configurez les variables et secrets GitHub Actions indiqués plus haut. L’URL publique doit également être autorisée dans les URL de redirection Supabase.
+La publication actuellement testée par CI est GitHub Pages via `.github/workflows/deploy-pages.yml` ; elle reste une solution de secours pendant la migration. La cible de production est le Worker Cloudflare `cash-zone`. Ne basculez le domaine qu'après tests Web, iPhone et Telegram et configuration des URL de redirection Supabase.
 
 ## Telegram Mini App
 

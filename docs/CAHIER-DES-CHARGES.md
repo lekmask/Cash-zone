@@ -225,7 +225,7 @@ Architecture cible :
 - frontend React + Vite ;
 - dépôt GitHub `lekmask/Cash-zone`, branche principale `main` ;
 - Supabase pour Auth, base de données et fonctions serveur ;
-- Vercel pour prévisualisation et hébergement visé ; Cloudflare Pages peut servir d'environnement de secours après validation ;
+- Cloudflare Workers + Static Assets pour l'hébergement cible ; GitHub Pages comme secours temporaire jusqu'à validation ;
 - GitHub Actions pour tests, build et déploiement contrôlé.
 
 Règles de déploiement :
@@ -271,7 +271,7 @@ Un module non intégré à un fournisseur externe doit être affiché comme indi
 - agent de pronostics serveur décrit dans le README ;
 - assistant privé propriétaire décrit dans le README ;
 - workflows GitHub Pages et documentation de déploiement ;
-- configuration Vercel présente dans le dépôt.
+- Worker Cloudflare `cash-zone` présent dans le compte ; workflow de déploiement reproductible à finaliser dans GitHub Actions.
 
 ### À vérifier par une vraie recette
 - compte OWNER et rôle dans le projet Supabase relié au domaine de production ;
@@ -282,7 +282,7 @@ Un module non intégré à un fournisseur externe doit être affiché comme indi
 - parcours complet des missions, roue, parrainage, commandes et retraits ;
 - rendu et navigation sur iPhone ;
 - restauration d'une sauvegarde ;
-- déploiement Vercel relié au bon dépôt et à la bonne branche.
+- déploiement Cloudflare relié au dépôt et au commit approuvé, avec rollback vérifié.
 
 ### Non opérationnel / dépend d'une configuration ou d'un tiers
 - publicités rémunérées et postbacks partenaires ;

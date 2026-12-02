@@ -20,7 +20,7 @@ const configuredOrigins = (Deno.env.get("OWNER_AGENT_ALLOWED_ORIGINS") || "")
   .split(",").map(value => value.trim()).filter(Boolean);
 const allowedOrigins = new Set([
   "https://lekmask.github.io",
-  "https://cash-zone-krs93bangbang-8237.vercel.app",
+  "https://cash-zone.krs93bangbang.workers.dev",
   ...configuredOrigins
 ]);
 const cors = (origin: string | null) => ({

@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Production safety gate: remote migration versions currently do not match the
+# short numeric prefixes used by several repository files. Never auto-replay.
+if [ "${CASH_ZONE_MIGRATIONS_RECONCILED:-}" != "true" ]; then
+  cat >&2 <<'MESSAGE'
+BLOCKED: CASH ZONE migration history has not been reconciled.
+The live Supabase project has 26 recorded migrations, while repository
+migration filenames use legacy short prefixes and two later files use
+different timestamps from the remote history.
+Do not run db push until a reviewed, exact version-to-file mapping is committed.
+MESSAGE
+  exit 4
+fi
+
 if [ -f .env.local ]; then
   project_ref=$(node --input-type=module -e '
     import { readFileSync } from "node:fs";
@@ -30,7 +43,7 @@ if [ -z "$project_ref" ] && [ -z "$database_url" ]; then
 fi
 
 target=${database_url:-$project_ref}
-args=(db push --remote="$target" --include-all --yes)
+args=(db push --remote="$target")
 if [ -z "$database_url" ] && [ -n "${SUPABASE_DB_PASSWORD:-}" ]; then
   args+=(-p "$SUPABASE_DB_PASSWORD")
 fi

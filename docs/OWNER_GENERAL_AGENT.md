@@ -2,7 +2,7 @@
 ## Objectif
 Assistant privé du compte OWNER pour diagnostiquer CASH ZONE et préparer des corrections. Version initiale strictement en lecture seule.
 ## Architecture cible
-Agent central et agents spécialisés GitHub, Vercel, Supabase, applicatif et sécurité.
+Agent central et agents spécialisés GitHub, Cloudflare, Supabase, applicatif et sécurité.
 ## Niveaux d'autonomie
 1. Lecture automatique et diagnostics.
 2. Corrections réversibles sur branche dédiée, tests et previews.

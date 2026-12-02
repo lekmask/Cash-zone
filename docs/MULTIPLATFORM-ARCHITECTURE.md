@@ -22,7 +22,7 @@ Les trois clients doivent utiliser le même backend Supabase et les mêmes règl
 - `supabase/functions/telegram-auth/index.ts` vérifie la signature HMAC et la fraîcheur de `initData` côté serveur avant de créer ou retrouver un compte Telegram.
 - La table `telegram_accounts` est protégée par RLS et réservée au rôle serveur.
 - Le dépôt ne contient pas encore de configuration ni de dépendances Capacitor : les cibles iOS et Android ne sont donc pas encore des applications natives construites.
-- Le déploiement principal documenté est GitHub Pages. Le projet Vercel est décrit comme secondaire/prévisualisation ; ne pas annoncer un domaine de production Vercel tant qu'il n'a pas été vérifié.
+- Le Worker Cloudflare `cash-zone` existe avec des assets statiques et son sous-domaine `workers.dev` activé ; aucun domaine personnalisé n'est attaché. GitHub Pages reste l'hébergement de secours jusqu'à la recette Cloudflare.
 
 ## Architecture cible
 

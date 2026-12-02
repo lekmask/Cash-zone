@@ -2,7 +2,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const PROJECT_REF = Deno.env.get("CASH_ZONE_PROJECT_REF") ?? "";
-const OWNER_USER_ID = Deno.env.get("OWNER_USER_ID") ?? "";
 const MANAGEMENT_TOKEN = Deno.env.get("CASH_ZONE_SUPABASE_PAT") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -19,7 +18,10 @@ const getPublishableKey = () => {
   return Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 };
 const PUBLISHABLE_KEY = getPublishableKey();
-const ORIGINS = new Set((Deno.env.get("INTEGRATION_ADMIN_ALLOWED_ORIGINS") || "https://lekmask.github.io").split(",").map(x => x.trim()).filter(Boolean));
+const ORIGINS = new Set([
+  "https://cash-zone.krs93bangbang.workers.dev",
+  ...(Deno.env.get("INTEGRATION_ADMIN_ALLOWED_ORIGINS") || "https://lekmask.github.io").split(",").map(x => x.trim()).filter(Boolean)
+]);
 const ALLOWLIST: Record<string, string> = {
   OPENAI_API_KEY: "openai",
   OPENAI_MODEL: "openai",
@@ -57,14 +59,13 @@ async function provider(path: string, method: string, body?: unknown): Promise<R
 
 Deno.serve(async req => {
   const origin = req.headers.get("Origin");
-  // This endpoint is browser-only: reject missing and unlisted origins, not just CORS-hide them.
   if (!origin || !ORIGINS.has(origin)) return reply(403, { error: "Origine absente ou non autorisée." }, origin);
   if (req.method === "OPTIONS") return new Response("ok", {
     headers: { ...headers(origin), "Cache-Control": "no-store" },
   });
   if (req.method !== "POST") return reply(405, { error: "Méthode non autorisée." }, origin);
 
-  if (!/^[a-z]{20}$/.test(PROJECT_REF) || !OWNER_USER_ID || !MANAGEMENT_TOKEN ||
+  if (!/^[a-z]{20}$/.test(PROJECT_REF) || !MANAGEMENT_TOKEN ||
       !SERVICE_ROLE_KEY || !SUPABASE_URL || !PUBLISHABLE_KEY || ORIGINS.size === 0) {
     return reply(503, { code: "INTEGRATION_ADMIN_NOT_CONFIGURED", error: "Administration non configurée côté serveur." }, origin);
   }
@@ -74,10 +75,11 @@ Deno.serve(async req => {
 
   const auth = createClient(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: userData, error: authError } = await auth.auth.getUser(jwt);
-  if (authError || userData.user?.id !== OWNER_USER_ID) return reply(403, { error: "Compte non autorisé." }, origin);
+  if (authError || !userData.user?.id) return reply(401, { error: "Session invalide." }, origin);
+  const actorUserId = userData.user.id;
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", OWNER_USER_ID).maybeSingle();
+  const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", actorUserId).maybeSingle();
   if (profileError || profile?.role !== "OWNER") return reply(403, { error: "Rôle OWNER non confirmé." }, origin);
 
   if (!(req.headers.get("Content-Type") ?? "").toLowerCase().includes("application/json")) {
@@ -86,17 +88,11 @@ Deno.serve(async req => {
   let body: Record<string, unknown>;
   try {
     const rawBody = await req.text();
-    if (new TextEncoder().encode(rawBody).byteLength > 16_384) {
-      return reply(413, { error: "Requête trop volumineuse." }, origin);
-    }
+    if (new TextEncoder().encode(rawBody).byteLength > 16_384) return reply(413, { error: "Requête trop volumineuse." }, origin);
     const parsed: unknown = JSON.parse(rawBody);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return reply(400, { error: "Objet JSON invalide." }, origin);
-    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return reply(400, { error: "Objet JSON invalide." }, origin);
     body = parsed as Record<string, unknown>;
-  } catch {
-    return reply(400, { error: "JSON invalide." }, origin);
-  }
+  } catch { return reply(400, { error: "JSON invalide." }, origin); }
 
   if (body.action === "list") {
     const result = await provider("/secrets", "GET");
@@ -108,8 +104,8 @@ Deno.serve(async req => {
         .filter((name: unknown): name is string => typeof name === "string" && Object.hasOwn(ALLOWLIST, name))
       : [];
     const { data: auditEvents, error: auditReadError } = await admin.from("integration_admin_audit")
-      .select("operation_id,event_type,integration,secret_name,environment,outcome_code,created_at")
-      .eq("actor_user_id", OWNER_USER_ID)
+      .select("operation_id,event_type,integration,secret_name,environment,outcome_code,created_at:occurred_at")
+      .eq("actor_user_id", actorUserId)
       .order("created_at", { ascending: false })
       .limit(20);
     if (auditReadError) return reply(503, { error: "Historique de sécurité indisponible." }, origin);
@@ -124,21 +120,19 @@ Deno.serve(async req => {
     }
     const { count, error: rateError } = await admin.from("integration_admin_operations")
       .select("id", { count: "exact", head: true })
-      .eq("owner_user_id", OWNER_USER_ID)
+      .eq("owner_user_id", actorUserId)
       .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString());
-    if (rateError || (count ?? 0) >= 10) {
-      return reply(rateError ? 503 : 429, { error: "Limite de demandes atteinte ou contrôle indisponible." }, origin);
-    }
+    if (rateError || (count ?? 0) >= 10) return reply(rateError ? 503 : 429, { error: "Limite de demandes atteinte ou contrôle indisponible." }, origin);
     const id = crypto.randomUUID();
     const integration = ALLOWLIST[name];
     const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString();
     const { error } = await admin.from("integration_admin_operations").insert({
-      id, owner_user_id: OWNER_USER_ID, integration, secret_name: name,
+      id, owner_user_id: actorUserId, integration, secret_name: name,
       action: operation, environment: "production", status: "pending", expires_at: expiresAt,
     });
     if (error) return reply(503, { error: "Impossible d'enregistrer la demande. Aucun changement effectué." }, origin);
     const { error: auditError } = await admin.from("integration_admin_audit").insert({
-      operation_id: id, actor_user_id: OWNER_USER_ID, event_type: "proposed",
+      operation_id: id, actor_user_id: actorUserId, event_type: "proposed",
       integration, secret_name: name, environment: "production", outcome_code: "PENDING",
     });
     if (auditError) {
@@ -156,7 +150,7 @@ Deno.serve(async req => {
       return reply(400, { error: "Confirmation explicite invalide." }, origin);
     }
     const { data: op, error: readError } = await admin.from("integration_admin_operations")
-      .select("*").eq("id", id).eq("owner_user_id", OWNER_USER_ID).maybeSingle();
+      .select("*").eq("id", id).eq("owner_user_id", actorUserId).maybeSingle();
     if (readError || !op || op.status !== "pending" || new Date(op.expires_at).getTime() <= Date.now()) {
       return reply(409, { error: "Demande inconnue, expirée ou déjà utilisée." }, origin);
     }
@@ -167,15 +161,14 @@ Deno.serve(async req => {
     }
     if (op.action === "delete" && body.secretValue !== undefined) return reply(400, { error: "Valeur inattendue pour une suppression." }, origin);
 
-    // Compare-and-set ensures one-time approval under concurrent requests.
     const { data: claimed, error: claimError } = await admin.from("integration_admin_operations")
       .update({ status: "approved", approved_at: new Date().toISOString() })
-      .eq("id", id).eq("owner_user_id", OWNER_USER_ID).eq("status", "pending")
+      .eq("id", id).eq("owner_user_id", actorUserId).eq("status", "pending")
       .gt("expires_at", new Date().toISOString()).select("id").maybeSingle();
     if (claimError || !claimed) return reply(409, { error: "Demande déjà consommée ou expirée." }, origin);
 
     const { error: approvedAuditError } = await admin.from("integration_admin_audit").insert({
-      operation_id: id, actor_user_id: OWNER_USER_ID, event_type: "approved",
+      operation_id: id, actor_user_id: actorUserId, event_type: "approved",
       integration: op.integration, secret_name: op.secret_name, environment: op.environment,
       outcome_code: "EXPLICIT_OWNER_APPROVAL",
     });
@@ -192,7 +185,7 @@ Deno.serve(async req => {
     } catch {
       await admin.from("integration_admin_operations").update({ status: "unknown", executed_at: new Date().toISOString(), result_code: "PROVIDER_OUTCOME_UNKNOWN" }).eq("id", id);
       await admin.from("integration_admin_audit").insert({
-        operation_id: id, actor_user_id: OWNER_USER_ID, event_type: "unknown",
+        operation_id: id, actor_user_id: actorUserId, event_type: "unknown",
         integration: op.integration, secret_name: op.secret_name, environment: op.environment,
         outcome_code: "PROVIDER_OUTCOME_UNKNOWN",
       });
@@ -205,7 +198,7 @@ Deno.serve(async req => {
     const { error: updateError } = await admin.from("integration_admin_operations")
       .update({ status: state, executed_at: new Date().toISOString(), result_code: code }).eq("id", id);
     const { error: auditResultError } = await admin.from("integration_admin_audit").insert({
-      operation_id: id, actor_user_id: OWNER_USER_ID, event_type: state,
+      operation_id: id, actor_user_id: actorUserId, event_type: state,
       integration: op.integration, secret_name: op.secret_name, environment: op.environment,
       outcome_code: code,
     });

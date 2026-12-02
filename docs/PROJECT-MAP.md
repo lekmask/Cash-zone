@@ -2,7 +2,8 @@
 
 Dernier audit : 2 décembre 2026  
 Dépôt de référence : `lekmask/Cash-zone`  
-Branche de référence : `main`
+Branche de travail : `architecture/cloudflare-first-no-vercel` (PR #43, non fusionnée)  
+Branche de production : `main`
 
 ## 1. Règle principale : un seul projet CASH ZONE
 
@@ -10,29 +11,27 @@ Branche de référence : `main`
 |---|---|---|---|
 | Code source | GitHub | `lekmask/Cash-zone` | `main` |
 | Base de données + Auth + Edge Functions | Supabase | `cash-zone` | `gsybqmxspsuvtypmhtwr` |
-| Publication actuellement principale | GitHub Pages | site CASH ZONE | https://lekmask.github.io/Cash-zone/ |
-| Prévisualisation / staging | Vercel | `cash-zone` | un seul projet Vercel, previews uniquement pour l'instant |
+| Secours temporaire | GitHub Pages | site CASH ZONE | https://lekmask.github.io/Cash-zone/ |
+| Hébergement cible | Cloudflare Workers + Static Assets | Worker `cash-zone` | https://cash-zone.krs93bangbang.workers.dev |
 
-L'inventaire des comptes connectés montre un projet Supabase actif, un projet Vercel et un dépôt GitHub de référence. Les anciens liens Bolt partagés dans les échanges sont considérés comme historiques tant qu'ils ne sont pas explicitement réactivés et vérifiés.
+L'inventaire vérifié montre un projet Supabase actif, un Worker Cloudflare `cash-zone` et un dépôt GitHub de référence. Les anciens liens Bolt partagés dans les échanges sont considérés comme historiques tant qu'ils ne sont pas explicitement réactivés et vérifiés.
 
 Ne pas créer de second projet Supabase pour contourner une erreur de connexion. Ne pas importer le même schéma dans un autre projet. Ne pas recopier le dépôt dans un nouveau dépôt pour poursuivre les travaux.
 
 ## 2. Déploiement : distinguer production et aperçu
 
-- GitHub Pages est la publication principale identifiée dans les réglages du dépôt et le champ homepage GitHub.
-- Le workflow `.github/workflows/deploy-pages.yml` construit l'application et publie le site sur GitHub Pages après un push sur `main`.
-- Le workflow `.github/workflows/vercel-preview.yml` construit l'application ; son étape de déploiement est actuellement ignorée car `VERCEL_PREVIEW_ENABLED` n'est pas activé. Il ne publie jamais en production.
-- Le projet Vercel `cash-zone` est unique mais actuellement secondaire/inactif pour la publication automatique. Des previews/staging READY anciens existent sur des commits antérieurs ; le déploiement Vercel Production relevé est CANCELED. Ne pas présenter Vercel comme production.
-- Plusieurs URL Vercel peuvent être des alias ou des URL de déploiement d'un même projet. Elles ne signifient pas qu'il existe plusieurs projets Vercel.
+- GitHub Pages reste le secours temporaire ; le workflow `.github/workflows/deploy-pages.yml` réussit encore ses contrôles et publications.
+- Le Worker Cloudflare `cash-zone` existe. L'intégration Cloudflare Builds a généré une prévisualisation pour le commit `6e9d493f4fcc17ba1c926a151703264e12471ad9` : https://df8f2cc4-cash-zone.krs93bangbang.workers.dev.
+- Cette prévisualisation n'est pas la production. Le test réel du chargement, du routage SPA, de la connexion et de Telegram reste à effectuer sur iPhone.
+- Aucun domaine personnalisé n'est actuellement confirmé comme attaché au Worker.
 
-**Décision opérationnelle provisoire :** conserver GitHub Pages comme publication principale, Vercel comme prévisualisation, et Supabase comme backend unique. Toute migration vers Vercel Production devra être faite en une seule opération planifiée, après vérification des variables, des URL Auth, du domaine et des tests de connexion. Ne pas activer deux publications concurrentes comme sources officielles.
 
 ## 3. Backend Supabase unique
 
 - Projet : `cash-zone`, région Paris `eu-west-3`.
 - PostgreSQL 17.
-- Les 19 migrations numérotées `001` à `019` figurent dans le dépôt et leurs 19 versions correspondantes sont présentes dans l'historique de migrations du projet audité.
-- 30 tables publiques ont été recensées ; RLS est activé sur les 30.
+- L'historique Supabase contient 26 versions de migration. La branche de travail restaure les quatre sources manquantes de `main` ; la correspondance finale doit encore être validée avant toute commande de migration.
+- 31 tables publiques ont été recensées ; RLS est activé sur les 31.
 - Les données, profils, portefeuilles et historiques existants doivent être conservés.
 - Les clés `publishable` / `anon` sont publiques et peuvent être utilisées dans le navigateur avec RLS. Les clés `service_role`, `sb_secret_`, jetons Telegram et clés API privées restent côté serveur uniquement.
 
@@ -50,10 +49,10 @@ Avant la recette complète, vérifier dans le Dashboard Supabase :
 Le fichier `supabase/config.jsonc` est une configuration locale versionnée ; il ne prouve pas à lui seul que les réglages du Dashboard distant sont identiques.
 
 ### Résultats sécurité à traiter
-- Le contrôle Supabase signale que la protection contre les mots de passe compromis est désactivée : à activer dans le Dashboard.
+- Le contrôle Supabase signale que la protection contre les mots de passe compromis est désactivée : à activer dans le Dashboard après vérification de la configuration Auth.
 - Le linter remonte 27 fonctions `SECURITY DEFINER` exécutables par `authenticated`. Ce signal est générique : les fonctions doivent rester accessibles uniquement si elles vérifient correctement `auth.uid()`, le rôle OWNER / privilégié et les ressources visées. Plusieurs fonctions OWNER vérifient explicitement `is_owner()`; les fonctions de quotas vérifient l'utilisateur authentifié. Ne pas révoquer en bloc les droits, car cela casserait des parcours légitimes. Une revue fonction par fonction reste nécessaire.
 - Trois tables internes (`prediction_agent_usage`, `private_chat_usage`, `telegram_accounts`) ont RLS activé sans politique client. C'est cohérent avec un accès réservé aux fonctions serveur / service role ; vérifier que les clients n'ont pas besoin de les lire directement.
-- Les 30 tables publiques recensées ont RLS activé.
+- Les 31 tables publiques recensées ont RLS activé.
 
 ## 4. Organisation du dépôt
 
@@ -81,7 +80,7 @@ La migration est la source d'historique du schéma. `supabase/setup.sql` est un 
 - Profils, portefeuilles et historique de transactions.
 - Missions, parrainages, catalogues cadeaux et espace OWNER.
 - Roue configurable côté OWNER.
-- Edge Functions pour Telegram, assistant privé et pronostics.
+- Six Edge Functions actives : `owner-control-agent` (v16), `private-chat` (v16), `prediction-agent` (v14), `telegram-auth` (v12), `ayet-rewards` (v11) et `integration-control-agent` (v9). La fonction `integration-control-agent` a été corrigée pour vérifier le rôle OWNER du compte authentifié et son déploiement v9 est confirmé actif.
 - RLS sur toutes les tables publiques recensées.
 
 ### Non opérationnel / désactivé tant que les intégrations ne sont pas validées
@@ -91,7 +90,7 @@ La migration est la source d'historique du schéma. `supabase/setup.sql` est un 
 - Poker en argent réel, KYC et wallet réel.
 - Fournisseur poker WhiteCasino : candidat envisagé, non configuré.
 - Google / Apple : ne pas afficher comme actifs sans identifiants OAuth configurés.
-- Agent OWNER autonome qui modifie le code : la file de tâches existe, mais elle n'est pas reliée à un runner serveur de modifications.
+- Agent OWNER qui modifie le code automatiquement : non opérationnel. L'assistant peut analyser et préparer des demandes, mais aucun runner autorisé de modification/déploiement du dépôt n'est confirmé.
 
 Les points de démonstration et simulations ne sont pas de l'argent et ne doivent pas être présentés comme des gains payables.
 
@@ -115,7 +114,7 @@ Variables privées (serveur uniquement, selon les fonctions activées) :
 - `SUPABASE_SERVICE_ROLE_KEY` ou clés secrètes Supabase équivalentes
 - `TELEGRAM_BOT_TOKEN`
 - `OPENAI_API_KEY`
-- `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` dans le seul contexte CI qui en a besoin
+- `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` uniquement dans GitHub Actions Secrets, si le workflow Cloudflare les requiert
 
 Ne jamais copier une valeur privée dans `VITE_*`, un fichier commité, une capture publique ou une conversation. Les secrets doivent être renouvelés s'ils ont été partagés.
 
@@ -128,9 +127,17 @@ Ne jamais copier une valeur privée dans `VITE_*`, un fichier commité, une capt
 5. Ouvrir une Pull Request vers `main`.
 6. Vérifier les tests, les permissions et le diff avant fusion.
 7. Fusionner une seule fois ; supprimer la branche temporaire seulement après vérification.
-8. Ne pas créer un projet Supabase ou Vercel supplémentaire pour un environnement de test : utiliser les previews du projet existant, sauf décision d'architecture documentée.
+8. Ne pas créer un projet Supabase ou un Worker supplémentaire pour un environnement de test sans décision documentée ; utiliser une branche de développement ou un environnement de prévisualisation isolé.
 9. Ne jamais lancer une migration destructive ou modifier des soldes/utilisateurs sans sauvegarde et validation explicite.
 
-## 9. État du dernier changement
+## 9. État vérifié au 2 décembre 2026
 
-La Pull Request #12 relative à la restauration de session et à la protection des routes Supabase a été fusionnée dans `main`. Le build GitHub Actions déclenché après fusion a réussi. La dernière modification documentaire a également déclenché une nouvelle compilation ; le build GitHub Pages a réussi et la publication était en cours au moment du dernier contrôle. Le workflow Vercel a réussi son build mais a ignoré son étape de déploiement car le mode preview n'est pas activé. Cela confirme la compilation, pas encore la recette réelle de l'inscription, connexion, récupération de mot de passe et contrôle des accès OWNER sur le site publié.
+- PR #43 (`architecture/cloudflare-first-no-vercel` vers `main`) : ouverte, en brouillon, non fusionnée.
+- Dernier commit de la PR : `6e9d493f4fcc17ba1c926a151703264e12471ad9`.
+- Contrôles GitHub Actions : `CASH ZONE - Quality checks` et `Deploy Cash Zone to GitHub Pages` réussis sur ce commit.
+- Cloudflare : prévisualisation générée pour ce commit à l'URL https://df8f2cc4-cash-zone.krs93bangbang.workers.dev ; tests fonctionnels iPhone/Web/Telegram non encore confirmés.
+- Supabase : les deux profils OWNER autorisés sont configurés ; `integration-control-agent` v9 est actif avec `verify_jwt=true`.
+- Les autres fonctions actives sont listées dans la section précédente. Aucune migration SQL n'a été exécutée dans le cadre de cette reprise.
+- La PR ne doit pas être fusionnée et la production Cloudflare ne doit pas être remplacée avant la recette fonctionnelle et l'accord explicite.
+
+La compilation verte et l'existence d'une prévisualisation ne suffisent pas à déclarer CASH ZONE terminée. Les tests de connexion, récupération de compte, droits OWNER, navigation mobile et liaison Telegram doivent encore être exécutés.

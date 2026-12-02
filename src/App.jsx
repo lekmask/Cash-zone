@@ -442,6 +442,9 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState("");
   const telegramAuthStarted = useRef(false);
   const sessionRef = useRef(null);
   const [giftOrders, setGiftOrders] = useState([]);
@@ -641,8 +644,11 @@ export default function App() {
       sessionRef.current = nextSession;
       setSession(nextSession);
       if (event === "PASSWORD_RECOVERY") {
+        setRecoveryMode(true);
+        setRecoveryMessage("");
+        setAuthOpen(false);
         setActivePage("Profil");
-        setNotice("Choisis un nouveau mot de passe dans ton profil.");
+        setNotice("Lien de récupération validé. Choisis ton nouveau mot de passe.");
       }
     });
     return () => data.subscription.unsubscribe();
@@ -940,6 +946,43 @@ export default function App() {
 
     setProfile(data);
     setNotice("Ton profil a été mis à jour.");
+  };
+
+  const handleRecoveryPassword = async event => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const password = String(form.get("newPassword") || "");
+    const confirmation = String(form.get("confirmPassword") || "");
+    setRecoveryMessage("");
+
+    if (password.length < 8) {
+      setRecoveryMessage("Choisis un mot de passe d’au moins 8 caractères.");
+      return;
+    }
+    if (password !== confirmation) {
+      setRecoveryMessage("Les deux mots de passe ne correspondent pas.");
+      return;
+    }
+    if (!session || !supabaseConfigured) {
+      setRecoveryMessage("Le lien n’a pas créé de session valide. Demande un nouveau lien de récupération.");
+      return;
+    }
+
+    setRecoveryBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      formElement.reset();
+      setRecoveryMode(false);
+      setRecoveryMessage("");
+      setNotice("Mot de passe modifié avec succès. Tu peux maintenant utiliser CASH ZONE.");
+      setActivePage("Profil");
+    } catch (error) {
+      setRecoveryMessage(formatAuthError(error));
+    } finally {
+      setRecoveryBusy(false);
+    }
   };
 
   const updatePassword = async event => {
@@ -2294,6 +2337,33 @@ export default function App() {
         </div>
 
         <div className="owner-section-heading">
+          <span>00 / HUB DES ASSISTANTS</span>
+          <p>Accès centralisé aux assistants CASH ZONE. Chaque assistant conserve ses propres permissions et contrôles serveur.</p>
+        </div>
+        <div className="owner-workbench-grid owner-agent-workbench">
+          <article className="owner-panel owner-agent-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">A1</span><h2>Assistant privé</h2></div><span className="status">ACTIF</span></div>
+            <p className="owner-panel-description">Chat conversationnel privé pour t’aider à comprendre et utiliser CASH ZONE. Il ne reçoit pas de pouvoir d’administration libre.</p>
+            <button type="button" className="primary-button" onClick={() => navigateToPage("Assistant")}>Ouvrir l’assistant <ArrowRight size={15} /></button>
+          </article>
+          <article className="owner-panel owner-agent-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">A2</span><h2>Agent OWNER</h2></div><span className="status">ACTIF</span></div>
+            <p className="owner-panel-description">Diagnostic et préparation de demandes de pilotage. Les changements sensibles restent soumis à une validation distincte.</p>
+            <button type="button" className="primary-button" onClick={() => document.getElementById("owner-agent-workbench")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Accéder à l’agent OWNER <ArrowRight size={15} /></button>
+          </article>
+          <article className="owner-panel owner-agent-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">A3</span><h2>Agent intégrations &amp; sécurité</h2></div><span className="status">ACTIF · MFA</span></div>
+            <p className="owner-panel-description">Inventaire des connexions et opérations protégées par MFA, liste blanche et approbation explicite. Les valeurs secrètes ne sont jamais affichées.</p>
+            <button type="button" className="primary-button" onClick={() => navigateToPage("Clés & accès")}>Ouvrir clés &amp; accès <ArrowRight size={15} /></button>
+          </article>
+          <article className="owner-panel owner-agent-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">A4</span><h2>Agent de pronostics</h2></div><span className="status">ACTIF · ANALYSES</span></div>
+            <p className="owner-panel-description">Analyses indicatives via le service serveur de pronostics. Les résultats ne sont pas des garanties.</p>
+            <button type="button" className="primary-button" onClick={() => navigateToPage("Pronos")}>Ouvrir les pronostics <ArrowRight size={15} /></button>
+          </article>
+        </div>
+
+        <div className="owner-section-heading">
           <span>01 / CONTENU &amp; EXPÉRIENCE</span>
           <p>Orchestration des campagnes, des probabilités et des catalogues.</p>
         </div>
@@ -2544,10 +2614,10 @@ export default function App() {
           <span>05 / STUDIO IA</span>
           <p>Workflow de développement sur branche, tests puis revue humaine.</p>
         </div>
-        <div className="owner-workbench-grid owner-agent-workbench">
+        <div className="owner-workbench-grid owner-agent-workbench" id="owner-agent-workbench">
           <article className="owner-panel owner-agent-panel">
-            <div className="owner-panel-heading"><div><span className="owner-panel-index">05.1</span><h2>Agent de développement</h2></div><span className="status disabled">CONNECTEUR À CONFIGURER</span></div>
-            <p className="owner-panel-description">Les demandes sont privées et enregistrées. Aucun agent n’a encore accès au dépôt : la connexion GitHub/Copilot devra être configurée côté serveur avant de lancer une branche ou une PR.</p>
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">05.1</span><h2>Agent OWNER — diagnostic &amp; demandes</h2></div><span className="status">ANALYSE ACTIVE</span></div>
+            <p className="owner-panel-description">L’agent OWNER analyse les demandes et les enregistre dans la file de travail. Il n’est pas encore relié à un exécuteur GitHub : il ne modifie pas directement le dépôt et ne crée pas de déploiement.</p>
             <form className="owner-management-form" onSubmit={submitOwnerAgentTask}>
               <select name="category" aria-label="Catégorie">
                 <option value="CONTENU">Contenu</option>
@@ -3035,6 +3105,24 @@ export default function App() {
             </section>
           )}
         </>
+      )}
+
+      {recoveryMode && (
+        <div className="modal-backdrop recovery-backdrop">
+          <form className="auth-modal recovery-modal" role="dialog" aria-modal="true" aria-labelledby="recovery-title" onSubmit={handleRecoveryPassword}>
+            <span className="auth-mark"><span className="brand-mark">cz</span></span>
+            <p className="eyebrow">SÉCURISATION DU COMPTE</p>
+            <h2 id="recovery-title">Nouveau mot de passe</h2>
+            <p className="auth-subtitle">Ton lien a été reconnu. Choisis un nouveau mot de passe pour retrouver ton compte.</p>
+            <label>Nouveau mot de passe<input name="newPassword" type="password" autoComplete="new-password" minLength="8" placeholder="8 caractères minimum" required /></label>
+            <label>Confirmer le mot de passe<input name="confirmPassword" type="password" autoComplete="new-password" minLength="8" placeholder="Répète ton mot de passe" required /></label>
+            {recoveryMessage && <p className="auth-message" role="alert">{recoveryMessage}</p>}
+            <button type="submit" className="primary-button auth-submit" disabled={recoveryBusy}>
+              {recoveryBusy ? "Enregistrement…" : "Enregistrer le nouveau mot de passe"}
+              {!recoveryBusy && <ArrowRight size={17} />}
+            </button>
+          </form>
+        </div>
       )}
 
       {authOpen && (
