@@ -76,6 +76,12 @@ begin
     raise exception 'Task claim must atomically acquire resource locks';
   end if;
 
+  if position('held.expires_at > now()' in pg_get_functiondef(
+    'public.owner_agent_claim_task(uuid,text,integer)'::regprocedure
+  )) = 0 then
+    raise exception 'Task claim must skip currently leased resources';
+  end if;
+
   if not exists (
     select 1 from pg_indexes
     where schemaname = 'public'
