@@ -259,7 +259,7 @@ Deno.serve(async request => {
     !model && "OPENAI_MODEL",
     !serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY"
   ].filter(Boolean);
-  if (!url || !anon || !apiKey || !model) {
+  if (!url || !anon || !apiKey || !model || !serviceRoleKey) {
     return json(503, { code: "OWNER_AGENT_CONFIG_MISSING", error: `Configuration serveur incomplète : ${missing.join(", ")}.` });
   }
 
