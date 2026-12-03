@@ -41,7 +41,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "database-architecture",
@@ -85,7 +86,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "security-rls",
@@ -129,7 +131,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "queue-orchestration",
@@ -173,7 +176,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "github-code",
@@ -214,7 +218,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "ci-quality",
@@ -256,7 +261,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "documentation-knowledge",
@@ -295,7 +301,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "frontend-ux",
@@ -337,7 +344,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "telegram-miniapp",
@@ -375,7 +383,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "wallet-accounting",
@@ -415,7 +424,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "rewards-ads",
@@ -455,7 +465,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "referral-growth",
@@ -493,7 +504,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "poker-compliance",
@@ -532,7 +544,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "cloudflare-edge",
@@ -570,7 +583,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "vercel-hosting",
@@ -607,7 +621,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "google-cloud-iam",
@@ -646,7 +661,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "integrations-api",
@@ -684,7 +700,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "fraud-risk",
@@ -722,7 +739,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "qa-testing",
@@ -762,7 +780,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "revenue-web-researcher",
@@ -804,7 +823,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     }
   ],
   "normal_agents": [
@@ -833,7 +853,8 @@
         "tools.invoke.read",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "runtime_status": "PLANNED"
     },
     {
       "slug": "pr-reviewer",
@@ -856,7 +877,8 @@
         "tools.catalog.read",
         "tools.invoke.read",
         "audit.read"
-      ]
+      ],
+      "runtime_status": "ACTIVE"
     },
     {
       "slug": "ci-runner",
@@ -881,7 +903,8 @@
         "tools.catalog.read",
         "tools.invoke.read",
         "audit.read"
-      ]
+      ],
+      "runtime_status": "ACTIVE"
     },
     {
       "slug": "migration-auditor",
@@ -904,7 +927,8 @@
         "tools.catalog.read",
         "tools.invoke.read",
         "audit.read"
-      ]
+      ],
+      "runtime_status": "CONFIGURED"
     },
     {
       "slug": "release-validator",
@@ -927,7 +951,8 @@
         "tools.catalog.read",
         "tools.invoke.read",
         "audit.read"
-      ]
+      ],
+      "runtime_status": "ACTIVE"
     },
     {
       "slug": "webhook-guardian",
@@ -949,7 +974,8 @@
         "tools.catalog.read",
         "tools.invoke.read",
         "audit.read"
-      ]
+      ],
+      "runtime_status": "PLANNED"
     },
     {
       "slug": "security-sentinel",
@@ -972,7 +998,8 @@
         "tools.catalog.read",
         "tools.invoke.read",
         "audit.read"
-      ]
+      ],
+      "runtime_status": "ACTIVE"
     }
   ]
 }
