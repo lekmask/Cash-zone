@@ -1,6 +1,6 @@
 -- pgTAP checks for per-OWNER adjustable task concurrency.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(10);
+select extensions.plan(15);
 
 select extensions.ok(
   exists (select 1 from pg_class where oid='public.owner_agent_concurrency_settings'::regclass and relrowsecurity),
@@ -69,3 +69,44 @@ select extensions.ok(
 );
 
 select * from extensions.finish();
+
+
+-- Exercise the RPC guards with a synthetic authenticated identity that has no
+-- OWNER profile. These calls run only in the disposable local test database.
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
+
+select extensions.throws_ok(
+  $$select public.owner_agent_set_concurrency_cap(3)$$,
+  'P0001',
+  'OWNER account required',
+  'an authenticated identity without an OWNER profile cannot change a cap'
+);
+
+select extensions.throws_ok(
+  $$select public.owner_agent_get_concurrency_cap()$$,
+  'P0001',
+  'OWNER account required',
+  'an authenticated identity without an OWNER profile cannot read an OWNER cap'
+);
+
+select extensions.throws_ok(
+  $$select public.owner_agent_set_owner_concurrency_cap('00000000-0000-0000-0000-000000000001'::uuid, 3)$$,
+  'P0001',
+  'Service role required',
+  'authenticated callers cannot use the service-only owner-scoped setter'
+);
+
+select extensions.throws_ok(
+  $$select public.owner_agent_claim_task('00000000-0000-0000-0000-000000000001'::uuid, 'test-worker', 90)$$,
+  'P0001',
+  'Service role required',
+  'authenticated callers cannot claim background tasks'
+);
+
+select extensions.throws_ok(
+  $$select public.owner_agent_set_concurrency_cap(0)$$,
+  'P0001',
+  'Concurrency cap must be between 1 and 10',
+  'the self-service setter rejects a cap below the supported range before identity lookup'
+);
