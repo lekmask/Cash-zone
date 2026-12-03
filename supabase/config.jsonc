@@ -33,6 +33,9 @@
     },
     "memory-cloud": {
       "verify_jwt": true
+    },
+    "ai-gateway": {
+      "verify_jwt": true
     }
   },
 
