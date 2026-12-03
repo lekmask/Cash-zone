@@ -76,10 +76,11 @@ La revue exhaustive des 27 entrées Advisor et les tests multi-identités resten
 ## Migrations et production
 
 - Le projet distant expose 26 migrations.
-- Le dépôt local contient 29 fichiers SQL ; trois migrations restent non appliquées à la production :
+- Le dépôt local contient désormais 30 fichiers SQL ; quatre migrations restent non appliquées à la production :
   - `20261202234000_owner_agent_atomic_task_leases.sql`
   - `20261202234500_add_foreign_key_indexes.sql`
   - `20261202235000_owner_architecture_inspector.sql`
+  - `20261203030000_memory_cloud_storage.sql`
 - Le replay local + pgTAP a été validé dans GitHub Actions précédemment ; cela ne constitue pas une migration de production.
 - Aucun SQL DDL/DML, grant/revoke, secret, compte, rôle, solde, retrait, KYC, fonction Edge ou Worker n'a été modifié dans cet audit.
 - Aucun déploiement ni merge de cette PR n'est effectué par ce rapport.
