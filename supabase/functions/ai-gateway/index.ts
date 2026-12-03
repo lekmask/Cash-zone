@@ -129,6 +129,12 @@ Deno.serve(async request => {
     if (code === "AI_SELECTED_PROVIDER_NOT_CONFIGURED") {
       return json(503, { code, error: "Ce fournisseur n'est pas configuré. Choisis le routage automatique ou configure sa clé côté serveur." });
     }
+    if (code === "AI_NO_FREE_PROVIDER_CONFIGURED") {
+      return json(503, { code, error: "Aucun fournisseur compatible avec le mode sans paiement n'est configuré. Ajoute une clé donnant accès à un quota gratuit et un modèle éligible. Les modèles payants restent bloqués par défaut." });
+    }
+    if (code === "AI_PAID_PROVIDER_DISABLED") {
+      return json(403, { code, error: "Ce fournisseur peut facturer l'utilisation. Il reste bloqué tant que le mode payant n'a pas été autorisé côté serveur." });
+    }
     console.error("AI gateway request failed.", code);
     return json(code === "AI_PROVIDER_RATE_LIMIT" ? 429 : 502, {
       code: "AI_PROVIDER_UNAVAILABLE",
