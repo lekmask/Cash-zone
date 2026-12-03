@@ -71,10 +71,11 @@ select extensions.ok(
 select * from extensions.finish();
 
 
--- Exercise the RPC guards with a synthetic authenticated identity that has no
--- OWNER profile. These calls run only in the disposable local test database.
-select set_config('request.jwt.claim.role', 'authenticated', true);
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
+-- Use session-scoped claims because pg_prove executes each statement in its
+-- own autocommit transaction. These synthetic identities exist only in the
+-- disposable local test database.
+select set_config('request.jwt.claim.role', 'authenticated', false);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
 
 select extensions.throws_ok(
   $$select public.owner_agent_set_concurrency_cap(3)$$,
@@ -116,8 +117,8 @@ select extensions.throws_ok(
 -- advisory lock is transaction-scoped; this proves the cap's state transition
 -- and per-OWNER isolation, while a separate multi-connection race test remains
 -- necessary to prove simultaneous worker behavior.
-select set_config('request.jwt.claim.role', 'service_role', true);
-select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select set_config('request.jwt.claim.role', 'service_role', false);
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
