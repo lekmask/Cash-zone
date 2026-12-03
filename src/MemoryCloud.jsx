@@ -53,7 +53,7 @@ export default function MemoryCloud({ onNotice }) {
     try {
       const key = `${space.toLowerCase()}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const signed = await invoke("create-upload", { key, contentType: file.type || "application/octet-stream", size: file.size, label: file.name, space });
-      const response = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
+      const response = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream", "x-amz-server-side-encryption": "AES256" }, body: file });
       if (!response.ok) throw new Error(`Échec du transfert Blomp (HTTP ${response.status}).`);
       await invoke("complete-upload", { key, label: file.name, contentType: file.type || "application/octet-stream", size: file.size, space });
       setFile(null);
