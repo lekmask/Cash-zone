@@ -115,7 +115,7 @@ export default function AICommandCenter({ onNotice }) {
         <article><span>Agents configurés</span><strong>{bots.length.toString().padStart(2,"0")}</strong><small><Bot size={13}/> {activeCount} actifs</small></article>
         <article><span>Workflows</span><strong>{workflows.length.toString().padStart(2,"0")}</strong><small><Workflow size={13}/> {workflows.filter(item=>item.enabled).length} activés</small></article>
         <article><span>Orchestration</span><strong>{settings.multiAgent ? "ON" : "OFF"}</strong><small><Network size={13}/> Multi-agents</small></article>
-        <article><span>Mémoire</span><strong>Supabase</strong><small><Database size={13}/> Mémoire structurée cible · non activée</small></article>
+        <article><span>Mémoire</span><strong>GitHub Docs</strong><small><Database size={13}/> Mémoire projet versionnée · non sensible</small></article>
       </section>
 
       <div className="ai-console-layout">
@@ -130,7 +130,7 @@ export default function AICommandCenter({ onNotice }) {
             <div className="ai-overview-grid">
               <article className="ai-feature-card ai-feature-main"><div className="ai-feature-icon"><BrainCircuit size={25}/></div><span className="ai-eyebrow">ORCHESTRATEUR CENTRAL</span><h3>Un cerveau. Tous tes agents.</h3><p>Le coordinateur reçoit une mission, la découpe et la distribue aux bots autorisés.</p><button onClick={()=>setTab("bots")}>Gérer les agents <ChevronRight size={15}/></button></article>
               <article className="ai-info-card"><Cpu/><span>Modèle par défaut</span><strong>{settings.model}</strong><small>Modèle logique sélectionné</small></article>
-              <article className="ai-info-card"><Database/><span>Stockage mémoire</span><strong>Supabase PostgreSQL</strong><small>Alternative cible : texte et JSON structurés, sans stockage de fichiers externe</small></article>
+              <article className="ai-info-card"><Database/><span>Stockage mémoire</span><strong>GitHub Docs</strong><small>Base documentaire versionnée · aucune donnée privée</small></article>
               <article className="ai-info-card"><LockKeyhole/><span>Validation OWNER</span><strong>{settings.approval ? "Obligatoire" : "Désactivée"}</strong><small>Pour les actions sensibles</small></article>
             </div>
             <div className="ai-panel"><div className="ai-panel-title"><div><h3>Agents configurés</h3><p>État de configuration enregistré sur cet appareil (pas encore synchronisé au serveur).</p></div><button className="ai-text-button" onClick={()=>setTab("bots")}>Tous les bots <ChevronRight size={14}/></button></div>
@@ -181,7 +181,7 @@ export default function AICommandCenter({ onNotice }) {
             <div className="ai-section-heading"><div><span className="ai-eyebrow">CONNECTIVITY HUB</span><h2>Connexions et services</h2><p>État des briques techniques et des fournisseurs.</p></div><RefreshCw/></div>
             <div className="ai-integration-grid">{[
               ["Supabase","Comptes, authentification, index et métadonnées","Configuré dans le projet",Database],
-              ["Mémoire structurée","Notes et index JSON dans la base existante","Alternative à concevoir · aucun fichier binaire",Database],
+              ["Mémoire projet GitHub","Documents versionnés non sensibles dans docs/knowledge","Index ajouté · lecture agents à connecter",GitBranch],
               ["GitHub","Code source, CI et déploiement","Dépôt du projet",GitBranch],
               ["Fournisseurs IA","Modèles externes et clés API","À connecter côté serveur",BrainCircuit],
               ["Telegram","Bot et interface Mini App","Selon configuration existante",MessageSquare],
