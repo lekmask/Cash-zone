@@ -220,24 +220,41 @@ begin
     raise exception 'unknown or approval-gated permission; use a separate OWNER approval flow' using errcode = '42501';
   end if;
 
-  -- AI specialists are consultative: never let an AI role acquire workflow execution.
-  -- Only the two designated deterministic runners may receive workflow.run.
+  -- Permissions are allowlisted per métier, not merely per broad agent class.
+  -- AI roles remain consultative; classic runners receive only their own task scope.
   select count(*) into invalid_count
   from jsonb_to_recordset(p_grants) as x(agent_key text, permission_code text)
   join public.ai_agent_registry a on a.owner_id=p_owner_id and a.agent_key=x.agent_key
-  where (a.agent_type='AI_SPECIALIST' and x.permission_code not in (
-           'roles.read','audit.read','web.search','web.fetch','files.read',
-           'tools.catalog.read','tools.invoke.read','network.allowlisted',
-           'models.select','data.classify','memory.read.own','memory.write.own'
-         ))
-     or (a.agent_type='AUTOMATION' and x.permission_code not in (
-           'workflow.run','audit.read','files.read','tools.catalog.read',
-           'tools.invoke.read','memory.read.own','memory.write.own'
-         ))
-     or (a.agent_type='AUTOMATION' and x.permission_code='workflow.run'
-         and a.agent_key not in ('automation','ci-runner'))
-     or (a.agent_type='HUMAN_REVIEW' and x.permission_code not in
-         ('roles.read','audit.read','files.read','tools.catalog.read','tools.invoke.read','data.classify'));
+  where not case
+    when a.agent_type='AI_SPECIALIST' then x.permission_code in (
+      'roles.read','audit.read','web.search','web.fetch','files.read',
+      'tools.catalog.read','tools.invoke.read','network.allowlisted',
+      'models.select','data.classify','memory.read.own','memory.write.own'
+    )
+    when a.agent_type='AUTOMATION' and a.agent_key='automation' then x.permission_code in (
+      'workflow.run','audit.read','tools.catalog.read','tools.invoke.read',
+      'memory.read.own','memory.write.own'
+    )
+    when a.agent_type='AUTOMATION' and a.agent_key='pr-reviewer' then x.permission_code in (
+      'files.read','tools.catalog.read','tools.invoke.read','audit.read'
+    )
+    when a.agent_type='AUTOMATION' and a.agent_key='ci-runner' then x.permission_code in (
+      'workflow.run','files.read','tools.catalog.read','tools.invoke.read','audit.read'
+    )
+    when a.agent_type='AUTOMATION' and a.agent_key in ('migration-auditor','release-validator') then x.permission_code in (
+      'files.read','tools.catalog.read','tools.invoke.read','audit.read'
+    )
+    when a.agent_type='AUTOMATION' and a.agent_key='webhook-guardian' then x.permission_code in (
+      'tools.catalog.read','tools.invoke.read','audit.read'
+    )
+    when a.agent_type='AUTOMATION' and a.agent_key='security-sentinel' then x.permission_code in (
+      'files.read','tools.catalog.read','tools.invoke.read','audit.read'
+    )
+    when a.agent_type='HUMAN_REVIEW' then x.permission_code in (
+      'roles.read','audit.read','files.read','tools.catalog.read','tools.invoke.read','data.classify'
+    )
+    else false
+  end;
   if invalid_count>0 then
     raise exception 'permission is incompatible with agent métier or execution mode' using errcode = '42501';
   end if;
