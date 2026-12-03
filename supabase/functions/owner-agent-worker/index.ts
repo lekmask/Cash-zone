@@ -65,15 +65,15 @@ Deno.serve(async request => {
   });
   const { data: auth, error: authError } = await userClient.auth.getUser(token);
   if (authError || !auth.user) return json(401, { error: "Session invalide. Reconnecte-toi." });
-  if (!hasAal2(token)) return json(403, {
-    code: "OWNER_MFA_REQUIRED",
-    error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
-  });
 
   const { data: profile, error: profileError } = await userClient.from("profiles")
     .select("role").eq("id", auth.user.id).maybeSingle();
   if (profileError) return json(503, { error: "Impossible de vérifier les droits OWNER." });
   if (profile?.role !== "OWNER") return json(403, { error: "Accès réservé au compte OWNER." });
+  if (!hasAal2(token)) return json(403, {
+    code: "OWNER_MFA_REQUIRED",
+    error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
+  });
 
   // Inspect the live architecture before claiming a task or mutating queue state.
   const inspectionResponse = await fetch(`${supabaseUrl}/functions/v1/owner-architecture-inspector`, {
