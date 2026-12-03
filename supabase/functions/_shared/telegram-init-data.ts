@@ -29,8 +29,10 @@ export async function validateTelegramInitData(
   if (new Set(entries.map(([key]) => key)).size !== entries.length) return null;
 
   const hash = params.get("hash");
-  const authDate = Number(params.get("auth_date"));
-  if (!hash || !/^[a-f0-9]{64}$/i.test(hash) || !Number.isSafeInteger(authDate)) return null;
+  const authDateValue = params.get("auth_date");
+  if (!hash || !/^[a-f0-9]{64}$/i.test(hash) || !authDateValue || !/^\\d+$/.test(authDateValue)) return null;
+  const authDate = Number(authDateValue);
+  if (!Number.isSafeInteger(authDate)) return null;
   if (authDate > nowSeconds + 30 || nowSeconds - authDate > 300) return null;
 
   const checkString = entries
