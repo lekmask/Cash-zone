@@ -75,3 +75,36 @@ Les 27 signatures exécutables par `authenticated` sont :
 4. Ne modifier aucun GRANT/REVOKE avant d'avoir prouvé la règle attendue et les dépendances applicatives.
 
 **Statut :** inventaire live de métadonnées confirmé ; revue sémantique complète et tests multi-identités toujours ouverts. Aucune écriture SQL ou modification de production n'a été effectuée.
+
+
+## 5. Revue sémantique ciblée de quatre signatures — lecture seule
+
+Les quatre fonctions précédemment identifiées sans appel direct à `auth.uid()` ont été relues via `pg_get_functiondef` sur la base distante.
+
+| Fonction | Garde-fou constaté | Conclusion de ce contrôle |
+|---|---|---|
+| `is_privileged()` | Délègue explicitement à `public.is_owner()` | Garde-fou cohérent ; aucun droit anon |
+| `owner_list_users(text)` | Refuse si `public.is_owner()` est faux ; borne la recherche à 120 caractères et les résultats à 200 | Endpoint OWNER explicite ; expose e-mail/profil à OWNER, à garder strictement protégé |
+| `owner_list_withdrawals(text)` | Refuse si `public.is_owner()` est faux ; statut limité à une liste fermée et résultats limités à 200 | Endpoint OWNER explicite ; données financières/personnelles sensibles |
+| `set_user_jurisdiction(uuid,text)` | Vérifie `public.is_privileged()`, qui délègue à `is_owner()` ; code pays limité à deux caractères | Garde-fou OWNER indirect ; validation syntaxique ISO alpha-2, mais pas de validation d'appartenance à la liste ISO |
+
+La définition distante de `is_owner()` vérifie `public.profiles.id = auth.uid()` et `role = 'OWNER'`. Les quatre fonctions ont un `search_path` configuré, sont exécutables par `authenticated` et non exécutables par `anon`. Les ACL observées incluent aussi `postgres` et `service_role`, attendus pour l'administration et le backend.
+
+### Revue élargie des 27 fonctions accessibles à authenticated
+
+Un triage du catalogue live des 27 fonctions SECURITY DEFINER exécutables par `authenticated` a été effectué :
+- toutes ont un `search_path` explicite ;
+- aucune ne contient de SQL dynamique repéré par le motif `EXECUTE` ;
+- chacune présente un contrôle d'identité `auth.uid()` ou un garde-fou OWNER explicite/indirect ;
+- aucune n'est exécutable par `anon`.
+
+Ce résultat est un triage de catalogue et de motifs, pas un test de pénétration ni une preuve de correction métier. Les fonctions qui manipulent les portefeuilles, conversions, retraits, roue, poker, missions, rôles, suspensions et catalogues doivent encore recevoir des tests négatifs par identité et des tests de concurrence.
+
+### Actions recommandées sans urgence de révocation
+
+1. Ajouter une validation stricte du code pays contre une liste ISO 3166-1 alpha-2 maintenue côté serveur, sans changer le comportement existant avant tests.
+2. Tester les fonctions OWNER avec un utilisateur authenticated non-OWNER, un OWNER et un utilisateur anonyme ; tester également l'accès à une ressource appartenant à un autre compte.
+3. Vérifier les flux financiers avec montants négatifs, nuls, très grands, NaN/Infinity, rejeu et appels concurrents.
+4. Ne pas révoquer les grants authenticated en bloc : les garde-fous applicatifs sont présents et plusieurs RPC sont prévues pour les utilisateurs authentifiés.
+
+**Conclusion mise à jour :** aucune preuve de faille directe n'a été établie par ce relevé. Les quatre signatures auparavant marquées « à examiner » ont un contrôle OWNER identifiable. Les risques restants sont la validation métier, la couverture de tests négatifs et la preuve d'isolation entre comptes. Aucune écriture ni modification de production n'a été effectuée.
