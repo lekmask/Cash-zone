@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from "react";
-import { Activity, Bot, Cable, Check, ChevronDown, ChevronRight, Cloud, Database, GitBranch, KeyRound, LockKeyhole, Plus, Save, Shield, ShieldCheck, Workflow, X, Crown, BrainCircuit, Server, Globe, FileText, Mail, Code2, CreditCard, Trash2, Eye, Pencil, Play, Settings2, Search, ShieldAlert, CheckCircle2 } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { supabase } from "./supabase";
+import { Activity, Bot, Cable, Check, ChevronDown, ChevronRight, Cloud, Database, GitBranch, KeyRound, LockKeyhole, Plus, Save, Shield, ShieldCheck, Workflow, X, Crown, BrainCircuit, Server, Globe, FileText, Mail, Code2, CreditCard, Trash2, Eye, Pencil, Play, Settings2, Search, ShieldAlert, CheckCircle2, RefreshCw } from "lucide-react";
 import "./ai-architecture.css";
 
 const BASE_NODES = [
@@ -67,11 +68,55 @@ export default function AIArchitecture({ bots = [], onNotice }) {
   const [permissionSearch,setPermissionSearch] = useState("");
   const [criticalOnly,setCriticalOnly] = useState(false);
   const [permissionPreset,setPermissionPreset] = useState("analyst");
+  const [serverState,setServerState] = useState({status:"checking",agents:0,grants:0,message:"Vérification du service serveur…"});
+  const [serverAudit,setServerAudit] = useState([]);
+  const [serverBusy,setServerBusy] = useState(false);
   const allNodes = useMemo(()=>[...nodes,...bots.map((b,i)=>({id:"bot-"+b.id,label:b.name,kind:"agent",detail:b.role,x:35+(i%3)*260,y:720+Math.floor(i/3)*110}))], [nodes,bots]);
   const selectedBot = bots.find(b=>b.id===selectedAgent);
   const activeGrants = grants[selectedAgent] || DEFAULT_GRANTS[selectedAgent] || [];
   const permissionCount = PERMISSIONS.reduce((n,g)=>n+g.items.length,0);
   const applyPreset = key => { const preset=PERMISSION_PRESETS[key]; if(!preset)return; setGrants(v=>({...v,[selectedAgent]:preset.rights})); setMessage("Profil « "+preset.label+" » appliqué à "+(selectedBot?.name||selectedAgent)+" (configuration locale)."); };
+  const refreshServerPolicy = async (loadPolicy=false) => {
+    if(!supabase){setServerState({status:"unconfigured",agents:0,grants:0,message:"Client Supabase non configuré."});return;}
+    setServerBusy(true);
+    try {
+      const {data,error}=await supabase.functions.invoke("ai-permission-control",{body:{action:loadPolicy?"list":"status"}});
+      if(error) throw error;
+      if(data?.error) throw new Error(data.error);
+      if(loadPolicy){
+        const next={};
+        for(const row of data.grants||[]){
+          const key=row.ai_agent_registry?.agent_key||row.ai_agent_registry?.[0]?.agent_key;
+          if(key) next[key]=[...(next[key]||[]),row.permission_code];
+        }
+        setGrants(current=>({...current,...next}));
+        setServerAudit(data.audit||[]);
+      }
+      setServerState({status:"ready",agents:loadPolicy?(data.agents||[]).length:(data.agents||0),grants:loadPolicy?(data.grants||[]).length:(data.grants||0),message:data.notice||"Politique serveur accessible · AAL2 récent."});
+      setMessage(loadPolicy?"Permissions rechargées depuis Supabase.":"Service de gouvernance connecté.");
+    } catch(error) {
+      setServerState({status:"blocked",agents:0,grants:0,message:error?.message||"Service indisponible"});
+    } finally {setServerBusy(false);}
+  };
+  const publishServerPolicy = async () => {
+    if(!supabase){setMessage("Supabase n'est pas configuré dans cette application.");return;}
+    setServerBusy(true);
+    try {
+      const agents=bots.map(bot=>({agent_key:bot.id,display_name:bot.name,role_description:bot.role||""}));
+      const permissionRows=bots.flatMap(bot=>(grants[bot.id]??DEFAULT_GRANTS[bot.id]??[]).map(permission_code=>({agent_key:bot.id,permission_code})));
+      const {data,error}=await supabase.functions.invoke("ai-permission-control",{body:{action:"sync",agents,grants:permissionRows}});
+      if(error) throw error;
+      if(data?.error) throw new Error(data.error);
+      setServerState({status:"ready",agents:data.agents||agents.length,grants:data.grants||permissionRows.length,message:"Permissions enregistrées côté serveur."});
+      setMessage("Politique synchronisée côté serveur. Les agents d'exécution doivent encore appeler le contrôle avant chaque outil.");
+      onNotice?.("Politique de permissions enregistrée dans Supabase.");
+    } catch(error) {
+      setServerState({status:"blocked",agents:0,grants:0,message:error?.message||"Synchronisation impossible."});
+      setMessage(error?.message||"Synchronisation refusée.");
+    } finally {setServerBusy(false);}
+  };
+  useEffect(()=>{refreshServerPolicy(false);},[]);
+
   const save = () => {
     try { window.localStorage.setItem("cash-zone-ai-architecture",JSON.stringify({nodes,links,grants})); setMessage("Configuration enregistrée localement sur cet appareil."); onNotice?.("Architecture et matrice des permissions enregistrées localement."); }
     catch { setMessage("Enregistrement local impossible sur cet appareil."); }
@@ -90,7 +135,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
   };
   const nodeCenter = id => {const n=allNodes.find(x=>x.id===id);return n?{x:n.x+95,y:n.y+38}:null;};
   return <section className="cz-architecture">
-    <div className="cz-architecture-head"><div><span className="cz-arch-kicker">GESTIONNAIRE IA · ORGANISATION & GOUVERNANCE</span><h3>Architecture de l'environnement</h3><p>Une hiérarchie claire, des délégations contrôlées et des permissions granulaires par agent.</p></div><button onClick={save}><Save size={15}/> Enregistrer</button></div>
+    <div className="cz-architecture-head"><div><span className="cz-arch-kicker">GESTIONNAIRE IA · ORGANISATION & GOUVERNANCE</span><h3>Architecture de l'environnement</h3><p>Une hiérarchie claire, des délégations contrôlées et des permissions granulaires par agent.</p><div className={"cz-server-status "+serverState.status}><i/> {serverState.status==="ready"?"SUPABASE CONNECTÉ":serverState.status==="checking"?"VÉRIFICATION…":serverState.status==="blocked"?"ACCÈS BLOQUÉ":"NON CONFIGURÉ"} <small>{serverState.agents} agents · {serverState.grants} droits</small></div></div><div className="cz-head-buttons"><button onClick={save}><Save size={15}/> Local</button><button onClick={publishServerPolicy} disabled={serverBusy}><ShieldCheck size={15}/> {serverBusy?"En cours…":"Publier serveur"}</button></div></div>
     <div className="cz-arch-stats"><span><Bot size={14}/> {bots.length} agents du gestionnaire</span><span><Cable size={14}/> {links.length} liaisons</span><span><Shield size={14}/> {permissionCount} capacités définies</span></div>
     <div className="cz-arch-tabs">
       <button className={section==="org"?"active":""} onClick={()=>setSection("org")}><GitBranch size={14}/> Organigramme</button>
@@ -110,7 +155,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
       <div className="cz-arch-panel"><h4><Activity size={16}/> Élément sélectionné</h4><strong>{allNodes.find(n=>n.id===selectedNode)?.label || selectedNode}</strong><p>{allNodes.find(n=>n.id===selectedNode)?.detail || "Agent spécialisé"}</p></div>
     </>}
     {section==="permissions" && <>
-      <div className="cz-permission-warning"><LockKeyhole size={17}/><div><strong>Refus par défaut · moindre privilège</strong><small>Les droits cochés ci-dessous sont une configuration de référence locale. Ils ne deviennent effectifs qu'après implémentation et contrôle côté serveur.</small></div></div>
+      <div className="cz-permission-warning"><LockKeyhole size={17}/><div><strong>Refus par défaut · moindre privilège</strong><small>Les modifications locales ne sont actives qu'après publication et authentification OWNER avec MFA récente. L'application des droits dans les agents nécessite encore le contrôle avant chaque outil.</small></div></div><div className="cz-server-actions"><div><strong>Politique côté serveur</strong><small>{serverState.message}</small></div><div><button className="secondary" onClick={()=>refreshServerPolicy(true)} disabled={serverBusy}><RefreshCw size={13}/> Recharger</button><button onClick={publishServerPolicy} disabled={serverBusy}><ShieldCheck size={13}/> Publier</button></div></div>
       <label className="cz-agent-picker">Agent concerné<select value={selectedAgent} onChange={e=>setSelectedAgent(e.target.value)}>{bots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
       {selectedBot&&<div className="cz-selected-agent"><Bot size={18}/><div><strong>{selectedBot.name}</strong><small>{selectedBot.role}</small></div><span>{selectedBot.autonomy||"supervised"}</span></div>}
       <div className="cz-permission-summary"><span>{activeGrants.length} / {permissionCount} droits attribués</span><button className="secondary" onClick={()=>{setGrants(v=>({...v,[selectedAgent]:[]}));setMessage("Tous les droits locaux de cet agent ont été retirés.");}}><Trash2 size={13}/> Tout retirer</button></div>
@@ -127,6 +172,6 @@ export default function AIArchitecture({ bots = [], onNotice }) {
       <div className="cz-arch-panel cz-arch-link-list"><h4><GitBranch size={16}/> Liaisons configurées</h4>{links.map(link=><div key={link.id}><span>{allNodes.find(n=>n.id===link.from)?.label||link.from} → {allNodes.find(n=>n.id===link.to)?.label||link.to}</span><small>{link.label}</small><button aria-label="Supprimer la liaison" onClick={()=>setLinks(v=>v.filter(x=>x.id!==link.id))}><X size={14}/></button></div>)}</div>
     </>}
     {message&&<p className="cz-arch-message" role="status">{message}</p>}
-    <p className="cz-arch-footnote">Important : cette version prépare l'organigramme et les droits dans l'interface locale. Le verrouillage réel doit être appliqué dans les Edge Functions / API, avec vérification à chaque action, identités séparées, journaux d'audit et jetons temporaires. Aucun secret n'est stocké dans le navigateur.</p>
+    {serverAudit.length>0&&<div className="cz-arch-panel"><h4><Activity size={16}/> Journal serveur récent</h4>{serverAudit.slice(0,8).map((event,i)=><div className="cz-audit-row" key={i}><span>{event.event_type} · {event.outcome}</span><small>{new Date(event.created_at).toLocaleString("fr-FR")}</small></div>)}</div>}<p className="cz-arch-footnote">Le serveur conserve la liste des agents, les droits et un journal de synchronisation. Les appels d'outils ne sont pas encore reliés à ce registre : chaque runtime devra vérifier le droit côté serveur avant toute exécution. Aucun secret n'est stocké dans le navigateur.</p>
   </section>;
 }
