@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { hasAal2 } from "../_shared/owner-mfa.ts";\nimport { generateWithAI } from "../_shared/ai-provider-registry.ts";
+import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { generateWithAI } from "../_shared/ai-provider-registry.ts";
 
 type Json = Record<string, unknown>;
 type AgentResult = { role: string; task: string; text: string; ok: boolean };
