@@ -46,3 +46,8 @@ Les flux A et B peuvent demander des recherches sur une même idée. L'agent éc
 ## Limite d'activation
 
 Cette définition ajoute le rôle spécialisé au tableau OWNER et à la documentation. Elle ne prouve pas qu'un worker serveur de recherche autonome est déjà déployé. L'exécution automatique devra être reliée à la file de tâches et à un service de recherche autorisé, avec limites de débit, journalisation, budget nul par défaut et tests d'isolation avant activation.
+
+
+## Permissions et moindre privilège
+
+La matrice des capacités, les interdictions et les préconditions d'activation sont définies dans [OWNER_WEB_RESEARCH_PERMISSIONS.md](OWNER_WEB_RESEARCH_PERMISSIONS.md). L'agent est limité à la recherche, à la lecture de post-it explicitement partagés et à l'ajout de rapports consultatifs. Aucun droit large sur les tables métier ou les secrets ne doit lui être accordé. Tant que le worker et les tables/policies dédiées ne sont pas déployés et testés, ces permissions restent une spécification de sécurité et non un accès technique actif.
