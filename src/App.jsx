@@ -54,10 +54,14 @@ const getAuthRedirectUrl = () => {
   currentUrl.hash = "";
   return currentUrl.toString();
 };
+// OAuth providers are displayed only when explicitly enabled for this deployment.
 const SOCIAL_AUTH_PROVIDERS = [
-  { provider: "google", label: "Continuer avec Google", icon: "G" },
-  { provider: "apple", label: "Continuer avec Apple", icon: "●" },
-  { provider: "github", label: "Continuer avec GitHub", icon: "GH" }
+  ...(import.meta.env.VITE_AUTH_GOOGLE_ENABLED === "true"
+    ? [{ provider: "google", label: "Continuer avec Google", icon: "G" }]
+    : []),
+  ...(import.meta.env.VITE_AUTH_APPLE_ENABLED === "true"
+    ? [{ provider: "apple", label: "Continuer avec Apple", icon: "●" }]
+    : [])
 ];
 
 const FREE_VIDEO_TOPICS = [
@@ -1800,7 +1804,7 @@ export default function App() {
         <div className="activity-grid">
           {[
             [Target, "Missions", "Actions et récompenses", "Missions"],
-            [Play, "Vidéos", "Contenus et partenaires", "Missions"],
+            [Play, "Vidéos", "Contenus éducatifs gratuits", "Vidéos"],
             [RotateCw, "La roue", "Récompenses configurées", "Roue"],
             [Gift, "Cartes cadeaux", "Catalogue et avantages", "Plus"],
             [Cpu, "Casino démo", "Jeux virtuels uniquement", "Plus"],
@@ -1950,6 +1954,45 @@ export default function App() {
     </section>
   );
 
+  const renderVideos = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">APPRENDRE À TON RYTHME</p>
+        <h1>Vidéos gratuites</h1>
+        <p>Des ressources éducatives accessibles librement. Le visionnage ne génère pas de points CASH ZONE.</p>
+      </div>
+      <section className="free-video-section" aria-labelledby="free-videos-heading">
+        <div className="section-title">
+          <div><p className="eyebrow">CONTENUS ÉDITORIAUX</p><h2 id="free-videos-heading">Choisis un sujet</h2></div>
+          <span className="free-video-badge">GRATUIT · SANS COMPTE</span>
+        </div>
+        <div className="free-video-grid">
+          {FREE_VIDEO_TOPICS.map(({ title, description, search }) => (
+            <article className="free-video-card" key={title}>
+              <span className="free-video-icon"><Play size={18} fill="currentColor" /></span>
+              <div className="free-video-copy"><h3>{title}</h3><p>{description}</p></div>
+              <a
+                className="secondary-button free-video-link"
+                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(search)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Rechercher des vidéos gratuites : ${title} sur YouTube`}
+              >
+                Regarder <ArrowUpRight size={15} />
+              </a>
+            </article>
+          ))}
+        </div>
+        <p className="free-video-disclaimer">Les résultats sont fournis par YouTube. CASH ZONE n'enregistre pas les visionnages et n'accorde aucune récompense pour ces contenus.</p>
+      </section>
+      <div className="free-points-note">
+        <CircleHelp size={18} />
+        <p><strong>À distinguer des vidéos publicitaires rémunérées.</strong> Ces dernières nécessitent un partenaire approuvé et une validation serveur ; elles ne sont pas encore activées.</p>
+        <button type="button" className="text-link" onClick={() => navigateToPage("Gains")}>Voir l’état des gains <ArrowRight size={15} /></button>
+      </div>
+    </section>
+  );
+
   const renderMissions = () => {
     const activeMissions = missions.filter(mission => mission.active || isOwner);
     const getCompletion = mission => missionCompletions.find(item => item.mission_id === mission.id);
@@ -1971,35 +2014,11 @@ export default function App() {
       <section className="page-section">
         <div className="page-heading">
           <p className="eyebrow">PASSE À L’ACTION</p>
-          <h1>Missions & vidéos</h1>
-          <p>Découvre des vidéos gratuites et suis tes missions au même endroit.</p>
+          <h1>Missions</h1>
+          <p>Découvre les actions disponibles, suis leur validation et consulte tes récompenses.</p>
         </div>
 
-        <section className="free-video-section" aria-labelledby="free-videos-heading">
-          <div className="section-title">
-            <div><p className="eyebrow">APPRENDRE À TON RYTHME</p><h2 id="free-videos-heading">Vidéos gratuites</h2></div>
-            <span className="free-video-badge">GRATUIT · SANS COMPTE</span>
-          </div>
-          <p className="free-video-intro">Lance une recherche de vidéos éducatives sur YouTube. Le visionnage est libre et ne rapporte pas de points.</p>
-          <div className="free-video-grid">
-            {FREE_VIDEO_TOPICS.map(({ title, description, search }) => (
-              <article className="free-video-card" key={title}>
-                <span className="free-video-icon"><Play size={18} fill="currentColor" /></span>
-                <div className="free-video-copy"><h3>{title}</h3><p>{description}</p></div>
-                <a
-                  className="secondary-button free-video-link"
-                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(search)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Rechercher des vidéos gratuites : ${title} sur YouTube`}
-                >
-                  Regarder <ArrowUpRight size={15} />
-                </a>
-              </article>
-            ))}
-          </div>
-          <p className="free-video-disclaimer">Les résultats sont fournis par YouTube. Aucune lecture ni récompense publicitaire n’est suivie par Cash Zone.</p>
-        </section>
+
         <AdPlacement />
         <OfferwallGG authenticated={Boolean(session)} />
 
@@ -2188,7 +2207,8 @@ export default function App() {
 
   const renderPlus = () => {
     const items = [
-      ["Vidéo publicitaire", "Accès aux publicités après visionnage vérifié", "Missions"],
+      ["Vidéos gratuites", "Contenus éducatifs sans récompense", "Vidéos"],
+      ["Publicités rémunérées", "En attente d’un partenaire publicitaire approuvé", "Gains"],
       ["Parrainage", "Lien unique et commissions proportionnelles aux revenus vérifiés", null],
       ["Machine à sous", "Jeu de démonstration avec jetons POKER sans valeur monétaire", null],
       ["Poker gratuit", "Texas Hold’em avec points POKER — prestataire whitelabel à sélectionner", null],
@@ -3161,6 +3181,7 @@ export default function App() {
     if (activePage === "Cash Zone Mail") return <CashZoneMail supabase={supabase} session={session} />;
     if (activePage === "Roue") return renderWheel();
     if (activePage === "Missions") return renderMissions();
+    if (activePage === "Vidéos") return renderVideos();
     if (activePage === "Espace OWNER") return renderOwner();
     if (activePage === "Clés & accès") return <IntegrationAccessAgent />;
     if (activePage === "Memory Cloud" && (!isOwner || !memoryCloudEnabled)) return renderHome();
@@ -3354,7 +3375,7 @@ export default function App() {
                     Se connecter sans mot de passe par e-mail
                   </button>
                 )}
-                <div className="social-divider"><span>ou continuer avec</span></div>
+                {SOCIAL_AUTH_PROVIDERS.length > 0 && <div className="social-divider"><span>ou continuer avec</span></div>}
                 {SOCIAL_AUTH_PROVIDERS.map(provider => (
                   <button
                     key={provider.provider}
