@@ -49,6 +49,10 @@ export default function MemoryCloud({ onNotice }) {
   const uploadFile = async event => {
     event.preventDefault();
     if (!file || busy) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setError("Le fichier dépasse la limite provisoire de 4 Mio.");
+      return;
+    }
     setBusy(true); setError("");
     try {
       const key = `${space.toLowerCase()}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
@@ -93,7 +97,7 @@ export default function MemoryCloud({ onNotice }) {
     <div className="page-heading">
       <p className="eyebrow">ESPACE OWNER · INFRASTRUCTURE IA</p>
       <h1>Memory Cloud</h1>
-      <p>Centralise les archives et les fichiers des IA CASH ZONE. Les clés d’accès restent exclusivement côté serveur.</p>
+      <p>Module expérimental de stockage OWNER. Aucun flux métier ni mémoire IA n’y est connecté tant que les quotas, la restauration et la sécurité ne sont pas validés.</p>
     </div>
 
     <div className="mc-provider-grid">
@@ -114,7 +118,7 @@ export default function MemoryCloud({ onNotice }) {
       <div className="mc-config-grid">
         <div><small>ENDPOINT</small><code>https://storage.blomp.com</code></div>
         <div><small>RÉGION</small><code>us-east-1</code></div>
-        <div><small>BUCKET</small><code>{status?.blomp?.bucket || "krs93bangbang-at-gmail.com"}</code></div>
+        <div><small>BUCKET</small><code>{status?.blomp?.bucket || "Non configuré"}</code></div>
         <div><small>ADRESSAGE</small><code>Path-style</code></div>
       </div>
       <p className="mc-security-note"><LockKeyhole size={16}/> Ajoute BLOMP_ACCESS_KEY_ID et BLOMP_SECRET_ACCESS_KEY dans les secrets Supabase Edge Functions. Ne les colle jamais dans cette page, le chat ou GitHub.</p>
@@ -126,7 +130,8 @@ export default function MemoryCloud({ onNotice }) {
         <label htmlFor="mc-space">Espace mémoire</label>
         <select id="mc-space" value={space} onChange={event => setSpace(event.target.value)}><option value="OWNER">OWNER</option><option value="IA_ASSISTANT">IA Assistant</option><option value="IA_AGENT">IA Agent</option><option value="SHARED">Partagé</option></select>
         <label htmlFor="mc-file">Fichier à archiver</label>
-        <input id="mc-file" type="file" onChange={event => setFile(event.target.files?.[0] || null)} />
+        <input id="mc-file" type="file" onChange={event => { setFile(event.target.files?.[0] || null); setError(""); }} />
+        <small>Limite provisoire par fichier : 4 Mio. Ne transfère aucun document sensible pendant la phase de test.</small>
         <button type="submit" className="primary-button" disabled={!file || busy || !status?.blomp?.configured}>{busy ? "Transfert en cours…" : "Envoyer vers Blomp"}</button>
         {!status?.blomp?.configured && <small>Le transfert sera disponible après ajout des clés Blomp côté serveur.</small>}
       </form>
@@ -143,7 +148,7 @@ export default function MemoryCloud({ onNotice }) {
 
     <div className="mc-feature-grid">
       <article className="mc-feature"><Archive size={20}/><h3>Sauvegardes & versions</h3><p>Prévoir les snapshots, la rotation et la restauration des archives.</p><span>Module à relier au planificateur serveur</span></article>
-      <article className="mc-feature"><RefreshCw size={20}/><h3>Stockage centralisé Blomp</h3><p>Toutes les mémoires, conversations, archives et pièces jointes sont centralisées dans le bucket Blomp.</p><span>Fournisseur unique</span></article>
+      <article className="mc-feature"><RefreshCw size={20}/><h3>Stockage expérimental Blomp</h3><p>Le raccordement des mémoires, conversations et pièces jointes reste à réaliser après validation du fournisseur et de la restauration.</p><span>Non activé en production</span></article>
       <article className="mc-feature"><Activity size={20}/><h3>Quotas & surveillance</h3><p>Suivi des volumes, erreurs, transferts et consommation par IA.</p><span>Mesures disponibles après connexion</span></article>
       <article className="mc-feature"><LockKeyhole size={20}/><h3>Chiffrement</h3><p>Chiffrement serveur côté stockage S3. Chiffrement applicatif des mémoires à ajouter avant d’y placer des données sensibles.</p><span>Ne pas archiver de secrets en clair</span></article>
     </div>
