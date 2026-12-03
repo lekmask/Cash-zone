@@ -36,6 +36,11 @@ const PERMISSIONS = [
   ]}
 ];
 const DEFAULT_GRANTS = {};
+const ALLOWED_BY_AGENT_TYPE = {
+  AI_SPECIALIST: ["roles.read","audit.read","web.search","web.fetch","files.read","tools.catalog.read","tools.invoke.read","network.allowlisted","models.select","data.classify","memory.read.own","memory.write.own"],
+  AUTOMATION: ["workflow.run","audit.read","files.read","tools.catalog.read","tools.invoke.read","memory.read.own","memory.write.own"],
+  HUMAN_REVIEW: ["roles.read","audit.read","files.read","tools.catalog.read","tools.invoke.read","data.classify"]
+};
 const PERMISSION_PRESETS = {
   viewer: { label:"Observateur", rights:["roles.read","audit.read","tools.catalog.read"] },
   analyst: { label:"Analyste en lecture seule", rights:["roles.read","audit.read","web.search","web.fetch","files.read","tools.catalog.read","tools.invoke.read","memory.read.own","memory.write.own","models.select","data.classify"] },
@@ -127,6 +132,8 @@ export default function AIArchitecture({ bots = [], onNotice }) {
     catch { setMessage("Enregistrement local impossible sur cet appareil."); }
   };
   const toggleGrant = (permission,enabled) => {
+    const allowed=ALLOWED_BY_AGENT_TYPE[selectedBot?.agent_type]||[];
+    if(enabled&&!allowed.includes(permission))return;
     setGrants(current=>({...current,[selectedAgent]:enabled?[...(current[selectedAgent]||[]),permission]:((current[selectedAgent]||[]).filter(p=>p!==permission))}));
   };
   const addLink = () => {
@@ -170,7 +177,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
         <label className="cz-critical-filter"><input type="checkbox" checked={criticalOnly} onChange={e=>setCriticalOnly(e.target.checked)}/> Afficher uniquement les droits critiques</label>
         <div className="cz-preset-row"><label>Profil de départ<select value={permissionPreset} onChange={e=>setPermissionPreset(e.target.value)}>{Object.entries(PERMISSION_PRESETS).map(([key,p])=><option key={key} value={key}>{p.label}</option>)}</select></label><button onClick={()=>applyPreset(permissionPreset)} disabled={!policyLoaded||!selectedBot}><CheckCircle2 size={14}/> Appliquer le profil</button></div>
       </div>
-      {PERMISSIONS.map(group=>{const visible=group.items.filter(([id,label,risk])=>(!criticalOnly||risk==="critical")&&(!permissionSearch||(id+" "+label+" "+group.group).toLowerCase().includes(permissionSearch.toLowerCase())));return visible.length?<div className="cz-permission-group" key={group.group}><h4>{group.group}<span className="cz-group-count">{visible.length}</span></h4>{visible.map(([id,label,risk])=><label className="cz-permission-row" key={id}><span><strong>{label}</strong><small>{id}{["high","critical"].includes(risk)&&!activeGrants.includes(id)?" · validation OWNER dédiée non disponible ici":""}</small></span><span className={"cz-risk "+risk}>{risk==="critical"?"CRITIQUE":risk==="high"?"ÉLEVÉ":risk==="medium"?"MODÉRÉ":"BAS"}</span><input type="checkbox" checked={activeGrants.includes(id)} disabled={!policyLoaded||!selectedBot||(["high","critical"].includes(risk)&&!activeGrants.includes(id))} onChange={e=>toggleGrant(id,e.target.checked)}/></label>)}</div>:null;})}
+      {PERMISSIONS.map(group=>{const visible=group.items.filter(([id,label,risk])=>(!criticalOnly||risk==="critical")&&(!permissionSearch||(id+" "+label+" "+group.group).toLowerCase().includes(permissionSearch.toLowerCase())));return visible.length?<div className="cz-permission-group" key={group.group}><h4>{group.group}<span className="cz-group-count">{visible.length}</span></h4>{visible.map(([id,label,risk])=><label className="cz-permission-row" key={id}><span><strong>{label}</strong><small>{id}{["high","critical"].includes(risk)&&!activeGrants.includes(id)?" · validation OWNER dédiée non disponible ici":selectedBot&&!((ALLOWED_BY_AGENT_TYPE[selectedBot.agent_type]||[]).includes(id))&&!activeGrants.includes(id)?" · hors périmètre de ce métier":""}</small></span><span className={"cz-risk "+risk}>{risk==="critical"?"CRITIQUE":risk==="high"?"ÉLEVÉ":risk==="medium"?"MODÉRÉ":"BAS"}</span><input type="checkbox" checked={activeGrants.includes(id)} disabled={!policyLoaded||!selectedBot||((["high","critical"].includes(risk)||!(ALLOWED_BY_AGENT_TYPE[selectedBot.agent_type]||[]).includes(id))&&!activeGrants.includes(id))} onChange={e=>toggleGrant(id,e.target.checked)}/></label>)}</div>:null;})}
       <div className="cz-arch-panel"><h4><Shield size={16}/> Autorisations sensibles</h4><p>Les droits critiques (suppression, secrets, dépenses, publication, production, changement de rôle) doivent toujours déclencher une validation OWNER distincte, même si la capacité est accordée. Aucun agent ne peut approuver sa propre demande.</p></div>
     </>}
     {section==="links" && <>
