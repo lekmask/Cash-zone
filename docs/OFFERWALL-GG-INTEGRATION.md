@@ -8,7 +8,7 @@ Le code est préparé sur une branche dédiée. Aucun identifiant partenaire ni 
 2. Faire approuver le domaine par Offerwall.GG. Ne pas présumer que `github.io` ou `workers.dev` sera accepté : obtenir une confirmation écrite du fournisseur. Le fichier `offerwall.txt` dans le dépôt ne prouve pas l'approbation du placement.
 3. Configurer la devise de récompense en points non monétaires (par exemple `FREE`), jamais EUR. Ne pas rendre ces points convertibles en cash dans cette intégration.
 4. Callback GET ou POST form-urlencoded : `https://gsybqmxspsuvtypmhtwr.supabase.co/functions/v1/offerwall-gg-rewards`. Macros requises : `userId`, `transactionId`, `currencyAmount`, `status`, `test`, `signature`. Macros facultatives : `offerId`, `offerName`, `goalId`, `currencyName`.
-5. Ajouter `OFFERWALL_GG_SECRET_KEY` dans Supabase → Edge Functions → Secrets. Jamais dans Vite/GitHub/frontend.
+5. Ajouter `OFFERWALL_GG_SECRET_KEY` dans Supabase → Edge Functions → Secrets, ou depuis l'espace OWNER → Clés & accès après authentification MFA AAL2 récente. Jamais dans Vite/GitHub/frontend.
 6. Ajouter la clé publique du placement comme variable GitHub Actions `VITE_OFFERWALL_GG_PUBLIC_KEY` (ou variable de build équivalente). Elle identifie le placement mais n'authentifie pas les callbacks.
 7. Ajouter l'origine exacte approuvée aux domaines autorisés du placement. Tester le bouton de test du fournisseur (`test=1`) : réponse 200/OK, aucun crédit.
 8. Déployer la migration et l'Edge Function uniquement après staging, puis tester avec un compte interne et rapprocher la conversion dans le tableau de bord fournisseur.
