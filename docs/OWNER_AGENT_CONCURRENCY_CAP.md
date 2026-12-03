@@ -7,8 +7,12 @@
 - Le plafond est appliqué dans le RPC SQL atomique `owner_agent_claim_task`, après verrouillage transactionnel par OWNER. Deux workers concurrents ne peuvent donc pas dépasser le plafond.
 - Une modification du plafond ne tue pas les tâches déjà en cours ; elle s'applique aux réservations suivantes. Si le plafond est abaissé sous le nombre de tâches déjà actives, aucune nouvelle tâche n'est réservée jusqu'à ce que le nombre actif repasse sous le nouveau plafond.
 
+## Interface OWNER
+
+Dans le manager OWNER, section **Tâches**, un panneau de régulation affiche le nombre exact de tâches PROCESSING dont le bail est encore valide, le plafond enregistré et les places disponibles. Un curseur mobile règle la limite de 1 à 10 ; le bouton Enregistrer appelle le RPC self-service et l'interface recharge les valeurs depuis le serveur. Le contrôle n'affiche pas une valeur locale comme si elle était enregistrée.
+
 ## Réglage
-Un OWNER connecté peut appeler `owner_agent_set_concurrency_cap(p_max_concurrent_tasks)` pour modifier uniquement son propre plafond. Le RPC vérifie le rôle OWNER et refuse toute valeur hors de 1 à 10.
+Le manager utilise le getter `owner_agent_get_concurrency_cap()` pour lire uniquement la limite du compte connecté. Un OWNER connecté peut aussi appeler `owner_agent_set_concurrency_cap(p_max_concurrent_tasks)` pour modifier uniquement son propre plafond. Le RPC vérifie le rôle OWNER et refuse toute valeur hors de 1 à 10.
 
 Le setter administratif `owner_agent_set_owner_concurrency_cap(p_owner_id, p_max_concurrent_tasks)` est réservé au `service_role` et vérifie que l'identifiant cible correspond à un profil OWNER.
 
