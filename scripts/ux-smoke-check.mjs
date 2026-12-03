@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../src/ux-polish.css", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8");
+const aiConsole = await readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8");
+const memoryKnowledge = await readFile(new URL("../docs/knowledge/INDEX.md", import.meta.url), "utf8");
 const walletMigration = await readFile(new URL("../supabase/migrations/20261130193643_008_simulated_poker_deposits.sql", import.meta.url), "utf8");
 const conversionMigration = await readFile(new URL("../supabase/migrations/20261130193707_016_validate_wallet_amounts.sql", import.meta.url), "utf8");
 
@@ -37,6 +39,11 @@ assert.ok(app.includes('if (!supabaseConfigured)'), "Auth must stop with a visib
 assert.ok(app.includes('setAuthBusy(true);') && app.includes('finally {\n      setAuthBusy(false);'), "Auth busy state must always be reset after a request");
 assert.ok(app.includes('authMessage && <p className={`auth-message') && app.includes('role="status">{authMessage}</p>'), "Auth feedback must be announced to assistive technology");
 assert.ok(app.includes('disabled={authBusy}'), "Auth submit controls must prevent duplicate submissions while busy");
+assert.ok(aiConsole.includes('const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true"'), "External memory storage must remain opt-in");
+assert.ok(aiConsole.includes('...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : [])'), "External memory navigation must remain hidden by default");
+assert.ok(aiConsole.includes('lazy(() => import("./MemoryCloud"))'), "External memory module must be lazy-loaded");
+assert.ok(!aiConsole.includes("Blomp"), "The OWNER console must not present Blomp as an active or default provider");
+assert.ok(memoryKnowledge.includes("aucune donnée privée ou secrète"), "Shared project knowledge must explicitly prohibit private data in the public repository");
 assert.ok(main.includes('class AppErrorBoundary extends React.Component'), "A React error boundary must protect the application shell");
 assert.ok(main.includes('window.location.reload()'), "The error boundary must offer a recovery action");
 assert.ok(app.includes('callRpc("submit_mission"'), "Mission submissions must be handled by the secured database function");
