@@ -402,8 +402,20 @@ function IntegrationAccessAgent() {
             <img src={enrollmentQrCode} alt="QR code d'inscription MFA CASH ZONE OWNER" width="220" height="220" />
             <label htmlFor="integration-totp-secret">Clé manuelle à saisir dans l'application</label>
             <code id="integration-totp-secret">{enrollmentSecret}</code>
+            <button type="button" className="secondary-button" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(enrollmentSecret);
+                setMfaStatus("Clé copiée. Colle-la dans l'application d'authentification, puis récupère le code à 6 chiffres.");
+              } catch {
+                setMfaStatus("Copie automatique indisponible : sélectionne la clé ci-dessus et copie-la manuellement.");
+              }
+            }} disabled={!enrollmentSecret}>Copier la clé secrète</button>
             {enrollmentUri && <a href={enrollmentUri}>Ouvrir le lien d'inscription</a>}
-            <p>2. Saisis le code à 6 chiffres affiché par ton application. Ne partage jamais le QR code ni la clé.</p>
+            <ol>
+              <li>Sur iPhone, ouvre l'app Mots de passe, va dans Codes, puis ajoute un code de validation en collant la clé si le scan du QR code n'est pas possible. Tu peux aussi utiliser Google Authenticator ou 2FAS.</li>
+              <li>Récupère le code à 6 chiffres et saisis-le ci-dessous pour confirmer l'inscription.</li>
+            </ol>
+            <p>Ne partage jamais le QR code, la clé secrète ni le code temporaire.</p>
             <button type="button" className="secondary-button" onClick={cancelTotpEnrollment} disabled={mfaBusy}>Annuler l'inscription</button>
           </div>
         )}
