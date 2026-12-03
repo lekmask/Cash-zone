@@ -48,6 +48,16 @@ jobs:
       - name: Run database security and schema assertions
         run: npx --yes supabase@3.5.0 test db --local
 
+      - name: Ensure PostgreSQL client for concurrent claim test
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+
+      - name: Verify OWNER cap under simultaneous database sessions
+        run: bash scripts/test-owner-concurrency-race.sh
+
       - name: Verify local migration history
         run: npx --yes supabase@3.5.0 migration list --local
 
