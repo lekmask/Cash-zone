@@ -21,7 +21,7 @@ for (const migration of snapshot.migrations ?? []) {
   const expected = `${version}_${name}.sql`;
   if (migration.local_file) {
     const alias = migration.local_file;
-    const aliasMatch = alias.match(/^(\\d{14})_(.+)\\.sql$/);
+    const aliasMatch = alias.match(/^(\d{14})_(.+)\.sql$/);
     if (!aliasMatch || !files.includes(alias)) {
       errors.push(`Invalid or missing explicit local_file alias for ${version}: ${alias}`);
     } else if (!aliasMatch[2].endsWith(name)) {
