@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { validateTelegramInitData } from "../_shared/telegram-init-data.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
@@ -11,7 +12,6 @@ const getCorsHeaders = (origin: string | null) => ({
   "Vary": "Origin"
 });
 
-import { validateTelegramInitData } from "../_shared/telegram-init-data.ts";
 Deno.serve(async request => {
   const requestOrigin = request.headers.get("Origin");
   const corsHeaders = getCorsHeaders(requestOrigin);
