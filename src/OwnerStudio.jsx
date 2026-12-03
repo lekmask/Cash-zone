@@ -347,6 +347,19 @@ export default function OwnerStudio() {
       {section === "Équipes IA" && <div className="om-page">
         <div className="om-section-intro"><div><span className="om-eyebrow">ORCHESTRATION HIÉRARCHIQUE</span><h2>Contremaître & équipes spécialisées</h2><p>Le contremaître inspecte la base avant chaque action, distribue les missions aux équipes et active les agents métiers pertinents depuis le registre serveur.</p></div><span className="om-pill pending">Worker serveur à déployer</span></div>
         <article className="om-foreman"><span><Bot size={25}/></span><div><b>Contremaître OWNER</b><small>Planification · arbitrage · synthèse finale · validation des dépendances</small></div><span className="om-pill">Coordinateur</span></article>
+        <article className="om-panel om-device-panel">
+          <header><div><small>FLUX DE TRAVAIL SÉPARÉS</small><h3>Appareils rattachés au pilotage IA</h3></div><Workflow size={18}/></header>
+          <div className="om-device-table-wrap">
+            <table className="om-device-table">
+              <thead><tr><th>Flux</th><th>Règle d'isolation</th><th>État de liaison</th><th>Coordination</th></tr></thead>
+              <tbody>
+                <tr><td><b>Téléphone 1</b><small>Flux de travail A</small></td><td>Tâches et mémoire privées du flux A</td><td><span className="om-device-state">Non connecté à l'appareil</span></td><td>Contremaître OWNER</td></tr>
+                <tr><td><b>Téléphone 2</b><small>Flux de travail B</small></td><td>Tâches et mémoire privées du flux B</td><td><span className="om-device-state">Non connecté à l'appareil</span></td><td>Contremaître OWNER</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="om-muted">Les deux flux restent distincts : aucun échange direct entre équipes. Le contremaître partage uniquement les consignes autorisées, dépendances et livrables nécessaires. Cette vue déclare les deux périmètres ; elle ne donne aucun contrôle à distance sur les téléphones.</p>
+        </article>
         <div className="om-team-grid">{TEAMS.map(team=>{const Icon=team.icon;return <article className="om-team" key={team.id}><header><Icon size={19}/><span><b>{team.name}</b><small>{team.lead}</small></span><span className="om-team-count">2</span></header>{team.agents.map((agent,index)=><div className="om-subagent" key={agent}><span className="om-agent-dot"/><span><b>{agent}</b><small>Sous-agent {index+1} · analyse consultative</small></span></div>)}</article>})}</div>
         <article className="om-panel om-specialist-directory">
           <header><div><small>REGISTRE DYNAMIQUE</small><h3>Métiers spécialisés actifs</h3></div><span className="om-team-count">{specialistRoster.length}</span></header>
