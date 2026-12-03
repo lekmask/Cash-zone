@@ -6,6 +6,7 @@ import {
   Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, Trash2,
   Workflow, Zap
 } from "lucide-react";
+import AIModelHub from "./AIModelHub";
 import "./ai-command-center.css";
 
 const MemoryCloud = lazy(() => import("./MemoryCloud"));
@@ -21,7 +22,7 @@ const DEFAULT_BOTS = [
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 const NAV = [
   ["overview", "Vue générale", Activity], ["bots", "Mes bots", Bot],
-  ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
+  ["studio", "Laboratoire IA", BrainCircuit], ["models", "Catalogue IA", Cpu], ["workflows", "Automatisations", Workflow],
   ...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : []), ["integrations", "Connexions", Cable],
   ["security", "Sécurité OWNER", ShieldCheck], ["settings", "Réglages", Settings2],
   ["logs", "Journaux système", Terminal]
@@ -171,6 +172,10 @@ export default function AICommandCenter({ onNotice }) {
             <div className="ai-panel"><h3>Fonctions avancées</h3><div className="ai-toggle-list">{[["multiAgent","Orchestration multi-agents"],["approval","Validation OWNER avant actions sensibles"],["autoBackup","Sauvegardes automatiques (à connecter)"],["encryption","Chiffrement applicatif (à connecter)"]].map(([key,label])=><label key={key}><span>{label}</span><input type="checkbox" checked={settings[key]} onChange={e=>updateSetting(key,e.target.checked)}/></label>)}</div></div>
           </>}
 
+          {tab === "models" && <>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">MULTI-MODEL INTELLIGENCE</span><h2>Catalogue et routeur IA</h2><p>Plusieurs fournisseurs, un seul point d'entrée sécurisé et un basculement automatique.</p></div><Cpu/></div>
+            <AIModelHub/>
+          </>}
           {tab === "workflows" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">AUTOMATION ENGINE</span><h2>Automatisations</h2><p>Scénarios, déclencheurs, validations et tâches récurrentes.</p></div><Workflow/></div>
             <div className="ai-panel ai-workflow-list">{workflows.map(flow=><div className="ai-workflow-row" key={flow.id}><div className="ai-workflow-icon"><GitBranch size={19}/></div><div className="ai-agent-copy"><strong>{flow.name}</strong><small>{flow.trigger} · {flow.approval?"Validation OWNER":"Sans validation configurée"}</small></div><label className="ai-switch"><input type="checkbox" checked={flow.enabled} onChange={e=>setWorkflows(current=>current.map(item=>item.id===flow.id?{...item,enabled:e.target.checked}:item))}/><span/></label></div>)}</div>
