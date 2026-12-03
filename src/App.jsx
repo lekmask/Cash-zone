@@ -176,6 +176,10 @@ function IntegrationAccessAgent() {
   const [mfaStatus, setMfaStatus] = useState("Vérification MFA requise.");
   const [mfaReady, setMfaReady] = useState(false);
   const [mfaBusy, setMfaBusy] = useState(false);
+  const [enrollmentFactorId, setEnrollmentFactorId] = useState("");
+  const [enrollmentQrCode, setEnrollmentQrCode] = useState("");
+  const [enrollmentSecret, setEnrollmentSecret] = useState("");
+  const [enrollmentUri, setEnrollmentUri] = useState("");
 
   const invoke = async body => {
     const { data, error: invokeError } = await supabase.functions.invoke("integration-control-agent", { body });
@@ -210,12 +214,62 @@ function IntegrationAccessAgent() {
     if (!verified) {
       setMfaFactorId("");
       setMfaChallengeId("");
-      setMfaStatus("Aucun facteur MFA vérifié. Configure d'abord une application d'authentification dans les paramètres de sécurité Supabase.");
+      setMfaStatus("Aucun facteur MFA vérifié. Configure une application d'authentification avec le bouton ci-dessous.");
       return;
     }
     setMfaFactorId(verified.id);
     setMfaFactorType(verified.factor_type);
     setMfaStatus("Facteur MFA trouvé. Lance une vérification récente pour accéder à la gestion des clés.");
+  };
+
+  const startTotpEnrollment = async () => {
+    if (mfaBusy || enrollmentFactorId) return;
+    setMfaBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { data, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "CASH ZONE OWNER" });
+      if (enrollError) throw enrollError;
+      const factor = data?.id;
+      if (!factor || !data?.totp?.qr_code || !data?.totp?.secret) throw new Error("Supabase n'a pas renvoyé les données TOTP attendues.");
+      setEnrollmentFactorId(factor);
+      setEnrollmentQrCode(data.totp.qr_code);
+      setEnrollmentSecret(data.totp.secret);
+      setEnrollmentUri(data.totp.uri || "");
+      setMfaFactorId(factor);
+      setMfaFactorType("totp");
+      setMfaStatus("Scanne le QR code avec une application d'authentification, puis valide le code à six chiffres.");
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: factor });
+      if (challengeError) throw challengeError;
+      setMfaChallengeId(challenge.id);
+      setMfaCode("");
+    } catch (err) {
+      setError(err?.message || "Could not start MFA enrollment.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const cancelTotpEnrollment = async () => {
+    if (!enrollmentFactorId || mfaBusy) return;
+    setMfaBusy(true);
+    setError("");
+    try {
+      const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId: enrollmentFactorId });
+      if (unenrollError) throw unenrollError;
+      setEnrollmentFactorId("");
+      setEnrollmentQrCode("");
+      setEnrollmentSecret("");
+      setEnrollmentUri("");
+      setMfaFactorId("");
+      setMfaChallengeId("");
+      setMfaCode("");
+      setMfaStatus("Inscription MFA annulée. Aucun facteur n'a été activé.");
+    } catch (err) {
+      setError(err?.message || "Could not cancel MFA enrollment.");
+    } finally {
+      setMfaBusy(false);
+    }
   };
 
   const startMfaChallenge = async () => {
@@ -254,6 +308,10 @@ function IntegrationAccessAgent() {
       setMfaReady(true);
       setMfaChallengeId("");
       setMfaCode("");
+      setEnrollmentFactorId("");
+      setEnrollmentQrCode("");
+      setEnrollmentSecret("");
+      setEnrollmentUri("");
       setMfaStatus("MFA validée. La session vient d'être renforcée.");
       await refreshInventory();
     } catch (err) {
@@ -333,7 +391,23 @@ function IntegrationAccessAgent() {
       <article className="owner-panel">
         <div className="owner-panel-heading"><div><span className="owner-panel-index">00</span><h2>Vérification MFA récente</h2></div></div>
         <p>{mfaStatus}</p>
-        {!mfaReady && mfaFactorId && !mfaChallengeId && (
+        {!mfaReady && !mfaFactorId && !enrollmentFactorId && (
+          <button type="button" className="primary-button" onClick={startTotpEnrollment} disabled={mfaBusy}>
+            {mfaBusy ? "Préparation…" : "Configurer une application d'authentification"}
+          </button>
+        )}
+        {enrollmentQrCode && (
+          <div className="owner-management-form">
+            <p>1. Scanne ce QR code avec une application TOTP (Aegis, 2FAS ou Google Authenticator).</p>
+            <img src={enrollmentQrCode} alt="QR code d'inscription MFA CASH ZONE OWNER" width="220" height="220" />
+            <label htmlFor="integration-totp-secret">Clé manuelle à saisir dans l'application</label>
+            <code id="integration-totp-secret">{enrollmentSecret}</code>
+            {enrollmentUri && <a href={enrollmentUri}>Ouvrir le lien d'inscription</a>}
+            <p>2. Saisis le code à 6 chiffres affiché par ton application. Ne partage jamais le QR code ni la clé.</p>
+            <button type="button" className="secondary-button" onClick={cancelTotpEnrollment} disabled={mfaBusy}>Annuler l'inscription</button>
+          </div>
+        )}
+        {!mfaReady && mfaFactorId && !mfaChallengeId && !enrollmentFactorId && (
           <button type="button" className="primary-button" onClick={startMfaChallenge} disabled={mfaBusy}>
             {mfaBusy ? "Préparation…" : "Démarrer la vérification MFA"}
           </button>
