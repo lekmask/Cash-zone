@@ -1,0 +1,85 @@
+name: CASH ZONE - Serialized Task Queue Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      tasks:
+        description: "Tasks in execution order, comma-separated: frontend,database,offerwall,dependencies (or all)"
+        required: true
+        default: "frontend,database,offerwall"
+        type: string
+
+# One runner at a time. GitHub keeps only one pending run per concurrency
+# group; this serializes work but is not an unlimited durable FIFO queue.
+concurrency:
+  group: cash-zone-task-queue
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  execute-queue:
+    name: Execute queued checks sequentially
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout trusted default-branch code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies once
+        run: npm ci
+
+      - name: Validate and execute task queue in order
+        env:
+          TASK_LIST: ${{ inputs.tasks }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          IFS=',' read -r -a tasks <<< "$TASK_LIST"
+          if [[ ${#tasks[@]} -eq 0 ]]; then
+            echo "::error::Queue is empty."
+            exit 1
+          fi
+
+          for raw_task in "${tasks[@]}"; do
+            task="$(echo "$raw_task" | xargs)"
+            echo "::group::Queue task: $task"
+            case "$task" in
+              frontend)
+                npm run build
+                node scripts/ux-smoke-check.mjs
+                ;;
+              database)
+                npm run supabase:migrations:verify
+                ;;
+              offerwall)
+                npm run offerwall:check
+                ;;
+              dependencies)
+                npm run audit:dependencies
+                ;;
+              all)
+                npm run audit:dependencies
+                npm run supabase:migrations:verify
+                npm run build
+                node scripts/ux-smoke-check.mjs
+                npm run offerwall:check
+                ;;
+              *)
+                echo "::error::Unknown task '$task'. Allowed: frontend,database,offerwall,dependencies,all."
+                exit 1
+                ;;
+            esac
+            echo "::endgroup::"
+          done
+
+      - name: Queue result
+        if: success()
+        run: echo "All queued tasks completed successfully, in the requested order."
