@@ -9,8 +9,7 @@ select extensions.ok(
   exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='job_title')
   and exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='skills')
   and exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='runtime_status')
-  and exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='assistant_of'),
-  'agent registry stores métier, skills, runtime status and assistant relationship'
+  'agent registry stores métier, skills and runtime status'
 );
 
 select extensions.ok(
@@ -76,8 +75,14 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  position('assistant_of' in pg_get_functiondef('public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0,
-  'OWNER sync persists the dedicated assistant relationship'
+  to_regclass('public.ai_agent_assistant_links') is not null,
+  'dedicated assistant relationship registry exists'
+);
+
+select extensions.ok(
+  to_regprocedure('public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)') is not null
+  and to_regprocedure('public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)') is not null,
+  'OWNER sync wrapper preserves the guarded base permission synchronizer'
 );
 
 select * from extensions.finish();
