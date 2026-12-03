@@ -82,7 +82,7 @@ export default function OwnerArchitectureStudio() {
   const [links, setLinks] = useState(() => initial?.links || INITIAL_LINKS);
   const [activePanel, setActivePanel] = useState("architecture");
   const [selectedId, setSelectedId] = useState("owner");
-  const [visiblePanels, setVisiblePanels] = useState(() => initial?.visible_panels || PANEL_DEFS.map(([id]) => id));
+  const [visiblePanels, setVisiblePanels] = useState(() => [...new Set([...(initial?.visible_panels || []), ...PANEL_DEFS.map(([id]) => id)])]);
   const [query, setQuery] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [draftName, setDraftName] = useState("");
