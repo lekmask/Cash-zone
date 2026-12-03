@@ -2414,7 +2414,7 @@ export default function App() {
           </article>
           <article className="owner-panel owner-agent-panel">
             <div className="owner-panel-heading"><div><span className="owner-panel-index">A5</span><h2>AI Command Center</h2></div><span className="status">CONTRÔLE OWNER</span></div>
-            <p className="owner-panel-description">Centre graphique des équipes, du registre de spécialistes, des workflows, des journaux et du plafond de calcul réellement appliqué côté serveur.</p>
+            <p className="owner-panel-description">Centre graphique des équipes, des profils configurables, des workflows, des journaux et du plafond de calcul réellement appliqué côté serveur.</p>
             <button type="button" className="primary-button" onClick={() => navigateToPage("AI Command Center")}>Ouvrir le centre de commande IA <ArrowRight size={15} /></button>
           </article>
           <article className="owner-panel owner-agent-panel">
