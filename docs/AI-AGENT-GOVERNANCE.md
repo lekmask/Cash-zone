@@ -1,30 +1,120 @@
-# CASH ZONE — Gouvernance et permissions des agents IA
+# CASH ZONE — Métiers, rôles et permissions des agents
 
-## Architecture
-- OWNER ROOT reste l'autorité finale.
-- La direction IA distribue les tâches mais ne peut pas augmenter ses propres droits.
-- Les pôles spécialisés ne reçoivent que les capacités nécessaires.
-- Les permissions sont enregistrées dans Supabase, séparément des fichiers et mémoires Blomp.
-- Les clients web n'ont aucun droit SQL direct sur le registre, le catalogue, les attributions ou l'audit.
+## Autorité et hiérarchie
 
-## Mise en place serveur
-Migration : `supabase/migrations/20261203050000_ai_agent_governance.sql`
+1. **OWNER ROOT** : seule autorité humaine finale. Accorde les permissions, approuve les opérations sensibles et peut désactiver tout agent.
+2. **Chef d’orchestre des tâches** (`automation`) : agent classique déterministe, responsable de la file et de la distribution. Il ne peut pas augmenter ses droits ni ceux d'un autre agent.
+3. **Spécialistes IA** : analysent leur domaine, produisent des preuves, risques et plans d'action. Ils sont consultatifs et en lecture seule tant qu'un outil d'exécution n'est pas raccordé à un contrôle de permission.
+4. **Agents classiques** : automates déterministes qui exécutent uniquement des contrôles ou workflows préapprouvés. Ils ne prennent pas de décision financière ni juridique.
+5. **Validation humaine** : les opérations sensibles restent soumises à une approbation OWNER distincte, même si un agent possède un droit général.
 
-Edge Function OWNER : `ai-permission-control`
-- `status` : état et compteurs du registre.
-- `list` : agents, attributions, catalogue et derniers événements d'audit.
-- `sync` : synchronisation atomique du snapshot des agents et droits.
-- Toutes les actions exigent une session Supabase valide, le rôle `profiles.role = OWNER`, un jeton AAL2 et une authentification récente (5 minutes).
-- La clé service-role reste uniquement dans l'environnement serveur.
+## Direction et hiérarchie
 
-## Contrôle obligatoire des outils
-Les fonctions SQL `owner_can_agent_perform` et le helper `supabase/functions/_shared/ai-permissions.ts` sont la barrière serveur de référence.
-Chaque runtime d'agent doit appeler `requireAgentPermission(admin, ownerId, agentKey, permissionCode)` immédiatement avant chaque action. En cas d'erreur, d'indisponibilité ou de refus, l'action doit échouer fermée (fail closed).
-Ne jamais se fier à un booléen, un rôle ou une liste de permissions envoyés par le navigateur ou par le modèle.
+- **OWNER ROOT** : autorité humaine finale.
+- **Contremaître CASH ZONE** (`owner-control-agent`) : Directeur général IA et chef de projet ; il reçoit les demandes OWNER, priorise les travaux et coordonne les spécialistes.
+- **Contremaître adjoint CASH ZONE** (`deputy-foreman`) : Directeur des opérations IA adjoint ; il seconde le Contremaître principal et lui rend compte directement.
+- **20 spécialistes IA métier** : chacun est assisté par un adjoint IA dédié et rend compte au Contremaître adjoint.
+- **7 agents classiques** : chacun dispose également d’un adjoint IA dédié ; leurs rapports passent par le Contremaître adjoint.
+- **27 adjoints IA métier** : un pour chacun des 20 spécialistes IA et des 7 agents classiques ; chacun est lié explicitement à son agent principal (`assistant_of`) et superviseur direct `deputy-foreman`.
+- **Circuit de rapport** : agent principal et adjoint IA (second avis indépendant en parallèle) → Contremaître adjoint → Contremaître CASH ZONE → OWNER ROOT. Un adjoint ne prétend pas avoir relu le rapport du principal si ce contenu ne lui a pas été transmis.
 
-## Limites explicites de cette livraison
-- Le registre, le catalogue, les attributions et l'audit sont préparés côté serveur.
-- L'écran peut publier/recharger les droits après migration et déploiement de l'Edge Function.
-- Les runtimes d'agents existants ne sont pas encore tous raccordés au helper : aucune action d'outil n'est déclarée protégée avant cet appel dans chaque fonction.
-- Les migrations et Edge Functions ne sont pas déployées sur le projet Supabase distant par ce commit.
-- Les opérations critiques doivent conserver une validation OWNER distincte au moment de leur exécution, même si le droit général existe.
+## Répertoire des métiers
+
+Le manifeste contient 56 rôles opérationnels : 1 Contremaître principal, 1 Contremaître adjoint, 20 spécialistes IA, 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Le manifeste relie chaque adjoint à son agent principal via `assistant_of`. La migration `20261203130000_ai_agent_assistant_links.sql` persiste ce lien dans `public.ai_agent_assistant_links` pendant la synchronisation OWNER/AAL2 ; leur `supervisor_key` pointe vers `deputy-foreman`.
+
+| Type | Nom métier | Spécialité | État du runtime | Mode |
+|---|---|---|---|---|
+| IA | **Architecture plateforme** | Directeur technique de plateforme | CONFIGURED | Consultatif, lecture seule |
+| IA | **Architecture PostgreSQL** | Architecte bases de données | CONFIGURED | Consultatif, lecture seule |
+| IA | **Sécurité Supabase et RLS** | Responsable sécurité applicative | CONFIGURED | Consultatif, lecture seule |
+| IA | **Files et orchestration** | Ingénieur orchestration et files de tâches | CONFIGURED | Consultatif, lecture seule |
+| IA | **GitHub et qualité du code** | Ingénieur Git et qualité du code | CONFIGURED | Consultatif, lecture seule |
+| IA | **CI et automatisation** | Ingénieur CI/CD | CONFIGURED | Consultatif, lecture seule |
+| IA | **Documentation et références** | Responsable documentation technique | CONFIGURED | Consultatif, lecture seule |
+| IA | **Interface Web et mobile** | Designer UX et développeur frontend | CONFIGURED | Consultatif, lecture seule |
+| IA | **Telegram Mini App** | Ingénieur Telegram Mini App | CONFIGURED | Consultatif, lecture seule |
+| IA | **Portefeuilles et comptabilité** | Contrôleur financier et comptable | CONFIGURED | Consultatif, lecture seule |
+| IA | **Missions, vidéos et récompenses** | Responsable missions et récompenses | CONFIGURED | Consultatif, lecture seule |
+| IA | **Parrainage et commissions** | Responsable parrainage et croissance | CONFIGURED | Consultatif, lecture seule |
+| IA | **Poker et conformité** | Responsable conformité jeux et poker | CONFIGURED | Consultatif, lecture seule |
+| IA | **Cloudflare et edge** | Ingénieur Cloudflare et edge | CONFIGURED | Consultatif, lecture seule |
+| IA | **Vercel et hébergement** | Ingénieur hébergement et déploiement | CONFIGURED | Consultatif, lecture seule |
+| IA | **Google Cloud et IAM** | Ingénieur Google Cloud et IAM | CONFIGURED | Consultatif, lecture seule |
+| IA | **Intégrations et contrats API** | Ingénieur intégrations et API | CONFIGURED | Consultatif, lecture seule |
+| IA | **Anti-fraude et abus** | Analyste risques et anti-fraude | CONFIGURED | Consultatif, lecture seule |
+| IA | **Tests et validation** | Ingénieur QA et validation | CONFIGURED | Consultatif, lecture seule |
+| IA | **Agent éclaireur commercial** | Analyste partenariats et revenus | CONFIGURED | Consultatif, lecture seule |
+| Classique | **Chef d’orchestre des tâches** | Responsable orchestration opérationnelle | PLANNED | Déterministe, périmètre métier |
+| Classique | **Contrôleur de Pull Requests** | Contrôleur qualité des Pull Requests | ACTIVE | Déterministe, périmètre métier |
+| Classique | **Technicien CI et tests** | Technicien intégration continue | ACTIVE | Déterministe, périmètre métier |
+| Classique | **Vérificateur de migrations** | Auditeur de migrations SQL | CONFIGURED | Déterministe, périmètre métier |
+| Classique | **Contrôleur de publication** | Contrôleur de release et de déploiement | ACTIVE | Déterministe, périmètre métier |
+| Classique | **Gardien des webhooks partenaires** | Contrôleur technique des callbacks partenaires | PLANNED | Déterministe, périmètre métier |
+| Classique | **Sentinelle de sécurité** | Scanner de sécurité automatisé | ACTIVE | Déterministe, périmètre métier |
+
+**Statuts :**
+- `ACTIVE` : automatisation ou workflow correspondant déjà présent et vérifié dans le dépôt.
+- `CONFIGURED` : métier, consignes et permissions définis, mais runtime dédié non vérifié ou non déployé.
+- `PLANNED` : code/runtime nécessaire pas encore déployé.
+- `DISABLED` : désactivé par OWNER.
+
+Ces statuts décrivent l'état du code et du runtime connu, pas une promesse de disponibilité 24/7.
+
+### Règles des adjoints
+
+Chaque adjoint IA reprend uniquement les compétences d'analyse et de contrôle de son métier principal. Il peut lire les éléments autorisés, vérifier les preuves et produire un rapport. Il ne reçoit aucun droit d'écriture métier, de déploiement, de dépense ou d'administration. Les agents classiques gardent leur mode déterministe ; leur adjoint IA ne peut pas modifier ni piloter leurs exécutions.
+
+## Profils de permissions
+
+### IA spécialiste — `ai_specialist_readonly`
+Droits initiaux :
+- `roles.read`, `audit.read`
+- `web.search`, `web.fetch`, `network.allowlisted`
+- `files.read`, `tools.catalog.read`, `tools.invoke.read`
+- `models.select`, `data.classify`
+- `memory.read.own`, `memory.write.own`
+
+Ces permissions n'autorisent ni l'écriture de code, ni les modifications de base, ni les messages externes, ni les opérations financières. Les appels d'outils ne deviennent effectifs que si le runtime applique le contrôle serveur avant chaque action.
+
+### Chef d’orchestre — `workflow_orchestrator`
+Droits initiaux :
+- `workflow.run` uniquement pour les workflows préapprouvés
+- lecture des journaux, catalogue d'outils et appels explicitement read-only
+- mémoire privée de l'agent uniquement
+
+Il ne peut pas modifier un workflow, merger une PR, déployer en production ou toucher à des soldes.
+
+### Agents classiques de contrôle
+Droits initiaux strictement limités à :
+- lecture des fichiers autorisés ;
+- lecture du catalogue et appels read-only ;
+- consultation des journaux ;
+- exécution de workflows CI approuvés uniquement pour les profils explicitement listés.
+
+Le contrôleur de PR peut commenter une revue via son workflow GitHub, mais ne peut pas merger. Le contrôleur de publication vérifie un déploiement, mais ne peut pas le déclencher en production.
+
+## Permissions interdites par défaut
+
+Aucun agent ne reçoit automatiquement :
+- `identity.manage`, `roles.assign`, `permissions.grant`, `policy.edit` ;
+- `memory.read.shared`, `memory.write.shared`, `memory.read.private`, `memory.export`, `memory.delete` ;
+- `web.submit`, `messages.read`, `messages.send`, `files.write`, `files.share` ;
+- `tools.invoke.write`, `code.run.host`, `network.unrestricted`, `workflow.edit` ;
+- `secrets.read`, `secrets.use.scoped`, `billing.spend` ;
+- `deploy.production`, `system.restart`, `system.delete`.
+
+Les permissions à risque élevé ou critique nécessitent une demande, une approbation OWNER fraîche AAL2, une portée précise et une durée limitée. Une permission permanente globale ne doit jamais être accordée pour simplifier le travail.
+
+## Contrôle technique
+
+- Source des métiers : `supabase/functions/_shared/owner-agent-domains.json`.
+- Registre, catalogue et attributions : migration `20261203050000_ai_agent_governance.sql`.
+- Contrôle serveur : RPC `owner_can_agent_perform` via `requireAgentPermission`.
+- API OWNER : Edge Function `ai-permission-control`, protégée par rôle OWNER et AAL2 récent.
+- Journal d'audit : `ai_permission_audit`.
+- Le navigateur ne possède aucun accès direct aux tables de gouvernance.
+- Toute erreur du contrôle d'autorisation bloque l'action (fail closed).
+
+## Déploiement restant
+
+Au moment de la préparation de cette livraison, les tables et RPC de gouvernance n'existent pas encore dans Supabase distant, et `ai-permission-control` ainsi que `owner-agent-worker` ne sont pas déployés. La migration doit donc d'abord être réconciliée avec l'historique Supabase, testée sur une base jetable, puis appliquée dans un déploiement contrôlé. Ne pas annoncer les permissions comme actives en production avant ces étapes.
