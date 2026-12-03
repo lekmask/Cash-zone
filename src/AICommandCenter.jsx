@@ -10,12 +10,12 @@ const MemoryCloud = lazy(() => import("./MemoryCloud"));
 import "./ai-command-center.css";
 
 const DEFAULT_BOTS = [
-  { id: "orchestrator", name: "Cerveau central", role: "Orchestration et distribution des tâches", model: "IA principale", status: "active", memory: "shared", tools: ["Recherche", "Mémoire", "Workflows"] },
-  { id: "assistant", name: "Assistant personnel", role: "Dialogue et assistance générale", model: "IA principale", status: "active", memory: "shared", tools: ["Conversation", "Fichiers"] },
-  { id: "research", name: "Agent Recherche", role: "Recherche, vérification et synthèse", model: "IA raisonnement", status: "active", memory: "shared", tools: ["Recherche web", "Analyse"] },
-  { id: "memory", name: "Agent Mémoire", role: "Classement, indexation et rappel", model: "IA rapide", status: "paused", memory: "shared", tools: ["Mémoire structurée", "Index"] },
-  { id: "automation", name: "Agent Automatisation", role: "Scénarios et tâches planifiées", model: "IA rapide", status: "paused", memory: "shared", tools: ["Workflows", "Notifications"] },
-  { id: "security", name: "Agent Sécurité", role: "Contrôle des accès et événements", model: "IA raisonnement", status: "active", memory: "private", tools: ["Audit", "Alertes"] }
+  { id: "orchestrator", name: "Cerveau central", role: "Orchestration et distribution des tâches", model: "IA principale", status: "active", memory: "shared", autonomy: "supervised", priority: "critical", approvalRequired: true, tools: ["Recherche", "Mémoire", "Workflows"] },
+  { id: "assistant", name: "Assistant personnel", role: "Dialogue et assistance générale", model: "IA principale", status: "active", memory: "shared", autonomy: "assisted", priority: "high", approvalRequired: false, tools: ["Conversation", "Fichiers"] },
+  { id: "research", name: "Agent Recherche", role: "Recherche, vérification et synthèse", model: "IA raisonnement", status: "active", memory: "shared", autonomy: "autonomous", priority: "high", approvalRequired: false, tools: ["Recherche web", "Analyse"] },
+  { id: "memory", name: "Agent Mémoire", role: "Classement, indexation et rappel", model: "IA rapide", status: "paused", memory: "shared", autonomy: "assisted", priority: "high", approvalRequired: true, tools: ["Mémoire structurée", "Index"] },
+  { id: "automation", name: "Agent Automatisation", role: "Scénarios et tâches planifiées", model: "IA rapide", status: "paused", memory: "shared", autonomy: "supervised", priority: "normal", approvalRequired: true, tools: ["Workflows", "Notifications"] },
+  { id: "security", name: "Agent Sécurité", role: "Contrôle des accès et événements", model: "IA raisonnement", status: "active", memory: "private", autonomy: "assisted", priority: "critical", approvalRequired: true, tools: ["Audit", "Alertes"] }
 ];
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 const NAV = [
@@ -76,7 +76,7 @@ export default function AICommandCenter({ onNotice }) {
     const name = newBotName.trim();
     if (!name) return;
     const id = "bot-" + Date.now();
-    setBots(current => [...current, { id, name, role: "Nouvel agent à configurer", model: settings.model, status: "paused", memory: "shared", tools: [] }]);
+    setBots(current => [...current, { id, name, role: "Nouvel agent à configurer", model: settings.model, status: "paused", memory: "shared", autonomy: "supervised", priority: "normal", approvalRequired: true, tools: [] }]);
     setSelectedBot(id);
     setNewBotName("");
     setShowCreate(false);
@@ -107,7 +107,7 @@ export default function AICommandCenter({ onNotice }) {
     <main className="ai-console">
       <header className="ai-console-header">
         <div><div className="ai-kicker"><span className="ai-live-dot" /> OWNER CONTROL · PRIVATE AI ENVIRONMENT</div>
-          <h1>AI Command Center</h1><p>Le poste de pilotage de tout ton écosystème IA CASH ZONE.</p></div>
+          <h1>AI Command Center</h1><p>Configuration locale des agents CASH ZONE. Les tâches réelles dépendent des services serveur disponibles et activés.</p></div>
         <div className="ai-header-actions"><span className="ai-owner-chip"><LockKeyhole size={13}/> OWNER</span><button className="ai-icon-button" onClick={exportConfig} title="Exporter la configuration"><Download size={18}/></button><button className="ai-save-button" onClick={save}><Save size={16}/> Enregistrer</button></div>
       </header>
 
@@ -133,7 +133,7 @@ export default function AICommandCenter({ onNotice }) {
               <article className="ai-info-card"><Database/><span>Stockage mémoire</span><strong>Supabase PostgreSQL</strong><small>Alternative cible : texte et JSON structurés, sans stockage de fichiers externe</small></article>
               <article className="ai-info-card"><LockKeyhole/><span>Validation OWNER</span><strong>{settings.approval ? "Obligatoire" : "Désactivée"}</strong><small>Pour les actions sensibles</small></article>
             </div>
-            <div className="ai-panel"><div className="ai-panel-title"><div><h3>Agents en activité</h3><p>État enregistré dans ta configuration locale</p></div><button className="ai-text-button" onClick={()=>setTab("bots")}>Tous les bots <ChevronRight size={14}/></button></div>
+            <div className="ai-panel"><div className="ai-panel-title"><div><h3>Agents configurés</h3><p>État de configuration enregistré sur cet appareil (pas encore synchronisé au serveur).</p></div><button className="ai-text-button" onClick={()=>setTab("bots")}>Tous les bots <ChevronRight size={14}/></button></div>
               <div className="ai-agent-list">{bots.slice(0,5).map(bot=><div className="ai-agent-row" key={bot.id}><div className="ai-agent-avatar"><Bot size={18}/></div><div className="ai-agent-copy"><strong>{bot.name}</strong><small>{bot.role}</small></div><span className={bot.status==="active"?"ai-state-on":"ai-state-off"}>{bot.status==="active"?"ACTIF":"EN PAUSE"}</span><button className="ai-icon-button" onClick={()=>{setSelectedBot(bot.id);setTab("bots")}}><Settings2 size={16}/></button></div>)}</div>
             </div>
           </>}
@@ -147,6 +147,11 @@ export default function AICommandCenter({ onNotice }) {
                 <label>Mission et rôle<textarea value={selected.role} onChange={e=>updateSelected({role:e.target.value})}/></label>
                 <label>Modèle<select value={selected.model} onChange={e=>updateSelected({model:e.target.value})}><option>IA principale</option><option>IA rapide</option><option>IA raisonnement</option><option>IA locale (si connectée)</option><option>Multi-modèles</option></select></label>
                 <label>Mémoire<select value={selected.memory} onChange={e=>updateSelected({memory:e.target.value})}><option value="private">Privée</option><option value="shared">Partagée</option><option value="cloud" disabled={!memoryCloudEnabled}>Stockage fichier externe {memoryCloudEnabled ? "(activé)" : "(désactivé)"}</option></select></label>
+                <div className="ai-agent-controls">
+                  <label>Autonomie<select value={selected.autonomy || "supervised"} onChange={e=>updateSelected({autonomy:e.target.value})}><option value="supervised">Supervisée · validation fréquente</option><option value="assisted">Assistée · tâches autorisées</option><option value="autonomous">Autonome · périmètre limité</option></select></label>
+                  <label>Priorité<select value={selected.priority || "normal"} onChange={e=>updateSelected({priority:e.target.value})}><option value="low">Basse</option><option value="normal">Normale</option><option value="high">Haute</option><option value="critical">Critique</option></select></label>
+                  <label className="ai-agent-approval"><span>Validation OWNER avant action sensible</span><input type="checkbox" checked={selected.approvalRequired !== false} onChange={e=>updateSelected({approvalRequired:e.target.checked})}/></label>
+                </div>
                 <div className="ai-field-label">Outils autorisés</div><div className="ai-chip-list">{["Recherche web","Analyse","Fichiers","Mémoire structurée","Workflows","Notifications","API externes","Code"].map(tool=><label className="ai-check-chip" key={tool}><input type="checkbox" checked={selected.tools.includes(tool)} onChange={e=>updateSelected({tools:e.target.checked?[...selected.tools,tool]:selected.tools.filter(t=>t!==tool)})}/>{tool}</label>)}</div>
                 <button className="ai-danger-button" onClick={()=>{if(window.confirm("Supprimer cet agent de la configuration locale ?")){setBots(current=>current.filter(bot=>bot.id!==selected.id));setSelectedBot(bots.find(bot=>bot.id!==selected.id)?.id||"");record("Agent supprimé de la configuration locale.")}}}><Trash2 size={15}/> Supprimer cet agent</button>
               </div>}
@@ -159,7 +164,7 @@ export default function AICommandCenter({ onNotice }) {
               <label>Créativité <b>{settings.creativity}%</b><input type="range" min="0" max="100" value={settings.creativity} onChange={e=>updateSetting("creativity",Number(e.target.value))}/></label>
               <label>Vitesse / concision <b>{settings.responseSpeed}%</b><input type="range" min="0" max="100" value={settings.responseSpeed} onChange={e=>updateSetting("responseSpeed",Number(e.target.value))}/></label>
               <label>Profondeur mémoire<select value={settings.memoryMode} onChange={e=>updateSetting("memoryMode",e.target.value)}><option>Courte</option><option>Normale</option><option>Étendue</option><option>Maximale selon ressources</option></select></label>
-              <label>Agents simultanés <b>{settings.maxParallel}</b><input type="range" min="1" max="16" value={settings.maxParallel} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label>
+              <label>Cible locale d'agents simultanés (non appliquée au serveur) <b>{settings.maxParallel}</b><input type="range" min="1" max="16" value={settings.maxParallel} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label>
               <label>Budget indicatif journalier (€) <input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label>
             </div>
             <div className="ai-panel"><h3>Fonctions avancées</h3><div className="ai-toggle-list">{[["multiAgent","Orchestration multi-agents"],["approval","Validation OWNER avant actions sensibles"],["autoBackup","Sauvegardes automatiques (à connecter)"],["encryption","Chiffrement applicatif (à connecter)"]].map(([key,label])=><label key={key}><span>{label}</span><input type="checkbox" checked={settings[key]} onChange={e=>updateSetting(key,e.target.checked)}/></label>)}</div></div>
