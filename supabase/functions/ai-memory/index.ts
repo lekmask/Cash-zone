@@ -39,6 +39,12 @@ Deno.serve(async request => {
   if(profile?.role!=="OWNER") return json({error:"Accès réservé à OWNER."},403);
   if(!hasAal2(token)) return json({code:"OWNER_MFA_REQUIRED",error:"MFA AAL2 requise pour la mémoire IA."},403);
   if(!s3||!s3Ready) return json({code:"BLOMP_NOT_CONFIGURED",error:"Blomp n'est pas configuré côté serveur."},503);
+  const audit = async (agentKey: string, eventType: "READ"|"WRITE"|"DELETE"|"DENIED", memoryId: string | null, outcome: "SUCCESS"|"DENIED"|"FAILURE", details: Record<string, unknown> = {}) => {
+    const { error } = await admin.from("ai_memory_audit").insert({
+      owner_id: auth.user.id, agent_key: agentKey, memory_id: memoryId, event_type: eventType, outcome, details
+    });
+    if (error) throw error;
+  };
   try {
     const body=await request.json(), action=clean(body?.action,30), agent=clean(body?.agent_key,100);
     if(!agents.has(agent)) return json({error:"Agent inconnu."},400);
@@ -59,6 +65,7 @@ Deno.serve(async request => {
           memories.push({...row,content:clean(record.content,8000)});
         }catch(e){console.error("AI memory object read failed",row.id);}
       }
+      await audit(agent,"READ",null,"SUCCESS",{count:memories.length});
       return json({memories});
     }
     if(action==="remember"){
@@ -74,6 +81,7 @@ Deno.serve(async request => {
       await s3.send(new PutObjectCommand({Bucket:bucket,Key:key,Body:bytes,ContentType:"application/json",ServerSideEncryption:"AES256"}));
       const {data:row,error}=await admin.from("ai_memory_records").insert({id,owner_id:auth.user.id,agent_key:agent,scope,memory_type:type,title,summary, tags:Array.isArray(body?.tags)?body.tags.filter((x: unknown): x is string => typeof x === "string").slice(0,12).map(x => x.slice(0,40)):[],object_key:key,content_bytes:bytes.byteLength}).select("id,agent_key,scope,memory_type,title,summary,tags,created_at,updated_at").single();
       if(error){await s3.send(new DeleteObjectCommand({Bucket:bucket,Key:key}));throw error;}
+      await audit(agent,"WRITE",id,"SUCCESS",{scope,memory_type:type});
       return json({saved:true,memory:row});
     }
     if(action==="delete"){
@@ -83,6 +91,7 @@ Deno.serve(async request => {
       await s3.send(new DeleteObjectCommand({Bucket:bucket,Key:row.object_key}));
       const {error:delError}=await admin.from("ai_memory_records").delete().eq("id",id).eq("owner_id",auth.user.id);
       if(delError) throw delError;
+      await audit(agent,"DELETE",id,"SUCCESS");
       return json({deleted:true});
     }
     return json({error:"Action inconnue."},400);
