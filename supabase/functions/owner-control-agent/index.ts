@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { hasAal2 } from "../_shared/owner-mfa.ts";
 
 type Json = Record<string, unknown>;
 type AgentResult = { role: string; task: string; text: string; ok: boolean };
@@ -237,6 +238,10 @@ Deno.serve(async request => {
     .select("role").eq("id", auth.user.id).maybeSingle();
   if (profileError) return json(503, { error: "Impossible de vérifier les droits OWNER." });
   if (profile?.role !== "OWNER") return json(403, { error: "Accès réservé au compte OWNER." });
+  if (!hasAal2(token)) return json(403, {
+    code: "OWNER_MFA_REQUIRED",
+    error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
+  });
 
   let prompt: unknown;
   let triggerSource = "owner_action";

@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { hasAal2 } from "../_shared/owner-mfa.ts";
 import specialistManifest from "../_shared/owner-agent-domains.json" with { type: "json" };
 
 type Json = Record<string, unknown>;
@@ -173,6 +174,10 @@ Deno.serve(async request => {
       .select("role").eq("id", auth.user.id).maybeSingle();
     if (error) return json(503, { error: "Impossible de vérifier le rôle OWNER." });
     if (profile?.role !== "OWNER") return json(403, { error: "Accès réservé au compte OWNER." });
+    if (!hasAal2(token)) return json(403, {
+      code: "OWNER_MFA_REQUIRED",
+      error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
+    });
     ownerId = auth.user.id;
   } else {
     const expected = Deno.env.get("OWNER_INSPECTOR_INGEST_KEY");
