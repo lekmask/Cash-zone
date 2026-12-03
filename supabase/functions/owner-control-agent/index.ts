@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 
 type Json = Record<string, unknown>;
 type AgentResult = { role: string; task: string; text: string; ok: boolean };
@@ -214,12 +215,14 @@ const mandatorySpecialists = new Set([
 ]);
 
 async function runDynamicSpecialist(
-  apiKey: string, model: string, specialist: DynamicSpecialist,
+  admin: { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }> },
+  ownerId: string, apiKey: string, model: string, specialist: DynamicSpecialist,
   request: string, architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore
 ): Promise<AgentResult> {
   const role = specialist.name;
   const task = specialist.instructions;
   try {
+    await requireAgentPermission(admin, ownerId, specialist.slug, "models.select");
     const text = await askModel(
       apiKey, model,
       `${FOREMAN_RULES} Tu es l'agent métier ${specialist.slug}, équipe ${specialist.team_key}. Périmètre : ${task} Tu es consultatif et en lecture seule. Ne prétends pas avoir accès à des systèmes ou exécuté des actions.`,
@@ -248,11 +251,13 @@ Deno.serve(async request => {
   if (!token) return json(401, { error: "Connexion OWNER requise." });
   const url = Deno.env.get("SUPABASE_URL"), anon = getSupabasePublishableKey();
   const apiKey = Deno.env.get("OPENAI_API_KEY"), model = Deno.env.get("OPENAI_MODEL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const missing = [
     !url && "SUPABASE_URL",
     !anon && "SUPABASE_ANON_KEY ou SUPABASE_PUBLISHABLE_KEY",
     !apiKey && "OPENAI_API_KEY",
-    !model && "OPENAI_MODEL"
+    !model && "OPENAI_MODEL",
+    !serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY"
   ].filter(Boolean);
   if (!url || !anon || !apiKey || !model) {
     return json(503, { code: "OWNER_AGENT_CONFIG_MISSING", error: `Configuration serveur incomplète : ${missing.join(", ")}.` });
@@ -261,6 +266,9 @@ Deno.serve(async request => {
   const client = createClient(url, anon, {
     auth: { autoRefreshToken: false, persistSession: false },
     global: { headers: { Authorization: `Bearer ${token}` } }
+  });
+  const adminClient = createClient(url, serviceRoleKey!, {
+    auth: { autoRefreshToken: false, persistSession: false }
   });
   const { data: auth, error: authError } = await client.auth.getUser(token);
   if (authError || !auth.user) return json(401, { error: "Session invalide. Reconnecte-toi." });
@@ -272,6 +280,15 @@ Deno.serve(async request => {
     code: "OWNER_MFA_REQUIRED",
     error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
   });
+  try {
+    await requireAgentPermission(adminClient, auth.user.id, "owner-control-agent", "models.select");
+  } catch (permissionError) {
+    const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
+    return json(denied ? 403 : 503, {
+      code: denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_UNAVAILABLE",
+      error: denied ? "Le Contremaître IA ne possède pas le droit de sélection du modèle." : "Le contrôle des permissions du Contremaître est indisponible."
+    });
+  }
 
   let prompt: unknown;
   let triggerSource = "owner_action";
@@ -356,7 +373,7 @@ Deno.serve(async request => {
         runTeam(apiKey, model, team, prompt.trim(), architectureReport, controller.signal, requestSemaphore)
       )),
       Promise.all(selectedSpecialists.map(specialist =>
-        runDynamicSpecialist(apiKey, model, specialist, prompt.trim(), architectureReport, controller.signal, requestSemaphore)
+        runDynamicSpecialist(adminClient, auth.user.id, apiKey, model, specialist, prompt.trim(), architectureReport, controller.signal, requestSemaphore)
       ))
     ]);
     const teamContext = teamReports.map(team =>
