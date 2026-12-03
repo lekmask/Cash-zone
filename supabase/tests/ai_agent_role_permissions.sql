@@ -3,7 +3,7 @@
 -- catalog, authorization boundary and role metadata without requiring a fake OWNER.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(16);
+select extensions.plan(17);
 
 select extensions.ok(
   exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='job_title')
@@ -81,6 +81,13 @@ select extensions.ok(
   position('AI_SPECIALIST' in pg_get_functiondef('public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0
   and position('workflow.run' in pg_get_functiondef('public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0,
   'AI specialists cannot receive workflow execution permissions'
+);
+
+select extensions.ok(
+  position('pr-reviewer' in pg_get_functiondef('public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0
+  and position('webhook-guardian' in pg_get_functiondef('public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0
+  and position('ci-runner' in pg_get_functiondef('public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0,
+  'classic agents are constrained by their individual métier allowlists'
 );
 
 select extensions.ok(
