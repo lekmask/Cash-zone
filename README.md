@@ -65,11 +65,12 @@ Le fichier [supabase/setup.sql](./supabase/setup.sql) contient la création
 complète du schéma de base pour un projet Supabase neuf uniquement.
 
 **Important — migrations de production :** le dernier relevé Supabase en
-lecture seule contient 26 migrations appliquées. Le dépôt contient désormais 30 fichiers
-SQL : 26 correspondent au snapshot distant et 4 sont nouvelles et encore en
+lecture seule contient 26 migrations appliquées. Le dépôt contient désormais 32 fichiers
+SQL : 26 correspondent au snapshot distant et 6 sont nouvelles et encore en
 attente de validation (`owner_agent_atomic_task_leases`,
 `add_foreign_key_indexes`, `owner_architecture_inspector`,
-`memory_cloud_storage`). Elles ne sont pas considérées comme appliquées en production. Le workflow de test local doit
+`memory_cloud_storage`, `owner_adjustable_concurrency_cap`,
+`owner_concurrency_cap_getter`). Elles ne sont pas considérées comme appliquées en production. Le workflow de test local doit
 rejouer l'ensemble des migrations avant toute décision. Ne lancez pas
 `npm run supabase:push` sur la production et ne tentez pas de marquer
 manuellement ces migrations comme appliquées.
