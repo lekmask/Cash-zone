@@ -38,7 +38,8 @@ select extensions.ok(
 select extensions.ok(
   exists(select 1 from pg_class where oid='public.ai_agent_registry'::regclass and relrowsecurity)
   and exists(select 1 from pg_class where oid='public.ai_agent_permission_grants'::regclass and relrowsecurity)
-  and exists(select 1 from pg_class where oid='public.ai_permission_audit'::regclass and relrowsecurity),
+  and exists(select 1 from pg_class where oid='public.ai_permission_audit'::regclass and relrowsecurity)
+  and exists(select 1 from pg_class where oid='public.ai_agent_assistant_links'::regclass and relrowsecurity),
   'agent governance tables have RLS enabled'
 );
 
@@ -52,7 +53,8 @@ select extensions.ok(
 select extensions.ok(
   has_table_privilege('service_role','public.ai_agent_registry','SELECT')
   and has_table_privilege('service_role','public.ai_agent_permission_grants','SELECT')
-  and has_table_privilege('service_role','public.ai_permission_audit','SELECT'),
+  and has_table_privilege('service_role','public.ai_permission_audit','SELECT')
+  and has_table_privilege('service_role','public.ai_agent_assistant_links','SELECT'),
   'service role can access server-managed agent governance'
 );
 
@@ -71,7 +73,7 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  position('requires_owner_approval' in pg_get_functiondef('public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0,
+  position('requires_owner_approval' in pg_get_functiondef('public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0,
   'bulk synchronization rejects approval-gated permissions'
 );
 
