@@ -6,8 +6,9 @@ import {
   Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, Trash2,
   Workflow, Zap
 } from "lucide-react";
-const MemoryCloud = lazy(() => import("./MemoryCloud"));
 import "./ai-command-center.css";
+
+const MemoryCloud = lazy(() => import("./MemoryCloud"));
 
 const DEFAULT_BOTS = [
   { id: "orchestrator", name: "Cerveau central", role: "Orchestration et distribution des tâches", model: "IA principale", status: "active", memory: "shared", autonomy: "supervised", priority: "critical", approvalRequired: true, tools: ["Recherche", "Mémoire", "Workflows"] },
