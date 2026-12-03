@@ -1,6 +1,6 @@
 -- pgTAP checks for per-OWNER adjustable task concurrency.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(15);
+select extensions.plan(20);
 
 select extensions.ok(
   exists (select 1 from pg_class where oid='public.owner_agent_concurrency_settings'::regclass and relrowsecurity),
@@ -109,4 +109,77 @@ select extensions.throws_ok(
   'P0001',
   'Concurrency cap must be between 1 and 10',
   'the self-service setter rejects a cap below the supported range before identity lookup'
+);
+
+
+-- Exercise real claims against disposable synthetic OWNER accounts. The
+-- advisory lock is transaction-scoped; this proves the cap's state transition
+-- and per-OWNER isolation, while a separate multi-connection race test remains
+-- necessary to prove simultaneous worker behavior.
+select set_config('request.jwt.claim.role', 'service_role', true);
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values
+  ('11111111-1111-4111-8111-111111111111', 'authenticated', 'authenticated',
+   'cz-owner-concurrency-a@example.invalid', '', now(),
+   '{"provider":"email","providers":["email"]}'::jsonb,
+   '{"display_name":"Test OWNER A"}'::jsonb, now(), now()),
+  ('22222222-2222-4222-8222-222222222222', 'authenticated', 'authenticated',
+   'cz-owner-concurrency-b@example.invalid', '', now(),
+   '{"provider":"email","providers":["email"]}'::jsonb,
+   '{"display_name":"Test OWNER B"}'::jsonb, now(), now());
+
+update public.profiles set role = 'OWNER'
+where id in (
+  '11111111-1111-4111-8111-111111111111',
+  '22222222-2222-4222-8222-222222222222'
+);
+
+insert into public.owner_agent_tasks
+  (owner_id, title, prompt, category, task_key, priority)
+values
+  ('11111111-1111-4111-8111-111111111111', 'Concurrency A', 'Test task A prompt', 'GENERAL', 'cap-test-a', 200),
+  ('11111111-1111-4111-8111-111111111111', 'Concurrency B', 'Test task B prompt', 'GENERAL', 'cap-test-b', 100),
+  ('22222222-2222-4222-8222-222222222222', 'Concurrency C', 'Test task C prompt', 'GENERAL', 'cap-test-c', 100);
+
+select public.owner_agent_set_owner_concurrency_cap('11111111-1111-4111-8111-111111111111'::uuid, 1);
+select public.owner_agent_set_owner_concurrency_cap('22222222-2222-4222-8222-222222222222'::uuid, 1);
+
+select extensions.ok(
+  (select (public.owner_agent_claim_task('11111111-1111-4111-8111-111111111111'::uuid, 'test-worker-a1', 90)).id)
+    = (select id from public.owner_agent_tasks where task_key = 'cap-test-a'),
+  'OWNER A can claim its first task under cap 1'
+);
+
+select extensions.ok(
+  (select (public.owner_agent_claim_task('11111111-1111-4111-8111-111111111111'::uuid, 'test-worker-a2', 90)).id) is null,
+  'OWNER A cannot claim a second task while cap 1 is occupied'
+);
+
+select public.owner_agent_set_owner_concurrency_cap('11111111-1111-4111-8111-111111111111'::uuid, 2);
+
+select extensions.ok(
+  (select (public.owner_agent_claim_task('11111111-1111-4111-8111-111111111111'::uuid, 'test-worker-a2', 90)).id)
+    = (select id from public.owner_agent_tasks where task_key = 'cap-test-b'),
+  'OWNER A can claim a second task after increasing its cap to 2'
+);
+
+select extensions.ok(
+  (select (public.owner_agent_claim_task('11111111-1111-4111-8111-111111111111'::uuid, 'test-worker-a3', 90)).id) is null,
+  'OWNER A cannot exceed its configured cap of 2'
+);
+
+select extensions.ok(
+  (select (public.owner_agent_claim_task('22222222-2222-4222-8222-222222222222'::uuid, 'test-worker-b1', 90)).id)
+    = (select id from public.owner_agent_tasks where task_key = 'cap-test-c'),
+  'OWNER B can claim independently while OWNER A is at its own cap'
+);
+
+delete from auth.users
+where id in (
+  '11111111-1111-4111-8111-111111111111',
+  '22222222-2222-4222-8222-222222222222'
 );
