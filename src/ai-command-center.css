@@ -32,3 +32,7 @@
 .ai-toast{border-color:rgba(69,215,255,.25);background:#10263a;color:#d9f7ff}
 @media(max-width:900px){.ai-console-layout{grid-template-columns:1fr}.ai-console-nav{position:static;display:flex;gap:5px;overflow-x:auto;white-space:nowrap}.ai-console-nav button{width:auto;flex:0 0 auto}.ai-nav-foot{display:none}.ai-console-nav button svg:last-child{display:none}}
 @media(max-width:620px){.ai-console{padding:18px 12px 28px}.ai-console-header{display:grid;gap:14px}.ai-header-actions{flex-wrap:wrap}.ai-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-overview-grid{grid-template-columns:1fr}.ai-feature-card{grid-column:auto}.ai-bot-layout{grid-template-columns:1fr}.ai-settings-grid{grid-template-columns:1fr}.ai-integration-grid{grid-template-columns:1fr}.ai-agent-controls{grid-template-columns:1fr}.ai-agent-controls .ai-agent-approval{grid-column:auto}.ai-section-heading{align-items:flex-start}.ai-console-nav button{padding:10px 11px}.ai-console-nav button span{font-size:11px}}
+
+.ai-console .memory-cloud-page{--accent:#63dfff;--line:#29445e;--surface:#101e30;--muted:#93a9bd;--canvas:#091523;--ink:#eef6ff}
+.ai-console .memory-cloud-page .mc-config-grid code{color:#a7eaff}
+.ai-console .memory-cloud-page .mc-status.good{background:rgba(65,218,180,.12);color:#72e8c6}
