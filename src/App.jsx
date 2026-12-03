@@ -162,6 +162,8 @@ function IntegrationAccessAgent() {
     { name: "CLOUDFLARE_AI_TOKEN", label: "Jeton Cloudflare Workers AI" },
     { name: "CLOUDFLARE_AI_MODEL", label: "Modèle Cloudflare Workers AI" },
     { name: "CLOUDFLARE_ACCOUNT_ID", label: "Compte Cloudflare AI" },
+    { name: "AI_PROVIDER_ORDER", label: "Ordre de routage IA" },
+    { name: "AI_ALLOW_PAID_PROVIDERS", label: "Autoriser les modèles payants (true/false)" },
     { name: "OWNER_AGENT_ENABLED", label: "Activation agent OWNER" },
     { name: "OWNER_AGENT_ALLOWED_ORIGINS", label: "Origines autorisées agent OWNER" },
     { name: "TELEGRAM_BOT_TOKEN", label: "Jeton Telegram" },
