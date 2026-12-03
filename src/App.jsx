@@ -36,6 +36,7 @@ const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 import AICommandCenter from "./AICommandCenter";
 import CashZoneMail from "./CashZoneMail";
+import OfferwallGG from "./OfferwallGG";
 
 // Five primary destinations keep navigation predictable on small screens.
 const PAGES = [
@@ -1913,6 +1914,7 @@ export default function App() {
           <p className="free-video-disclaimer">Les résultats sont fournis par YouTube. Aucune lecture ni récompense publicitaire n’est suivie par Cash Zone.</p>
         </section>
         <AdPlacement />
+        <OfferwallGG authenticated={Boolean(session)} />
 
         <div className="mission-list-heading">
           <div><p className="eyebrow">TES OPPORTUNITÉS</p><h2>Missions disponibles</h2></div>
