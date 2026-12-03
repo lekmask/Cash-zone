@@ -22,7 +22,10 @@ async function signedInitData(
   );
   const digest = new Uint8Array(await crypto.subtle.sign("HMAC", signingKey, encoder.encode(checkString)));
   const hash = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
-  return new URLSearchParams([...entries, ["hash", hash]]).toString();
+  const params = new URLSearchParams();
+  for (const [key, value] of entries) params.append(key, value);
+  params.append("hash", hash);
+  return params.toString();
 }
 
 const baseFields = (authDate = String(NOW)) => ({
@@ -76,4 +79,12 @@ Deno.test("rejects malformed or oversized input and an empty bot token", async (
   if (await validateTelegramInitData("x".repeat(4097), BOT_TOKEN, NOW) !== null) throw new Error("Oversized input accepted");
   const valid = await signedInitData(baseFields());
   if (await validateTelegramInitData(valid, "", NOW) !== null) throw new Error("Empty bot token accepted");
+});
+
+Deno.test("rejects a missing authentication date", async () => {
+  const fields = baseFields();
+  delete (fields as Partial<typeof fields>).auth_date;
+  const initData = await signedInitData(fields);
+  const result = await validateTelegramInitData(initData, BOT_TOKEN, NOW);
+  if (result !== null) throw new Error("Missing auth_date must be rejected");
 });
