@@ -3,13 +3,14 @@
 -- catalog, authorization boundary and role metadata without requiring a fake OWNER.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(11);
+select extensions.plan(12);
 
 select extensions.ok(
   exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='job_title')
   and exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='skills')
-  and exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='runtime_status'),
-  'agent registry stores métier, skills and runtime status'
+  and exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='runtime_status')
+  and exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='assistant_of'),
+  'agent registry stores métier, skills, runtime status and assistant relationship'
 );
 
 select extensions.ok(
@@ -72,6 +73,11 @@ select extensions.ok(
 select extensions.ok(
   position('requires_owner_approval' in pg_get_functiondef('public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0,
   'bulk synchronization rejects approval-gated permissions'
+);
+
+select extensions.ok(
+  position('assistant_of' in pg_get_functiondef('public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0,
+  'OWNER sync persists the dedicated assistant relationship'
 );
 
 select * from extensions.finish();
