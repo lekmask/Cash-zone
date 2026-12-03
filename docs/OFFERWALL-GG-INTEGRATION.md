@@ -24,7 +24,7 @@ Le code est préparé sur une branche dédiée. Aucun identifiant partenaire ni 
 
 ## Conformité avant activation
 - Les conditions éditeur indiquent que l'éditeur paie lui-même ses utilisateurs et assume sa responsabilité envers eux ; la société opératrice indiquée est établie aux Seychelles. Lire les contrats, politique de confidentialité, règles de trafic, modalités de paiement et transferts hors EEE.
-- Faire valider le modèle par un conseil compétent en droit français : statut des récompenses et cartes cadeaux, fiscalité de l'activité, conditions utilisateurs et obligations d'information.
+- Faire valider le modèle par un conseil compétent en droit français : statut des récompenses et cartes cadeaux, fiscalité de l'activité, conditions utilisateurs et obligations d'information. Les recettes issues d'activités exercées via des plateformes en ligne peuvent être imposables et déclarables en France ; la catégorie exacte dépend du modèle réel.
 - Mettre à jour la politique de confidentialité et le registre RGPD : finalités, base légale, données transmises, destinataires, conservation, transferts internationaux et droits.
 - Le mur n'est chargé qu'après action explicite de l'utilisateur. Si le fournisseur ou ses annonceurs utilisent des traceurs soumis au consentement, obtenir le consentement préalable conforme CNIL avant activation.
 - Garder poker réel, retraits en espèces et conversion vers une valeur monétaire désactivés tant que leur conformité spécifique n'est pas validée.
