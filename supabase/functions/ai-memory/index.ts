@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
 const bucket = env("BLOMP_BUCKET");
@@ -11,7 +12,6 @@ const s3 = s3Ready ? new S3Client({
 }) : null;
 const origins = new Set(["https://lekmask.github.io","https://cash-zone.krs93bangbang.workers.dev",
   ...env("AI_MEMORY_ALLOWED_ORIGINS").split(",").map(x=>x.trim()).filter(Boolean)]);
-const agents = new Set(["orchestrator","assistant","research","memory","automation","security"]);
 const cors = (origin: string | null) => ({
   ...(origin && origins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -44,12 +44,28 @@ Deno.serve(async request => {
     });
     if (error) throw error;
   };
+
+  const permissionFailure = async (agentKey: string, permission: string) => {
+    try {
+      await requireAgentPermission(admin, auth.user.id, agentKey, permission);
+      return null;
+    } catch (error) {
+      const denied = error instanceof Error && error.message === "AGENT_PERMISSION_DENIED";
+      console.warn("AI memory permission gate blocked the operation.");
+      return json({
+        code: denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_UNAVAILABLE",
+        error: denied ? "Cet agent ne possède pas le droit mémoire requis." : "Le contrôle des permissions est indisponible."
+      }, denied ? 403 : 503);
+    }
+  };
   try {
     const body=await request.json(), action=clean(body?.action,30), agent=clean(body?.agent_key,100);
-    if(!agents.has(agent)) return json({error:"Agent inconnu."},400);
+    if(!/^[A-Za-z0-9._:-]{1,100}$/.test(agent)) return json({error:"Identifiant agent invalide."},400);
     if(action==="status") return json({ok:true,provider:"blomp_s3",configured:Boolean(s3&&s3Ready),agent_key:agent,scopes:["PRIVATE","SHARED"],writes_enabled:Boolean(s3&&s3Ready)&&env("AI_MEMORY_WRITES_ENABLED")==="true"});
     if(!s3||!s3Ready) return json({code:"BLOMP_NOT_CONFIGURED",error:"Blomp n'est pas configuré côté serveur."},503);
     if(action==="context"||action==="list"){
+      const blocked=await permissionFailure(agent,"memory.read.own");
+      if(blocked) return blocked;
       const limit=Math.min(20,Math.max(1,Number(body?.limit)||8));
       const {data:rows,error}=await admin.from("ai_memory_records").select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,created_at,updated_at")
         .eq("owner_id",auth.user.id).or(`agent_key.eq.${agent},and(scope.eq.SHARED,agent_key.eq.orchestrator)`)
@@ -69,6 +85,8 @@ Deno.serve(async request => {
       return json({memories});
     }
     if(action==="remember"){
+      const blocked=await permissionFailure(agent,"memory.write.own");
+      if(blocked) return blocked;
       if(env("AI_MEMORY_WRITES_ENABLED")!=="true") return json({code:"AI_MEMORY_WRITES_DISABLED",error:"Écriture mémoire verrouillée côté serveur."},503);
       const title=clean(body?.title,180), content=clean(body?.content,8000), summary=clean(body?.summary,1200);
       const type=clean(body?.memory_type,30)||"fact", scope=body?.scope==="SHARED"?"SHARED":"PRIVATE";
@@ -85,6 +103,7 @@ Deno.serve(async request => {
       return json({saved:true,memory:row});
     }
     if(action==="delete"){
+      if(body?.owner_approved!==true) return json({error:"La suppression exige une validation OWNER explicite."},403);
       const id=clean(body?.id,64);
       const {data:row,error}=await admin.from("ai_memory_records").select("id,object_key").eq("id",id).eq("owner_id",auth.user.id).eq("agent_key",agent).maybeSingle();
       if(error||!row) return json({error:"Mémoire introuvable."},404);
