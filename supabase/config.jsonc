@@ -34,6 +34,9 @@
     "memory-cloud": {
       "verify_jwt": true
     },
+    "ai-memory": {
+      "verify_jwt": true
+    },
     "ai-permission-control": {
       "verify_jwt": true
     }
