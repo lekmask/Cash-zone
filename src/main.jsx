@@ -1,7 +1,7 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
-import OwnerStudio from "./OwnerStudio.jsx";
+const OwnerStudio = lazy(() => import("./OwnerStudio.jsx"));
 import "./style.css";
 import "./ux-polish.css";
 
@@ -80,7 +80,27 @@ const isOwnerStudio = normalizedPath.endsWith("/owner-studio")
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <AppErrorBoundary>
-      {isOwnerStudio ? <OwnerStudio /> : <App />}
+      {isOwnerStudio ? (
+        <Suspense fallback={
+          <main
+            role="status"
+            style={{
+              minHeight: "100vh",
+              display: "grid",
+              placeContent: "center",
+              padding: "24px",
+              background: "#080c16",
+              color: "#f7f8fb",
+              fontFamily: "system-ui, sans-serif",
+              textAlign: "center"
+            }}
+          >
+            Chargement de l’espace OWNER…
+          </main>
+        }>
+          <OwnerStudio />
+        </Suspense>
+      ) : <App />}
     </AppErrorBoundary>
   </React.StrictMode>
 );
