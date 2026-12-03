@@ -2413,6 +2413,11 @@ export default function App() {
             <button type="button" className="primary-button" onClick={() => navigateToPage("Clés & accès")}>Ouvrir clés &amp; accès <ArrowRight size={15} /></button>
           </article>
           <article className="owner-panel owner-agent-panel">
+            <div className="owner-panel-heading"><div><span className="owner-panel-index">A5</span><h2>AI Command Center</h2></div><span className="status">CONTRÔLE OWNER</span></div>
+            <p className="owner-panel-description">Centre graphique des équipes, du registre de spécialistes, des workflows, des journaux et du plafond de calcul réellement appliqué côté serveur.</p>
+            <button type="button" className="primary-button" onClick={() => navigateToPage("AI Command Center")}>Ouvrir le centre de commande IA <ArrowRight size={15} /></button>
+          </article>
+          <article className="owner-panel owner-agent-panel">
             <div className="owner-panel-heading"><div><span className="owner-panel-index">A4</span><h2>Agent de pronostics</h2></div><span className="status">ACTIF · ANALYSES</span></div>
             <p className="owner-panel-description">Analyses indicatives via le service serveur de pronostics. Les résultats ne sont pas des garanties.</p>
             <button type="button" className="primary-button" onClick={() => navigateToPage("Pronos")}>Ouvrir les pronostics <ArrowRight size={15} /></button>
@@ -3052,7 +3057,7 @@ export default function App() {
         <MemoryCloud onNotice={setNotice} />
       </Suspense>
     );
-    if (activePage === "AI Command Center") return isOwner ? <AICommandCenter onNotice={setNotice} /> : renderHome();
+    if (activePage === "AI Command Center") return isOwner ? <AICommandCenter onNotice={setNotice} supabase={supabase} session={session} /> : renderHome();
     if (activePage === "Profil") return renderProfile();
     return renderPlus();
   };
