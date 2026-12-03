@@ -69,4 +69,4 @@ grant execute on function public.owner_agent_set_model_concurrency(integer)
 comment on table public.owner_agent_runtime_settings is
   'OWNER-scoped runtime limits for the read-only AI orchestration service; never contains provider credentials.';
 comment on function public.owner_agent_set_model_concurrency(integer) is
-  'AAL2 OWNER-only setter. Limits per-request model concurrency to 1..3; server code also enforces a process-wide ceiling.';
+  'AAL2 OWNER-only setter. Limits per-request model concurrency to 1..3; server code also enforces a module-scoped Edge instance ceiling.';
