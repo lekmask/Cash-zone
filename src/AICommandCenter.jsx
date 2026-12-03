@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import "./ai-command-center.css";
 import AIArchitecture from "./AIArchitecture.jsx";
+import AIMemory from "./AIMemory.jsx";
 
 const MemoryCloud = lazy(() => import("./MemoryCloud"));
 
@@ -23,7 +24,7 @@ const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 const NAV = [
   ["overview", "Vue générale", Activity], ["bots", "Mes bots", Bot],
   ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
-  ["architecture", "Architecture IA", Network],
+  ["architecture", "Architecture IA", Network], ["ai-memory", "Mémoire IA Blomp", BrainCircuit],
   ...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : []), ["integrations", "Connexions", Cable],
   ["security", "Sécurité OWNER", ShieldCheck], ["settings", "Réglages", Settings2],
   ["logs", "Journaux système", Terminal]
@@ -233,6 +234,8 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
           </>}
 
           {tab === "architecture" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">ENVIRONNEMENT GLOBAL</span><h2>Architecture IA</h2><p>Cartographie interactive des agents, mémoires, services, outils et automatisations.</p></div><Network/></div><AIArchitecture bots={bots} onNotice={record}/></>}
+
+          {tab === "ai-memory" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">PERSISTENT AGENT MEMORY</span><h2>Mémoire IA</h2><p>Souvenirs privés et persistants des agents, hébergés dans Blomp.</p></div><BrainCircuit/></div><AIMemory onNotice={record}/></>}
 
           {tab === "memory" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">PERSISTENT MEMORY</span><h2>Mémoire Cloud</h2><p>Stockage fichier externe désactivé. L'alternative envisagée est une mémoire textuelle structurée dans la base Supabase existante, sous réserve de quotas et de tests.</p></div></div><Suspense fallback={<div className="ai-panel" role="status">Chargement de la mémoire…</div>}><MemoryCloud onNotice={record}/></Suspense></>}
           {tab === "integrations" && <>
