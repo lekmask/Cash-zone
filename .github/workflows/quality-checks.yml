@@ -73,6 +73,7 @@ jobs:
           required={"database-architecture","security-rls","queue-orchestration","github-code","ci-quality","documentation-knowledge"}
           assert required.issubset(set(slugs)), "Missing mandatory governance specialist"
           assert len(entries) == 20, "Expected 20 métier AI specialists"
+          forbidden={"secrets.read","billing.spend","deploy.production","system.delete","network.unrestricted","memory.read.private","permissions.grant","roles.assign","tools.invoke.write","files.write"}
           lead=manifest["lead_agent"]
           assert lead["slug"] == "owner-control-agent" and lead["agent_type"] == "AI_SPECIALIST"
           assert lead["job_title"] == "Directeur général IA et chef de projet"
@@ -86,7 +87,6 @@ jobs:
           assert all(entry["supervisor_key"] for entry in normal), "Classic agents must have an explicit supervisor"
           all_slugs=set(slugs) | set(normal_slugs)
           assert len(all_slugs) == len(slugs) + len(normal_slugs), "AI and classic agent keys must be unique"
-          forbidden={"secrets.read","billing.spend","deploy.production","system.delete","network.unrestricted","memory.read.private","permissions.grant","roles.assign","tools.invoke.write","files.write"}
           for entry in entries:
               assert entry["agent_type"] == "AI_SPECIALIST" and entry["execution_mode"] == "CONSULTATIVE"
               assert entry["runtime_status"] in {"ACTIVE","CONFIGURED","PLANNED","DISABLED"}
