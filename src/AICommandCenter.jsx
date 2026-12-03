@@ -14,16 +14,18 @@ import AIOperations from "./AIOperations.jsx";
 const MemoryCloud = lazy(() => import("./MemoryCloud"));
 
 const DEFAULT_BOTS = [
-  { id: "orchestrator", name: "Cerveau central", role: "Orchestration et distribution des tâches", model: "IA principale", status: "active", memory: "shared", autonomy: "supervised", priority: "critical", approvalRequired: true, tools: ["Recherche", "Mémoire", "Workflows"] },
-  { id: "assistant", name: "Assistant personnel", role: "Dialogue et assistance générale", model: "IA principale", status: "active", memory: "shared", autonomy: "assisted", priority: "high", approvalRequired: false, tools: ["Conversation", "Fichiers"] },
-  { id: "research", name: "Agent Recherche", role: "Recherche, vérification et synthèse", model: "IA raisonnement", status: "active", memory: "shared", autonomy: "autonomous", priority: "high", approvalRequired: false, tools: ["Recherche web", "Analyse"] },
-  { id: "memory", name: "Agent Mémoire", role: "Classement, indexation et rappel", model: "IA rapide", status: "paused", memory: "shared", autonomy: "assisted", priority: "high", approvalRequired: true, tools: ["Mémoire structurée", "Index"] },
-  { id: "automation", name: "Agent Automatisation", role: "Scénarios et tâches planifiées", model: "IA rapide", status: "paused", memory: "shared", autonomy: "supervised", priority: "normal", approvalRequired: true, tools: ["Workflows", "Notifications"] },
-  { id: "security", name: "Agent Sécurité", role: "Contrôle des accès et événements", model: "IA raisonnement", status: "active", memory: "private", autonomy: "assisted", priority: "critical", approvalRequired: true, tools: ["Audit", "Alertes"] }
+  { id: "owner-control-agent", name: "Contremaître CASH ZONE", role: "Directeur général IA · priorisation, coordination et synthèse des spécialistes · runtime configuré", model: "IA raisonnement", status: "paused", memory: "private", autonomy: "supervised", priority: "critical", approvalRequired: true, tools: ["Coordination", "Analyse", "Rapports"] },
+  { id: "automation", name: "Chef d’orchestre des tâches", role: "Orchestration déterministe de la file · runtime planifié, pas encore déployé", model: "Automatisation classique", status: "paused", memory: "private", autonomy: "supervised", priority: "high", approvalRequired: true, tools: ["File de tâches", "Leases", "Retries"] },
+  { id: "pr-reviewer", name: "Contrôleur de Pull Requests", role: "Revue déterministe des diffs, sécurité et qualité · sans merge automatique", model: "Règles déterministes", status: "active", memory: "private", autonomy: "assisted", priority: "high", approvalRequired: true, tools: ["GitHub", "Revue", "Commentaires"] },
+  { id: "ci-runner", name: "Technicien CI et tests", role: "Builds, tests, smoke checks et preuves de validation", model: "Règles déterministes", status: "active", memory: "private", autonomy: "assisted", priority: "high", approvalRequired: true, tools: ["CI", "Build", "Tests"] },
+  { id: "migration-auditor", name: "Vérificateur de migrations", role: "Comparaison schéma/code et historique SQL · lecture seule", model: "Règles déterministes", status: "paused", memory: "private", autonomy: "assisted", priority: "critical", approvalRequired: true, tools: ["SQL", "Historique", "Diff"] },
+  { id: "release-validator", name: "Contrôleur de publication", role: "Vérification builds, artefacts, déploiements et rollback · sans déploiement production", model: "Règles déterministes", status: "active", memory: "private", autonomy: "assisted", priority: "high", approvalRequired: true, tools: ["GitHub Pages", "Smoke tests", "Rollback"] },
+  { id: "webhook-guardian", name: "Gardien des webhooks partenaires", role: "Validation signatures, anti-rejeu et idempotence · runtime planifié", model: "Règles déterministes", status: "paused", memory: "private", autonomy: "supervised", priority: "high", approvalRequired: true, tools: ["Webhooks", "Signatures", "Audit"] },
+  { id: "security-sentinel", name: "Sentinelle de sécurité", role: "Audit dépendances, secrets et politiques · sans lecture de secrets ni modification des droits", model: "Règles déterministes", status: "active", memory: "private", autonomy: "assisted", priority: "critical", approvalRequired: true, tools: ["Audit", "Dépendances", "Alertes"] }
 ];
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 const NAV = [
-  ["overview", "Vue générale", Activity], ["operations", "Diagnostic live", Gauge], ["bots", "Mes bots", Bot],
+  ["overview", "Vue générale", Activity], ["operations", "Diagnostic live", Gauge], ["bots", "Agents & métiers", Bot],
   ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
   ["architecture", "Architecture IA", Network], ["ai-memory", "Mémoire IA", BrainCircuit],
   ...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : []), ["integrations", "Connexions", Cable],
@@ -49,7 +51,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     { id: "monitor", name: "Surveillance des erreurs", trigger: "En continu", enabled: true, approval: false },
     { id: "digest", name: "Rapport quotidien des agents", trigger: "Chaque jour", enabled: false, approval: false }
   ]);
-  const [selectedBot, setSelectedBot] = useState("orchestrator");
+  const [selectedBot, setSelectedBot] = useState("owner-control-agent");
   const [newBotName, setNewBotName] = useState("");
   const [filter, setFilter] = useState("");
   const [notice, setNotice] = useState("");
@@ -192,7 +194,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
           </>}
 
           {tab === "bots" && <>
-            <div className="ai-section-heading"><div><span className="ai-eyebrow">AGENTS AUTONOMES</span><h2>Mes bots IA</h2><p>Crée, configure et contrôle chaque agent individuellement.</p></div><button className="ai-save-button" onClick={()=>setShowCreate(v=>!v)}><Plus size={16}/> Nouveau bot</button></div>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">AGENTS AUTONOMES</span><h2>Agents & métiers</h2><p>Profils locaux de référence. Les droits réellement actifs proviennent du registre serveur et de ses contrôles.</p></div><button className="ai-save-button" onClick={()=>setShowCreate(v=>!v)}><Plus size={16}/> Nouveau bot</button></div>
             {showCreate && <div className="ai-panel ai-create-row"><input value={newBotName} onChange={e=>setNewBotName(e.target.value)} placeholder="Nom du nouvel agent"/><button className="ai-save-button" onClick={addBot} disabled={!newBotName.trim()}>Créer</button></div>}
             <div className="ai-bot-layout"><div className="ai-panel"><input className="ai-search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Rechercher un bot…"/>{filteredBots.map(bot=><button key={bot.id} className={"ai-bot-select "+(selectedBot===bot.id?"selected":"")} onClick={()=>setSelectedBot(bot.id)}><Bot size={17}/><span><strong>{bot.name}</strong><small>{bot.role}</small></span><i className={bot.status==="active"?"on":"off"}/></button>)}</div>
               {selected && <div className="ai-panel ai-bot-editor"><div className="ai-panel-title"><div><h3>{selected.name}</h3><p>Paramètres locaux individuels · non synchronisés au runtime serveur</p></div><button className="ai-save-button" onClick={()=>toggleBot(selected.id)}>{selected.status==="active"?<><CirclePause size={15}/> Mettre en pause</>:<><Zap size={15}/> Activer</>}</button></div>
