@@ -28,8 +28,11 @@ export default function AIMemory({ onNotice }) {
   const refresh=useCallback(async()=>{
     setLoading(true);setError("");
     try{
-      const [health,index]=await Promise.all([invoke("status"),invoke("list",{limit:20})]);
-      setStatus(health);setMemories(Array.isArray(index.memories)?index.memories:[]);
+      const health=await invoke("status");
+      setStatus(health);
+      if(!health?.configured){setMemories([]);return;}
+      const index=await invoke("list",{limit:20});
+      setMemories(Array.isArray(index.memories)?index.memories:[]);
     }catch(err){setStatus(null);setError(err?.message||"Mémoire IA indisponible.");}
     finally{setLoading(false);}
   },[invoke]);
