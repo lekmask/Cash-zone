@@ -11,6 +11,7 @@ Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 > - **Hébergement cible :** Cloudflare Worker `cash-zone`, https://cash-zone.krs93bangbang.workers.dev (recette et bascule du domaine encore à valider). **Publication de secours actuelle :** GitHub Pages, [lekmask.github.io/Cash-zone](https://lekmask.github.io/Cash-zone/).
 > - **Architecture, domaines, migrations et état des fonctionnalités :** voir [docs/PROJECT-MAP.md](./docs/PROJECT-MAP.md).
 - **Arborescence, règles de rangement et plan de modularisation :** voir [docs/ARBORESCENCE-REPOSITORY.md](./docs/ARBORESCENCE-REPOSITORY.md).
+- **Alternative mémoire à coût nul (sans stockage objet externe) :** voir [docs/ALTERNATIVE-MEMOIRE-COUT-ZERO.md](./docs/ALTERNATIVE-MEMOIRE-COUT-ZERO.md).
 > - **Spécification fonctionnelle :** [docs/CAHIER-DES-CHARGES.md](./docs/CAHIER-DES-CHARGES.md).
 >
 > **Règle anti-doublon :** les anciennes URL Bolt, les branches Git et les archives ZIP ne sont pas des projets de production supplémentaires. Ne supprimez aucune base, archive ou branche sans vérifier son contenu et sa destination.
