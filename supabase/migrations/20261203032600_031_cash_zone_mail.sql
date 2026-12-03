@@ -38,7 +38,7 @@ grant update (read_at, archived_at) on public.cashzone_messages to authenticated
 drop policy if exists "cashzone mailbox visible to authenticated" on public.cashzone_mailboxes;
 create policy "cashzone mailbox visible to authenticated"
   on public.cashzone_mailboxes for select to authenticated
-  using (auth.uid() is not null);
+  using (auth.uid() = user_id);
 
 drop policy if exists "cashzone messages participants can read" on public.cashzone_messages;
 create policy "cashzone messages participants can read"
@@ -84,8 +84,15 @@ begin
   where u.id = v_user;
 
   v_base := left(v_base, 24);
+  if char_length(v_base) < 3 then
+    v_base := v_base || '_cz';
+  end if;
   v_handle := v_base;
-  while exists (select 1 from public.cashzone_mailboxes b where b.handle = v_handle) loop
+  loop
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_handle, 0));
+    exit when not exists (
+      select 1 from public.cashzone_mailboxes b where b.handle = v_handle
+    );
     v_suffix := v_suffix + 1;
     v_handle := left(v_base, 24) || v_suffix::text;
   end loop;
