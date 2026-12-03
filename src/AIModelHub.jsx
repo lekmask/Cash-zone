@@ -99,13 +99,13 @@ export default function AIModelHub() {
             <article className={`ai-provider-card ${provider === item.id ? "is-selected" : ""}`} key={item.id}>
               <div className="ai-provider-card-top">
                 <div className="ai-provider-icon"><Cpu size={18}/></div>
-                <span className={item.configured ? "ai-provider-status ready" : "ai-provider-status missing"}>{item.configured ? "Connecté" : "À configurer"}</span>
+                <span className={item.paidLocked ? "ai-provider-status missing" : item.configured ? "ai-provider-status ready" : "ai-provider-status missing"}>{item.paidLocked ? "Payant bloqué" : item.configured ? "Connecté" : "À configurer"}</span>
               </div>
               <strong>{item.label}</strong>
               <small>{item.model || "Modèle non renseigné"}</small>
               <p>{FREE_LABELS[item.freeTier] || "Conditions et quotas à vérifier"}</p>
-              <button disabled={!item.configured} className={provider === item.id ? "ai-provider-selected" : "ai-provider-choose"} onClick={() => setProvider(item.id)}>
-                {provider === item.id ? "Sélectionné" : item.configured ? "Utiliser ce moteur" : "Clé serveur requise"}
+              <button disabled={!item.configured || item.paidLocked} className={provider === item.id ? "ai-provider-selected" : "ai-provider-choose"} onClick={() => setProvider(item.id)}>
+                {provider === item.id ? "Sélectionné" : item.paidLocked ? "Bloqué · coût possible" : item.configured ? "Utiliser ce moteur" : "Clé serveur requise"}
               </button>
             </article>
           ))}
@@ -142,6 +142,7 @@ export default function AIModelHub() {
       </div>
       {error && <div className="ai-model-error" role="alert">{error}</div>}
       {selectedProvider && !selectedProvider.configured && <div className="ai-model-note"><CircleAlert size={15}/> Ce fournisseur n'est pas encore configuré. Le routage automatique utilisera les moteurs disponibles.</div>}
+      {selectedProvider?.paidLocked && <div className="ai-model-note"><CircleAlert size={15}/> Ce modèle est bloqué en mode sans paiement. Il ne sera activé qu'après autorisation explicite côté serveur.</div>}
     </section>
   );
 }
