@@ -27,3 +27,20 @@ La table de configuration est protégée par RLS et n'est pas directement access
 
 ## Test
 `supabase/tests/owner_agent_concurrency_cap.sql` vérifie RLS, accès, valeur par défaut, plage, privilèges des RPC et lecture du plafond par le mécanisme de réservation. Exécuter dans l'environnement Supabase local jetable avec les autres tests de migration.
+
+
+## Couverture de validation renforcée
+
+La suite `supabase/tests/owner_agent_concurrency_cap.sql` est portée à **27 assertions pgTAP**. Elle couvre :
+- structure de la table privée, RLS, grants et bornes 1–10 ;
+- refus des appels par une identité authenticated sans profil OWNER ;
+- refus des RPC réservées à `service_role` ;
+- réservation effective au plafond 1 puis 2 ;
+- isolation de deux OWNER synthétiques avec des plafonds indépendants ;
+- baisse du plafond sans interruption des tâches déjà actives ;
+- blocage des nouvelles réservations tant que le nombre actif est égal ou supérieur au nouveau plafond ;
+- reprise des réservations uniquement après libération des baux existants.
+
+Les comptes et tâches synthétiques sont créés uniquement dans la base Supabase jetable du workflow CI et supprimés à la fin du test.
+
+**Limite restante :** cette suite valide les transitions et l'isolation par OWNER dans une session de test. Elle ne remplace pas encore un stress test multi-connexion lançant plusieurs transactions PostgreSQL simultanément. Le verrou advisory transactionnel est présent dans le RPC, mais la preuve de non-dépassement sous concurrence réelle reste un contrôle distinct avant activation continue.
