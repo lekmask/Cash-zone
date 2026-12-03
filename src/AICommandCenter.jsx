@@ -6,7 +6,8 @@ import {
   Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, Trash2,
   Workflow, Zap
 } from "lucide-react";
-import "./ai-command-center.css";\nimport AIArchitecture from "./AIArchitecture.jsx";
+import "./ai-command-center.css";
+import AIArchitecture from "./AIArchitecture.jsx";
 
 const MemoryCloud = lazy(() => import("./MemoryCloud"));
 
@@ -21,7 +22,8 @@ const DEFAULT_BOTS = [
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 const NAV = [
   ["overview", "Vue générale", Activity], ["bots", "Mes bots", Bot],
-  ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],\n  ["architecture", "Architecture IA", Network],
+  ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
+  ["architecture", "Architecture IA", Network],
   ...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : []), ["integrations", "Connexions", Cable],
   ["security", "Sécurité OWNER", ShieldCheck], ["settings", "Réglages", Settings2],
   ["logs", "Journaux système", Terminal]
