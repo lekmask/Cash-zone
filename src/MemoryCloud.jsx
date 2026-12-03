@@ -104,7 +104,7 @@ export default function MemoryCloud({ onNotice }) {
       <article className="mc-provider-card">
         <div className="mc-provider-icon"><Cloud size={22}/></div>
         <div><small>STOCKAGE UNIQUE DES FICHIERS & MÉMOIRES</small><h2>Blomp · S3</h2><p>{status?.blomp?.configured ? status.blomp.bucket : "Identifiants serveur requis"}</p></div>
-        <span className={status?.blomp?.configured ? "mc-status good" : "mc-status pending"}>{status?.blomp?.configured ? "CONNECTÉ" : "À CONFIGURER"}</span>
+        <span className={status?.blomp?.configured && status?.uploads_enabled ? "mc-status good" : "mc-status pending"}>{status?.uploads_enabled ? "ACTIF" : "DÉSACTIVÉ"}</span>
       </article>
       <article className="mc-provider-card">
         <div className="mc-provider-icon"><ShieldCheck size={22}/></div>
@@ -132,8 +132,8 @@ export default function MemoryCloud({ onNotice }) {
         <label htmlFor="mc-file">Fichier à archiver</label>
         <input id="mc-file" type="file" onChange={event => { setFile(event.target.files?.[0] || null); setError(""); }} />
         <small>Limite provisoire par fichier : 4 Mio. Ne transfère aucun document sensible pendant la phase de test.</small>
-        <button type="submit" className="primary-button" disabled={!file || busy || !status?.blomp?.configured}>{busy ? "Transfert en cours…" : "Envoyer vers Blomp"}</button>
-        {!status?.blomp?.configured && <small>Le transfert sera disponible après ajout des clés Blomp côté serveur.</small>}
+        <button type="submit" className="primary-button" disabled={!file || busy || !status?.blomp?.configured || !status?.uploads_enabled}>{busy ? "Transfert en cours…" : "Envoyer vers Blomp"}</button>
+        {!status?.uploads_enabled && <small>Transferts désactivés : validation des quotas gratuits, de la taille réellement imposée par S3 et de la restauration encore requise.</small>}
       </form>
     </article>
 
