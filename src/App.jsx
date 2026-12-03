@@ -155,7 +155,8 @@ function IntegrationAccessAgent() {
     { name: "OWNER_AGENT_ENABLED", label: "Activation agent OWNER" },
     { name: "OWNER_AGENT_ALLOWED_ORIGINS", label: "Origines autorisées agent OWNER" },
     { name: "TELEGRAM_BOT_TOKEN", label: "Jeton Telegram" },
-    { name: "AYET_PUBLISHER_API_KEY", label: "Clé partenaire AYET" }
+    { name: "AYET_PUBLISHER_API_KEY", label: "Clé partenaire AYET" },
+    { name: "OFFERWALL_GG_SECRET_KEY", label: "Clé secrète Offerwall.GG" }
   ];
   const [configuredNames, setConfiguredNames] = useState([]);
   const [auditEvents, setAuditEvents] = useState([]);
