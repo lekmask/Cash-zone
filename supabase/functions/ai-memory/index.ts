@@ -72,7 +72,7 @@ Deno.serve(async request => {
       const bytes=new TextEncoder().encode(payload);
       if(bytes.byteLength>65536) return json({error:"Mémoire trop volumineuse (64 Kio maximum)."},413);
       await s3.send(new PutObjectCommand({Bucket:bucket,Key:key,Body:bytes,ContentType:"application/json",ServerSideEncryption:"AES256"}));
-      const {data:row,error}=await admin.from("ai_memory_records").insert({id,owner_id:auth.user.id,agent_key:agent,scope,memory_type:type,title,summary, tags:Array.isArray(body?.tags)?body.tags.filter((x:unknown)=>typeof x==="string").slice(0,12).map((x:string)=>x.slice(0,40)):[],object_key:key,content_bytes:bytes.byteLength}).select("id,agent_key,scope,memory_type,title,summary,tags,created_at,updated_at").single();
+      const {data:row,error}=await admin.from("ai_memory_records").insert({id,owner_id:auth.user.id,agent_key:agent,scope,memory_type:type,title,summary, tags:Array.isArray(body?.tags)?body.tags.filter((x: unknown): x is string => typeof x === "string").slice(0,12).map(x => x.slice(0,40)):[],object_key:key,content_bytes:bytes.byteLength}).select("id,agent_key,scope,memory_type,title,summary,tags,created_at,updated_at").single();
       if(error){await s3.send(new DeleteObjectCommand({Bucket:bucket,Key:key}));throw error;}
       return json({saved:true,memory:row});
     }
