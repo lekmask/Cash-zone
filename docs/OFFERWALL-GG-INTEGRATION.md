@@ -29,6 +29,21 @@ Le code est préparé sur une branche dédiée. Aucun identifiant partenaire ni 
 - Le mur n'est chargé qu'après action explicite de l'utilisateur. Si le fournisseur ou ses annonceurs utilisent des traceurs soumis au consentement, obtenir le consentement préalable conforme CNIL avant activation.
 - Garder poker réel, retraits en espèces et conversion vers une valeur monétaire désactivés tant que leur conformité spécifique n'est pas validée.
 
+## Alternative déjà préparée dans CASH ZONE : ayeT-Studios
+Le dépôt contient déjà l'Edge Function `ayet-rewards`, son HMAC et son traitement SQL. ayeT-Studios propose un Web Offerwall pour les placements Website et une documentation de callbacks signés. C'est une solution de repli à comparer si Offerwall.GG refuse le domaine gratuit actuel.
+
+Limites à connaître avant de basculer :
+- La documentation ayeT précise que le Web Offerwall est surtout conçu pour le navigateur mobile/desktop et qu'il est moins adapté aux WebViews ; elle recommande de sortir vers le navigateur mobile pour un usage in-app.
+- ayeT-Studios est une GmbH allemande et sa politique de confidentialité indique un traitement possible de données EEE sur AWS aux États-Unis ; les mécanismes de transfert et l'accord de traitement doivent donc être examinés.
+- L'existence du code et de la fonction ne prouve pas que le compte éditeur, les adslots, les identifiants et les callbacks sont configurés ou approuvés.
+- Ne pas activer les deux fournisseurs simultanément sur un même parcours avant d'avoir défini la source de vérité et testé les doublons.
+
+Références ayeT :
+- https://docs.ayetstudios.com/v/product-docs/offerwall/web-integrations/web-offerwall
+- https://docs.ayetstudios.com/v/product-docs/callbacks-and-testing/callbacks/offerwall-callbacks
+- https://www.ayetstudios.com/PrivacyPolicy
+- https://www.ayetstudios.com/publisher-terms
+
 ## Références
 - https://offerwall.gg/developers/quickstart
 - https://offerwall.gg/developers/postbacks
