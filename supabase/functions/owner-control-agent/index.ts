@@ -339,9 +339,16 @@ Deno.serve(async request => {
     );
     const selectedPrimary = [...mandatoryRoster, ...topicRoster].slice(0, 9);
     const assistantParents = [...topicRoster, ...mandatoryRoster].slice(0, 3);
-    const assistantReports = assistantParents
+    const pairedAssistants = assistantParents
       .map(parent => roster.find(specialist => specialist.assistant_of === parent.slug))
       .filter((specialist): specialist is DynamicSpecialist => Boolean(specialist));
+    const topicAssistants = roster.filter(specialist =>
+      Boolean(specialist.assistant_of)
+      && (specialist.keywords || []).some(keyword => normalizedPrompt.includes(keyword))
+    );
+    const assistantReports = [...new Map(
+      [...pairedAssistants, ...topicAssistants].map(specialist => [specialist.slug, specialist])
+    ).values()].slice(0, 3);
     const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 12);
 
     const [teamReports, specialistReports] = await Promise.all([
