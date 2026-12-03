@@ -4,6 +4,7 @@ const edge=await readFile(new URL("../supabase/functions/offerwall-gg-rewards/in
 const migration=await readFile(new URL("../supabase/migrations/20261203120000_offerwall_gg_rewards.sql",import.meta.url),"utf8");
 const ui=await readFile(new URL("../src/OfferwallGG.jsx",import.meta.url),"utf8");
 const app=await readFile(new URL("../src/App.jsx",import.meta.url),"utf8");
+const integrationAdmin=await readFile(new URL("../supabase/functions/integration-control-agent/index.ts",import.meta.url),"utf8");
 for(const token of ["OFFERWALL_GG_SECRET_KEY","crypto.subtle.importKey","currencyAmount","INVALID_SIGNATURE","apply_offerwall_gg_reward"])assert.ok(edge.includes(token),`Missing callback safeguard: ${token}`);
 assert.ok(edge.includes("${userRef}:${tx}:${raw}"),"HMAC must cover the exact provider-supplied values");
 assert.ok(edge.includes('if(test==="1")return text("OK",200)'),"Provider test callbacks must never credit users");
@@ -14,4 +15,6 @@ assert.ok(migration.includes("grant execute on function public.get_offerwall_gg_
 assert.ok(migration.includes("to service_role"),"Only the server role may apply rewards");
 assert.ok(ui.includes("get_offerwall_gg_user_ref")&&ui.includes("VITE_OFFERWALL_GG_PUBLIC_KEY"),"UI must use server-issued user ref and public placement key");
 assert.ok(app.includes("<OfferwallGG authenticated={Boolean(session)} />"),"Offerwall must be integrated in Missions");
+assert.ok(app.includes("OFFERWALL_GG_SECRET_KEY"),"OWNER secret UI must expose the provider key name");
+assert.ok(integrationAdmin.includes('OFFERWALL_GG_SECRET_KEY: "offerwall-gg"'),"OWNER secret manager allowlist must include the provider key");
 console.log("Offerwall.GG integration checks passed.");
