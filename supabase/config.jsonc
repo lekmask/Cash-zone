@@ -33,7 +33,10 @@
     },
     "memory-cloud": {
       "verify_jwt": true
-    },\n    "ai-gateway": {\n      "verify_jwt": true\n    }
+    },
+    "ai-gateway": {
+      "verify_jwt": true
+    }
   },
 
   "api": {
