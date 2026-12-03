@@ -3,7 +3,7 @@ import {
   Activity, ArrowRight, Bot, CheckCircle2, ChevronRight, CircleAlert,
   Cloud, Code2, Database, GitBranch, GitPullRequest, LayoutDashboard,
   LockKeyhole, LogOut, MessageSquare, Plus, RefreshCw, Send, ShieldCheck,
-  Sparkles, Terminal, Workflow, X
+  Search, Sparkles, Terminal, Workflow, X
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
 import "./owner-studio.css";
@@ -29,7 +29,8 @@ const TEAMS = [
   { id: "data", name: "Supabase & données", icon: Database, lead: "Responsable données", agents: ["Schéma, index et RLS", "RPC, Edge Functions et migrations"] },
   { id: "cloud", name: "Cloud & DevOps", icon: Cloud, lead: "Responsable infrastructure", agents: ["Cloudflare et hébergement", "Vercel, Google Cloud et IAM"] },
   { id: "security", name: "Sécurité & conformité", icon: ShieldCheck, lead: "Responsable sécurité", agents: ["Identité, sessions et secrets", "Fraude, KYC/AML et conformité"] },
-  { id: "qa", name: "Architecture & QA", icon: CheckCircle2, lead: "Responsable qualité", agents: ["Architecture et contrats API", "Tests, performance et régressions"] }
+  { id: "qa", name: "Architecture & QA", icon: CheckCircle2, lead: "Responsable qualité", agents: ["Architecture et contrats API", "Tests, performance et régressions"] },
+  { id: "research", name: "Veille web & vérification", icon: Search, lead: "Agent éclaireur commercial", agents: ["Recherche web des solutions de rémunération 2026 et vérification des sources"] }
 ];
 
 const STATUS_LABELS = {
@@ -360,7 +361,7 @@ export default function OwnerStudio() {
           </div>
           <p className="om-muted">Les deux flux restent distincts : aucun échange direct entre équipes. Le contremaître partage uniquement les consignes autorisées, dépendances et livrables nécessaires. Cette vue déclare les deux périmètres ; elle ne donne aucun contrôle à distance sur les téléphones.</p>
         </article>
-        <div className="om-team-grid">{TEAMS.map(team=>{const Icon=team.icon;return <article className="om-team" key={team.id}><header><Icon size={19}/><span><b>{team.name}</b><small>{team.lead}</small></span><span className="om-team-count">2</span></header>{team.agents.map((agent,index)=><div className="om-subagent" key={agent}><span className="om-agent-dot"/><span><b>{agent}</b><small>Sous-agent {index+1} · analyse consultative</small></span></div>)}</article>})}</div>
+        <div className="om-team-grid">{TEAMS.map(team=>{const Icon=team.icon;return <article className="om-team" key={team.id}><header><Icon size={19}/><span><b>{team.name}</b><small>{team.lead}</small></span><span className="om-team-count">{team.agents.length}</span></header>{team.agents.map((agent,index)=><div className="om-subagent" key={agent}><span className="om-agent-dot"/><span><b>{agent}</b><small>Sous-agent {index+1} · analyse consultative</small></span></div>)}</article>})}</div>
         <article className="om-panel om-specialist-directory">
           <header><div><small>REGISTRE DYNAMIQUE</small><h3>Métiers spécialisés actifs</h3></div><span className="om-team-count">{specialistRoster.length}</span></header>
           <p className="om-muted">Le registre serveur est synchronisé depuis le manifeste des métiers. Un métier retiré est archivé ; son historique n’est jamais effacé.</p>
