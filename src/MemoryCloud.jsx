@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Archive, Cloud, Database, Download, File, FileText, HardDrive, LockKeyhole, RefreshCw, ShieldCheck, Trash2, Upload, Wifi, WifiOff } from "lucide-react";
+import { Activity, Archive, Cloud, Download, File, LockKeyhole, RefreshCw, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { supabase } from "./supabase";
 import "./memory-cloud.css";
 
@@ -98,13 +98,8 @@ export default function MemoryCloud({ onNotice }) {
 
     <div className="mc-provider-grid">
       <article className="mc-provider-card">
-        <div className="mc-provider-icon"><Database size={22}/></div>
-        <div><small>STOCKAGE PRINCIPAL</small><h2>FTP / SFTP</h2><p>{status?.ftp?.configured ? "Passerelle détectée" : "Passerelle serveur à configurer"}</p></div>
-        <span className={status?.ftp?.configured ? "mc-status good" : "mc-status pending"}>{status?.ftp?.configured ? "CONFIGURÉ" : "EN ATTENTE"}</span>
-      </article>
-      <article className="mc-provider-card">
         <div className="mc-provider-icon"><Cloud size={22}/></div>
-        <div><small>STOCKAGE ADDITIONNEL</small><h2>Blomp · S3</h2><p>{status?.blomp?.configured ? status.blomp.bucket : "Identifiants serveur requis"}</p></div>
+        <div><small>STOCKAGE UNIQUE DES FICHIERS & MÉMOIRES</small><h2>Blomp · S3</h2><p>{status?.blomp?.configured ? status.blomp.bucket : "Identifiants serveur requis"}</p></div>
         <span className={status?.blomp?.configured ? "mc-status good" : "mc-status pending"}>{status?.blomp?.configured ? "CONNECTÉ" : "À CONFIGURER"}</span>
       </article>
       <article className="mc-provider-card">
@@ -148,7 +143,7 @@ export default function MemoryCloud({ onNotice }) {
 
     <div className="mc-feature-grid">
       <article className="mc-feature"><Archive size={20}/><h3>Sauvegardes & versions</h3><p>Prévoir les snapshots, la rotation et la restauration des archives.</p><span>Module à relier au planificateur serveur</span></article>
-      <article className="mc-feature"><RefreshCw size={20}/><h3>Synchronisation FTP ↔ Blomp</h3><p>Réplication et contrôle d’intégrité entre les deux fournisseurs.</p><span>Passerelle SFTP requise</span></article>
+      <article className="mc-feature"><RefreshCw size={20}/><h3>Stockage centralisé Blomp</h3><p>Toutes les mémoires, conversations, archives et pièces jointes sont centralisées dans le bucket Blomp.</p><span>Fournisseur unique</article>
       <article className="mc-feature"><Activity size={20}/><h3>Quotas & surveillance</h3><p>Suivi des volumes, erreurs, transferts et consommation par IA.</p><span>Mesures disponibles après connexion</span></article>
       <article className="mc-feature"><LockKeyhole size={20}/><h3>Chiffrement</h3><p>Chiffrement serveur côté stockage S3. Chiffrement applicatif des mémoires à ajouter avant d’y placer des données sensibles.</p><span>Ne pas archiver de secrets en clair</span></article>
     </div>
