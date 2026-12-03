@@ -20,6 +20,18 @@ export function parseResearchTaskPrompt(prompt: unknown): ResearchTaskInput | nu
   }
 }
 
+export function validateResearchProxyUrl(raw: unknown): URL | null {
+  if (typeof raw !== "string" || raw.length > 2048) return null;
+  let url: URL;
+  try { url = new URL(raw); } catch { return null; }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+  const host = url.hostname.toLowerCase().replace(/\\.$/, "");
+  if (!host || IP_LITERAL.test(host) || host === "localhost" || host.endsWith(".localhost")
+      || host.endsWith(".local") || host.endsWith(".internal")) return null;
+  url.hash = "";
+  return url;
+}
+
 export function validateResearchSourceUrl(raw: unknown, approvedDomains: unknown): URL | null {
   if (typeof raw !== "string" || raw.length > 2048) return null;
   if (!Array.isArray(approvedDomains) || approvedDomains.length > 12) return null;

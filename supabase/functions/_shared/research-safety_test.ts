@@ -1,6 +1,7 @@
 import {
   parseResearchTaskPrompt,
   validateResearchSourceUrl,
+  validateResearchProxyUrl,
   extractPublicText
 } from "./research-safety.ts";
 
@@ -29,6 +30,23 @@ Deno.test("allows only exact owner-approved HTTPS domains", () => {
   ]) {
     if (validateResearchSourceUrl(url, allow)) throw new Error("unsafe URL accepted: " + url);
   }
+});
+
+Deno.test("requires a trusted HTTPS egress proxy endpoint", () => {
+  if (!validateResearchProxyUrl("https://egress-proxy.example.net/fetch")) {
+    throw new Error("valid HTTPS proxy rejected");
+  }
+  for (const raw of [
+    "http://egress-proxy.example.net/fetch",
+    "https://127.0.0.1/fetch",
+    "https://localhost/fetch",
+    "https://proxy.example.net:8443/fetch",
+    "https://user:pass@proxy.example.net/fetch",
+    "https://proxy.example.net.local/fetch"
+  ]) {
+    if (validateResearchProxyUrl(raw)) throw new Error("unsafe proxy endpoint accepted: " + raw);
+  }
+  if (validateResearchProxyUrl(undefined)) throw new Error("missing proxy endpoint accepted");
 });
 
 Deno.test("extracts bounded readable evidence and strips active HTML", () => {
