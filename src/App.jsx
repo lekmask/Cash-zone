@@ -48,6 +48,7 @@ const PAGES = [
 ];
 
 const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 };
+const PUBLIC_PAGES = new Set(["Accueil", "Vidéos"]);
 const getAuthRedirectUrl = () => {
   const currentUrl = new URL(window.location.href);
   currentUrl.search = "";
@@ -581,7 +582,7 @@ export default function App() {
   const canUsePrivateChat = isOwner;
 
   const navigateToPage = page => {
-    if (page !== "Accueil" && !session) {
+    if (!PUBLIC_PAGES.has(page) && !session) {
       setAuthMode("login");
       setAuthMessage("Connecte-toi pour accéder à cet espace.");
       setAuthOpen(true);
@@ -3167,7 +3168,7 @@ export default function App() {
     if (authInitializing) {
       return <section className="page-section" aria-live="polite"><p>Vérification de ta session sécurisée…</p></section>;
     }
-    if (activePage !== "Accueil" && !session) return renderHome();
+    if (!PUBLIC_PAGES.has(activePage) && !session) return renderHome();
     if (activePage === "Espace OWNER" && !isOwner) return renderHome();
     if (activePage === "Assistant" && !canUsePrivateChat) return renderHome();
     if (activePage === "Clés & accès" && !isOwner) return renderHome();
