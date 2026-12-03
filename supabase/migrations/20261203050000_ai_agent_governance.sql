@@ -275,6 +275,8 @@ revoke all on function public.owner_can_agent_perform(uuid,text,text) from publi
 grant execute on function public.owner_can_agent_perform(uuid,text,text) to service_role;
 
 -- Seed a named, métier-based roster for every existing OWNER account.
+-- 56 roles: 1 principal foreman, 1 deputy foreman, 20 primary AI specialists,
+-- 27 dedicated AI assistants and 7 deterministic classic agents.
 -- The main and deputy foremen, specialists and their adjoints are consultative/read-only.
 -- Classic agents are deterministic and receive only their job-specific permissions.
 with roster(agent_key,display_name,role_description,agent_type,job_title,specialty,skills,execution_mode,supervisor_key,assistant_of,permission_profile,runtime_status) as (
