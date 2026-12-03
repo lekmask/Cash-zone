@@ -104,7 +104,7 @@ Deno.serve(async request => {
 
   const userClient = createClient(supabaseUrl, publishableKey, {
     auth: { autoRefreshToken: false, persistSession: false },
-    global: { headers: { Authorization: \`Bearer \${token}\` } }
+    global: { headers: { Authorization: `Bearer ${token}` } }
   });
   const { data: auth, error: authError } = await userClient.auth.getUser(token);
   if (authError || !auth.user) return json(401, { error: "Session invalide." });
@@ -124,7 +124,7 @@ Deno.serve(async request => {
 
   // Fixed capabilities only: OWNER AAL2, SHARED idea read, bounded public HTTPS fetch,
   // append-only report write, and task completion under a valid server-side lease.
-  const workerId = \`\${WORKER_ID}:\${crypto.randomUUID()}\`;
+  const workerId = `${WORKER_ID}:${crypto.randomUUID()}`;
   const { data: claimed, error: claimError } = await admin.rpc("owner_agent_claim_research_task", {
     p_owner_id: auth.user.id,
     p_worker_id: workerId,
@@ -206,7 +206,7 @@ Deno.serve(async request => {
           continue;
         }
         if (!response.ok) {
-          rejected.push({ source: safeUrl.href, reason: \`HTTP \${response.status}\` });
+          rejected.push({ source: safeUrl.href, reason: `HTTP ${response.status}` });
           continue;
         }
         const contentType = response.headers.get("content-type") || "";
