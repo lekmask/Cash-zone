@@ -110,3 +110,30 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Verify published site and assets
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          test -n "$SITE_URL"
+          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 --retry-all-errors \
+            "$SITE_URL" -o "$RUNNER_TEMP/cash-zone-live.html"
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const html = await readFile(process.env.RUNNER_TEMP + "/cash-zone-live.html", "utf8");
+          if (!html.includes('id="root"') || !html.includes("CASH ZONE")) {
+            throw new Error("Published HTML is missing the CASH ZONE app root or title.");
+          }
+          const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)]
+            .map(match => new URL(match[1], process.env.SITE_URL).href);
+          if (!assets.some(url => url.endsWith(".js")) || !assets.some(url => url.endsWith(".css"))) {
+            throw new Error("Published HTML does not reference both JavaScript and CSS assets.");
+          }
+          for (const asset of assets) {
+            const response = await fetch(asset);
+            if (!response.ok) throw new Error(`Published asset failed: ${response.status} ${asset}`);
+            const body = await response.arrayBuffer();
+            if (body.byteLength === 0) throw new Error(`Published asset is empty: ${asset}`);
+          }
+          console.log(`Live Pages smoke test passed: HTML and ${assets.length} assets verified.`);
+          NODE
