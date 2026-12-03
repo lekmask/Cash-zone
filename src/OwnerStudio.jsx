@@ -61,6 +61,11 @@ export default function OwnerStudio() {
   const [authError, setAuthError] = useState("");
   const [tasks, setTasks] = useState([]);
   const [tasksLoading, setTasksLoading] = useState(false);
+  const [activeTaskCount, setActiveTaskCount] = useState(0);
+  const [concurrencyCap, setConcurrencyCap] = useState(2);
+  const [savedConcurrencyCap, setSavedConcurrencyCap] = useState(2);
+  const [concurrencyLoading, setConcurrencyLoading] = useState(false);
+  const [concurrencySaving, setConcurrencySaving] = useState(false);
   const [taskError, setTaskError] = useState("");
   const [taskTitle, setTaskTitle] = useState("");
   const [taskPrompt, setTaskPrompt] = useState("");
@@ -83,14 +88,22 @@ export default function OwnerStudio() {
     setTasksLoading(true);
     setTaskError("");
     try {
-      const { data, error } = await supabase
-        .from("owner_agent_tasks")
-        .select("id,title,prompt,category,status,result,created_at,updated_at")
-        .eq("owner_id", session.user.id)
-        .order("created_at", { ascending: false })
-        .limit(100);
+      const [{ data, error }, { count, error: countError }] = await Promise.all([
+        supabase.from("owner_agent_tasks")
+          .select("id,title,prompt,category,status,result,created_at,updated_at")
+          .eq("owner_id", session.user.id)
+          .order("created_at", { ascending: false })
+          .limit(100),
+        supabase.from("owner_agent_tasks")
+          .select("id", { count: "exact", head: true })
+          .eq("owner_id", session.user.id)
+          .eq("status", "PROCESSING")
+          .gt("lock_expires_at", new Date().toISOString())
+      ]);
       if (error) throw error;
+      if (countError) throw countError;
       setTasks(data || []);
+      setActiveTaskCount(count || 0);
     } catch (error) {
       setTaskError(error?.message || "Impossible de charger la file de tâches.");
     } finally {
@@ -132,9 +145,53 @@ export default function OwnerStudio() {
     return () => { alive = false; };
   }, []);
 
+  const loadConcurrencySettings = useCallback(async () => {
+    if (!supabase || authState !== "owner") return;
+    setConcurrencyLoading(true);
+    try {
+      const { data, error } = await supabase.rpc("owner_agent_get_concurrency_cap");
+      if (error) throw error;
+      const value = Number(data);
+      if (!Number.isInteger(value) || value < 1 || value > 10) throw new Error("Le plafond retourné par le serveur est invalide.");
+      setConcurrencyCap(value);
+      setSavedConcurrencyCap(value);
+    } catch (error) {
+      setTaskError(error?.message || "Impossible de charger le plafond de concurrence.");
+    } finally {
+      setConcurrencyLoading(false);
+    }
+  }, [authState]);
+
+  const saveConcurrencyCap = async () => {
+    if (!supabase || concurrencySaving) return;
+    setConcurrencySaving(true);
+    setTaskError("");
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("owner_agent_set_concurrency_cap", {
+        p_max_concurrent_tasks: concurrencyCap
+      });
+      if (error) throw error;
+      const value = Number(data);
+      if (!Number.isInteger(value) || value < 1 || value > 10) throw new Error("Le serveur a renvoyé un plafond inattendu.");
+      setConcurrencyCap(value);
+      setSavedConcurrencyCap(value);
+      setNotice("Plafond OWNER enregistré : " + value + " tâche(s) simultanée(s).");
+      await loadTasks();
+    } catch (error) {
+      setTaskError(error?.message || "Le plafond n'a pas pu être enregistré.");
+      await loadConcurrencySettings();
+    } finally {
+      setConcurrencySaving(false);
+    }
+  };
+
   useEffect(() => {
-    if (authState === "owner") loadTasks();
-  }, [authState, loadTasks]);
+    if (authState === "owner") {
+      loadTasks();
+      loadConcurrencySettings();
+    }
+  }, [authState, loadTasks, loadConcurrencySettings]);
 
   const counts = useMemo(() => ({
     total: tasks.length,
@@ -360,6 +417,30 @@ export default function OwnerStudio() {
       </div>}
 
       {section === "Tâches" && <div className="om-page">
+        <article className="om-panel om-concurrency-panel">
+          <header><div><small>RÉGULATION DE CHARGE IA</small><h3>Plafond simultané de cet OWNER</h3></div><Activity size={18}/></header>
+          <p className="om-muted">Définis combien de tâches peuvent être traitées en même temps pour ton compte. Le contrôle est appliqué côté base de données, même si plusieurs workers démarrent simultanément.</p>
+          <div className="om-concurrency-summary">
+            <div><small>TÂCHES ACTIVES</small><b>{activeTaskCount}</b></div>
+            <div><small>PLAFOND ENREGISTRÉ</small><b>{savedConcurrencyCap}</b></div>
+            <div><small>PLACES DISPONIBLES</small><b>{Math.max(0, savedConcurrencyCap - activeTaskCount)}</b></div>
+          </div>
+          <label className="om-concurrency-control">Maximum de tâches simultanées
+            <div className="om-concurrency-input">
+              <input type="range" min="1" max="10" step="1" value={concurrencyCap} onChange={event => setConcurrencyCap(Number(event.target.value))} disabled={concurrencyLoading || concurrencySaving}/>
+              <strong>{concurrencyCap}</strong>
+            </div>
+            <small>Réglage autorisé : 1 à 10. Valeur initiale conservée pour les comptes existants : 2.</small>
+          </label>
+          <div className="om-concurrency-actions">
+            <button className="om-button" type="button" onClick={saveConcurrencyCap} disabled={concurrencyLoading || concurrencySaving || concurrencyCap === savedConcurrencyCap}>
+              {concurrencySaving ? "Enregistrement…" : "Enregistrer le plafond"}
+            </button>
+            <button className="om-button secondary" type="button" onClick={() => setConcurrencyCap(savedConcurrencyCap)} disabled={concurrencySaving || concurrencyCap === savedConcurrencyCap}>Annuler</button>
+            <button className="om-button secondary" type="button" onClick={loadConcurrencySettings} disabled={concurrencyLoading || concurrencySaving}><RefreshCw size={14}/> Actualiser</button>
+          </div>
+          <small className="om-form-help">Une baisse du plafond ne stoppe pas les tâches déjà en cours : les nouvelles réservations attendent que la charge redescende sous la limite.</small>
+        </article>
         {lastInspection && <div className="om-inspection-status">Dernière inspection : {new Date(lastInspection.at).toLocaleString("fr-FR")} · {lastInspection.specialists} métiers actifs · empreinte {lastInspection.fingerprint?.slice(0,12)}</div>}
           <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" onClick={processNextTask} disabled={workerBusy || (counts.requested===0 && counts.processing===0)}>{workerBusy?"Traitement…":"Traiter la prochaine tâche"} <ArrowRight size={15}/></button></div></div>
         <div className="om-task-layout">
