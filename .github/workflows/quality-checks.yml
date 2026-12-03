@@ -72,7 +72,7 @@ jobs:
               assert all(isinstance(word, str) and 1 <= len(word) <= 80 for word in entry["keywords"])
           required={"database-architecture","security-rls","queue-orchestration","github-code","ci-quality","documentation-knowledge"}
           assert required.issubset(set(slugs)), "Missing mandatory governance specialist"
-          assert len(entries) == 20, "Expected 20 métier AI specialists"
+          assert len(entries) == 21, "Expected 21 métier AI agents including the deputy foreman"
           forbidden={"secrets.read","billing.spend","deploy.production","system.delete","network.unrestricted","memory.read.private","permissions.grant","roles.assign","tools.invoke.write","files.write"}
           lead=manifest["lead_agent"]
           assert lead["slug"] == "owner-control-agent" and lead["agent_type"] == "AI_SPECIALIST"
@@ -83,7 +83,11 @@ jobs:
           normal_slugs=[entry["slug"] for entry in normal]
           assert len(normal_slugs) == len(set(normal_slugs)), "Duplicate classic agent slug"
           assert len(normal) == 7, "Expected 7 classic deterministic agents"
-          assert all(entry["supervisor_key"] == "owner-control-agent" for entry in entries), "AI specialists must report to the AI foreman"
+          assert all(entry["supervisor_key"] == "owner-control-agent" for entry in entries), "AI specialists and deputy foreman must report to the AI foreman"
+          deputy=next(entry for entry in entries if entry["slug"] == "deputy-foreman")
+          assert deputy["name"] == "Contremaître adjoint CASH ZONE"
+          assert deputy["job_title"] == "Directeur des opérations IA adjoint"
+          assert deputy["execution_mode"] == "CONSULTATIVE" and deputy["runtime_status"] == "CONFIGURED"
           assert all(entry["supervisor_key"] for entry in normal), "Classic agents must have an explicit supervisor"
           all_slugs=set(slugs) | set(normal_slugs)
           assert len(all_slugs) == len(slugs) + len(normal_slugs), "AI and classic agent keys must be unique"
