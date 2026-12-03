@@ -30,7 +30,7 @@ export async function validateTelegramInitData(
 
   const hash = params.get("hash");
   const authDateValue = params.get("auth_date");
-  if (!hash || !/^[a-f0-9]{64}$/i.test(hash) || !authDateValue || !/^\\d+$/.test(authDateValue)) return null;
+  if (!hash || !/^[a-f0-9]{64}$/i.test(hash) || !authDateValue || !/^\d+$/.test(authDateValue)) return null;
   const authDate = Number(authDateValue);
   if (!Number.isSafeInteger(authDate)) return null;
   if (authDate > nowSeconds + 30 || nowSeconds - authDate > 300) return null;
