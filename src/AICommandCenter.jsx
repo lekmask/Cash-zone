@@ -6,7 +6,8 @@ import {
   Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, Trash2,
   Workflow, Zap
 } from "lucide-react";
-import MemoryCloud from "./MemoryCloud";\nimport AIModelHub from "./AIModelHub";
+import MemoryCloud from "./MemoryCloud";
+import AIModelHub from "./AIModelHub";
 import "./ai-command-center.css";
 
 const DEFAULT_BOTS = [
