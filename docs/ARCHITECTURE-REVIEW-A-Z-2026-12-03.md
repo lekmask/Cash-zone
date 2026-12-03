@@ -197,3 +197,49 @@ L'architecture est considérée revue lorsque :
 - chaque simplification est livrée par PR isolée et testée.
 
 Ce document clôt la cartographie initiale documentaire, mais ne prétend pas clôturer les audits de sécurité, la recette fonctionnelle ni la préparation de production.
+
+
+## 11. Snapshot Supabase en lecture seule — 3 décembre 2026
+
+Ce relevé a été effectué directement sur le projet `gsybqmxspsuvtypmhtwr` avec des appels de lecture seule (métadonnées, catalogues PostgreSQL, inventaire des fonctions et contrôles Supabase). Il actualise les chiffres documentaires antérieurs.
+
+### État et migrations
+
+- Projet `cash-zone` : `ACTIVE_HEALTHY`, région `eu-west-3`, PostgreSQL `17.12.0.002`.
+- Historique distant : **26 migrations appliquées**.
+- Le dépôt `main` contient **29 migrations** : les trois suivantes restent absentes de l'historique distant et ne sont pas appliquées :
+  - `20261202234000_owner_agent_atomic_task_leases.sql`
+  - `20261202234500_add_foreign_key_indexes.sql`
+  - `20261202235000_owner_architecture_inspector.sql`
+- Les tables `public.owner_agent_resource_locks` et `public.owner_agent_concurrency_settings` sont absentes de la production au relevé. La nouvelle migration de plafond réglable ne doit donc pas être considérée comme déployée ni autonome : elle dépend du socle de leases/tâches validé localement.
+
+### Tables, RLS et fonctions SQL
+
+- Le catalogue PostgreSQL retourne **33 tables dans `public`**, toutes avec RLS activé. Les anciens documents qui en comptent 31 sont à actualiser.
+- Six tables ont RLS sans policy et aucun privilège de table accordé à `authenticated` au relevé : `ayet_reward_events`, `integration_admin_audit`, `integration_admin_operations`, `prediction_agent_usage`, `private_chat_usage`, `telegram_accounts`. Ce modèle backend-only est cohérent avec l'absence de privilèges clients observée ; ne pas ajouter de policy publique par réflexe.
+- Le catalogue retourne **34 fonctions SECURITY DEFINER** dans `public`, dont **27 exécutables par `authenticated`** et **0 par `anon`**. Ce signal Advisor ne prouve pas une faille à lui seul ; chaque signature reste à examiner individuellement avec ACL, search_path, contrôle d'identité et tests positifs/négatifs.
+- Les contrôles Supabase signalent également la protection contre les mots de passe compromis désactivée et 19 groupes de politiques permissives multiples. À traiter séparément, sans changement global de grants ou fusion aveugle de policies.
+
+### Edge Functions actives réellement observées
+
+| Fonction | Version active | Vérification JWT |
+|---|---:|---|
+| `prediction-agent` | 14 | activée |
+| `telegram-auth` | 12 | désactivée — vérification HMAC propre au webhook |
+| `integration-control-agent` | 9 | activée |
+| `private-chat` | 16 | activée |
+| `owner-control-agent` | 16 | activée |
+| `ayet-rewards` | 11 | désactivée — validation de signature côté serveur |
+
+`owner-agent-worker` et `owner-architecture-inspector` ne figurent pas dans l'inventaire distant actif. Leur présence dans le dépôt et dans la configuration locale ne signifie pas qu'ils sont déployés. Le runtime OWNER distant n'est donc pas aligné sur l'orchestration complète de `main`.
+
+### Décision opérationnelle
+
+**NO-GO production maintenu.** Ne pas appliquer les trois migrations en attente, les migrations du plafond réglable, ni déployer les deux fonctions OWNER absentes avant :
+1. replay local complet + pgTAP sur le commit final ;
+2. revue des contrats SQL et de toutes les permissions concernées ;
+3. tests AAL1/AAL2 et multi-OWNER avec comptes synthétiques ;
+4. sauvegarde restaurable et preuve de restauration isolée ;
+5. plan de déploiement coordonné et rollback approuvé.
+
+Aucune écriture SQL, migration, modification de secret, rôle, compte, solde, Edge Function ou Worker de production n'a été effectuée pendant ce relevé.
