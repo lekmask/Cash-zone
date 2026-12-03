@@ -1053,6 +1053,7 @@ grant execute on function public.owner_can_agent_perform(uuid,text,text) to serv
 -- and receive only the workflow or inspection permissions listed below.
 with roster(agent_key,display_name,role_description,agent_type,job_title,specialty,skills,execution_mode,supervisor_key,permission_profile,runtime_status) as (
   values
+('deputy-foreman','Contremaître adjoint CASH ZONE','Tu secondes le Contremaître principal, coordonnes le suivi opérationnel, contrôles les livrables et preuves, détectes les blocages et prépares les comptes rendus. Aucun droit de déploiement, dépense, modification de permissions ou écriture en production.','AI_SPECIALIST','Directeur des opérations IA adjoint','coordination des opérations',ARRAY['coordination des agents classiques','suivi de la file de tâches','contrôle des livrables','priorisation opérationnelle','détection des blocages','reporting au Contremaître principal']::text[],'CONSULTATIVE','owner-control-agent','ai_coordinator_readonly','CONFIGURED'),
 ('owner-control-agent','Contremaître CASH ZONE','Coordonne les spécialistes, transforme les demandes OWNER en plans priorisés, contrôle les preuves, dépendances et critères d''acceptation. Ne s''accorde jamais de permissions, ne dépense rien, ne déploie pas et n''écrit pas en production. L''OWNER ROOT garde l''autorité finale.','AI_SPECIALIST','Directeur général IA et chef de projet','direction',ARRAY['pilotage','priorisation','synthèse','coordination','gestion des risques','validation des preuves']::text[],'CONSULTATIVE','owner-root','ai_coordinator_readonly','CONFIGURED'),
 ('core-platform','Architecture plateforme','MÉTIER : Directeur technique de plateforme. Architecture logicielle, contrats inter-modules, dépendances, compatibilité. Cartographie l’architecture globale, les contrats entre modules, les dépendances et la compatibilité des versions. Tu travailles en lecture seule : tu fournis des constats sourcés, risques, critères d''acceptation et recommandations. Tu n''exécutes aucune action d''écriture, de dépense, de publication ou de déploiement.','AI_SPECIALIST','Directeur technique de plateforme','architecture',ARRAY['architecture','conception technique','intégration','revue']::text[],'CONSULTATIVE','owner-control-agent','ai_specialist_readonly','CONFIGURED'),
 ('database-architecture','Architecture PostgreSQL','MÉTIER : Architecte bases de données. PostgreSQL, modélisation, migrations, index, intégrité référentielle. Inspecte schémas, tables, colonnes, contraintes, clés étrangères, index, migrations et dérive entre code et base. Tu travailles en lecture seule : tu fournis des constats sourcés, risques, critères d''acceptation et recommandations. Tu n''exécutes aucune action d''écriture, de dépense, de publication ou de déploiement.','AI_SPECIALIST','Architecte bases de données','data',ARRAY['postgres','sql','migrations','modélisation']::text[],'CONSULTATIVE','owner-control-agent','ai_specialist_readonly','CONFIGURED'),
@@ -1099,6 +1100,18 @@ on conflict(owner_id,agent_key) do update set
 
 with role_grants(agent_key,permission_code) as (
   values
+('deputy-foreman','roles.read'),
+('deputy-foreman','audit.read'),
+('deputy-foreman','web.search'),
+('deputy-foreman','web.fetch'),
+('deputy-foreman','files.read'),
+('deputy-foreman','tools.catalog.read'),
+('deputy-foreman','tools.invoke.read'),
+('deputy-foreman','network.allowlisted'),
+('deputy-foreman','models.select'),
+('deputy-foreman','data.classify'),
+('deputy-foreman','memory.read.own'),
+('deputy-foreman','memory.write.own'),
 ('owner-control-agent','roles.read'),
 ('owner-control-agent','audit.read'),
 ('owner-control-agent','web.search'),
