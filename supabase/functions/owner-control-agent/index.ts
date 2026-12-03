@@ -4,6 +4,21 @@ import { hasAal2 } from "../_shared/owner-mfa.ts";
 type Json = Record<string, unknown>;
 type AgentResult = { role: string; task: string; text: string; ok: boolean };
 
+class Semaphore {
+  private active = 0;
+  private waiters: Array<() => void> = [];
+  constructor(private readonly limit: number) {}
+  async run<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.active >= this.limit) await new Promise<void>(resolve => this.waiters.push(resolve));
+    this.active += 1;
+    try { return await operation(); }
+    finally { this.active -= 1; this.waiters.shift()?.(); }
+  }
+}
+
+const GLOBAL_MODEL_SEMAPHORE = new Semaphore(3);
+
+
 const getSupabasePublishableKey = () => {
   const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
   if (keysJson) {
@@ -97,8 +112,10 @@ async function askModel(
   instructions: string,
   input: string,
   maxOutputTokens: number,
-  signal: AbortSignal
+  signal: AbortSignal,
+  requestSemaphore: Semaphore
 ): Promise<string> {
+  return requestSemaphore.run(() => GLOBAL_MODEL_SEMAPHORE.run(async () => {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -118,18 +135,19 @@ async function askModel(
   const answer = extractText(await response.json());
   if (!answer) throw new Error("AI_EMPTY_RESPONSE");
   return answer;
+  }));
 }
 
 async function runSubagent(
   apiKey: string, model: string, role: string, task: string, request: string,
-  architectureReport: string, signal: AbortSignal
+  architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore
 ): Promise<AgentResult> {
   try {
     const text = await askModel(
       apiKey, model,
       `${FOREMAN_RULES} Tu es un sous-agent spécialisé : ${role}. Ta mission unique : ${task} Donne constats, incertitudes, risques et recommandations concises.`,
       `Demande OWNER :\n${request}\n\nInspection architecture/base de données :\n${architectureReport}\n\nPérimètre de cette sous-tâche : ${task}`,
-      350, signal
+      350, signal, requestSemaphore
     );
     return { role, task, text, ok: true };
   } catch (error) {
@@ -139,10 +157,10 @@ async function runSubagent(
 
 async function runTeam(
   apiKey: string, model: string, team: typeof teams[number], request: string,
-  architectureReport: string, signal: AbortSignal
+  architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore
 ): Promise<{ role: string; report: string; agents: AgentResult[] }> {
   const agents = await Promise.all(team.tasks.map(([role, task]) =>
-    runSubagent(apiKey, model, role, task, request, architectureReport, signal)
+    runSubagent(apiKey, model, role, task, request, architectureReport, signal, requestSemaphore)
   ));
   const evidence = agents.map(agent =>
     `### ${agent.role} — ${agent.ok ? "résultat" : "indisponible"}\nTâche : ${agent.task}\n${agent.text}`
@@ -152,7 +170,7 @@ async function runTeam(
       apiKey, model,
       `${FOREMAN_RULES} Tu es ${team.role}. Tu consolides les rapports de tes deux sous-agents. Distingue faits et hypothèses, supprime les doublons, expose les conflits et priorise les actions. Tu ne peux pas inventer de vérification.`,
       `Demande OWNER :\n${request}\n\nRapport d’inspection architecture/base de données :\n${architectureReport}\n\nRapports des sous-agents :\n${evidence}`,
-      500, signal
+      500, signal, requestSemaphore
     );
     return { role: team.role, report, agents };
   } catch {
@@ -185,7 +203,7 @@ const mandatorySpecialists = new Set([
 
 async function runDynamicSpecialist(
   apiKey: string, model: string, specialist: DynamicSpecialist,
-  request: string, architectureReport: string, signal: AbortSignal
+  request: string, architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore
 ): Promise<AgentResult> {
   const role = specialist.name;
   const task = specialist.instructions;
@@ -194,7 +212,7 @@ async function runDynamicSpecialist(
       apiKey, model,
       `${FOREMAN_RULES} Tu es l'agent métier ${specialist.slug}, équipe ${specialist.team_key}. Périmètre : ${task} Tu es consultatif et en lecture seule. Ne prétends pas avoir accès à des systèmes ou exécuté des actions.`,
       `Demande OWNER :\n${request}\n\nRapport complet de l'inspecteur :\n${architectureReport}\n\nExamine ton domaine et renvoie preuves, risques, conflits et recommandations.`,
-      420, signal
+      420, signal, requestSemaphore
     );
     return { role, task, text, ok: true };
   } catch (error) {
@@ -282,6 +300,21 @@ Deno.serve(async request => {
     const architectureReport = inspection.report as string;
     const roster = inspection.specialists as DynamicSpecialist[];
 
+    const { data: runtimeSettings, error: runtimeSettingsError } = await client
+      .from("owner_agent_runtime_settings")
+      .select("max_model_concurrency")
+      .eq("owner_id", auth.user.id)
+      .maybeSingle();
+    if (runtimeSettingsError) {
+      console.error("Owner AI runtime settings unavailable.", runtimeSettingsError.code);
+      return json(503, { code: "OWNER_AI_SETTINGS_UNAVAILABLE", error: "Le plafond de concurrence serveur est indisponible. Aucune orchestration n'a été lancée." });
+    }
+    const configuredConcurrency = Number(runtimeSettings?.max_model_concurrency ?? 3);
+    const concurrencyLimit = Number.isInteger(configuredConcurrency)
+      ? Math.min(3, Math.max(1, configuredConcurrency))
+      : 3;
+    const requestSemaphore = new Semaphore(concurrencyLimit);
+
     // Les métiers de gouvernance sont systématiques ; les autres sont activés selon le sujet.
     const normalizedPrompt = prompt.trim().toLocaleLowerCase("fr");
     const selectedSpecialists = roster.filter(specialist =>
@@ -291,10 +324,10 @@ Deno.serve(async request => {
 
     const [teamReports, specialistReports] = await Promise.all([
       Promise.all(teams.map(team =>
-        runTeam(apiKey, model, team, prompt.trim(), architectureReport, controller.signal)
+        runTeam(apiKey, model, team, prompt.trim(), architectureReport, controller.signal, requestSemaphore)
       )),
       Promise.all(selectedSpecialists.map(specialist =>
-        runDynamicSpecialist(apiKey, model, specialist, prompt.trim(), architectureReport, controller.signal)
+        runDynamicSpecialist(apiKey, model, specialist, prompt.trim(), architectureReport, controller.signal, requestSemaphore)
       ))
     ]);
     const teamContext = teamReports.map(team =>
@@ -306,7 +339,7 @@ Deno.serve(async request => {
     const finalText = await askModel(
       apiKey, model, FOREMAN_RULES,
       `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapports des cinq responsables :\n${teamContext}\n\nAgents métiers activés :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
-      1500, controller.signal
+      1500, controller.signal, requestSemaphore
     );
     const successfulAgents = teamReports.reduce((count, team) =>
       count + team.agents.filter(agent => agent.ok).length, 0)
@@ -317,7 +350,8 @@ Deno.serve(async request => {
       inspection: {
         snapshot_id: inspection.snapshot_id,
         schema_fingerprint: inspection.schema_fingerprint,
-        active_specialists: inspection.specialist_count
+        active_specialists: inspection.specialist_count,
+        max_model_concurrency: concurrencyLimit
       },
       hierarchy: {
         foreman: "OWNER Foreman",
