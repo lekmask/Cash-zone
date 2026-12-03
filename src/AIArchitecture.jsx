@@ -1,96 +1,114 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Activity, Bot, Cable, Check, Cloud, Database, GitBranch, Link2, LockKeyhole, Plus, Save, ShieldCheck, Workflow, X } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Activity, Bot, Cable, Check, ChevronDown, ChevronRight, Cloud, Database, GitBranch, KeyRound, LockKeyhole, Plus, Save, Shield, ShieldCheck, Workflow, X, Crown, BrainCircuit, Server, Globe, FileText, Mail, Code2, CreditCard, Trash2, Eye, Pencil, Play, Settings2 } from "lucide-react";
 import "./ai-architecture.css";
 
 const BASE_NODES = [
-  { id: "owner", label: "OWNER", kind: "security", detail: "Validation et permissions", x: 38, y: 40 },
-  { id: "orchestrator", label: "Cerveau central", kind: "agent", detail: "Distribution des missions", x: 300, y: 40 },
-  { id: "agents", label: "Agents IA", kind: "agent", detail: "Agents spécialisés", x: 565, y: 40 },
-  { id: "workflows", label: "Workflows", kind: "workflow", detail: "Déclencheurs et automatisations", x: 565, y: 220 },
-  { id: "supabase", label: "Supabase", kind: "database", detail: "Auth, index et métadonnées", x: 300, y: 220 },
-  { id: "blomp", label: "Blomp Memory", kind: "cloud", detail: "Fichiers et mémoires", x: 38, y: 220 },
-  { id: "apis", label: "API & outils", kind: "integration", detail: "Services autorisés", x: 300, y: 400 }
+  { id: "owner", label: "OWNER ROOT", kind: "security", detail: "Autorité suprême · validation finale", x: 290, y: 20 },
+  { id: "governance", label: "GOUVERNANCE & POLITIQUES", kind: "security", detail: "Règles, permissions, audit", x: 290, y: 145 },
+  { id: "orchestrator", label: "DIRECTION IA", kind: "agent", detail: "Orchestration · planification · arbitrage", x: 290, y: 270 },
+  { id: "research", label: "PÔLE INTELLIGENCE", kind: "agent", detail: "Recherche · analyse · raisonnement", x: 25, y: 410 },
+  { id: "operations", label: "PÔLE OPÉRATIONS", kind: "workflow", detail: "Automatisation · exécution · tâches", x: 290, y: 410 },
+  { id: "security", label: "PÔLE SÉCURITÉ", kind: "security", detail: "Confidentialité · conformité · surveillance", x: 555, y: 410 },
+  { id: "memory", label: "PÔLE MÉMOIRE", kind: "cloud", detail: "Blomp · index Supabase · rétention", x: 25, y: 555 },
+  { id: "integrations", label: "PÔLE INTÉGRATIONS", kind: "integration", detail: "API · connecteurs · outils", x: 290, y: 555 },
+  { id: "platform", label: "PÔLE PLATEFORME", kind: "database", detail: "Infrastructure · observabilité · modèles", x: 555, y: 555 }
 ];
 const BASE_LINKS = [
-  { id: "l1", from: "owner", to: "orchestrator", label: "autorise" },
-  { id: "l2", from: "orchestrator", to: "agents", label: "distribue" },
-  { id: "l3", from: "agents", to: "workflows", label: "déclenche" },
-  { id: "l4", from: "supabase", to: "orchestrator", label: "indexe" },
-  { id: "l5", from: "blomp", to: "supabase", label: "métadonnées" },
-  { id: "l6", from: "agents", to: "apis", label: "outils" }
+  ["owner","governance","définit"],["governance","orchestrator","autorise"],["orchestrator","research","délègue"],["orchestrator","operations","coordonne"],["orchestrator","security","supervise"],["research","memory","consulte selon droits"],["operations","integrations","appelle sous contrôle"],["security","platform","surveille"],["memory","platform","indexe"]
+].map(([from,to,label],i)=>({id:"base-"+i,from,to,label}));
+
+const PERMISSIONS = [
+  { group:"Identité & gouvernance", items:[
+    ["identity.read","Lire les identités et rôles","low"],["identity.manage","Créer / modifier des identités d'agents","high"],["roles.read","Consulter les rôles et politiques","low"],["roles.assign","Attribuer un rôle à un agent","critical"],["permissions.request","Demander une permission temporaire","low"],["permissions.grant","Accorder ou retirer des permissions","critical"],["policy.edit","Modifier les politiques globales","critical"],["audit.read","Consulter les journaux d'audit","medium"]
+  ]},
+  { group:"Mémoire & données", items:[
+    ["memory.read.own","Lire sa mémoire privée","medium"],["memory.write.own","Écrire dans sa mémoire privée","medium"],["memory.read.shared","Lire la mémoire partagée","high"],["memory.write.shared","Écrire dans la mémoire partagée","high"],["memory.read.private","Accéder aux mémoires privées d'autrui","critical"],["memory.export","Exporter des mémoires / données","high"],["memory.delete","Supprimer des mémoires / fichiers","critical"],["data.classify","Classifier et étiqueter les données","medium"]
+  ]},
+  { group:"Recherche & communication", items:[
+    ["web.search","Recherche web","low"],["web.fetch","Ouvrir des pages et documents externes","medium"],["web.submit","Envoyer des données vers un service externe","critical"],["messages.read","Lire les messages connectés","high"],["messages.send","Envoyer des messages","critical"],["files.read","Lire les fichiers autorisés","medium"],["files.write","Créer / modifier des fichiers","high"],["files.share","Partager des fichiers","critical"]
+  ]},
+  { group:"Outils & exécution", items:[
+    ["tools.catalog.read","Voir le catalogue des outils / API","low"],["tools.invoke.read","Appeler des outils en lecture seule","medium"],["tools.invoke.write","Appeler des outils qui modifient des données","high"],["code.run.sandbox","Exécuter du code en bac à sable","high"],["code.run.host","Exécuter du code sur l'hôte / production","critical"],["network.allowlisted","Accéder aux domaines autorisés","medium"],["network.unrestricted","Accès réseau non restreint","critical"],["workflow.run","Lancer un workflow approuvé","medium"],["workflow.edit","Créer / modifier des workflows","high"]
+  ]},
+  { group:"Infrastructure & finances", items:[
+    ["models.select","Choisir parmi les modèles connectés","low"],["models.configure","Configurer fournisseurs et modèles","high"],["secrets.use.scoped","Utiliser un secret temporaire et limité","high"],["secrets.read","Lire une clé secrète en clair","critical"],["billing.read","Consulter les coûts et quotas","medium"],["billing.spend","Engager des dépenses / crédits","critical"],["deploy.preview","Préparer un déploiement de prévisualisation","high"],["deploy.production","Déployer en production","critical"],["system.restart","Redémarrer un service","critical"],["system.delete","Supprimer une ressource d'infrastructure","critical"]
+  ]}
 ];
-const ICONS = { agent: Bot, workflow: Workflow, database: Database, cloud: Cloud, integration: Cable, security: ShieldCheck };
+const DEFAULT_GRANTS = {
+  orchestrator:["identity.read","roles.read","permissions.request","audit.read","web.search","web.fetch","files.read","tools.catalog.read","tools.invoke.read","workflow.run","models.select","billing.read"],
+  assistant:["web.search","files.read","memory.read.own","memory.write.own"],
+  research:["web.search","web.fetch","files.read","tools.catalog.read","memory.read.own","memory.write.own"],
+  memory:["memory.read.own","memory.write.own","memory.read.shared","memory.write.shared","data.classify","files.read"],
+  automation:["workflow.run","tools.catalog.read","tools.invoke.read","permissions.request"],
+  security:["identity.read","roles.read","audit.read","tools.catalog.read","memory.read.own"]
+};
+const ICONS = {agent:Bot,workflow:Workflow,database:Database,cloud:Cloud,integration:Cable,security:ShieldCheck};
+const readSaved = () => { try { return typeof window !== "undefined" ? JSON.parse(window.localStorage.getItem("cash-zone-ai-architecture") || "null") : null; } catch { return null; } };
 
 export default function AIArchitecture({ bots = [], onNotice }) {
-  const saved = (() => { try { return JSON.parse(localStorage.getItem("cash-zone-ai-architecture") || "null"); } catch { return null; } })();
-  const [nodes, setNodes] = useState(saved?.nodes || BASE_NODES);
-  const [links, setLinks] = useState(saved?.links || BASE_LINKS);
-  const [from, setFrom] = useState("orchestrator");
-  const [to, setTo] = useState("agents");
-  const [linkLabel, setLinkLabel] = useState("communique avec");
-  const [selected, setSelected] = useState(null);
-  const [drag, setDrag] = useState(null);
-  const [message, setMessage] = useState("");
-  const inventory = useMemo(() => [
-    ...nodes.filter(n => n.kind !== "agent"),
-    ...bots.map((bot, i) => ({ id: "bot-" + bot.id, label: bot.name, kind: "agent", detail: bot.role, x: 40 + (i % 3) * 260, y: 500 + Math.floor(i / 3) * 130 }))
-  ], [nodes, bots]);
-  const allNodes = useMemo(() => {
-    const known = new Set(nodes.map(n => n.id));
-    return [...nodes, ...inventory.filter(n => !known.has(n.id))];
-  }, [nodes, inventory]);
-  const getNode = id => allNodes.find(n => n.id === id);
+  const saved = readSaved();
+  const [nodes,setNodes] = useState(saved?.nodes || BASE_NODES);
+  const [links,setLinks] = useState(saved?.links || BASE_LINKS);
+  const [grants,setGrants] = useState(saved?.grants || DEFAULT_GRANTS);
+  const [selectedAgent,setSelectedAgent] = useState(bots[0]?.id || "orchestrator");
+  const [from,setFrom] = useState("orchestrator");
+  const [to,setTo] = useState("operations");
+  const [linkLabel,setLinkLabel] = useState("délègue");
+  const [selectedNode,setSelectedNode] = useState("owner");
+  const [message,setMessage] = useState("Politique locale chargée · refus par défaut");
+  const [section,setSection] = useState("org");
+  const allNodes = useMemo(()=>[...nodes,...bots.map((b,i)=>({id:"bot-"+b.id,label:b.name,kind:"agent",detail:b.role,x:35+(i%3)*260,y:720+Math.floor(i/3)*110}))], [nodes,bots]);
+  const selectedBot = bots.find(b=>b.id===selectedAgent);
+  const activeGrants = grants[selectedAgent] || DEFAULT_GRANTS[selectedAgent] || [];
   const save = () => {
-    localStorage.setItem("cash-zone-ai-architecture", JSON.stringify({ nodes, links }));
-    setMessage("Architecture enregistrée sur cet appareil.");
-    onNotice?.("Architecture de l'environnement IA enregistrée localement.");
+    try { window.localStorage.setItem("cash-zone-ai-architecture",JSON.stringify({nodes,links,grants})); setMessage("Configuration enregistrée localement sur cet appareil."); onNotice?.("Architecture et matrice des permissions enregistrées localement."); }
+    catch { setMessage("Enregistrement local impossible sur cet appareil."); }
+  };
+  const toggleGrant = (permission,enabled) => {
+    setGrants(current=>({...current,[selectedAgent]:enabled?[...(current[selectedAgent]||DEFAULT_GRANTS[selectedAgent]||[]),permission]:((current[selectedAgent]||DEFAULT_GRANTS[selectedAgent]||[]).filter(p=>p!==permission))}));
   };
   const addLink = () => {
-    if (!from || !to || from === to) return setMessage("Choisis deux éléments différents.");
-    if (links.some(link => link.from === from && link.to === to)) return setMessage("Cette liaison existe déjà.");
-    if (!getNode(from) || !getNode(to)) return setMessage("Un élément de cette liaison est introuvable.");
-    setLinks(current => [...current, { id: "link-" + Date.now(), from, to, label: linkLabel.trim() || "connexion" }]);
-    setMessage("Liaison ajoutée à la configuration. Elle n'active pas à elle seule une connexion serveur.");
+    if(!from||!to||from===to) return setMessage("Choisis deux éléments différents.");
+    if(links.some(l=>l.from===from&&l.to===to)) return setMessage("Cette liaison existe déjà.");
+    setLinks(v=>[...v,{id:"custom-"+Date.now(),from,to,label:linkLabel.trim()||"liaison"}]); setMessage("Liaison ajoutée à la cartographie uniquement.");
   };
-  const runChecks = () => {
-    const errors = [];
-    links.forEach(link => {
-      if (!getNode(link.from) || !getNode(link.to)) errors.push("liaison orpheline");
-      if (link.from === link.to) errors.push("liaison circulaire directe");
-    });
-    const duplicates = links.filter((link, i) => links.findIndex(other => other.from === link.from && other.to === link.to) !== i);
-    if (duplicates.length) errors.push("liaisons en double");
-    setMessage(errors.length ? "Contrôle : " + [...new Set(errors)].join(", ") + "." : "Contrôle réussi : éléments et liaisons cohérents. Les connexions réelles restent à tester côté serveur.");
+  const checks = () => {
+    const ids=new Set(allNodes.map(n=>n.id)); const broken=links.filter(l=>!ids.has(l.from)||!ids.has(l.to));
+    setMessage(broken.length?broken.length+" liaison(s) orpheline(s) détectée(s).":"Structure cohérente · aucune liaison orpheline détectée.");
   };
-  const moveNode = (event, node) => {
-    if (!drag || drag.id !== node.id) return;
-    const rect = event.currentTarget.closest(".cz-graph-stage").getBoundingClientRect();
-    const x = Math.max(8, Math.min(rect.width - 210, event.clientX - rect.left - drag.dx));
-    const y = Math.max(8, Math.min(700, event.clientY - rect.top - drag.dy));
-    setNodes(current => current.map(item => item.id === node.id ? { ...item, x, y } : item));
-  };
-  const startDrag = (event, node) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    setDrag({ id: node.id, dx: event.clientX - rect.left, dy: event.clientY - rect.top });
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  };
-  const nodeCenter = id => { const n = getNode(id); return n ? { x: n.x + 95, y: n.y + 38 } : null; };
-
+  const nodeCenter = id => {const n=allNodes.find(x=>x.id===id);return n?{x:n.x+95,y:n.y+38}:null;};
   return <section className="cz-architecture">
-    <div className="cz-architecture-head"><div><span className="cz-arch-kicker">GESTIONNAIRE IA · CARTOGRAPHIE</span><h3>Architecture de l'environnement</h3><p>Visualise les agents, services, mémoires et automatisations. Déplace les blocs et configure leurs liaisons.</p></div><button onClick={save}><Save size={15}/> Enregistrer</button></div>
-    <div className="cz-arch-stats"><span><Bot size={14}/> {bots.length} agents recensés</span><span><Cable size={14}/> {links.length} liaisons configurées</span><span><Activity size={14}/> {allNodes.length} éléments visibles</span></div>
-    <div className="cz-graph-wrap"><div className="cz-graph-stage" onPointerMove={event => drag && moveNode(event, getNode(drag.id))} onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}>
-      <svg className="cz-graph-lines" width="100%" height="100%" aria-hidden="true">
-        {links.map(link => { const a = nodeCenter(link.from), b = nodeCenter(link.to); return a && b ? <g key={link.id}><path d={`M ${a.x} ${a.y} C ${(a.x+b.x)/2} ${a.y}, ${(a.x+b.x)/2} ${b.y}, ${b.x} ${b.y}`} /><text x={(a.x+b.x)/2} y={(a.y+b.y)/2-7}>{link.label}</text></g> : null; })}
-      </svg>
-      {allNodes.map(node => { const Icon = ICONS[node.kind] || Bot; return <button key={node.id} className={`cz-graph-node ${selected===node.id?"selected":""}`} style={{left:node.x,top:node.y}} onClick={() => setSelected(node.id)} onPointerDown={event => startDrag(event,node)} onPointerMove={event => drag?.id===node.id && moveNode(event,node)} onPointerUp={() => setDrag(null)}><span className="cz-graph-node-icon"><Icon size={17}/></span><strong>{node.label}</strong><small>{node.detail}</small></button>; })}
-    </div></div>
-    <div className="cz-arch-controls">
-      <div className="cz-arch-panel"><h4><Link2 size={16}/> Créer une liaison</h4><label>Depuis<select value={from} onChange={e=>setFrom(e.target.value)}>{allNodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label><label>Vers<select value={to} onChange={e=>setTo(e.target.value)}>{allNodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label><label>Type de liaison<input value={linkLabel} onChange={e=>setLinkLabel(e.target.value)} maxLength={50}/></label><button onClick={addLink}><Plus size={14}/> Ajouter la liaison</button></div>
-      <div className="cz-arch-panel"><h4><LockKeyhole size={16}/> Contrôle OWNER</h4><p>Les liaisons sont des configurations. Aucun secret n'est affiché et aucune permission serveur n'est modifiée depuis ce graphe.</p><button className="secondary" onClick={runChecks}><Check size={14}/> Vérifier l'architecture</button>{selected && <button className="secondary" onClick={()=>{setLinks(current=>current.filter(l=>l.from!==selected&&l.to!==selected));setSelected(null);setMessage("Liaisons de l'élément supprimées.");}}><X size={14}/> Retirer ses liaisons</button>}</div>
+    <div className="cz-architecture-head"><div><span className="cz-arch-kicker">GESTIONNAIRE IA · ORGANISATION & GOUVERNANCE</span><h3>Architecture de l'environnement</h3><p>Une hiérarchie claire, des délégations contrôlées et des permissions granulaires par agent.</p></div><button onClick={save}><Save size={15}/> Enregistrer</button></div>
+    <div className="cz-arch-stats"><span><Bot size={14}/> {bots.length} agents du gestionnaire</span><span><Cable size={14}/> {links.length} liaisons</span><span><Shield size={14}/> {PERMISSIONS.reduce((n,g)=>n+g.items.length,0)} capacités définies</span></div>
+    <div className="cz-arch-tabs">
+      <button className={section==="org"?"active":""} onClick={()=>setSection("org")}><GitBranch size={14}/> Organigramme</button>
+      <button className={section==="permissions"?"active":""} onClick={()=>setSection("permissions")}><KeyRound size={14}/> Autorisations</button>
+      <button className={section==="links"?"active":""} onClick={()=>setSection("links")}><Cable size={14}/> Liaisons</button>
     </div>
-    <div className="cz-arch-panel cz-arch-link-list"><h4><GitBranch size={16}/> Liaisons configurées</h4>{links.map(link=><div key={link.id}><span>{getNode(link.from)?.label || link.from} → {getNode(link.to)?.label || link.to}</span><small>{link.label}</small><button aria-label="Supprimer la liaison" onClick={()=>setLinks(current=>current.filter(item=>item.id!==link.id))}><X size={14}/></button></div>)}</div>
-    {message && <p className="cz-arch-message" role="status">{message}</p>}
-    <p className="cz-arch-footnote">Inventaire hybride : bots configurés dans le gestionnaire et services déclarés. La détection des API, dépendances logicielles et statuts de connexion en direct nécessitera des contrôles serveur dédiés.</p>
+    {section==="org" && <>
+      <div className="cz-org-intro"><Crown size={18}/><div><strong>OWNER ROOT · autorité finale</strong><small>La direction IA coordonne. Les pôles spécialisés exécutent uniquement dans leurs périmètres autorisés.</small></div></div>
+      <div className="cz-org-chart">
+        {nodes.map((node,i)=>{const Icon=ICONS[node.kind]||Bot;return <React.Fragment key={node.id}>
+          {i>0&&<div className="cz-org-stem"/>}
+          <button className={"cz-org-node "+(selectedNode===node.id?"selected":"")} onClick={()=>setSelectedNode(node.id)}><Icon size={17}/><span><strong>{node.label}</strong><small>{node.detail}</small></span><ChevronRight size={15}/></button>
+        </React.Fragment>;})}
+      </div>
+      <div className="cz-arch-panel"><h4><ShieldCheck size={16}/> Règles de hiérarchie</h4><ul><li>OWNER ROOT est le seul niveau d'approbation finale.</li><li>La gouvernance applique les règles, sans pouvoir les contourner.</li><li>La direction IA répartit les tâches, mais ne s'accorde aucun droit.</li><li>Chaque pôle reçoit uniquement les capacités nécessaires à sa mission.</li><li>Un agent délégué ne peut jamais transmettre plus de droits qu'il n'en possède.</li></ul></div>
+      <div className="cz-arch-panel"><h4><Activity size={16}/> Élément sélectionné</h4><strong>{allNodes.find(n=>n.id===selectedNode)?.label || selectedNode}</strong><p>{allNodes.find(n=>n.id===selectedNode)?.detail || "Agent spécialisé"}</p></div>
+    </>}
+    {section==="permissions" && <>
+      <div className="cz-permission-warning"><LockKeyhole size={17}/><div><strong>Refus par défaut · moindre privilège</strong><small>Les droits cochés ci-dessous sont une configuration de référence locale. Ils ne deviennent effectifs qu'après implémentation et contrôle côté serveur.</small></div></div>
+      <label className="cz-agent-picker">Agent concerné<select value={selectedAgent} onChange={e=>setSelectedAgent(e.target.value)}>{bots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+      {selectedBot&&<div className="cz-selected-agent"><Bot size={18}/><div><strong>{selectedBot.name}</strong><small>{selectedBot.role}</small></div><span>{selectedBot.autonomy||"supervised"}</span></div>}
+      <div className="cz-permission-summary"><span>{activeGrants.length} droits attribués dans cette configuration</span><button className="secondary" onClick={()=>{setGrants(v=>({...v,[selectedAgent]:[]}));setMessage("Tous les droits locaux de cet agent ont été retirés.");}}><Trash2 size={13}/> Tout retirer</button></div>
+      {PERMISSIONS.map(group=><div className="cz-permission-group" key={group.group}><h4>{group.group}</h4>{group.items.map(([id,label,risk])=><label className="cz-permission-row" key={id}><span><strong>{label}</strong><small>{id}</small></span><span className={"cz-risk "+risk}>{risk==="critical"?"CRITIQUE":risk==="high"?"ÉLEVÉ":risk==="medium"?"MODÉRÉ":"BAS"}</span><input type="checkbox" checked={activeGrants.includes(id)} onChange={e=>toggleGrant(id,e.target.checked)}/></label>)}</div>)}
+      <div className="cz-arch-panel"><h4><Shield size={16}/> Autorisations sensibles</h4><p>Les droits critiques (suppression, secrets, dépenses, publication, production, changement de rôle) doivent toujours déclencher une validation OWNER distincte, même si la capacité est accordée. Aucun agent ne peut approuver sa propre demande.</p></div>
+    </>}
+    {section==="links" && <>
+      <div className="cz-arch-panel"><h4><Cable size={16}/> Créer une liaison organisationnelle</h4><label>Depuis<select value={from} onChange={e=>setFrom(e.target.value)}>{allNodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label><label>Vers<select value={to} onChange={e=>setTo(e.target.value)}>{allNodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label><label>Nature de la liaison<input value={linkLabel} onChange={e=>setLinkLabel(e.target.value)} maxLength={50}/></label><button onClick={addLink}><Plus size={14}/> Ajouter</button><button className="secondary" onClick={checks}><Check size={14}/> Vérifier</button></div>
+      <div className="cz-arch-panel cz-arch-link-list"><h4><GitBranch size={16}/> Liaisons configurées</h4>{links.map(link=><div key={link.id}><span>{allNodes.find(n=>n.id===link.from)?.label||link.from} → {allNodes.find(n=>n.id===link.to)?.label||link.to}</span><small>{link.label}</small><button aria-label="Supprimer la liaison" onClick={()=>setLinks(v=>v.filter(x=>x.id!==link.id))}><X size={14}/></button></div>)}</div>
+    </>}
+    {message&&<p className="cz-arch-message" role="status">{message}</p>}
+    <p className="cz-arch-footnote">Important : cette version prépare l'organigramme et les droits dans l'interface locale. Le verrouillage réel doit être appliqué dans les Edge Functions / API, avec vérification à chaque action, identités séparées, journaux d'audit et jetons temporaires. Aucun secret n'est stocké dans le navigateur.</p>
   </section>;
 }
