@@ -33,7 +33,7 @@ const readConfig = () => {
   catch { return null; }
 };
 
-export default function AICommandCenter({ onNotice }) {
+export default function AICommandCenter({ onNotice, supabase, session }) {
   const [tab, setTab] = useState("overview");
   const [bots, setBots] = useState(() => readConfig()?.bots || DEFAULT_BOTS);
   const [settings, setSettings] = useState(() => readConfig()?.settings || {
@@ -54,6 +54,50 @@ export default function AICommandCenter({ onNotice }) {
   const [logs, setLogs] = useState(() => readConfig()?.logs || ["Console OWNER ouverte", "Mémoire projet : docs/knowledge GitHub (contenu public non sensible)", "Aucune clé secrète exposée au navigateur"]);
   const [savedAt, setSavedAt] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [serverLimit, setServerLimit] = useState(null);
+  const [serverLimitBusy, setServerLimitBusy] = useState(false);
+  const [serverLimitMessage, setServerLimitMessage] = useState("");
+
+  useEffect(() => {
+    if (!supabase || !session?.user?.id) return undefined;
+    let cancelled = false;
+    supabase.from("owner_agent_runtime_settings")
+      .select("max_model_concurrency")
+      .eq("owner_id", session.user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          setServerLimit(null);
+          setServerLimitMessage("Réglage serveur indisponible : applique la migration et vérifie les droits OWNER.");
+          return;
+        }
+        setServerLimit(Number(data?.max_model_concurrency ?? 3));
+        setServerLimitMessage("Plafond lu depuis Supabase. Il est appliqué aux appels de modèle côté serveur.");
+      });
+    return () => { cancelled = true; };
+  }, [supabase, session?.user?.id]);
+
+  const saveServerLimit = async () => {
+    if (!supabase || !session?.user?.id) return;
+    setServerLimitBusy(true);
+    setServerLimitMessage("");
+    try {
+      const { data, error } = await supabase.rpc("owner_agent_set_model_concurrency", {
+        p_max_concurrency: Number(settings.maxParallel)
+      });
+      if (error) throw error;
+      const applied = Number(data?.max_model_concurrency ?? settings.maxParallel);
+      setServerLimit(applied);
+      setSettings(current => ({ ...current, maxParallel: applied }));
+      setServerLimitMessage("Plafond serveur enregistré et appliqué aux prochaines coordinations.");
+      record("Plafond de concurrence serveur réglé à " + applied + " appels maximum par demande.");
+    } catch (error) {
+      setServerLimitMessage(error?.message || "Impossible d'enregistrer le plafond serveur.");
+    } finally {
+      setServerLimitBusy(false);
+    }
+  };
 
   const activeCount = bots.filter(bot => bot.status === "active").length;
   const selected = bots.find(bot => bot.id === selectedBot) || bots[0];
@@ -110,12 +154,12 @@ export default function AICommandCenter({ onNotice }) {
     <main className="ai-console">
       <header className="ai-console-header">
         <div><div className="ai-kicker"><span className="ai-live-dot" /> OWNER CONTROL · PRIVATE AI ENVIRONMENT</div>
-          <h1>AI Command Center</h1><p>Configuration locale des agents CASH ZONE. Les tâches réelles dépendent des services serveur disponibles et activés.</p></div>
+          <h1>AI Command Center</h1><p>Console OWNER connectée au registre serveur. Les profils affichés localement ne sont pas des processus permanents ; seules les tâches confirmées par le backend sont exécutées.</p></div>
         <div className="ai-header-actions"><span className="ai-owner-chip"><LockKeyhole size={13}/> OWNER</span><button className="ai-icon-button" onClick={exportConfig} title="Exporter la configuration"><Download size={18}/></button><button className="ai-save-button" onClick={save}><Save size={16}/> Enregistrer</button></div>
       </header>
 
       <section className="ai-metrics">
-        <article><span>Agents configurés</span><strong>{bots.length.toString().padStart(2,"0")}</strong><small><Bot size={13}/> {activeCount} configurations activées</small></article>
+        <article><span>Profils locaux</span><strong>{bots.length.toString().padStart(2,"0")}</strong><small><Bot size={13}/> Configurations de cet appareil</small></article>
         <article><span>Workflows</span><strong>{workflows.length.toString().padStart(2,"0")}</strong><small><Workflow size={13}/> {workflows.filter(item=>item.enabled).length} activés</small></article>
         <article><span>Orchestration</span><strong>{settings.multiAgent ? "ON" : "OFF"}</strong><small><Network size={13}/> Multi-agents</small></article>
         <article><span>Mémoire</span><strong>GitHub Docs</strong><small><Database size={13}/> Mémoire projet versionnée · non sensible</small></article>
@@ -129,7 +173,7 @@ export default function AICommandCenter({ onNotice }) {
 
         <section className="ai-console-content">
           {tab === "overview" && <>
-            <div className="ai-section-heading"><div><span className="ai-eyebrow">MON ÉCOSYSTÈME</span><h2>Vue générale</h2><p>État des agents, des services et des fonctions de ton environnement.</p></div><span className="ai-status-pill"><i/> Console prête</span></div>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">MON ÉCOSYSTÈME</span><h2>Vue générale</h2><p>État des configurations locales et des capacités serveur confirmées.</p></div><span className="ai-status-pill"><i/> Console prête</span></div>
             <div className="ai-overview-grid">
               <article className="ai-feature-card ai-feature-main"><div className="ai-feature-icon"><BrainCircuit size={25}/></div><span className="ai-eyebrow">ORCHESTRATEUR CENTRAL</span><h3>Un cerveau. Tous tes agents.</h3><p>Le coordinateur est configuré pour découper les missions et les distribuer aux agents autorisés. L'exécution réelle dépend des outils et services serveur connectés.</p><button onClick={()=>setTab("bots")}>Gérer les agents <ChevronRight size={15}/></button></article>
               <article className="ai-info-card"><Cpu/><span>Modèle par défaut</span><strong>{settings.model}</strong><small>Modèle logique sélectionné</small></article>
@@ -167,8 +211,15 @@ export default function AICommandCenter({ onNotice }) {
               <label>Créativité <b>{settings.creativity}%</b><input type="range" min="0" max="100" value={settings.creativity} onChange={e=>updateSetting("creativity",Number(e.target.value))}/></label>
               <label>Vitesse / concision <b>{settings.responseSpeed}%</b><input type="range" min="0" max="100" value={settings.responseSpeed} onChange={e=>updateSetting("responseSpeed",Number(e.target.value))}/></label>
               <label>Profondeur mémoire<select value={settings.memoryMode} onChange={e=>updateSetting("memoryMode",e.target.value)}><option>Courte</option><option>Normale</option><option>Étendue</option><option>Maximale selon ressources</option></select></label>
-              <label>Cible locale d'agents simultanés (non appliquée au serveur) <b>{settings.maxParallel}</b><input type="range" min="1" max="16" value={settings.maxParallel} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label>
+              <label>Plafond serveur par demande <b>{settings.maxParallel}</b><input type="range" min="1" max="3" value={Math.min(3, Math.max(1, Number(settings.maxParallel) || 3))} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label>
               <label>Budget indicatif journalier (€) <input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label>
+            </div>
+            <div className="ai-panel">
+              <div className="ai-panel-title"><div><h3>Capacité d'exécution serveur</h3><p>Le plafond est contrôlé par Supabase et ne peut pas être augmenté depuis le navigateur sans validation OWNER AAL2.</p></div><span className="ai-status-pill">{serverLimit === null ? "NON VÉRIFIÉ" : serverLimit + " MAX"}</span></div>
+              <p>{serverLimitMessage || "Lecture du plafond serveur…"}</p>
+              <button className="ai-save-button" onClick={saveServerLimit} disabled={serverLimitBusy || serverLimit === null}>
+                <Save size={15}/>{serverLimitBusy ? "Enregistrement…" : "Appliquer le plafond serveur"}
+              </button>
             </div>
             <div className="ai-panel"><h3>Fonctions avancées</h3><div className="ai-toggle-list">{[["multiAgent","Orchestration multi-agents"],["approval","Validation OWNER avant actions sensibles"],["autoBackup","Sauvegardes automatiques (à connecter)"],["encryption","Chiffrement applicatif (à connecter)"]].map(([key,label])=><label key={key}><span>{label}</span><input type="checkbox" checked={settings[key]} onChange={e=>updateSetting(key,e.target.checked)}/></label>)}</div></div>
           </>}
@@ -215,7 +266,7 @@ export default function AICommandCenter({ onNotice }) {
           {savedAt && <small className="ai-saved-label"><Check size={13}/> Dernière sauvegarde locale : {savedAt}</small>}
         </section>
       </div>
-      <footer className="ai-console-footer"><span>CASH ZONE · AI COMMAND CENTER</span><span>Les réglages locaux ne modifient pas encore les modèles ni les services serveur.</span></footer>
+      <footer className="ai-console-footer"><span>CASH ZONE · AI COMMAND CENTER</span><span>Les profils et workflows restent des configurations. Le plafond de concurrence, lui, est lu et appliqué côté serveur.</span></footer>
     </main>
   );
 }
