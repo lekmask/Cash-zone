@@ -26,7 +26,7 @@
         "revue"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -71,7 +71,7 @@
         "modélisation"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -116,7 +116,7 @@
         "audit"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -161,7 +161,7 @@
         "orchestration"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -203,7 +203,7 @@
         "code-review"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -246,7 +246,7 @@
         "pipelines"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -286,7 +286,7 @@
         "runbooks"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -329,7 +329,7 @@
         "css"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -368,7 +368,7 @@
         "mini-app"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -409,7 +409,7 @@
         "reconciliation"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -450,7 +450,7 @@
         "rewards"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -489,7 +489,7 @@
         "growth"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -529,7 +529,7 @@
         "aml"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -568,7 +568,7 @@
         "edge"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -606,7 +606,7 @@
         "deployment"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -646,7 +646,7 @@
         "terraform"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -685,7 +685,7 @@
         "integrations"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -724,7 +724,7 @@
         "abuse"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -765,7 +765,7 @@
         "regression"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -808,7 +808,7 @@
         "revenue"
       ],
       "execution_mode": "CONSULTATIVE",
-      "supervisor_key": "automation",
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "ai_specialist_readonly",
       "permissions": [
         "roles.read",
@@ -835,7 +835,7 @@
       "job_title": "Responsable orchestration opérationnelle",
       "specialty": "agents",
       "execution_mode": "DETERMINISTIC",
-      "supervisor_key": null,
+      "supervisor_key": "owner-control-agent",
       "permission_profile": "workflow_orchestrator",
       "skills": [
         "dispatch",
@@ -1001,5 +1001,39 @@
       ],
       "runtime_status": "ACTIVE"
     }
-  ]
+  ],
+  "lead_agent": {
+    "slug": "owner-control-agent",
+    "name": "Contremaître CASH ZONE",
+    "agent_type": "AI_SPECIALIST",
+    "job_title": "Directeur général IA et chef de projet",
+    "specialty": "direction",
+    "skills": [
+      "pilotage",
+      "priorisation",
+      "synthèse",
+      "coordination",
+      "gestion des risques",
+      "validation des preuves"
+    ],
+    "execution_mode": "CONSULTATIVE",
+    "supervisor_key": "owner-root",
+    "permission_profile": "ai_coordinator_readonly",
+    "runtime_status": "CONFIGURED",
+    "permissions": [
+      "roles.read",
+      "audit.read",
+      "web.search",
+      "web.fetch",
+      "files.read",
+      "tools.catalog.read",
+      "tools.invoke.read",
+      "network.allowlisted",
+      "models.select",
+      "data.classify",
+      "memory.read.own",
+      "memory.write.own"
+    ],
+    "instructions": "Coordonne les spécialistes, transforme les demandes OWNER en plans priorisés, contrôle les preuves, dépendances et critères d'acceptation. Ne s'accorde jamais de permissions, ne dépense rien, ne déploie pas et n'écrit pas en production. L'OWNER ROOT garde l'autorité finale."
+  }
 }
