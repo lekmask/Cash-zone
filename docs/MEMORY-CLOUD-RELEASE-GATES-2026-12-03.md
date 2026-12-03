@@ -19,7 +19,7 @@ Référence initiale : `main` au commit `15db550de98f9bbcc9aaa3cdc0f212cf0ad960c
 - L'Edge Function exige un JWT validé, le rôle OWNER et le niveau MFA AAL2.
 - CORS n'autorise que les origines CASH ZONE connues ou une liste additionnelle explicitement configurée côté serveur.
 - Les clés d'objet sont limitées à un espace autorisé et contrôlées contre les chemins invalides.
-- Les transferts sont plafonnés provisoirement à 4 Mio par fichier.
+- Les transferts sont désactivés côté serveur par défaut (`MEMORY_CLOUD_UPLOADS_ENABLED` absent ou `false`). La limite de 4 Mio dans l’interface et la validation après transfert ne constituent pas une garantie de taille maximale imposée par l’URL S3 présignée ; aucun upload ne doit être activé avant test d’une politique de taille réellement appliquée par le fournisseur.
 - La confirmation d'upload vérifie l'objet réel via `HeadObject` et compare la taille avant d'écrire les métadonnées.
 - Les écritures d'audit ne sont plus ignorées silencieusement.
 - Le workflow qualité type-check et teste désormais le code de sécurité Memory Cloud.
@@ -35,7 +35,7 @@ Référence initiale : `main` au commit `15db550de98f9bbcc9aaa3cdc0f212cf0ad960c
 7. Vérifier les origines autorisées depuis chaque hébergement réellement retenu.
 8. Comparer les sources locales à la fonction déployée, déployer en fenêtre contrôlée puis effectuer les tests de bout en bout avec fichiers synthétiques non sensibles.
 9. Vérifier la restauration d'un objet et la cohérence entre objet S3, métadonnées et journal d'audit.
-10. N'activer `VITE_MEMORY_CLOUD_ENABLED=true` qu'après réussite de toutes les étapes et confirmation du coût nul.
+10. Ne définir `MEMORY_CLOUD_UPLOADS_ENABLED=true` qu'après test d'une limite de taille imposée par le fournisseur et réussite de toutes les étapes. N'activer `VITE_MEMORY_CLOUD_ENABLED=true` qu'après confirmation du coût nul et validation du parcours complet.
 
 ## Interdictions pendant la phase actuelle
 
