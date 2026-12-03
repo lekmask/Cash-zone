@@ -208,13 +208,23 @@ Deno.serve(async request => {
     return json(503, { code: "INSPECTOR_DATABASE_NOT_READY", error: "La migration de l’inspecteur n’est pas appliquée ou l’inspection de schéma a échoué." });
   }
 
-  const { data: roster, error: rosterError } = await admin.from("owner_agent_specialists")
-    .select("slug,name,team_key,instructions,keywords,version")
-    .eq("status", "ACTIVE").order("team_key").order("slug");
-  if (rosterError) {
-    console.error("Specialist registry could not be loaded.");
-    return json(503, { error: "Registre des spécialistes indisponible." });
+  const [{ data: roster, error: rosterError }, { data: agentRoles, error: rolesError }] = await Promise.all([
+    admin.from("owner_agent_specialists")
+      .select("slug,name,team_key,instructions,keywords,version")
+      .eq("status", "ACTIVE").order("team_key").order("slug"),
+    admin.from("ai_agent_registry")
+      .select("agent_key,assistant_of")
+      .eq("owner_id", ownerId)
+  ]);
+  if (rosterError || rolesError) {
+    console.error("Specialist or assistant registry could not be loaded.");
+    return json(503, { error: "Registre des métiers indisponible. Vérifie les migrations de gouvernance." });
   }
+  const assistantBySlug = new Map((agentRoles || []).map(role => [role.agent_key, role.assistant_of]));
+  const enrichedRoster = (roster || []).map(specialist => ({
+    ...specialist,
+    assistant_of: assistantBySlug.get(specialist.slug) || null
+  }));
 
   const snapshot = inspection.snapshot;
   const gitEvidence = await loadGitEvidence(commitSha || snapshot?.source?.commit_sha || null);
@@ -250,7 +260,7 @@ Deno.serve(async request => {
           snapshot_id: inspection.snapshot_id,
           schema_fingerprint: inspection.schema_fingerprint,
           snapshot: compact,
-          active_specialists: roster,
+          active_specialists: enrichedRoster,
           git_commit_and_documentation_evidence: gitEvidence,
           ci_metadata: metadata,
           instruction: "Inspecte l'ensemble de cet instantané et les preuves GitHub du commit courant : fichiers modifiés, workflows et patches de documentation fournis. Le registre de métiers détermine les spécialistes disponibles ; les métiers absents sont archivés sans effacer leur historique."
@@ -270,8 +280,8 @@ Deno.serve(async request => {
       schema_fingerprint: inspection.schema_fingerprint,
       git_commit: gitEvidence.available ? gitEvidence.commit_sha : null,
       git_evidence_available: gitEvidence.available,
-      specialist_count: roster.length,
-      specialists: roster.map(({ slug, name, team_key, version }) => ({ slug, name, team_key, version })),
+      specialist_count: enrichedRoster.length,
+      specialists: enrichedRoster.map(({ slug, name, team_key, version, assistant_of }) => ({ slug, name, team_key, version, assistant_of })),
       report
     });
   } catch (error) {
