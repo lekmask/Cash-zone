@@ -167,3 +167,39 @@ Cette section remplace les anciennes indications de statut uniquement pour les �
 - Le package contient un script de build et un smoke test UX, mais aucun runner de tests unitaires/intégration frontend standard déclaré dans `package.json`. Trois suites pgTAP SQL sont maintenant exécutées par la PR #83 ; ajouter des tests de parcours progressivement sans remplacer les parcours existants.
 
 **Décision : NO-GO pour pousser les trois migrations ou redéployer globalement en production** tant que le replay local n'a pas réussi, que le SQL n'a pas été revu, qu'une sauvegarde n'a pas été restaurée en environnement isolé et que le plan de retour arrière n'est pas validé.
+
+
+## 11. État revérifié en direct — 3 décembre 2026, 04:10 UTC
+
+Cette section est le relevé le plus récent obtenu par lecture seule des API GitHub, Supabase et Cloudflare. Elle prévaut sur les inventaires historiques précédents lorsqu'ils se contredisent.
+
+### Supabase
+
+- Projet `gsybqmxspsuvtypmhtwr` : `ACTIVE_HEALTHY`, région `eu-west-3`.
+- Historique distant : **31 migrations** ; dernière version `20261203025410 owner_agent_runtime_settings`.
+- **7 Edge Functions actives** : `owner-architecture-inspector` v1, `owner-control-agent` v17, `private-chat` v16, `prediction-agent` v14, `telegram-auth` v12, `ayet-rewards` v11 et `integration-control-agent` v9.
+- `owner-research-worker` n'est pas déployé ; sa migration `20261203080000_owner_research_worker` n'est pas appliquée.
+- `owner_agent_resource_locks` existe. La configuration utilisée est `owner_agent_runtime_settings` ; `owner_agent_concurrency_settings` n'existe pas.
+- Le registre `owner_agent_specialists` contient actuellement **0 spécialiste actif**. Le manifeste versionné du dépôt contient 19 profils logiques ; une inspection OWNER AAL2 réussie doit synchroniser ce manifeste.
+- L'advisor signale 9 tables RLS sans policy. La requête directe de catalogue confirme que ces 9 tables n'accordent aucun privilège SELECT/INSERT/UPDATE/DELETE à `authenticated` au relevé ; elles sont backend-only et ne doivent pas recevoir de policies client par réflexe.
+- Le catalogue contient 43 fonctions `SECURITY DEFINER`, dont 30 exécutables par `authenticated` et zéro par `anon`. Les fonctions examinées ont un `search_path` fixé ; la revue de leurs contrôles d'identité et les tests USER/OWNER restent requis. Ne pas révoquer en bloc.
+- La protection Supabase contre les mots de passe compromis est signalée désactivée.
+
+### GitHub et Cloudflare
+
+- PR #116 : branche de proposition toujours ouverte, en brouillon et non fusionnée.
+- PR #121 : correction SSRF en brouillon, empilée sur #116. Les tests `build-and-smoke-test` ont réussi : type-check Deno, tests MFA/research safety, vérification migration/config, npm audit, build Vite et contrôles UX.
+- Cloudflare Workers Builds a réussi pour la preview de la branche #121. Le déploiement de production n'a pas été promu par ce build.
+- Supabase Preview est ignoré car les branches preview sont désactivées dans les intégrations du projet.
+- L'inventaire des déploiements Cloudflare montre le dernier déploiement de production antérieur à la preview ; aucune promotion production n'a été effectuée pendant cet audit.
+
+### État de livraison
+
+- Web : publication GitHub Pages déjà réussie, mais test visuel réel et parcours complet sur iPhone non confirmés.
+- Telegram : fonction d'authentification active ; tests réels Mini App/BotFather sur iOS, Android et Desktop à effectuer.
+- Natif iOS/Android : Capacitor et builds signés non confirmés ; les applications natives ne sont pas prêtes pour les stores.
+- Poker en argent réel, paiements/retraits réels et délivrance de cartes cadeaux partenaires restent désactivés tant que contrats, prestataires et conformité ne sont pas établis.
+- Deux flux appareils : séparation documentée, mais aucun deuxième appareil n'est connecté techniquement.
+- Les profils logiques spécialistes ne sont pas 200 workers simultanés ; le manifeste actuel en contient 19 et le registre distant est vide au relevé.
+
+**Décision : ne pas fusionner ou déployer les migrations/agents de recherche avant la revue finale, l'activation MFA OWNER vérifiée, la mise en place d'une sortie réseau sécurisée et les tests de bout en bout. Aucune donnée financière ou utilisateur n'a été modifiée pendant ce relevé.**
