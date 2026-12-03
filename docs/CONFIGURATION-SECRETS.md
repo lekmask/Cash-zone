@@ -39,6 +39,7 @@ Elles ne sont pas des clés administrateur. Si elles sont externalisées plus ta
 | `OWNER_AGENT_ALLOWED_ORIGINS` | `owner-control-agent` | Liste séparée par virgules des origines HTTPS exactes autorisées |
 | `TELEGRAM_BOT_TOKEN` | `telegram-auth` | Jeton privé fourni par BotFather |
 | `AYET_PUBLISHER_API_KEY` | `ayet-rewards` | Clé éditeur AYET |
+| `OFFERWALL_GG_SECRET_KEY` | `offerwall-gg-rewards` | Secret HMAC Offerwall.GG, serveur uniquement |
 | `AYET_VIDEO_ADSLOT_ID` | `ayet-rewards` | Identifiant d'emplacement vidéo, si utilisé |
 | `AYET_OFFERWALL_ADSLOT_ID` | `ayet-rewards` | Identifiant d'emplacement offerwall, si utilisé |
 | `CASH_ZONE_PROJECT_REF` | `integration-control-agent` | Référence du projet Supabase |
@@ -57,6 +58,7 @@ Ne pas tenter de remplacer les secrets système réservés. Le code des agents a
 
 - `telegram-auth` : `TELEGRAM_BOT_TOKEN` + variables système Supabase.
 - `ayet-rewards` : `AYET_PUBLISHER_API_KEY`, emplacements AYET si activés + variables système Supabase.
+- `offerwall-gg-rewards` : `OFFERWALL_GG_SECRET_KEY` + variables système Supabase. La clé publique `VITE_OFFERWALL_GG_PUBLIC_KEY` est une variable de build, jamais un secret.
 - `private-chat` : `OPENAI_API_KEY`, `OPENAI_MODEL` + URL et clé publique Supabase.
 - `prediction-agent` : `OPENAI_API_KEY`, `OPENAI_MODEL` + URL et clé publique Supabase.
 - `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `OPENAI_API_KEY`, `OPENAI_MODEL`,
