@@ -84,7 +84,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     setServerLimitMessage("");
     try {
       const { data, error } = await supabase.rpc("owner_agent_set_model_concurrency", {
-        p_max_concurrency: Number(settings.maxParallel)
+        p_max_concurrency: Math.min(3, Math.max(1, Number(settings.maxParallel) || 3))
       });
       if (error) throw error;
       const applied = Number(data?.max_model_concurrency ?? settings.maxParallel);
