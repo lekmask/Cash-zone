@@ -381,6 +381,17 @@ https://<project-ref>.supabase.co/auth/v1/callback
 
 Ne placez jamais les secrets Google ou Apple dans `VITE_*` ou dans le dépôt.
 
+Les boutons de connexion sociale sont masqués par défaut. Pour les afficher
+dans un déploiement, configurez les fournisseurs dans Supabase, puis définissez
+les variables publiques de build suivantes dans GitHub Actions (ou dans
+`.env.local`) :
+
+- `VITE_AUTH_GOOGLE_ENABLED=true` uniquement si Google OAuth a été testé.
+- `VITE_AUTH_APPLE_ENABLED=true` uniquement si Apple OAuth a été testé.
+
+Les valeurs par défaut de `.env.example` sont `false`. L'affichage d'un bouton
+ne remplace jamais la configuration ni la validation du fournisseur côté Supabase.
+
 ## Vérification
 
 ```bash
