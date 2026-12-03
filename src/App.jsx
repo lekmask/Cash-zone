@@ -214,7 +214,7 @@ function IntegrationAccessAgent() {
     if (!verified) {
       setMfaFactorId("");
       setMfaChallengeId("");
-      setMfaStatus("Aucun facteur MFA vérifié. Configure d'abord une application d'authentification dans les paramètres de sécurité Supabase.");
+      setMfaStatus("Aucun facteur MFA vérifié. Configure une application d'authentification avec le bouton ci-dessous.");
       return;
     }
     setMfaFactorId(verified.id);
@@ -231,14 +231,14 @@ function IntegrationAccessAgent() {
       const { data, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "CASH ZONE OWNER" });
       if (enrollError) throw enrollError;
       const factor = data?.id;
-      if (!factor || !data?.totp?.qr_code || !data?.totp?.secret) throw new Error("Supabase did not return the expected TOTP enrollment data.");
+      if (!factor || !data?.totp?.qr_code || !data?.totp?.secret) throw new Error("Supabase n'a pas renvoyé les données TOTP attendues.");
       setEnrollmentFactorId(factor);
       setEnrollmentQrCode(data.totp.qr_code);
       setEnrollmentSecret(data.totp.secret);
       setEnrollmentUri(data.totp.uri || "");
       setMfaFactorId(factor);
       setMfaFactorType("totp");
-      setMfaStatus("Scan the QR code with an authenticator app, then verify the six-digit code.");
+      setMfaStatus("Scanne le QR code avec une application d'authentification, puis valide le code à six chiffres.");
       const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: factor });
       if (challengeError) throw challengeError;
       setMfaChallengeId(challenge.id);
@@ -264,7 +264,7 @@ function IntegrationAccessAgent() {
       setMfaFactorId("");
       setMfaChallengeId("");
       setMfaCode("");
-      setMfaStatus("MFA enrollment cancelled. No factor was activated.");
+      setMfaStatus("Inscription MFA annulée. Aucun facteur n'a été activé.");
     } catch (err) {
       setError(err?.message || "Could not cancel MFA enrollment.");
     } finally {
