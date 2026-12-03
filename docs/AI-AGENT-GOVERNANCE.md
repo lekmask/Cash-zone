@@ -20,7 +20,7 @@
 
 ## Répertoire des métiers
 
-Le manifeste contient 56 rôles opérationnels : 1 Contremaître principal, 1 Contremaître adjoint, 20 spécialistes IA, 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Le manifeste relie chaque adjoint à son agent principal via `assistant_of`. La migration `20261203130000_ai_agent_assistant_links.sql` persiste ce lien dans `public.ai_agent_assistant_links` pendant la synchronisation OWNER/AAL2 ; leur `supervisor_key` pointe vers `deputy-foreman`.
+Le manifeste contient 56 rôles déclarés : 1 Contremaître principal, 1 Contremaître adjoint, 20 spécialistes IA, 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Le manifeste relie chaque adjoint à son agent principal via `assistant_of`. La migration `20261203062651_ai_agent_assistant_links.sql` persiste ce lien dans `public.ai_agent_assistant_links` pendant la synchronisation OWNER/AAL2 ; leur `supervisor_key` pointe vers `deputy-foreman`.
 
 | Type | Nom métier | Spécialité | État du runtime | Mode |
 |---|---|---|---|---|
@@ -108,13 +108,31 @@ Les permissions à risque élevé ou critique nécessitent une demande, une appr
 ## Contrôle technique
 
 - Source des métiers : `supabase/functions/_shared/owner-agent-domains.json`.
-- Registre, catalogue et attributions : migration `20261203050000_ai_agent_governance.sql`.
+- Registre, catalogue et attributions : migration `20261203062635_ai_agent_governance.sql`.
 - Contrôle serveur : RPC `owner_can_agent_perform` via `requireAgentPermission`.
-- API OWNER : Edge Function `ai-permission-control`, protégée par rôle OWNER et AAL2 récent.
+- API OWNER : Edge Function `ai-permission-control` v2 ; lecture réservée à OWNER avec JWT valide, modifications protégées par une session AAL2 récente.
 - Journal d'audit : `ai_permission_audit`.
 - Le navigateur ne possède aucun accès direct aux tables de gouvernance.
 - Toute erreur du contrôle d'autorisation bloque l'action (fail closed).
 
 ## Déploiement restant
 
-Au moment de la préparation de cette livraison, les tables et RPC de gouvernance n'existent pas encore dans Supabase distant, et `ai-permission-control` ainsi que `owner-agent-worker` ne sont pas déployés. La migration doit donc d'abord être réconciliée avec l'historique Supabase, testée sur une base jetable, puis appliquée dans un déploiement contrôlé. Ne pas annoncer les permissions comme actives en production avant ces étapes.
+## État de production vérifié — 3 décembre 2026
+
+Les migrations de gouvernance sont appliquées sur le projet Supabase actif. Le registre contient **56 rôles**, **27 liens principal/adjoint** et **618 attributions de permissions**. Aucun droit nécessitant une approbation spéciale ni aucun droit interdit (secrets, dépenses, déploiement production, suppression système, réseau illimité, mémoire privée, écriture arbitraire) n'est accordé.
+
+Edge Functions déployées :
+- `ai-permission-control` v2 — lecture du registre OWNER et synchronisation des permissions.
+- `owner-architecture-inspector` v4 — inspection et synchronisation des 48 spécialistes/adjoints.
+- `owner-control-agent` v19 — coordination des spécialistes, maximum 12 rôles par demande et 3 adjoints.
+- `owner-agent-worker` v2 — worker déployé, mais il reste bloqué par le statut PLANNED du rôle `automation`.
+
+Statuts réels :
+- 49 rôles IA : CONFIGURED. Ce sont des profils spécialistes/adjoints invoqués par le Contremaître, pas 49 processus autonomes.
+- 4 agents classiques ACTIVE : `ci-runner`, `pr-reviewer`, `release-validator`, `security-sentinel`.
+- 1 agent classique CONFIGURED : `migration-auditor`.
+- 2 agents classiques PLANNED : `automation`, `webhook-guardian`.
+
+**Dernière activation OWNER requise :** le registre de permissions est déjà en base, mais `owner_agent_specialists` contient encore 0 entrée. Le bouton OWNER « Synchroniser et inspecter » remplit ce registre depuis le manifeste après authentification AAL2. Le compte OWNER a actuellement 0 facteur MFA vérifié ; il faut d'abord activer le MFA (TOTP) dans Supabase Authentication. La consultation du registre reste possible avec une session OWNER valide, mais la synchronisation et toute modification des droits sont bloquées sans AAL2 récent.
+
+Les versions de migration locales sont alignées sur l'historique Supabase ; cinq versions historiques distantes sont reliées explicitement à leurs fichiers SQL locaux via `remote-history.json`.
