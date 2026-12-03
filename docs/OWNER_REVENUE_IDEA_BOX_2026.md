@@ -57,3 +57,7 @@ Le poker en argent réel, les jeux d'argent, les gains de hasard et les mécanis
 ## Principe de vérité
 
 Afficher séparément : revenu potentiel (hypothèse), revenu validé par un partenaire, commission due et argent effectivement encaissé. Ne jamais confondre ces quatre états ni annoncer un montant sans preuve.
+
+## Agent éclaireur web
+
+Chaque post-it peut être transmis à l'agent spécialisé de veille web et de vérification des sources. Il recherche des solutions de rémunération concrètes, privilégie les conditions officielles des partenaires et les sources des autorités, recoupe les faits, date ses recherches et remet un verdict sourcé au contremaître. Il ne contacte personne, ne crée aucun compte, ne dépense rien et ne peut pas autoriser une idée. Voir [OWNER_WEB_RESEARCH_AGENT.md](OWNER_WEB_RESEARCH_AGENT.md). L'ajout du rôle dans l'interface ne signifie pas qu'un worker autonome est déjà déployé : le branchement à la file et les tests restent nécessaires.
