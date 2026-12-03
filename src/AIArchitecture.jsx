@@ -89,7 +89,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
           const key=row.ai_agent_registry?.agent_key||row.ai_agent_registry?.[0]?.agent_key;
           if(key) next[key]=[...(next[key]||[]),row.permission_code];
         }
-        setGrants(current=>({...current,...next}));
+        setGrants(next);
         setServerAudit(data.audit||[]);
       }
       setServerState({status:"ready",agents:loadPolicy?(data.agents||[]).length:(data.agents||0),grants:loadPolicy?(data.grants||[]).length:(data.grants||0),message:data.notice||"Politique serveur accessible · AAL2 récent."});
