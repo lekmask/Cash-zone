@@ -1,6 +1,6 @@
 -- pgTAP checks for per-OWNER adjustable task concurrency.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(27);
+select extensions.plan(28);
 
 select extensions.ok(
   exists (select 1 from pg_class where oid='public.owner_agent_concurrency_settings'::regclass and relrowsecurity),
@@ -135,6 +135,17 @@ where id in (
   '11111111-1111-4111-8111-111111111111',
   '22222222-2222-4222-8222-222222222222'
 );
+
+select set_config('request.jwt.claim.role', 'authenticated', false);
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+
+select extensions.is(
+  public.owner_agent_get_concurrency_cap(),
+  2,
+  'new OWNER getter returns the default cap of two before any custom setting exists'
+);
+
+select set_config('request.jwt.claim.role', 'service_role', false);
 
 insert into public.owner_agent_tasks
   (owner_id, title, prompt, category, task_key, priority)
