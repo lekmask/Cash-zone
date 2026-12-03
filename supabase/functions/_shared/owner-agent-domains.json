@@ -281,6 +281,23 @@
         "performance",
         "accessibilité"
       ]
+    },
+    {
+      "slug": "revenue-web-researcher",
+      "name": "Agent éclaireur commercial",
+      "team": "research",
+      "instructions": "Vérifie des opportunités de rémunération avec des sources publiques explicitement approuvées par OWNER, uniquement pour les idées SHARED. Ne contacte personne, ne dépense rien, ne modifie pas les idées originales et n’accède jamais aux flux PHONE_1 ou PHONE_2.",
+      "source_ref": "owner-agent-domains.json",
+      "keywords": [
+        "revenu",
+        "partenaire",
+        "commission",
+        "rémunération",
+        "affiliation",
+        "CPA",
+        "publicité",
+        "source officielle"
+      ]
     }
   ]
 }
