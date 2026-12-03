@@ -105,7 +105,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
       const agents=serverAgents.map(agent=>({
         agent_key:agent.agent_key,display_name:agent.display_name,role_description:agent.role_description||"",
         agent_type:agent.agent_type,job_title:agent.job_title,specialty:agent.specialty,skills:agent.skills||[],
-        execution_mode:agent.execution_mode,supervisor_key:agent.supervisor_key,
+        execution_mode:agent.execution_mode,supervisor_key:agent.supervisor_key,assistant_of:agent.assistant_of||null,
         permission_profile:agent.permission_profile,runtime_status:agent.runtime_status
       }));
       const permissionRows=serverAgents.flatMap(agent=>(grants[agent.agent_key]||[]).map(permission_code=>({agent_key:agent.agent_key,permission_code})));
@@ -163,7 +163,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
       <div className="cz-permission-warning"><LockKeyhole size={17}/><div><strong>Refus par défaut · moindre privilège</strong><small>Les modifications locales ne sont actives qu'après publication et authentification OWNER avec MFA récente. L'application des droits dans les agents nécessite encore le contrôle avant chaque outil.</small></div></div><div className="cz-server-actions"><div><strong>Politique côté serveur</strong><small>{serverState.message}</small></div><div><button className="secondary" onClick={()=>refreshServerPolicy(true)} disabled={serverBusy}><RefreshCw size={13}/> Recharger</button><button onClick={publishServerPolicy} disabled={serverBusy}><ShieldCheck size={13}/> Publier</button></div></div>
       <label className="cz-agent-picker">Agent serveur concerné<select value={selectedAgent} onChange={e=>setSelectedAgent(e.target.value)} disabled={!policyLoaded||serverAgents.length===0}>{serverAgents.map(b=><option key={b.agent_key} value={b.agent_key}>{b.display_name} — {b.job_title}</option>)}</select></label>
       {!policyLoaded||serverAgents.length===0?<div className="cz-permission-warning"><LockKeyhole size={17}/><div><strong>Registre serveur non chargé</strong><small>La gouvernance n'est pas encore déployée ou l'accès OWNER AAL2 est indisponible. Les profils locaux ne peuvent pas être publiés à la place du registre.</small></div></div>:null}
-      {selectedBot&&<div className="cz-selected-agent"><Bot size={18}/><div><strong>{selectedBot.display_name}</strong><small>{selectedBot.job_title} · {selectedBot.specialty} · {selectedBot.agent_type}</small></div><span>{selectedBot.runtime_status||"CONFIGURED"}</span></div>}
+      {selectedBot&&<div className="cz-selected-agent"><Bot size={18}/><div><strong>{selectedBot.display_name}</strong><small>{selectedBot.job_title} · {selectedBot.specialty} · {selectedBot.agent_type}{selectedBot.assistant_of?` · Adjoint de ${selectedBot.assistant_of}`:""}</small></div><span>{selectedBot.runtime_status||"CONFIGURED"}</span></div>}
       <div className="cz-permission-summary"><span>{activeGrants.length} / {permissionCount} droits attribués au profil serveur</span><button className="secondary" onClick={()=>{setGrants(v=>({...v,[selectedAgent]:[]}));setMessage("Tous les droits locaux de cet agent ont été retirés.");}}><Trash2 size={13}/> Tout retirer</button></div>
       <div className="cz-permission-tools">
         <label className="cz-permission-search"><Search size={15}/><input value={permissionSearch} onChange={e=>setPermissionSearch(e.target.value)} placeholder="Rechercher une permission…"/></label>
