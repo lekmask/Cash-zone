@@ -44,6 +44,8 @@ const ALLOWLIST: Record<string, string> = {
   CLOUDFLARE_AI_TOKEN: "ai-provider",
   CLOUDFLARE_AI_MODEL: "ai-provider",
   CLOUDFLARE_ACCOUNT_ID: "ai-provider",
+  AI_PROVIDER_ORDER: "ai-provider",
+  AI_ALLOW_PAID_PROVIDERS: "ai-provider",
   OWNER_AGENT_ENABLED: "owner-agent",
   OWNER_AGENT_ALLOWED_ORIGINS: "owner-agent",
   TELEGRAM_BOT_TOKEN: "telegram",
