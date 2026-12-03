@@ -113,6 +113,13 @@ const formatAuthError = error => {
   if (error?.code === "user_already_exists") {
     return "Un compte utilise déjà cette adresse. Essaie de te connecter.";
   }
+  const authErrorMessage = String(error?.message || "").toLowerCase();
+  if (error?.code === "provider_disabled" || authErrorMessage.includes("provider is not enabled") || authErrorMessage.includes("unsupported provider")) {
+    return "Cette connexion externe n’est pas activée dans Supabase. Utilise l’e-mail et le mot de passe ou le lien de connexion par e-mail.";
+  }
+  if (["otp_expired", "token_expired"].includes(error?.code)) {
+    return "Ce lien de connexion a expiré ou a déjà été utilisé. Demande-en un nouveau.";
+  }
   return error?.message || "La connexion a échoué. Réessaie.";
 };
 
@@ -838,7 +845,7 @@ export default function App() {
       setAuthMessage("Saisis une adresse e-mail valide.");
       return;
     }
-    if (authMode !== "recovery" && password.length < 6) {
+    if (["login", "signup"].includes(authMode) && password.length < 6) {
       setAuthMessage("Le mot de passe doit contenir au moins 6 caractères.");
       return;
     }
@@ -861,6 +868,22 @@ export default function App() {
           return;
         }
         setAuthMessage("Si cette adresse correspond à un compte, un lien de réinitialisation va être envoyé.");
+        return;
+      }
+
+      if (authMode === "magiclink") {
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: {
+            emailRedirectTo: getAuthRedirectUrl(),
+            shouldCreateUser: false
+          }
+        });
+        if (error) {
+          setAuthMessage(formatAuthError(error));
+          return;
+        }
+        setAuthMessage("Si un compte existe pour cette adresse, un lien de connexion à usage unique vient d’être envoyé. Vérifie aussi tes courriers indésirables.");
         return;
       }
 
@@ -3211,30 +3234,37 @@ export default function App() {
             <button type="button" className="auth-close" aria-label="Fermer" onClick={() => setAuthOpen(false)}><X size={19} /></button>
             <span className="auth-mark"><span className="brand-mark">cz</span></span>
             <p className="eyebrow">
-              {authMode === "login" ? "BON RETOUR" : authMode === "signup" ? "REJOINS CASH ZONE" : "RÉCUPÉRATION DU COMPTE"}
+              {authMode === "login" ? "BON RETOUR" : authMode === "signup" ? "REJOINS CASH ZONE" : authMode === "magiclink" ? "CONNEXION SANS MOT DE PASSE" : "RÉCUPÉRATION DU COMPTE"}
             </p>
             <h2 id="auth-title">
-              {authMode === "login" ? "Content de te revoir." : authMode === "signup" ? "Crée ton espace." : "Mot de passe oublié ?"}
+              {authMode === "login" ? "Content de te revoir." : authMode === "signup" ? "Crée ton espace." : authMode === "magiclink" ? "Connecte-toi par e-mail." : "Mot de passe oublié ?"}
             </h2>
             <p className="auth-subtitle">
               {authMode === "login"
                 ? "Connecte-toi pour retrouver tes récompenses."
                 : authMode === "signup"
                   ? "Un compte, toutes tes récompenses au même endroit."
-                  : "Saisis ton e-mail et nous t’enverrons un lien sécurisé."}
+                  : authMode === "magiclink"
+                    ? "Aucun mot de passe nécessaire. Un lien à usage unique sera envoyé à l’adresse de ton compte."
+                    : "Saisis ton e-mail et nous t’enverrons un lien sécurisé."}
             </p>
             {authMode === "signup" && <label>Nom affiché<input name="displayName" placeholder="Ex. Alex" autoComplete="nickname" required /></label>}
             <label>Adresse e-mail<input name="email" type="email" placeholder="nom@exemple.com" autoComplete="email" required /></label>
-            {authMode !== "recovery" && (
+            {["login", "signup"].includes(authMode) && (
               <label>Mot de passe<input name="password" type="password" placeholder="6 caractères minimum" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength="6" required /></label>
             )}
             {authMessage && <p className={`auth-message ${authMessage.startsWith("Si cette adresse") || authMessage.startsWith("Compte créé") ? "auth-message-success" : ""}`} role="status">{authMessage}</p>}
             <button type="submit" className="primary-button auth-submit" disabled={authBusy}>
-              {authBusy ? "Un instant…" : authMode === "login" ? "Se connecter" : authMode === "signup" ? "Créer mon compte" : "Envoyer le lien"}
+              {authBusy ? "Un instant…" : authMode === "login" ? "Se connecter" : authMode === "signup" ? "Créer mon compte" : authMode === "magiclink" ? "M’envoyer un lien de connexion" : "Envoyer le lien"}
               {!authBusy && <ArrowRight size={17} />}
             </button>
-            {authMode !== "recovery" ? (
+            {["login", "signup"].includes(authMode) ? (
               <>
+                {authMode === "login" && (
+                  <button type="button" className="text-button" onClick={() => { setAuthMode("magiclink"); setAuthMessage(""); }}>
+                    Se connecter sans mot de passe par e-mail
+                  </button>
+                )}
                 <div className="social-divider"><span>ou continuer avec</span></div>
                 {SOCIAL_AUTH_PROVIDERS.map(provider => (
                   <button
