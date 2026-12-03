@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import {
   extractPublicText,
   parseResearchTaskPrompt,
@@ -134,6 +135,22 @@ Deno.serve(async request => {
   const admin = createClient(supabaseUrl, secretKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
+
+  // Enforce the research métier's narrow read-only capabilities before reserving work.
+  // Shared-memory access is approval-gated in the catalog and remains denied by default.
+  try {
+    await requireAgentPermission(admin, auth.user.id, "revenue-web-researcher", "tools.invoke.read");
+    await requireAgentPermission(admin, auth.user.id, "revenue-web-researcher", "network.allowlisted");
+    await requireAgentPermission(admin, auth.user.id, "revenue-web-researcher", "memory.read.shared");
+  } catch (permissionError) {
+    const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
+    return json(denied ? 403 : 503, {
+      code: denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_UNAVAILABLE",
+      error: denied
+        ? "Le métier Recherche commerciale ne possède pas toutes les autorisations requises, notamment l'accès SHARED soumis à approbation OWNER."
+        : "Le contrôle des permissions du chercheur est indisponible : aucune tâche n'a été réservée."
+    });
+  }
 
   // Fixed capabilities only: OWNER AAL2, SHARED idea read, bounded public HTTPS fetch,
   // append-only report write, and task completion under a valid server-side lease.
