@@ -35,6 +35,12 @@ const configured = (definition: ProviderDefinition) => {
   return Boolean(key && model && accountId);
 };
 
+function isFreeEligible(provider: ProviderDefinition, model: string): boolean {
+  if (["groq", "cerebras", "gemini"].includes(provider.id)) return true;
+  if (provider.id === "openrouter") return model.toLowerCase().endsWith(":free");
+  return false;
+}
+
 export function listAiProviders() {
   return PROVIDERS.map(provider => ({
     id: provider.id,
@@ -42,6 +48,10 @@ export function listAiProviders() {
     configured: configured(provider),
     model: configured(provider) ? (Deno.env.get(provider.modelEnv) || provider.defaultModel || "") : null,
     freeTier: provider.freeTier,
+    freeEligible: configured(provider) && isFreeEligible(provider, Deno.env.get(provider.modelEnv) || provider.defaultModel || ""),
+    paidLocked: configured(provider)
+      && !isFreeEligible(provider, Deno.env.get(provider.modelEnv) || provider.defaultModel || "")
+      && Deno.env.get("AI_ALLOW_PAID_PROVIDERS") !== "true",
     protocol: provider.protocol
   }));
 }
@@ -145,17 +155,24 @@ export async function generateWithAI(options: {
   const available = PROVIDERS.filter(configured);
   if (!available.length) throw new Error("AI_NO_PROVIDER_CONFIGURED");
   const requested = options.preferredProvider || "auto";
+  const allowPaid = Deno.env.get("AI_ALLOW_PAID_PROVIDERS") === "true";
   let candidates: ProviderDefinition[];
   if (requested === "auto") {
     const configuredOrder = (Deno.env.get("AI_PROVIDER_ORDER") || "openrouter,groq,cerebras,gemini,cloudflare,mistral,deepseek,together,openai,anthropic")
       .split(",").map(value => value.trim()).filter(Boolean);
-    candidates = [...available].sort((a, b) => {
-      const ai = configuredOrder.indexOf(a.id), bi = configuredOrder.indexOf(b.id);
-      return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
-    });
+    candidates = [...available]
+      .filter(provider => allowPaid || isFreeEligible(provider, Deno.env.get(provider.modelEnv) || provider.defaultModel || ""))
+      .sort((a, b) => {
+        const ai = configuredOrder.indexOf(a.id), bi = configuredOrder.indexOf(b.id);
+        return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+      });
+    if (!candidates.length) throw new Error("AI_NO_FREE_PROVIDER_CONFIGURED");
   } else {
     candidates = available.filter(provider => provider.id === requested);
     if (!candidates.length) throw new Error("AI_SELECTED_PROVIDER_NOT_CONFIGURED");
+    if (!allowPaid && !isFreeEligible(candidates[0], Deno.env.get(candidates[0].modelEnv) || candidates[0].defaultModel || "")) {
+      throw new Error("AI_PAID_PROVIDER_DISABLED");
+    }
   }
 
   const failures: string[] = [];
