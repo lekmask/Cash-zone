@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   Activity, Bot, BrainCircuit, Cable, Check, ChevronRight, CirclePause,
   Cloud, Copy, Cpu, Database, Download, FileClock, Gauge, GitBranch,
@@ -6,7 +6,7 @@ import {
   Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, Trash2,
   Workflow, Zap
 } from "lucide-react";
-import MemoryCloud from "./MemoryCloud";
+const MemoryCloud = lazy(() => import("./MemoryCloud"));
 import "./ai-command-center.css";
 
 const DEFAULT_BOTS = [
@@ -171,7 +171,7 @@ export default function AICommandCenter({ onNotice }) {
             <div className="ai-callout"><Zap size={18}/><p>Ces interrupteurs enregistrent la configuration. Les tâches ne s'exécutent pas tant que les déclencheurs et fonctions serveur correspondants ne sont pas déployés.</p></div>
           </>}
 
-          {tab === "memory" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">PERSISTENT MEMORY</span><h2>Mémoire Cloud</h2><p>Stockage fichier externe désactivé. L'alternative envisagée est une mémoire textuelle structurée dans la base Supabase existante, sous réserve de quotas et de tests.</p></div></div><MemoryCloud onNotice={record}/></>}
+          {tab === "memory" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">PERSISTENT MEMORY</span><h2>Mémoire Cloud</h2><p>Stockage fichier externe désactivé. L'alternative envisagée est une mémoire textuelle structurée dans la base Supabase existante, sous réserve de quotas et de tests.</p></div></div><Suspense fallback={<div className="ai-panel" role="status">Chargement de la mémoire…</div>}><MemoryCloud onNotice={record}/></Suspense></>}
           {tab === "integrations" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">CONNECTIVITY HUB</span><h2>Connexions et services</h2><p>État des briques techniques et des fournisseurs.</p></div><RefreshCw/></div>
             <div className="ai-integration-grid">{[
