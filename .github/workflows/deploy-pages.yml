@@ -124,7 +124,7 @@ jobs:
           if (!html.includes('id="root"') || !html.includes("CASH ZONE")) {
             throw new Error("Published HTML is missing the CASH ZONE app root or title.");
           }
-          const assets = [...html.matchAll(/(?:src|href)="([^"]+\\.(?:js|css))"/g)]
+          const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)]
             .map(match => new URL(match[1], process.env.SITE_URL).href);
           if (!assets.some(url => url.endsWith(".js")) || !assets.some(url => url.endsWith(".css"))) {
             throw new Error("Published HTML does not reference both JavaScript and CSS assets.");
