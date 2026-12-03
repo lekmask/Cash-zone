@@ -9,38 +9,36 @@ Le stockage Blomp exige un fournisseur externe, des identifiants serveur, des qu
 
 ## Alternative cible
 
-Réutiliser exclusivement le projet Supabase existant pour une **mémoire textuelle structurée**, sans fichiers binaires :
+Faire du dépôt GitHub la **mémoire partagée du projet** et ne réserver Supabase qu'à un éventuel petit coffre privé OWNER, sans fichiers binaires :
 
-- notes et faits de projet courts, enregistrés en lignes PostgreSQL ;
-- métadonnées JSONB bornées et validées ;
-- séparation stricte par propriétaire et par espace (`OWNER`, `IA_ASSISTANT`, `IA_AGENT`, `SHARED`) ;
-- journal d'audit minimal pour les créations/modifications/suppressions ;
-- recherche par propriétaire et par tags, avec index simples ;
+- documents de référence versionnés dans `docs/knowledge/` pour les décisions, l'architecture, les contrats et les procédures non sensibles ;
+- index documentaire stable pour que les agents et contributeurs retrouvent les sources canoniques ;
+- Git conserve l'historique, les auteurs et les diffs : pas de bucket ni de fournisseur supplémentaire ;
+- ne jamais y placer de secrets, données personnelles, dossiers KYC, identifiants, informations financières privées ou exports utilisateurs ;
+- si un besoin privé OWNER est confirmé plus tard, l'étudier dans PostgreSQL existant sous forme de notes JSONB bornées, RLS et Edge Function, sans réutiliser la table des tâches ;
 - aucune clé ou donnée sensible stockée dans le navigateur ;
-- aucun accès direct client si une opération doit être privilégiée : Edge Function et rôle serveur uniquement ;
-- limites applicatives explicites sur le nombre d'entrées, la taille d'une note et la rétention.
+- limites explicites sur la taille et la rétention de toute future mémoire privée.
 
 ## Limites à reconnaître
 
-- Cette alternative n'est pas un disque cloud et ne doit pas recevoir des archives, photos, vidéos ou gros fichiers.
-- La capacité disponible dépend du plan et des quotas réels du projet Supabase existant. Ne pas supposer que le plan gratuit est illimité ou qu'un dépassement est impossible.
-- Avant activation, vérifier le plan, l'usage actuel, les limites de base de données, les sauvegardes et la possibilité de restaurer.
-- Si les quotas ne suffisent pas, conserver la mémoire dans le dépôt documentaire versionné ou dans l'environnement local de développement, et réduire la fonctionnalité ; ne pas créer un service payant de remplacement.
+- Le dépôt GitHub est public : il ne convient qu'à la mémoire de projet non sensible.
+- Le projet Supabase est sur le plan Free ; le quota de base de données est de 500 MB par projet, le stockage fichiers de 1 GB, l'egress de 5 GB + 5 GB cache, et les projets gratuits peuvent être mis en pause après une semaine d'inactivité. Les sauvegardes automatiques ne sont pas incluses. Voir [tarifs officiels](https://supabase.com/pricing) et [guide de facturation](https://supabase.com/docs/guides/platform/billing-on-supabase).
+- La taille actuelle mesurée de la base est d'environ 13 MB ; cela ne constitue pas une garantie de capacité future ni une preuve de sauvegarde/restauration.
+- Avant d'ajouter même quelques notes privées, vérifier périodiquement les quotas, le disque, l'egress et une procédure de sauvegarde/export.
+- Si les quotas ou la restauration ne sont pas suffisants, rester sur le dépôt documentaire public pour les décisions non sensibles et ne pas créer un service payant de remplacement.
 
 ## Plan d'implémentation sécurisé
 
-1. Confirmer le plan et les quotas Supabase, sans changer de plan ni créer de projet.
-2. Concevoir une table dédiée `owner_agent_memory_entries` (pas de réutilisation de la table des tâches).
-3. Ajouter une migration append-only avec contraintes de taille, clés étrangères, RLS et privilèges minimaux.
-4. Ajouter des tests pgTAP couvrant isolation entre propriétaires, droits, limites de taille, namespaces et audit.
-5. Créer une Edge Function serveur avec JWT vérifié, rôle OWNER, AAL2 si contenu sensible, validation de schéma et limites de débit.
-6. Ajouter une interface distincte de l'ancien écran d'upload, clairement intitulée « Mémoire structurée ».
-7. Tester le replay complet sur une stack Supabase jetable et des cas d'abus.
-8. Activer uniquement après validation des quotas et restauration, sans aucune migration de production avant revue.
+1. Utiliser `docs/knowledge/INDEX.md` comme entrée unique de la mémoire projet partagée.
+2. Faire évoluer les documents existants au moyen de PR petites et traçables.
+3. Connecter plus tard les agents à ces documents via le connecteur GitHub déjà autorisé, en lecture seule par défaut.
+4. Garder les préférences UI locales sur l'appareil ; ne pas les présenter comme mémoire partagée.
+5. N'envisager une table privée Supabase qu'en cas de besoin réel et après validation des quotas, export/restauration, RLS et tests.
+6. Ne jamais activer les anciens uploads Blomp ni déployer la migration Memory Cloud pour cette alternative.
 
 ## État effectif
 
-- Les changements UI de cette branche retirent Blomp S3 des descriptions par défaut.
-- Le stockage de fichiers externe reste caché par défaut.
-- L'alternative PostgreSQL est une cible documentée, **pas encore une fonctionnalité livrée**.
+- Les changements UI retirent Blomp S3 des descriptions par défaut et masquent l'onglet de stockage externe.
+- La mémoire projet GitHub est documentaire et versionnée ; l'index central est ajouté dans `docs/knowledge/INDEX.md`.
+- La connexion automatique des agents à ces documents n'est pas encore implémentée.
 - Aucune migration, Edge Function, clé, donnée utilisateur ou ressource de production n'a été modifiée.
