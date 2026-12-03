@@ -45,8 +45,8 @@ Deno.serve(async req=>{
   }
   if(body.action==="list"){
     const [{data:agents,error:aErr},{data:grants,error:gErr},{data:catalog,error:cErr},{data:audit,error:logErr}]=await Promise.all([
-      admin.from("ai_agent_registry").select("agent_key,display_name,role_description,enabled,updated_at").eq("owner_id",userData.user.id).order("display_name"),
-      admin.from("ai_agent_permission_grants").select("agent_id,permission_code,ai_agent_registry!inner(agent_key)").eq("owner_id",userData.user.id),
+      admin.from("ai_agent_registry").select("agent_key,display_name,role_description,agent_type,job_title,specialty,skills,execution_mode,supervisor_key,permission_profile,runtime_status,enabled,updated_at").eq("owner_id",userData.user.id).order("display_name"),
+      admin.from("ai_agent_permission_grants").select("agent_id,permission_code,ai_agent_registry!inner(agent_key,display_name,job_title)").eq("owner_id",userData.user.id),
       admin.from("ai_permission_catalog").select("code,label,risk,requires_owner_approval").eq("active",true).order("code"),
       admin.from("ai_permission_audit").select("event_type,outcome,details,created_at").eq("owner_id",userData.user.id).order("created_at",{ascending:false}).limit(50)
     ]);
