@@ -44,3 +44,34 @@ Cette liste est une liste de noms repérés dans l'historique SQL ; elle peut co
 ## Décision
 
 Statut : EN COURS — inventaire statique commencé ; audit final des 27 entrées Advisor non terminé. Aucun GRANT/REVOKE, aucune migration, aucun changement de données ou de production n'a été effectué.
+
+## 4. Vérification du catalogue PostgreSQL distant — 3 décembre 2026
+
+Un relevé SQL **strictement en lecture seule** a été exécuté sur le projet Supabase `gsybqmxspsuvtypmhtwr`.
+
+Résultat du catalogue `pg_proc` :
+- 34 fonctions `SECURITY DEFINER` dans le schéma `public`.
+- 27 d'entre elles sont exécutables par `authenticated`.
+- Aucune n'est exécutable par `anon`.
+- Les 27 signatures observées ont un `search_path` explicitement configuré dans `proconfig`.
+- Le contrôle de motif sur les définitions trouve un appel direct à `auth.uid()` dans 23 signatures ; quatre n'en contiennent pas directement : `is_privileged()`, `owner_list_users(text)`, `owner_list_withdrawals(text)` et `set_user_jurisdiction(uuid,text)`. Ces quatre définitions référencent un garde-fou `is_owner()` / `is_privileged()` ; cela doit être confirmé par lecture de leur définition finale et par tests, pas accepté sur la seule présence du nom.
+
+Les 27 signatures exécutables par `authenticated` sont :
+`configure_wheel(text,integer,text,jsonb)`, `consume_prediction_agent_quota()`, `consume_private_chat_quota()`, `convert_free_to_poker(numeric)`, `is_owner()`, `is_privileged()`, `join_poker_table(uuid)`, `open_free_poker_session(uuid)`, `owner_adjust_wallet(uuid,text,numeric,text)`, `owner_delete_gift_card(uuid)`, `owner_delete_mission(uuid)`, `owner_list_users(text)`, `owner_list_withdrawals(text)`, `owner_review_mission(uuid,text,text)`, `owner_review_withdrawal(uuid,text,text)`, `owner_save_gift_card(uuid,text,text,text,numeric,numeric,integer,boolean)`, `owner_save_mission(uuid,text,text,numeric,boolean)`, `owner_set_catalog_active(uuid,boolean)`, `owner_set_user_role(uuid,text)`, `owner_set_user_suspended(uuid,boolean,text)`, `play_demo_slots()`, `purchase_gift_card(uuid)`, `request_withdrawal(numeric)`, `set_user_jurisdiction(uuid,text)`, `simulate_poker_deposit(numeric)`, `spin_wheel(text)`, `submit_mission(uuid,jsonb)`.
+
+### Interprétation et limites
+
+- Le signal Advisor « exécutable par authenticated » est confirmé, mais ne signifie pas que les 27 fonctions sont vulnérables : plusieurs sont des RPC métier prévues pour les utilisateurs authentifiés et doivent vérifier leur identité/ressource.
+- Le résultat de recherche de motif n'est qu'un triage. Il ne prouve ni l'ordre de validation, ni la propriété de la ligne, ni l'absence de fuite, ni l'atomicité métier.
+- Ne pas révoquer en bloc les droits de ces fonctions : cela pourrait casser les parcours utilisateur et OWNER.
+- Les six tables RLS sans policy sont distinctes de cet inventaire ; le relevé de grants confirme qu'aucun privilège de table n'est accordé à `authenticated` pour ces six tables.
+- Supabase Advisor signale aussi 19 groupes de policies permissives multiples et la protection des mots de passe compromis désactivée. Ces sujets doivent être traités par lots indépendants et testés.
+
+### Suite exigée
+
+1. Extraire la définition finale de chacune des 27 signatures avec `pg_get_functiondef` et vérifier propriétaire, ACL complètes, `search_path`, appels imbriqués et tables touchées.
+2. Associer chaque fonction à son contrat : utilisateur propriétaire, OWNER, service role ou appel système.
+3. Écrire des tests pgTAP négatifs et positifs par famille, notamment appel anonyme, utilisateur A sur ressource B, utilisateur non-OWNER, OWNER, montants invalides, rejeu et opérations simultanées.
+4. Ne modifier aucun GRANT/REVOKE avant d'avoir prouvé la règle attendue et les dépendances applicatives.
+
+**Statut :** inventaire live de métadonnées confirmé ; revue sémantique complète et tests multi-identités toujours ouverts. Aucune écriture SQL ou modification de production n'a été effectuée.
