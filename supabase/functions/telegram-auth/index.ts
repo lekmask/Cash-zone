@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { validateTelegramInitData } from "../_shared/telegram-init-data.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
@@ -10,67 +11,6 @@ const getCorsHeaders = (origin: string | null) => ({
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin"
 });
-
-const bytesToHex = (bytes: Uint8Array) =>
-  Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-
-async function validateInitData(initData: string, botToken: string) {
-  if (!initData || initData.length > 4096) return null;
-
-  const params = new URLSearchParams(initData);
-  const entries = Array.from(params.entries());
-  if (new Set(entries.map(([key]) => key)).size !== entries.length) return null;
-
-  const hash = params.get("hash");
-  const authDate = Number(params.get("auth_date"));
-  const now = Math.floor(Date.now() / 1000);
-  if (!hash || !/^[a-f0-9]{64}$/i.test(hash) || !Number.isInteger(authDate)) return null;
-  if (authDate > now + 30 || now - authDate > 300) return null;
-
-  const checkString = entries
-    .filter(([key]) => key !== "hash")
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-    .map(([key, value]) => `${key}=${value}`)
-    .join("\n");
-
-  const encoder = new TextEncoder();
-  const secretKey = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode("WebAppData"),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const secret = await crypto.subtle.sign("HMAC", secretKey, encoder.encode(botToken));
-  const signingKey = await crypto.subtle.importKey(
-    "raw",
-    secret,
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const calculatedHash = bytesToHex(
-    new Uint8Array(await crypto.subtle.sign("HMAC", signingKey, encoder.encode(checkString)))
-  );
-  const expectedHash = hash.toLowerCase();
-  let hashDifference = 0;
-  for (let index = 0; index < calculatedHash.length; index += 1) {
-    hashDifference |= calculatedHash.charCodeAt(index) ^ expectedHash.charCodeAt(index);
-  }
-  if (hashDifference !== 0) return null;
-
-  try {
-    const user = JSON.parse(params.get("user") || "null");
-    if (!Number.isSafeInteger(user?.id) || user.id <= 0) return null;
-    const startParam = params.get("start_param");
-    return {
-      user: user as { id: number; username?: string; first_name?: string; last_name?: string },
-      startParam: typeof startParam === "string" ? startParam : null
-    };
-  } catch {
-    return null;
-  }
-}
 
 Deno.serve(async request => {
   const requestOrigin = request.headers.get("Origin");
@@ -112,7 +52,7 @@ Deno.serve(async request => {
 
   let telegramData;
   try {
-    telegramData = await validateInitData(initData, botToken);
+    telegramData = await validateTelegramInitData(initData, botToken);
   } catch (error) {
     console.error("Telegram initData validation failed.", error);
     return jsonResponse(500, { error: "La validation Telegram a échoué." });
