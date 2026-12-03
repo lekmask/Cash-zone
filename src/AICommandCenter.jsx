@@ -83,7 +83,16 @@ export default function AICommandCenter({ onNotice }) {
     setTab("bots");
   };
   const updateSelected = patch => setBots(current => current.map(bot => bot.id === selectedBot ? { ...bot, ...patch } : bot));
-  const copyConfig = async () => {\n    const data = JSON.stringify({ bots, settings, workflows }, null, 2);\n    try { await navigator.clipboard.writeText(data); record("Configuration JSON copiée dans le presse-papiers."); }\n    catch { record("Copie automatique indisponible : utilise Exporter JSON pour récupérer la configuration."); }\n  };\n  const exportConfig = () => {
+  const copyConfig = async () => {
+    const data = JSON.stringify({ bots, settings, workflows }, null, 2);
+    try {
+      await navigator.clipboard.writeText(data);
+      record("Configuration JSON copiée dans le presse-papiers.");
+    } catch {
+      record("Copie automatique indisponible : utilise Exporter JSON pour récupérer la configuration.");
+    }
+  };
+  const exportConfig = () => {
     const data = JSON.stringify({ bots, settings, workflows }, null, 2);
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
