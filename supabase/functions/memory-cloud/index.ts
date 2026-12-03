@@ -32,7 +32,6 @@ Deno.serve(async request => {
     const action = String(body.action || "");
     if (action === "status") return json({
       blomp: { configured: s3Ready, bucket, endpoint: "https://storage.blomp.com", region: "us-east-1", addressing: "path-style" },
-      ftp: { configured: Boolean(env("MEMORY_FTP_GATEWAY_URL") && env("MEMORY_FTP_GATEWAY_TOKEN")) },
       supabase: { configured: true }
     });
     if (action === "list") {
