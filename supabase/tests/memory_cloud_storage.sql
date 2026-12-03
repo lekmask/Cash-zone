@@ -1,7 +1,7 @@
 -- pgTAP contract tests for the backend-only Memory Cloud metadata schema.
 -- This file runs only against the disposable local Supabase stack in CI.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(9);
+select extensions.plan(10);
 
 select extensions.ok(
   to_regclass('public.memory_storage_objects') is not null
@@ -75,6 +75,16 @@ select extensions.ok(
   and exists (select 1 from pg_constraint where conrelid='public.memory_storage_audit'::regclass and conname='memory_storage_audit_outcome_check')
   and exists (select 1 from pg_constraint where conrelid='public.memory_storage_objects'::regclass and contype='u'),
   'audit action/outcome allowlists and object uniqueness constraints exist'
+);
+
+select extensions.ok(
+  not has_table_privilege('authenticated','public.memory_storage_objects','TRUNCATE')
+  and not has_table_privilege('authenticated','public.memory_storage_objects','REFERENCES')
+  and not has_table_privilege('authenticated','public.memory_storage_objects','TRIGGER')
+  and not has_table_privilege('authenticated','public.memory_storage_audit','TRUNCATE')
+  and not has_table_privilege('authenticated','public.memory_storage_audit','REFERENCES')
+  and not has_table_privilege('authenticated','public.memory_storage_audit','TRIGGER'),
+  'authenticated clients cannot truncate or alter Memory Cloud table behavior'
 );
 
 select * from extensions.finish();
