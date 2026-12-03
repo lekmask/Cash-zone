@@ -35,6 +35,7 @@ import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 import AICommandCenter from "./AICommandCenter";
+import CashZoneMail from "./CashZoneMail";
 
 // Five primary destinations keep navigation predictable on small screens.
 const PAGES = [
@@ -2083,6 +2084,7 @@ export default function App() {
       ["Retraits", "Demandes en euros", null],
       ["Cartes cadeaux", "Catalogues FREE et RÉCOMPENSES", null],
       ["Historique", "Toutes les transactions", null],
+      ["CASH ZONE MAIL", "Messagerie interne et passerelle e-mail externe", "Cash Zone Mail"],
       ["Pronostics IA", "Analyses indicatives et sources vérifiables", "Pronos"],
       ["Laboratoire crypto", "Simulations éducatives sans valeur monétaire", "Crypto"],
       ["Mes gains", "Activité et récompenses", "Gains"],
@@ -3023,6 +3025,7 @@ export default function App() {
     if (activePage === "Crypto") return renderCrypto();
     if (activePage === "Pronos") return renderPredictions();
     if (activePage === "Assistant") return canUsePrivateChat ? renderPrivateChat() : renderHome();
+    if (activePage === "Cash Zone Mail") return <CashZoneMail supabase={supabase} session={session} />;
     if (activePage === "Roue") return renderWheel();
     if (activePage === "Missions") return renderMissions();
     if (activePage === "Espace OWNER") return renderOwner();
