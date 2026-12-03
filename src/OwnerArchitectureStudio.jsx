@@ -28,7 +28,7 @@ const PANEL_DEFS = [
 ];
 const STATUS_OPTIONS = ["Actif", "Disponible", "Mobilisé", "En mission", "En attente", "En pause", "Bloqué", "À connecter", "À vérifier", "À intégrer", "À renforcer", "À configurer"];
 const TYPE_OPTIONS = ["Orchestrateur", "Agents", "Agent IA", "Exécution", "Backend", "Stockage", "API", "Sécurité", "Interface", "Workflow", "Base de données"];
-const ROLE_OPTIONS = ["Administrateur général", "Architecture", "Développement", "Sécurité", "Exécution", "Tests et qualité", "Surveillance", "Mémoire et données", "Recherche", "Communication", "Personnalisé"];
+const ROLE_OPTIONS = ["Administrateur général", "Coordination des agents", "Architecture", "Développement", "Sécurité", "Exécution", "Tests et qualité", "Surveillance", "Mémoire et données", "Fichiers mémoire", "Routage des modèles", "Contrôle et audit", "Interface utilisateur", "Identité et métadonnées", "Recherche", "Communication", "Personnalisé"];
 const PERMISSION_OPTIONS = ["architecture:read", "architecture:write", "agents:read", "agents:manage", "missions:read", "missions:manage", "tasks:claim", "tasks:report", "memory:read", "memory:write", "models:invoke", "audit:read", "deploy:request", "approvals:request"];
 
 function readSavedState() {
