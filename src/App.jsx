@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowLeft,
@@ -32,7 +32,8 @@ import {
 import { supabase, supabaseConfigured } from "./supabase";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
-import MemoryCloud from "./MemoryCloud";
+const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
+const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 import AICommandCenter from "./AICommandCenter";
 
 // Five primary destinations keep navigation predictable on small screens.
@@ -2087,7 +2088,12 @@ export default function App() {
       ["Mes gains", "Activité et récompenses", "Gains"],
       ["Mon profil", "Compte, sécurité et préférences", "Profil"],
       ...(canUsePrivateChat ? [["Assistant privé", "Conversation réservée au compte autorisé", "Assistant"]] : []),
-      ...(isOwner ? [["AI Command Center", "Centre de contrôle complet : bots, modèles, mémoire, automatisations et sécurité", "AI Command Center"], ["Memory Cloud", "Stockage des mémoires IA, archives Blomp et gestion des espaces", "Memory Cloud"], ["Clés et accès", "État des intégrations et configuration sécurisée", "Clés & accès"], ["Espace OWNER", "Gestion et suivi de la plateforme", "Espace OWNER"]] : []),
+      ...(isOwner ? [
+        ["AI Command Center", "Centre de contrôle complet : bots, modèles, mémoire, automatisations et sécurité", "AI Command Center"],
+        ...(memoryCloudEnabled ? [["Memory Cloud", "Stockage expérimental des archives OWNER", "Memory Cloud"]] : []),
+        ["Clés et accès", "État des intégrations et configuration sécurisée", "Clés & accès"],
+        ["Espace OWNER", "Gestion et suivi de la plateforme", "Espace OWNER"]
+      ] : []),
       ["Support", "Assistance et notifications", null]
     ];
     return (
@@ -3021,7 +3027,12 @@ export default function App() {
     if (activePage === "Missions") return renderMissions();
     if (activePage === "Espace OWNER") return renderOwner();
     if (activePage === "Clés & accès") return <IntegrationAccessAgent />;
-    if (activePage === "Memory Cloud") return <MemoryCloud onNotice={setNotice} />;
+    if (activePage === "Memory Cloud" && (!isOwner || !memoryCloudEnabled)) return renderHome();
+    if (activePage === "Memory Cloud") return (
+      <Suspense fallback={<section className="page-section" role="status"><p>Chargement du module Memory Cloud…</p></section>}>
+        <MemoryCloud onNotice={setNotice} />
+      </Suspense>
+    );
     if (activePage === "AI Command Center") return isOwner ? <AICommandCenter onNotice={setNotice} /> : renderHome();
     if (activePage === "Profil") return renderProfile();
     return renderPlus();

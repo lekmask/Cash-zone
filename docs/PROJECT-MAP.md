@@ -30,7 +30,7 @@ Ne pas créer de second projet Supabase pour contourner une erreur de connexion.
 
 - Projet : `cash-zone`, région Paris `eu-west-3`.
 - PostgreSQL 17.
-- Le dernier historique distant consulté contient 26 migrations appliquées. Le dépôt contient 29 fichiers SQL : 26 versions correspondent au snapshot et 3 migrations nouvelles restent en attente de test et de revue. Aucune des trois ne doit être appliquée en production à ce stade.
+- Le dernier historique distant consulté contient 26 migrations appliquées. Le dépôt contient désormais 30 fichiers SQL : 26 versions correspondent au snapshot et 4 migrations nouvelles restent en attente de test et de revue. Aucune des quatre ne doit être appliquée en production à ce stade.
 - 31 tables publiques ont été recensées ; RLS est activé sur les 31.
 - Les données, profils, portefeuilles et historiques existants doivent être conservés.
 - Les clés `publishable` / `anon` sont publiques et peuvent être utilisées dans le navigateur avec RLS. Les clés `service_role`, `sb_secret_`, jetons Telegram et clés API privées restent côté serveur uniquement.

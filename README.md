@@ -10,6 +10,7 @@ Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 > - **Base et authentification :** projet Supabase `cash-zone`, région Paris (`eu-west-3`), référence `gsybqmxspsuvtypmhtwr`.
 > - **Hébergement cible :** Cloudflare Worker `cash-zone`, https://cash-zone.krs93bangbang.workers.dev (recette et bascule du domaine encore à valider). **Publication de secours actuelle :** GitHub Pages, [lekmask.github.io/Cash-zone](https://lekmask.github.io/Cash-zone/).
 > - **Architecture, domaines, migrations et état des fonctionnalités :** voir [docs/PROJECT-MAP.md](./docs/PROJECT-MAP.md).
+- **Arborescence, règles de rangement et plan de modularisation :** voir [docs/ARBORESCENCE-REPOSITORY.md](./docs/ARBORESCENCE-REPOSITORY.md).
 > - **Spécification fonctionnelle :** [docs/CAHIER-DES-CHARGES.md](./docs/CAHIER-DES-CHARGES.md).
 >
 > **Règle anti-doublon :** les anciennes URL Bolt, les branches Git et les archives ZIP ne sont pas des projets de production supplémentaires. Ne supprimez aucune base, archive ou branche sans vérifier son contenu et sa destination.
@@ -63,11 +64,11 @@ Le fichier [supabase/setup.sql](./supabase/setup.sql) contient la création
 complète du schéma de base pour un projet Supabase neuf uniquement.
 
 **Important — migrations de production :** le dernier relevé Supabase en
-lecture seule contient 26 migrations appliquées. Le dépôt contient 29 fichiers
-SQL : 26 correspondent au snapshot distant et 3 sont nouvelles et encore en
+lecture seule contient 26 migrations appliquées. Le dépôt contient désormais 30 fichiers
+SQL : 26 correspondent au snapshot distant et 4 sont nouvelles et encore en
 attente de validation (`owner_agent_atomic_task_leases`,
-`add_foreign_key_indexes`, `owner_architecture_inspector`). Elles ne sont
-pas considérées comme appliquées en production. Le workflow de test local doit
+`add_foreign_key_indexes`, `owner_architecture_inspector`,
+`memory_cloud_storage`). Elles ne sont pas considérées comme appliquées en production. Le workflow de test local doit
 rejouer l'ensemble des migrations avant toute décision. Ne lancez pas
 `npm run supabase:push` sur la production et ne tentez pas de marquer
 manuellement ces migrations comme appliquées.
