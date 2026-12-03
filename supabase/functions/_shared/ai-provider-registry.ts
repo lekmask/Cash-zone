@@ -158,7 +158,7 @@ export async function generateWithAI(options: {
   const allowPaid = Deno.env.get("AI_ALLOW_PAID_PROVIDERS") === "true";
   let candidates: ProviderDefinition[];
   if (requested === "auto") {
-    const configuredOrder = (Deno.env.get("AI_PROVIDER_ORDER") || "openrouter,groq,cerebras,gemini,cloudflare,mistral,deepseek,together,openai,anthropic")
+    const configuredOrder = (Deno.env.get("AI_PROVIDER_ORDER") || "groq,cerebras,gemini,openrouter,cloudflare,mistral,deepseek,together,openai,anthropic")
       .split(",").map(value => value.trim()).filter(Boolean);
     candidates = [...available]
       .filter(provider => allowPaid || isFreeEligible(provider, Deno.env.get(provider.modelEnv) || provider.defaultModel || ""))
