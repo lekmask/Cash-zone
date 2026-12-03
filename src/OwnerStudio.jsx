@@ -323,7 +323,7 @@ export default function OwnerStudio() {
       {notice && <div className="om-notice"><CheckCircle2 size={16}/>{notice}<button onClick={() => setNotice("")}><X size={15}/></button></div>}
 
       {section === "Vue générale" && <div className="om-page">
-        <section className="om-hero"><div><span className="om-eyebrow"><Sparkles size={13}/> OWNER COMMAND CENTER</span><h2>Le poste de pilotage<br/><em>de CASH ZONE.</em></h2><p>Gère les tâches du projet, supervise les équipes IA et accède aux services depuis une console protégée.</p></div><div className="om-hero-mark"><Bot size={42}/><b>OWNER CORE</b><small>5 équipes · agents métiers dynamiques</small></div></section>
+        <section className="om-hero"><div><span className="om-eyebrow"><Sparkles size={13}/> OWNER COMMAND CENTER</span><h2>Le poste de pilotage<br/><em>de CASH ZONE.</em></h2><p>Gère les tâches du projet, supervise les équipes IA et accède aux services depuis une console protégée.</p></div><div className="om-hero-mark"><Bot size={42}/><b>OWNER CORE</b><small>6 équipes · rôles métiers dynamiques</small></div></section>
         <div className="om-metrics">
           <article><small>TÂCHES TOTALES</small><b>{counts.total}</b><span>File OWNER</span></article>
           <article><small>EN ATTENTE</small><b>{counts.requested}</b><span>À traiter par un worker</span></article>
@@ -361,6 +361,7 @@ export default function OwnerStudio() {
           </div>
           <p className="om-muted">Les deux flux restent distincts : aucun échange direct entre équipes. Le contremaître partage uniquement les consignes autorisées, dépendances et livrables nécessaires. Cette vue déclare les deux périmètres ; elle ne donne aucun contrôle à distance sur les téléphones.</p>
         </article>
+        <article className="om-note"><ShieldCheck size={16}/><span><b>Permissions de l’agent éclaireur — moindre privilège.</b> Recherche et lecture du Web public ; lecture limitée aux post-it explicitement partagés ; dépôt de rapports consultatifs append-only via une fonction serveur dédiée. Aucun accès aux mémoires privées A/B, wallets, transactions, secrets, GitHub, comptes partenaires ou actions payantes. Les droits techniques restent désactivés tant que le worker et les policies dédiées ne sont pas déployés et testés. <a href="https://github.com/lekmask/Cash-zone/blob/feat/owner-workstream-arbiter-2026-12-03/docs/OWNER_WEB_RESEARCH_PERMISSIONS.md" target="_blank" rel="noreferrer">Voir la matrice complète</a>.</span></article>
         <div className="om-team-grid">{TEAMS.map(team=>{const Icon=team.icon;return <article className="om-team" key={team.id}><header><Icon size={19}/><span><b>{team.name}</b><small>{team.lead}</small></span><span className="om-team-count">{team.agents.length}</span></header>{team.agents.map((agent,index)=><div className="om-subagent" key={agent}><span className="om-agent-dot"/><span><b>{agent}</b><small>Sous-agent {index+1} · analyse consultative</small></span></div>)}</article>})}</div>
         <article className="om-panel om-specialist-directory">
           <header><div><small>REGISTRE DYNAMIQUE</small><h3>Métiers spécialisés actifs</h3></div><span className="om-team-count">{specialistRoster.length}</span></header>
