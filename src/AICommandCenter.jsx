@@ -1,0 +1,201 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Activity, Bot, BrainCircuit, Cable, Check, ChevronRight, CirclePause,
+  Cloud, Copy, Cpu, Database, Download, FileClock, Gauge, GitBranch,
+  LockKeyhole, MessageSquare, Network, Plus, Radio, RefreshCw, Save,
+  Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, Trash2,
+  Workflow, Zap
+} from "lucide-react";
+import MemoryCloud from "./MemoryCloud";
+import "./ai-command-center.css";
+
+const DEFAULT_BOTS = [
+  { id: "orchestrator", name: "Cerveau central", role: "Orchestration et distribution des tâches", model: "IA principale", status: "active", memory: "shared", tools: ["Recherche", "Mémoire", "Workflows"] },
+  { id: "assistant", name: "Assistant personnel", role: "Dialogue et assistance générale", model: "IA principale", status: "active", memory: "shared", tools: ["Conversation", "Fichiers"] },
+  { id: "research", name: "Agent Recherche", role: "Recherche, vérification et synthèse", model: "IA raisonnement", status: "active", memory: "shared", tools: ["Recherche web", "Analyse"] },
+  { id: "memory", name: "Agent Mémoire", role: "Classement, indexation et rappel", model: "IA rapide", status: "active", memory: "cloud", tools: ["Blomp S3", "Index"] },
+  { id: "automation", name: "Agent Automatisation", role: "Scénarios et tâches planifiées", model: "IA rapide", status: "paused", memory: "shared", tools: ["Workflows", "Notifications"] },
+  { id: "security", name: "Agent Sécurité", role: "Contrôle des accès et événements", model: "IA raisonnement", status: "active", memory: "private", tools: ["Audit", "Alertes"] }
+];
+const NAV = [
+  ["overview", "Vue générale", Activity], ["bots", "Mes bots", Bot],
+  ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
+  ["memory", "Mémoire Cloud", Cloud], ["integrations", "Connexions", Cable],
+  ["security", "Sécurité OWNER", ShieldCheck], ["settings", "Réglages", Settings2],
+  ["logs", "Journaux système", Terminal]
+];
+const readConfig = () => {
+  try { return JSON.parse(localStorage.getItem("cash-zone-ai-console") || "null"); }
+  catch { return null; }
+};
+
+export default function AICommandCenter({ onNotice }) {
+  const [tab, setTab] = useState("overview");
+  const [bots, setBots] = useState(() => readConfig()?.bots || DEFAULT_BOTS);
+  const [settings, setSettings] = useState(() => readConfig()?.settings || {
+    model: "IA principale", creativity: 65, responseSpeed: 60, memoryMode: "Étendue",
+    approval: true, multiAgent: true, autoBackup: true, encryption: true,
+    theme: "Sombre", maxParallel: 4, dailyBudget: 10
+  });
+  const [workflows, setWorkflows] = useState(() => readConfig()?.workflows || [
+    { id: "backup", name: "Sauvegarde des mémoires", trigger: "Chaque nuit", enabled: true, approval: false },
+    { id: "review", name: "Validation des actions sensibles", trigger: "Avant exécution", enabled: true, approval: true },
+    { id: "monitor", name: "Surveillance des erreurs", trigger: "En continu", enabled: true, approval: false },
+    { id: "digest", name: "Rapport quotidien des agents", trigger: "Chaque jour", enabled: false, approval: false }
+  ]);
+  const [selectedBot, setSelectedBot] = useState("orchestrator");
+  const [newBotName, setNewBotName] = useState("");
+  const [filter, setFilter] = useState("");
+  const [notice, setNotice] = useState("");
+  const [logs, setLogs] = useState(() => readConfig()?.logs || ["Console OWNER ouverte", "Architecture cible : Supabase + Blomp S3", "Aucune clé secrète exposée au navigateur"]);
+  const [savedAt, setSavedAt] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+
+  const activeCount = bots.filter(bot => bot.status === "active").length;
+  const selected = bots.find(bot => bot.id === selectedBot) || bots[0];
+  const filteredBots = useMemo(() => bots.filter(bot => (bot.name + " " + bot.role).toLowerCase().includes(filter.toLowerCase())), [bots, filter]);
+
+  useEffect(() => {
+    localStorage.setItem("cash-zone-ai-console", JSON.stringify({ bots, settings, workflows, logs: logs.slice(0, 40) }));
+  }, [bots, settings, workflows, logs]);
+
+  const record = message => {
+    setLogs(current => [new Date().toLocaleString("fr-FR") + " · " + message, ...current].slice(0, 40));
+    setNotice(message);
+    onNotice?.(message);
+  };
+  const save = () => {
+    localStorage.setItem("cash-zone-ai-console", JSON.stringify({ bots, settings, workflows, logs }));
+    setSavedAt(new Date().toLocaleTimeString("fr-FR"));
+    record("Configuration de cette console enregistrée sur cet appareil.");
+  };
+  const updateSetting = (key, value) => setSettings(current => ({ ...current, [key]: value }));
+  const toggleBot = id => setBots(current => current.map(bot => bot.id === id ? { ...bot, status: bot.status === "active" ? "paused" : "active" } : bot));
+  const addBot = () => {
+    const name = newBotName.trim();
+    if (!name) return;
+    const id = "bot-" + Date.now();
+    setBots(current => [...current, { id, name, role: "Nouvel agent à configurer", model: settings.model, status: "paused", memory: "shared", tools: [] }]);
+    setSelectedBot(id);
+    setNewBotName("");
+    setShowCreate(false);
+    record("Nouvel agent créé dans la configuration locale : " + name);
+    setTab("bots");
+  };
+  const updateSelected = patch => setBots(current => current.map(bot => bot.id === selectedBot ? { ...bot, ...patch } : bot));
+  const exportConfig = () => {
+    const data = JSON.stringify({ bots, settings, workflows }, null, 2);
+    const blob = new Blob([data], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "cash-zone-ai-config.json"; link.click();
+    URL.revokeObjectURL(url);
+    record("Export JSON de la configuration préparé.");
+  };
+
+  return (
+    <main className="ai-console">
+      <header className="ai-console-header">
+        <div><div className="ai-kicker"><span className="ai-live-dot" /> OWNER CONTROL · PRIVATE AI ENVIRONMENT</div>
+          <h1>AI Command Center</h1><p>Le poste de pilotage de tout ton écosystème IA CASH ZONE.</p></div>
+        <div className="ai-header-actions"><span className="ai-owner-chip"><LockKeyhole size={13}/> OWNER</span><button className="ai-icon-button" onClick={exportConfig} title="Exporter la configuration"><Download size={18}/></button><button className="ai-save-button" onClick={save}><Save size={16}/> Enregistrer</button></div>
+      </header>
+
+      <section className="ai-metrics">
+        <article><span>Agents configurés</span><strong>{bots.length.toString().padStart(2,"0")}</strong><small><Bot size={13}/> {activeCount} actifs</small></article>
+        <article><span>Workflows</span><strong>{workflows.length.toString().padStart(2,"0")}</strong><small><Workflow size={13}/> {workflows.filter(item=>item.enabled).length} activés</small></article>
+        <article><span>Orchestration</span><strong>{settings.multiAgent ? "ON" : "OFF"}</strong><small><Network size={13}/> Multi-agents</small></article>
+        <article><span>Mémoire</span><strong>Blomp S3</strong><small><Cloud size={13}/> Stockage objet prévu</small></article>
+      </section>
+
+      <div className="ai-console-layout">
+        <nav className="ai-console-nav" aria-label="Navigation du centre IA">
+          {NAV.map(([id, label, Icon]) => <button key={id} className={tab===id?"active":""} onClick={()=>setTab(id)}><Icon size={17}/><span>{label}</span><ChevronRight size={14}/></button>)}
+          <div className="ai-nav-foot"><ShieldCheck size={16}/> Espace privé OWNER</div>
+        </nav>
+
+        <section className="ai-console-content">
+          {tab === "overview" && <>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">MON ÉCOSYSTÈME</span><h2>Vue générale</h2><p>État des agents, des services et des fonctions de ton environnement.</p></div><span className="ai-status-pill"><i/> Console prête</span></div>
+            <div className="ai-overview-grid">
+              <article className="ai-feature-card ai-feature-main"><div className="ai-feature-icon"><BrainCircuit size={25}/></div><span className="ai-eyebrow">ORCHESTRATEUR CENTRAL</span><h3>Un cerveau. Tous tes agents.</h3><p>Le coordinateur reçoit une mission, la découpe et la distribue aux bots autorisés.</p><button onClick={()=>setTab("bots")}>Gérer les agents <ChevronRight size={15}/></button></article>
+              <article className="ai-info-card"><Cpu/><span>Modèle par défaut</span><strong>{settings.model}</strong><small>Modèle logique sélectionné</small></article>
+              <article className="ai-info-card"><Database/><span>Stockage mémoire</span><strong>Blomp S3</strong><small>Supabase pour comptes et index</small></article>
+              <article className="ai-info-card"><LockKeyhole/><span>Validation OWNER</span><strong>{settings.approval ? "Obligatoire" : "Désactivée"}</strong><small>Pour les actions sensibles</small></article>
+            </div>
+            <div className="ai-panel"><div className="ai-panel-title"><div><h3>Agents en activité</h3><p>État enregistré dans ta configuration locale</p></div><button className="ai-text-button" onClick={()=>setTab("bots")}>Tous les bots <ChevronRight size={14}/></button></div>
+              <div className="ai-agent-list">{bots.slice(0,5).map(bot=><div className="ai-agent-row" key={bot.id}><div className="ai-agent-avatar"><Bot size={18}/></div><div className="ai-agent-copy"><strong>{bot.name}</strong><small>{bot.role}</small></div><span className={bot.status==="active"?"ai-state-on":"ai-state-off"}>{bot.status==="active"?"ACTIF":"EN PAUSE"}</span><button className="ai-icon-button" onClick={()=>{setSelectedBot(bot.id);setTab("bots")}}><Settings2 size={16}/></button></div>)}</div>
+            </div>
+          </>}
+
+          {tab === "bots" && <>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">AGENTS AUTONOMES</span><h2>Mes bots IA</h2><p>Crée, configure et contrôle chaque agent individuellement.</p></div><button className="ai-save-button" onClick={()=>setShowCreate(v=>!v)}><Plus size={16}/> Nouveau bot</button></div>
+            {showCreate && <div className="ai-panel ai-create-row"><input value={newBotName} onChange={e=>setNewBotName(e.target.value)} placeholder="Nom du nouvel agent"/><button className="ai-save-button" onClick={addBot} disabled={!newBotName.trim()}>Créer</button></div>}
+            <div className="ai-bot-layout"><div className="ai-panel"><input className="ai-search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Rechercher un bot…"/>{filteredBots.map(bot=><button key={bot.id} className={"ai-bot-select "+(selectedBot===bot.id?"selected":"")} onClick={()=>setSelectedBot(bot.id)}><Bot size={17}/><span><strong>{bot.name}</strong><small>{bot.role}</small></span><i className={bot.status==="active"?"on":"off"}/></button>)}</div>
+              {selected && <div className="ai-panel ai-bot-editor"><div className="ai-panel-title"><div><h3>{selected.name}</h3><p>Paramètres individuels de l'agent</p></div><button className="ai-save-button" onClick={()=>toggleBot(selected.id)}>{selected.status==="active"?<><CirclePause size={15}/> Mettre en pause</>:<><Zap size={15}/> Activer</>}</button></div>
+                <label>Nom du bot<input value={selected.name} onChange={e=>updateSelected({name:e.target.value})}/></label>
+                <label>Mission et rôle<textarea value={selected.role} onChange={e=>updateSelected({role:e.target.value})}/></label>
+                <label>Modèle<select value={selected.model} onChange={e=>updateSelected({model:e.target.value})}><option>IA principale</option><option>IA rapide</option><option>IA raisonnement</option><option>IA locale (si connectée)</option><option>Multi-modèles</option></select></label>
+                <label>Mémoire<select value={selected.memory} onChange={e=>updateSelected({memory:e.target.value})}><option value="private">Privée</option><option value="shared">Partagée</option><option value="cloud">Cloud</option></select></label>
+                <div className="ai-field-label">Outils autorisés</div><div className="ai-chip-list">{["Recherche web","Analyse","Fichiers","Blomp S3","Workflows","Notifications","API externes","Code"].map(tool=><label className="ai-check-chip" key={tool}><input type="checkbox" checked={selected.tools.includes(tool)} onChange={e=>updateSelected({tools:e.target.checked?[...selected.tools,tool]:selected.tools.filter(t=>t!==tool)})}/>{tool}</label>)}</div>
+                <button className="ai-danger-button" onClick={()=>{if(window.confirm("Supprimer cet agent de la configuration locale ?")){setBots(current=>current.filter(bot=>bot.id!==selected.id));setSelectedBot(bots.find(bot=>bot.id!==selected.id)?.id||"");record("Agent supprimé de la configuration locale.")}}}><Trash2 size={15}/> Supprimer cet agent</button>
+              </div>}
+            </div>
+          </>}
+
+          {tab === "studio" && <>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">MODEL STUDIO</span><h2>Laboratoire IA</h2><p>Réglages globaux de génération et d'orchestration.</p></div><SlidersHorizontal/></div>
+            <div className="ai-panel ai-settings-grid"><label>Modèle principal<select value={settings.model} onChange={e=>updateSetting("model",e.target.value)}><option>IA principale</option><option>IA rapide</option><option>IA raisonnement</option><option>IA locale</option><option>Multi-modèles</option></select></label>
+              <label>Créativité <b>{settings.creativity}%</b><input type="range" min="0" max="100" value={settings.creativity} onChange={e=>updateSetting("creativity",Number(e.target.value))}/></label>
+              <label>Vitesse / concision <b>{settings.responseSpeed}%</b><input type="range" min="0" max="100" value={settings.responseSpeed} onChange={e=>updateSetting("responseSpeed",Number(e.target.value))}/></label>
+              <label>Profondeur mémoire<select value={settings.memoryMode} onChange={e=>updateSetting("memoryMode",e.target.value)}><option>Courte</option><option>Normale</option><option>Étendue</option><option>Maximale selon ressources</option></select></label>
+              <label>Agents simultanés <b>{settings.maxParallel}</b><input type="range" min="1" max="16" value={settings.maxParallel} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label>
+              <label>Budget indicatif journalier (€) <input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label>
+            </div>
+            <div className="ai-panel"><h3>Fonctions avancées</h3><div className="ai-toggle-list">{[["multiAgent","Orchestration multi-agents"],["approval","Validation OWNER avant actions sensibles"],["autoBackup","Sauvegardes automatiques (à connecter)"],["encryption","Chiffrement applicatif (à connecter)"]].map(([key,label])=><label key={key}><span>{label}</span><input type="checkbox" checked={settings[key]} onChange={e=>updateSetting(key,e.target.checked)}/></label>)}</div></div>
+          </>}
+
+          {tab === "workflows" && <>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">AUTOMATION ENGINE</span><h2>Automatisations</h2><p>Scénarios, déclencheurs, validations et tâches récurrentes.</p></div><Workflow/></div>
+            <div className="ai-panel ai-workflow-list">{workflows.map(flow=><div className="ai-workflow-row" key={flow.id}><div className="ai-workflow-icon"><GitBranch size={19}/></div><div className="ai-agent-copy"><strong>{flow.name}</strong><small>{flow.trigger} · {flow.approval?"Validation OWNER":"Sans validation configurée"}</small></div><label className="ai-switch"><input type="checkbox" checked={flow.enabled} onChange={e=>setWorkflows(current=>current.map(item=>item.id===flow.id?{...item,enabled:e.target.checked}:item))}/><span/></label></div>)}</div>
+            <div className="ai-callout"><Zap size={18}/><p>Ces interrupteurs enregistrent la configuration. Les tâches ne s'exécutent pas tant que les déclencheurs et fonctions serveur correspondants ne sont pas déployés.</p></div>
+          </>}
+
+          {tab === "memory" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">PERSISTENT MEMORY</span><h2>Mémoire Cloud</h2><p>Fichiers, conversations et archives stockés sur Blomp S3.</p></div></div><MemoryCloud onNotice={record}/></>}
+          {tab === "integrations" && <>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">CONNECTIVITY HUB</span><h2>Connexions et services</h2><p>État des briques techniques et des fournisseurs.</p></div><RefreshCw/></div>
+            <div className="ai-integration-grid">{[
+              ["Supabase","Comptes, authentification, index et métadonnées","Configuré dans le projet",Database],
+              ["Blomp S3","Fichiers, mémoires, conversations et archives","Secrets serveur à configurer",Cloud],
+              ["GitHub","Code source, CI et déploiement","Dépôt du projet",GitBranch],
+              ["Fournisseurs IA","Modèles externes et clés API","À connecter côté serveur",BrainCircuit],
+              ["Telegram","Bot et interface Mini App","Selon configuration existante",MessageSquare],
+              ["Outils / plugins","Services externes et capacités additionnelles","À connecter individuellement",Cable]
+            ].map(([name,desc,state,Icon])=><article className="ai-integration-card" key={name}><Icon size={21}/><strong>{name}</strong><p>{desc}</p><small>{state}</small></article>)}</div>
+            <div className="ai-callout"><LockKeyhole size={18}/><p>Les clés API et identifiants restent exclusivement dans les secrets serveur Supabase. Ne les colle jamais dans le code navigateur ni dans cette console.</p></div>
+          </>}
+
+          {tab === "security" && <>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">OWNER SECURITY</span><h2>Sécurité et permissions</h2><p>Définis les limites et les validations de ton environnement.</p></div><ShieldCheck/></div>
+            <div className="ai-panel ai-toggle-list">{[["approval","Validation explicite des actions sensibles"],["encryption","Chiffrement applicatif des mémoires"],["autoBackup","Sauvegardes récurrentes"],["multiAgent","Communication entre agents"]].map(([key,label])=><label key={key}><span>{label}</span><input type="checkbox" checked={settings[key]} onChange={e=>updateSetting(key,e.target.checked)}/></label>)}</div>
+            <div className="ai-panel"><h3>Règles de sécurité recommandées</h3><ul><li>Chaque bot reçoit uniquement les outils dont il a besoin.</li><li>Les suppressions et opérations financières demandent une validation OWNER.</li><li>Les clés restent côté serveur et ne sont jamais affichées.</li><li>Les actions importantes doivent être inscrites dans un journal d'audit.</li></ul></div>
+          </>}
+
+          {tab === "settings" && <>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">PERSONAL CONTROL</span><h2>Réglages avancés</h2><p>Personnalise l'apparence, les limites et l'expérience.</p></div><Settings2/></div>
+            <div className="ai-panel ai-settings-grid"><label>Thème<select value={settings.theme} onChange={e=>updateSetting("theme",e.target.value)}><option>Sombre</option><option>Clair</option><option>Automatique</option></select></label><label>Nombre maximum d'agents simultanés<input type="number" min="1" max="32" value={settings.maxParallel} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label><label>Budget indicatif par jour (€)<input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label></div>
+            <div className="ai-panel"><div className="ai-panel-title"><h3>Import / export</h3><button className="ai-save-button" onClick={exportConfig}><Download size={15}/> Exporter JSON</button></div><p>Exporte tes bots, workflows et réglages pour les copier ou les sauvegarder.</p><button className="ai-danger-button" onClick={()=>{if(window.confirm("Réinitialiser les paramètres locaux de la console ?")){localStorage.removeItem("cash-zone-ai-console");setBots(DEFAULT_BOTS);setWorkflows([]);record("Configuration locale réinitialisée.")}}}><RefreshCw size={15}/> Réinitialiser la console</button></div>
+          </>}
+
+          {tab === "logs" && <>
+            <div className="ai-section-heading"><div><span className="ai-eyebrow">SYSTEM OBSERVABILITY</span><h2>Journaux système</h2><p>Historique local des changements effectués dans la console.</p></div><FileClock/></div>
+            <div className="ai-panel ai-log-list">{logs.map((entry,index)=><div key={index}><Radio size={13}/><span>{entry}</span></div>)}{!logs.length&&<p>Aucun événement enregistré.</p>}</div>
+          </>}
+          {notice && <div className="ai-toast" role="status">{notice}<button onClick={()=>setNotice("")}>Fermer</button></div>}
+          {savedAt && <small className="ai-saved-label"><Check size={13}/> Dernière sauvegarde locale : {savedAt}</small>}
+        </section>
+      </div>
+      <footer className="ai-console-footer"><span>CASH ZONE · AI COMMAND CENTER</span><span>Les réglages locaux ne modifient pas encore les modèles ni les services serveur.</span></footer>
+    </main>
+  );
+}
