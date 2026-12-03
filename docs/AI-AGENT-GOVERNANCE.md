@@ -20,7 +20,7 @@
 
 ## Répertoire des métiers
 
-Le manifeste contient 55 rôles opérationnels : 1 Contremaître principal, 1 Contremaître adjoint, 20 spécialistes IA, 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Leur lien `assistant_of` est persisté dans le registre serveur ; leur `supervisor_key` pointe vers `deputy-foreman`.
+Le manifeste contient 56 rôles opérationnels : 1 Contremaître principal, 1 Contremaître adjoint, 20 spécialistes IA, 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Leur lien `assistant_of` est persisté dans le registre serveur ; leur `supervisor_key` pointe vers `deputy-foreman`.
 
 | Type | Nom métier | Spécialité | État du runtime | Mode |
 |---|---|---|---|---|
