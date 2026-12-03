@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Activity, Bot, Cable, Check, ChevronDown, ChevronRight, Cloud, Database, GitBranch, KeyRound, LockKeyhole, Plus, Save, Shield, ShieldCheck, Workflow, X, Crown, BrainCircuit, Server, Globe, FileText, Mail, Code2, CreditCard, Trash2, Eye, Pencil, Play, Settings2 } from "lucide-react";
+import { Activity, Bot, Cable, Check, ChevronDown, ChevronRight, Cloud, Database, GitBranch, KeyRound, LockKeyhole, Plus, Save, Shield, ShieldCheck, Workflow, X, Crown, BrainCircuit, Server, Globe, FileText, Mail, Code2, CreditCard, Trash2, Eye, Pencil, Play, Settings2, Search, ShieldAlert, CheckCircle2 } from "lucide-react";
 import "./ai-architecture.css";
 
 const BASE_NODES = [
@@ -42,6 +42,13 @@ const DEFAULT_GRANTS = {
   automation:["workflow.run","tools.catalog.read","tools.invoke.read","permissions.request"],
   security:["identity.read","roles.read","audit.read","tools.catalog.read","memory.read.own"]
 };
+const PERMISSION_PRESETS = {
+  viewer: { label:"Observateur", rights:["identity.read","roles.read","audit.read","web.search","tools.catalog.read","billing.read"] },
+  analyst: { label:"Analyste", rights:["identity.read","roles.read","audit.read","web.search","web.fetch","files.read","tools.catalog.read","tools.invoke.read","memory.read.own","memory.write.own","models.select","billing.read"] },
+  operator: { label:"Opérateur", rights:["identity.read","roles.read","permissions.request","audit.read","web.search","web.fetch","files.read","files.write","tools.catalog.read","tools.invoke.read","tools.invoke.write","workflow.run","models.select","memory.read.own","memory.write.own"] },
+  specialist: { label:"Spécialiste mémoire", rights:["identity.read","roles.read","audit.read","memory.read.own","memory.write.own","memory.read.shared","memory.write.shared","data.classify","files.read","files.write"] },
+  security: { label:"Auditeur sécurité", rights:["identity.read","roles.read","audit.read","tools.catalog.read","memory.read.own","web.search","web.fetch","billing.read"] }
+};
 const ICONS = {agent:Bot,workflow:Workflow,database:Database,cloud:Cloud,integration:Cable,security:ShieldCheck};
 const readSaved = () => { try { return typeof window !== "undefined" ? JSON.parse(window.localStorage.getItem("cash-zone-ai-architecture") || "null") : null; } catch { return null; } };
 
@@ -57,9 +64,14 @@ export default function AIArchitecture({ bots = [], onNotice }) {
   const [selectedNode,setSelectedNode] = useState("owner");
   const [message,setMessage] = useState("Politique locale chargée · refus par défaut");
   const [section,setSection] = useState("org");
+  const [permissionSearch,setPermissionSearch] = useState("");
+  const [criticalOnly,setCriticalOnly] = useState(false);
+  const [permissionPreset,setPermissionPreset] = useState("analyst");
   const allNodes = useMemo(()=>[...nodes,...bots.map((b,i)=>({id:"bot-"+b.id,label:b.name,kind:"agent",detail:b.role,x:35+(i%3)*260,y:720+Math.floor(i/3)*110}))], [nodes,bots]);
   const selectedBot = bots.find(b=>b.id===selectedAgent);
   const activeGrants = grants[selectedAgent] || DEFAULT_GRANTS[selectedAgent] || [];
+  const permissionCount = PERMISSIONS.reduce((n,g)=>n+g.items.length,0);
+  const applyPreset = key => { const preset=PERMISSION_PRESETS[key]; if(!preset)return; setGrants(v=>({...v,[selectedAgent]:preset.rights})); setMessage("Profil « "+preset.label+" » appliqué à "+(selectedBot?.name||selectedAgent)+" (configuration locale)."); };
   const save = () => {
     try { window.localStorage.setItem("cash-zone-ai-architecture",JSON.stringify({nodes,links,grants})); setMessage("Configuration enregistrée localement sur cet appareil."); onNotice?.("Architecture et matrice des permissions enregistrées localement."); }
     catch { setMessage("Enregistrement local impossible sur cet appareil."); }
@@ -79,7 +91,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
   const nodeCenter = id => {const n=allNodes.find(x=>x.id===id);return n?{x:n.x+95,y:n.y+38}:null;};
   return <section className="cz-architecture">
     <div className="cz-architecture-head"><div><span className="cz-arch-kicker">GESTIONNAIRE IA · ORGANISATION & GOUVERNANCE</span><h3>Architecture de l'environnement</h3><p>Une hiérarchie claire, des délégations contrôlées et des permissions granulaires par agent.</p></div><button onClick={save}><Save size={15}/> Enregistrer</button></div>
-    <div className="cz-arch-stats"><span><Bot size={14}/> {bots.length} agents du gestionnaire</span><span><Cable size={14}/> {links.length} liaisons</span><span><Shield size={14}/> {PERMISSIONS.reduce((n,g)=>n+g.items.length,0)} capacités définies</span></div>
+    <div className="cz-arch-stats"><span><Bot size={14}/> {bots.length} agents du gestionnaire</span><span><Cable size={14}/> {links.length} liaisons</span><span><Shield size={14}/> {permissionCount} capacités définies</span></div>
     <div className="cz-arch-tabs">
       <button className={section==="org"?"active":""} onClick={()=>setSection("org")}><GitBranch size={14}/> Organigramme</button>
       <button className={section==="permissions"?"active":""} onClick={()=>setSection("permissions")}><KeyRound size={14}/> Autorisations</button>
@@ -94,14 +106,20 @@ export default function AIArchitecture({ bots = [], onNotice }) {
         <div className="cz-org-branches cz-org-services">{["memory","integrations","platform"].map(id=>{const node=nodes.find(n=>n.id===id);if(!node)return null;const Icon=ICONS[node.kind]||Bot;return <div className="cz-org-branch" key={id}><button className={"cz-org-node "+(selectedNode===id?"selected":"")} onClick={()=>setSelectedNode(id)}><Icon size={17}/><span><strong>{node.label}</strong><small>{node.detail}</small></span></button></div>;})}</div>
       </div>
       <div className="cz-arch-panel"><h4><ShieldCheck size={16}/> Règles de hiérarchie</h4><ul><li>OWNER ROOT est le seul niveau d'approbation finale.</li><li>La gouvernance applique les règles, sans pouvoir les contourner.</li><li>La direction IA répartit les tâches, mais ne s'accorde aucun droit.</li><li>Chaque pôle reçoit uniquement les capacités nécessaires à sa mission.</li><li>Un agent délégué ne peut jamais transmettre plus de droits qu'il n'en possède.</li></ul></div>
+      <div className="cz-arch-panel"><h4><Bot size={16}/> Agents rattachés à la direction</h4><div className="cz-agent-grid">{bots.map(bot=><button key={bot.id} className="cz-agent-tile" onClick={()=>{setSelectedAgent(bot.id);setSection("permissions");}}><Bot size={15}/><span><strong>{bot.name}</strong><small>{bot.role}</small></span><i className={bot.status==="active"?"on":"off"}/></button>)}</div></div>
       <div className="cz-arch-panel"><h4><Activity size={16}/> Élément sélectionné</h4><strong>{allNodes.find(n=>n.id===selectedNode)?.label || selectedNode}</strong><p>{allNodes.find(n=>n.id===selectedNode)?.detail || "Agent spécialisé"}</p></div>
     </>}
     {section==="permissions" && <>
       <div className="cz-permission-warning"><LockKeyhole size={17}/><div><strong>Refus par défaut · moindre privilège</strong><small>Les droits cochés ci-dessous sont une configuration de référence locale. Ils ne deviennent effectifs qu'après implémentation et contrôle côté serveur.</small></div></div>
       <label className="cz-agent-picker">Agent concerné<select value={selectedAgent} onChange={e=>setSelectedAgent(e.target.value)}>{bots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
       {selectedBot&&<div className="cz-selected-agent"><Bot size={18}/><div><strong>{selectedBot.name}</strong><small>{selectedBot.role}</small></div><span>{selectedBot.autonomy||"supervised"}</span></div>}
-      <div className="cz-permission-summary"><span>{activeGrants.length} droits attribués dans cette configuration</span><button className="secondary" onClick={()=>{setGrants(v=>({...v,[selectedAgent]:[]}));setMessage("Tous les droits locaux de cet agent ont été retirés.");}}><Trash2 size={13}/> Tout retirer</button></div>
-      {PERMISSIONS.map(group=><div className="cz-permission-group" key={group.group}><h4>{group.group}</h4>{group.items.map(([id,label,risk])=><label className="cz-permission-row" key={id}><span><strong>{label}</strong><small>{id}</small></span><span className={"cz-risk "+risk}>{risk==="critical"?"CRITIQUE":risk==="high"?"ÉLEVÉ":risk==="medium"?"MODÉRÉ":"BAS"}</span><input type="checkbox" checked={activeGrants.includes(id)} onChange={e=>toggleGrant(id,e.target.checked)}/></label>)}</div>)}
+      <div className="cz-permission-summary"><span>{activeGrants.length} / {permissionCount} droits attribués</span><button className="secondary" onClick={()=>{setGrants(v=>({...v,[selectedAgent]:[]}));setMessage("Tous les droits locaux de cet agent ont été retirés.");}}><Trash2 size={13}/> Tout retirer</button></div>
+      <div className="cz-permission-tools">
+        <label className="cz-permission-search"><Search size={15}/><input value={permissionSearch} onChange={e=>setPermissionSearch(e.target.value)} placeholder="Rechercher une permission…"/></label>
+        <label className="cz-critical-filter"><input type="checkbox" checked={criticalOnly} onChange={e=>setCriticalOnly(e.target.checked)}/> Afficher uniquement les droits critiques</label>
+        <div className="cz-preset-row"><label>Profil de départ<select value={permissionPreset} onChange={e=>setPermissionPreset(e.target.value)}>{Object.entries(PERMISSION_PRESETS).map(([key,p])=><option key={key} value={key}>{p.label}</option>)}</select></label><button onClick={()=>applyPreset(permissionPreset)}><CheckCircle2 size={14}/> Appliquer le profil</button></div>
+      </div>
+      {PERMISSIONS.map(group=>{const visible=group.items.filter(([id,label,risk])=>(!criticalOnly||risk==="critical")&&(!permissionSearch||(id+" "+label+" "+group.group).toLowerCase().includes(permissionSearch.toLowerCase())));return visible.length?<div className="cz-permission-group" key={group.group}><h4>{group.group}<span className="cz-group-count">{visible.length}</span></h4>{visible.map(([id,label,risk])=><label className="cz-permission-row" key={id}><span><strong>{label}</strong><small>{id}</small></span><span className={"cz-risk "+risk}>{risk==="critical"?"CRITIQUE":risk==="high"?"ÉLEVÉ":risk==="medium"?"MODÉRÉ":"BAS"}</span><input type="checkbox" checked={activeGrants.includes(id)} onChange={e=>toggleGrant(id,e.target.checked)}/></label>)}</div>:null;})}
       <div className="cz-arch-panel"><h4><Shield size={16}/> Autorisations sensibles</h4><p>Les droits critiques (suppression, secrets, dépenses, publication, production, changement de rôle) doivent toujours déclencher une validation OWNER distincte, même si la capacité est accordée. Aucun agent ne peut approuver sa propre demande.</p></div>
     </>}
     {section==="links" && <>
