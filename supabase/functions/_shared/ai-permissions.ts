@@ -6,7 +6,7 @@
  * Never import this helper into browser code or expose the service-role key.
  */
 export async function requireAgentPermission(
-  admin: { rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }> },
+  admin: { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }> },
   ownerId: string,
   agentKey: string,
   permissionCode: string
