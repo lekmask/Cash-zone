@@ -3,7 +3,7 @@ import {
   Activity, ArrowRight, Bot, CheckCircle2, ChevronRight, CircleAlert,
   Cloud, Code2, Database, GitBranch, GitPullRequest, LayoutDashboard,
   LockKeyhole, LogOut, MessageSquare, Plus, RefreshCw, Send, ShieldCheck,
-  Sparkles, Terminal, Workflow, X
+  Search, Sparkles, Terminal, Workflow, X
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
 import "./owner-studio.css";
@@ -29,7 +29,8 @@ const TEAMS = [
   { id: "data", name: "Supabase & données", icon: Database, lead: "Responsable données", agents: ["Schéma, index et RLS", "RPC, Edge Functions et migrations"] },
   { id: "cloud", name: "Cloud & DevOps", icon: Cloud, lead: "Responsable infrastructure", agents: ["Cloudflare et hébergement", "Vercel, Google Cloud et IAM"] },
   { id: "security", name: "Sécurité & conformité", icon: ShieldCheck, lead: "Responsable sécurité", agents: ["Identité, sessions et secrets", "Fraude, KYC/AML et conformité"] },
-  { id: "qa", name: "Architecture & QA", icon: CheckCircle2, lead: "Responsable qualité", agents: ["Architecture et contrats API", "Tests, performance et régressions"] }
+  { id: "qa", name: "Architecture & QA", icon: CheckCircle2, lead: "Responsable qualité", agents: ["Architecture et contrats API", "Tests, performance et régressions"] },
+  { id: "research", name: "Veille web & vérification", icon: Search, lead: "Agent éclaireur commercial", agents: ["Recherche web des solutions de rémunération 2026 et vérification des sources"] }
 ];
 
 const STATUS_LABELS = {
@@ -322,7 +323,7 @@ export default function OwnerStudio() {
       {notice && <div className="om-notice"><CheckCircle2 size={16}/>{notice}<button onClick={() => setNotice("")}><X size={15}/></button></div>}
 
       {section === "Vue générale" && <div className="om-page">
-        <section className="om-hero"><div><span className="om-eyebrow"><Sparkles size={13}/> OWNER COMMAND CENTER</span><h2>Le poste de pilotage<br/><em>de CASH ZONE.</em></h2><p>Gère les tâches du projet, supervise les équipes IA et accède aux services depuis une console protégée.</p></div><div className="om-hero-mark"><Bot size={42}/><b>OWNER CORE</b><small>5 équipes · agents métiers dynamiques</small></div></section>
+        <section className="om-hero"><div><span className="om-eyebrow"><Sparkles size={13}/> OWNER COMMAND CENTER</span><h2>Le poste de pilotage<br/><em>de CASH ZONE.</em></h2><p>Gère les tâches du projet, supervise les équipes IA et accède aux services depuis une console protégée.</p></div><div className="om-hero-mark"><Bot size={42}/><b>OWNER CORE</b><small>6 équipes · rôles métiers dynamiques</small></div></section>
         <div className="om-metrics">
           <article><small>TÂCHES TOTALES</small><b>{counts.total}</b><span>File OWNER</span></article>
           <article><small>EN ATTENTE</small><b>{counts.requested}</b><span>À traiter par un worker</span></article>
@@ -347,7 +348,21 @@ export default function OwnerStudio() {
       {section === "Équipes IA" && <div className="om-page">
         <div className="om-section-intro"><div><span className="om-eyebrow">ORCHESTRATION HIÉRARCHIQUE</span><h2>Contremaître & équipes spécialisées</h2><p>Le contremaître inspecte la base avant chaque action, distribue les missions aux équipes et active les agents métiers pertinents depuis le registre serveur.</p></div><span className="om-pill pending">Worker serveur à déployer</span></div>
         <article className="om-foreman"><span><Bot size={25}/></span><div><b>Contremaître OWNER</b><small>Planification · arbitrage · synthèse finale · validation des dépendances</small></div><span className="om-pill">Coordinateur</span></article>
-        <div className="om-team-grid">{TEAMS.map(team=>{const Icon=team.icon;return <article className="om-team" key={team.id}><header><Icon size={19}/><span><b>{team.name}</b><small>{team.lead}</small></span><span className="om-team-count">2</span></header>{team.agents.map((agent,index)=><div className="om-subagent" key={agent}><span className="om-agent-dot"/><span><b>{agent}</b><small>Sous-agent {index+1} · analyse consultative</small></span></div>)}</article>})}</div>
+        <article className="om-panel om-device-panel">
+          <header><div><small>FLUX DE TRAVAIL SÉPARÉS</small><h3>Appareils rattachés au pilotage IA</h3></div><Workflow size={18}/></header>
+          <div className="om-device-table-wrap">
+            <table className="om-device-table">
+              <thead><tr><th>Flux</th><th>Règle d'isolation</th><th>État de liaison</th><th>Coordination</th></tr></thead>
+              <tbody>
+                <tr><td><b>Téléphone 1</b><small>Flux de travail A</small></td><td>Tâches et mémoire privées du flux A</td><td><span className="om-device-state">Non connecté à l'appareil</span></td><td>Contremaître OWNER</td></tr>
+                <tr><td><b>Téléphone 2</b><small>Flux de travail B</small></td><td>Tâches et mémoire privées du flux B</td><td><span className="om-device-state">Non connecté à l'appareil</span></td><td>Contremaître OWNER</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="om-muted">Les deux flux restent distincts : aucun échange direct entre équipes. Le contremaître partage uniquement les consignes autorisées, dépendances et livrables nécessaires. Cette vue déclare les deux périmètres ; elle ne donne aucun contrôle à distance sur les téléphones.</p>
+        </article>
+        <article className="om-note"><ShieldCheck size={16}/><span><b>Permissions de l’agent éclaireur — moindre privilège.</b> Recherche et lecture du Web public ; lecture limitée aux post-it explicitement partagés ; dépôt de rapports consultatifs append-only via une fonction serveur dédiée. Aucun accès aux mémoires privées A/B, wallets, transactions, secrets, GitHub, comptes partenaires ou actions payantes. Les droits techniques restent désactivés tant que le worker et les policies dédiées ne sont pas déployés et testés. <a href="https://github.com/lekmask/Cash-zone/blob/feat/owner-workstream-arbiter-2026-12-03/docs/OWNER_WEB_RESEARCH_PERMISSIONS.md" target="_blank" rel="noreferrer">Voir la matrice complète</a>.</span></article>
+        <div className="om-team-grid">{TEAMS.map(team=>{const Icon=team.icon;return <article className="om-team" key={team.id}><header><Icon size={19}/><span><b>{team.name}</b><small>{team.lead}</small></span><span className="om-team-count">{team.agents.length}</span></header>{team.agents.map((agent,index)=><div className="om-subagent" key={agent}><span className="om-agent-dot"/><span><b>{agent}</b><small>Sous-agent {index+1} · analyse consultative</small></span></div>)}</article>})}</div>
         <article className="om-panel om-specialist-directory">
           <header><div><small>REGISTRE DYNAMIQUE</small><h3>Métiers spécialisés actifs</h3></div><span className="om-team-count">{specialistRoster.length}</span></header>
           <p className="om-muted">Le registre serveur est synchronisé depuis le manifeste des métiers. Un métier retiré est archivé ; son historique n’est jamais effacé.</p>
