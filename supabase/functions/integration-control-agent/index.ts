@@ -29,6 +29,7 @@ const ALLOWLIST: Record<string, string> = {
   OWNER_AGENT_ALLOWED_ORIGINS: "owner-agent",
   TELEGRAM_BOT_TOKEN: "telegram",
   AYET_PUBLISHER_API_KEY: "ayet",
+  OFFERWALL_GG_SECRET_KEY: "offerwall-gg",
 };
 const headers = (origin: string | null) => ({
   ...(origin && ORIGINS.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
