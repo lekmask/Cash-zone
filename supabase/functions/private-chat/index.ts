@@ -1,4 +1,5 @@
-import { createClient } from "npm:@supabase/supabase-js@2";\nimport { generateWithAI } from "../_shared/ai-provider-registry.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { generateWithAI } from "../_shared/ai-provider-registry.ts";
 
 const getSupabasePublishableKey = () => {
   const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
