@@ -38,7 +38,6 @@ Deno.serve(async request => {
   if(profileError) return json({error:"Vérification du rôle impossible."},503);
   if(profile?.role!=="OWNER") return json({error:"Accès réservé à OWNER."},403);
   if(!hasAal2(token)) return json({code:"OWNER_MFA_REQUIRED",error:"MFA AAL2 requise pour la mémoire IA."},403);
-  if(!s3||!s3Ready) return json({code:"BLOMP_NOT_CONFIGURED",error:"Blomp n'est pas configuré côté serveur."},503);
   const audit = async (agentKey: string, eventType: "READ"|"WRITE"|"DELETE"|"DENIED", memoryId: string | null, outcome: "SUCCESS"|"DENIED"|"FAILURE", details: Record<string, string | number | boolean | null> = {}) => {
     const { error } = await admin.from("ai_memory_audit").insert({
       owner_id: auth.user.id, agent_key: agentKey, memory_id: memoryId, event_type: eventType, outcome, details
@@ -48,7 +47,8 @@ Deno.serve(async request => {
   try {
     const body=await request.json(), action=clean(body?.action,30), agent=clean(body?.agent_key,100);
     if(!agents.has(agent)) return json({error:"Agent inconnu."},400);
-    if(action==="status") return json({ok:true,provider:"blomp_s3",configured:true,agent_key:agent,scopes:["PRIVATE","SHARED"],writes_enabled:env("AI_MEMORY_WRITES_ENABLED")==="true"});
+    if(action==="status") return json({ok:true,provider:"blomp_s3",configured:Boolean(s3&&s3Ready),agent_key:agent,scopes:["PRIVATE","SHARED"],writes_enabled:Boolean(s3&&s3Ready)&&env("AI_MEMORY_WRITES_ENABLED")==="true"});
+    if(!s3||!s3Ready) return json({code:"BLOMP_NOT_CONFIGURED",error:"Blomp n'est pas configuré côté serveur."},503);
     if(action==="context"||action==="list"){
       const limit=Math.min(20,Math.max(1,Number(body?.limit)||8));
       const {data:rows,error}=await admin.from("ai_memory_records").select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,created_at,updated_at")
