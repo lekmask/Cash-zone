@@ -35,20 +35,11 @@ const PERMISSIONS = [
     ["models.select","Choisir parmi les modèles connectés","low"],["models.configure","Configurer fournisseurs et modèles","high"],["secrets.use.scoped","Utiliser un secret temporaire et limité","high"],["secrets.read","Lire une clé secrète en clair","critical"],["billing.read","Consulter les coûts et quotas","medium"],["billing.spend","Engager des dépenses / crédits","critical"],["deploy.preview","Préparer un déploiement de prévisualisation","high"],["deploy.production","Déployer en production","critical"],["system.restart","Redémarrer un service","critical"],["system.delete","Supprimer une ressource d'infrastructure","critical"]
   ]}
 ];
-const DEFAULT_GRANTS = {
-  orchestrator:["identity.read","roles.read","permissions.request","audit.read","web.search","web.fetch","files.read","tools.catalog.read","tools.invoke.read","workflow.run","models.select","billing.read"],
-  assistant:["web.search","files.read","memory.read.own","memory.write.own"],
-  research:["web.search","web.fetch","files.read","tools.catalog.read","memory.read.own","memory.write.own"],
-  memory:["memory.read.own","memory.write.own","memory.read.shared","memory.write.shared","data.classify","files.read"],
-  automation:["workflow.run","tools.catalog.read","tools.invoke.read","permissions.request"],
-  security:["identity.read","roles.read","audit.read","tools.catalog.read","memory.read.own"]
-};
+const DEFAULT_GRANTS = {};
 const PERMISSION_PRESETS = {
-  viewer: { label:"Observateur", rights:["identity.read","roles.read","audit.read","web.search","tools.catalog.read","billing.read"] },
-  analyst: { label:"Analyste", rights:["identity.read","roles.read","audit.read","web.search","web.fetch","files.read","tools.catalog.read","tools.invoke.read","memory.read.own","memory.write.own","models.select","billing.read"] },
-  operator: { label:"Opérateur", rights:["identity.read","roles.read","permissions.request","audit.read","web.search","web.fetch","files.read","files.write","tools.catalog.read","tools.invoke.read","tools.invoke.write","workflow.run","models.select","memory.read.own","memory.write.own"] },
-  specialist: { label:"Spécialiste mémoire", rights:["identity.read","roles.read","audit.read","memory.read.own","memory.write.own","memory.read.shared","memory.write.shared","data.classify","files.read","files.write"] },
-  security: { label:"Auditeur sécurité", rights:["identity.read","roles.read","audit.read","tools.catalog.read","memory.read.own","web.search","web.fetch","billing.read"] }
+  viewer: { label:"Observateur", rights:["roles.read","audit.read","tools.catalog.read"] },
+  analyst: { label:"Analyste en lecture seule", rights:["roles.read","audit.read","web.search","web.fetch","files.read","tools.catalog.read","tools.invoke.read","memory.read.own","memory.write.own","models.select","data.classify"] },
+  security: { label:"Auditeur sécurité", rights:["roles.read","audit.read","tools.catalog.read","tools.invoke.read","files.read","web.search","web.fetch"] }
 };
 const ICONS = {agent:Bot,workflow:Workflow,database:Database,cloud:Cloud,integration:Cable,security:ShieldCheck};
 const readSaved = () => { try { return typeof window !== "undefined" ? JSON.parse(window.localStorage.getItem("cash-zone-ai-architecture") || "null") : null; } catch { return null; } };
@@ -58,7 +49,9 @@ export default function AIArchitecture({ bots = [], onNotice }) {
   const [nodes,setNodes] = useState(saved?.nodes || BASE_NODES);
   const [links,setLinks] = useState(saved?.links || BASE_LINKS);
   const [grants,setGrants] = useState(saved?.grants || DEFAULT_GRANTS);
-  const [selectedAgent,setSelectedAgent] = useState(bots[0]?.id || "orchestrator");
+  const [selectedAgent,setSelectedAgent] = useState("owner-control-agent");
+  const [serverAgents,setServerAgents] = useState([]);
+  const [policyLoaded,setPolicyLoaded] = useState(false);
   const [from,setFrom] = useState("orchestrator");
   const [to,setTo] = useState("operations");
   const [linkLabel,setLinkLabel] = useState("délègue");
@@ -72,10 +65,10 @@ export default function AIArchitecture({ bots = [], onNotice }) {
   const [serverAudit,setServerAudit] = useState([]);
   const [serverBusy,setServerBusy] = useState(false);
   const allNodes = useMemo(()=>[...nodes,...bots.map((b,i)=>({id:"bot-"+b.id,label:b.name,kind:"agent",detail:b.role,x:35+(i%3)*260,y:720+Math.floor(i/3)*110}))], [nodes,bots]);
-  const selectedBot = bots.find(b=>b.id===selectedAgent);
-  const activeGrants = grants[selectedAgent] || DEFAULT_GRANTS[selectedAgent] || [];
+  const selectedBot = serverAgents.find(b=>b.agent_key===selectedAgent);
+  const activeGrants = grants[selectedAgent] || [];
   const permissionCount = PERMISSIONS.reduce((n,g)=>n+g.items.length,0);
-  const applyPreset = key => { const preset=PERMISSION_PRESETS[key]; if(!preset)return; setGrants(v=>({...v,[selectedAgent]:preset.rights})); setMessage("Profil « "+preset.label+" » appliqué à "+(selectedBot?.name||selectedAgent)+" (configuration locale)."); };
+  const applyPreset = key => { const preset=PERMISSION_PRESETS[key]; if(!preset)return; setGrants(v=>({...v,[selectedAgent]:preset.rights})); setMessage("Profil « "+preset.label+" » appliqué à "+(selectedBot?.display_name||selectedAgent)+" (configuration locale, à publier après validation)."); };
   const refreshServerPolicy = async (loadPolicy=false) => {
     if(!supabase){setServerState({status:"unconfigured",agents:0,grants:0,message:"Client Supabase non configuré."});return;}
     setServerBusy(true);
@@ -89,21 +82,33 @@ export default function AIArchitecture({ bots = [], onNotice }) {
           const key=row.ai_agent_registry?.agent_key||row.ai_agent_registry?.[0]?.agent_key;
           if(key) next[key]=[...(next[key]||[]),row.permission_code];
         }
+        setServerAgents(data.agents||[]);
         setGrants(next);
+        setPolicyLoaded(true);
         setServerAudit(data.audit||[]);
+        if((data.agents||[]).length && !(data.agents||[]).some(agent=>agent.agent_key===selectedAgent)) {
+          setSelectedAgent(data.agents[0].agent_key);
+        }
       }
-      setServerState({status:"ready",agents:loadPolicy?(data.agents||[]).length:(data.agents||0),grants:loadPolicy?(data.grants||[]).length:(data.grants||0),message:data.notice||"Politique serveur accessible · AAL2 récent."});
+      setServerState({status:"ready",agents:loadPolicy?(data.agents||[]).length:(data.agents||0),grants:loadPolicy?(data.grants||[]).length:(data.grants||0),message:loadPolicy?"Registre métier et permissions chargés depuis Supabase.":(data.notice||"Politique serveur accessible · AAL2 récent.")});
       setMessage(loadPolicy?"Permissions rechargées depuis Supabase.":"Service de gouvernance connecté.");
     } catch(error) {
+      setPolicyLoaded(false);
       setServerState({status:"blocked",agents:0,grants:0,message:error?.message||"Service indisponible"});
     } finally {setServerBusy(false);}
   };
   const publishServerPolicy = async () => {
     if(!supabase){setMessage("Supabase n'est pas configuré dans cette application.");return;}
+    if(!policyLoaded || serverAgents.length===0){setMessage("Recharge d'abord le registre réel des agents depuis Supabase. Aucun profil local ne sera publié comme agent serveur.");return;}
     setServerBusy(true);
     try {
-      const agents=bots.map(bot=>({agent_key:bot.id,display_name:bot.name,role_description:bot.role||""}));
-      const permissionRows=bots.flatMap(bot=>(grants[bot.id]??DEFAULT_GRANTS[bot.id]??[]).map(permission_code=>({agent_key:bot.id,permission_code})));
+      const agents=serverAgents.map(agent=>({
+        agent_key:agent.agent_key,display_name:agent.display_name,role_description:agent.role_description||"",
+        agent_type:agent.agent_type,job_title:agent.job_title,specialty:agent.specialty,skills:agent.skills||[],
+        execution_mode:agent.execution_mode,supervisor_key:agent.supervisor_key,
+        permission_profile:agent.permission_profile,runtime_status:agent.runtime_status
+      }));
+      const permissionRows=serverAgents.flatMap(agent=>(grants[agent.agent_key]||[]).map(permission_code=>({agent_key:agent.agent_key,permission_code})));
       const {data,error}=await supabase.functions.invoke("ai-permission-control",{body:{action:"sync",agents,grants:permissionRows}});
       if(error) throw error;
       if(data?.error) throw new Error(data.error);
@@ -115,14 +120,14 @@ export default function AIArchitecture({ bots = [], onNotice }) {
       setMessage(error?.message||"Synchronisation refusée.");
     } finally {setServerBusy(false);}
   };
-  useEffect(()=>{refreshServerPolicy(false);},[]);
+  useEffect(()=>{refreshServerPolicy(true);},[]);
 
   const save = () => {
     try { window.localStorage.setItem("cash-zone-ai-architecture",JSON.stringify({nodes,links,grants})); setMessage("Configuration enregistrée localement sur cet appareil."); onNotice?.("Architecture et matrice des permissions enregistrées localement."); }
     catch { setMessage("Enregistrement local impossible sur cet appareil."); }
   };
   const toggleGrant = (permission,enabled) => {
-    setGrants(current=>({...current,[selectedAgent]:enabled?[...(current[selectedAgent]||DEFAULT_GRANTS[selectedAgent]||[]),permission]:((current[selectedAgent]||DEFAULT_GRANTS[selectedAgent]||[]).filter(p=>p!==permission))}));
+    setGrants(current=>({...current,[selectedAgent]:enabled?[...(current[selectedAgent]||[]),permission]:((current[selectedAgent]||[]).filter(p=>p!==permission))}));
   };
   const addLink = () => {
     if(!from||!to||from===to) return setMessage("Choisis deux éléments différents.");
@@ -156,15 +161,16 @@ export default function AIArchitecture({ bots = [], onNotice }) {
     </>}
     {section==="permissions" && <>
       <div className="cz-permission-warning"><LockKeyhole size={17}/><div><strong>Refus par défaut · moindre privilège</strong><small>Les modifications locales ne sont actives qu'après publication et authentification OWNER avec MFA récente. L'application des droits dans les agents nécessite encore le contrôle avant chaque outil.</small></div></div><div className="cz-server-actions"><div><strong>Politique côté serveur</strong><small>{serverState.message}</small></div><div><button className="secondary" onClick={()=>refreshServerPolicy(true)} disabled={serverBusy}><RefreshCw size={13}/> Recharger</button><button onClick={publishServerPolicy} disabled={serverBusy}><ShieldCheck size={13}/> Publier</button></div></div>
-      <label className="cz-agent-picker">Agent concerné<select value={selectedAgent} onChange={e=>setSelectedAgent(e.target.value)}>{bots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-      {selectedBot&&<div className="cz-selected-agent"><Bot size={18}/><div><strong>{selectedBot.name}</strong><small>{selectedBot.role}</small></div><span>{selectedBot.autonomy||"supervised"}</span></div>}
-      <div className="cz-permission-summary"><span>{activeGrants.length} / {permissionCount} droits attribués</span><button className="secondary" onClick={()=>{setGrants(v=>({...v,[selectedAgent]:[]}));setMessage("Tous les droits locaux de cet agent ont été retirés.");}}><Trash2 size={13}/> Tout retirer</button></div>
+      <label className="cz-agent-picker">Agent serveur concerné<select value={selectedAgent} onChange={e=>setSelectedAgent(e.target.value)} disabled={!policyLoaded||serverAgents.length===0}>{serverAgents.map(b=><option key={b.agent_key} value={b.agent_key}>{b.display_name} — {b.job_title}</option>)}</select></label>
+      {!policyLoaded||serverAgents.length===0?<div className="cz-permission-warning"><LockKeyhole size={17}/><div><strong>Registre serveur non chargé</strong><small>La gouvernance n'est pas encore déployée ou l'accès OWNER AAL2 est indisponible. Les profils locaux ne peuvent pas être publiés à la place du registre.</small></div></div>:null}
+      {selectedBot&&<div className="cz-selected-agent"><Bot size={18}/><div><strong>{selectedBot.display_name}</strong><small>{selectedBot.job_title} · {selectedBot.specialty} · {selectedBot.agent_type}</small></div><span>{selectedBot.runtime_status||"CONFIGURED"}</span></div>}
+      <div className="cz-permission-summary"><span>{activeGrants.length} / {permissionCount} droits attribués au profil serveur</span><button className="secondary" onClick={()=>{setGrants(v=>({...v,[selectedAgent]:[]}));setMessage("Tous les droits locaux de cet agent ont été retirés.");}}><Trash2 size={13}/> Tout retirer</button></div>
       <div className="cz-permission-tools">
         <label className="cz-permission-search"><Search size={15}/><input value={permissionSearch} onChange={e=>setPermissionSearch(e.target.value)} placeholder="Rechercher une permission…"/></label>
         <label className="cz-critical-filter"><input type="checkbox" checked={criticalOnly} onChange={e=>setCriticalOnly(e.target.checked)}/> Afficher uniquement les droits critiques</label>
         <div className="cz-preset-row"><label>Profil de départ<select value={permissionPreset} onChange={e=>setPermissionPreset(e.target.value)}>{Object.entries(PERMISSION_PRESETS).map(([key,p])=><option key={key} value={key}>{p.label}</option>)}</select></label><button onClick={()=>applyPreset(permissionPreset)}><CheckCircle2 size={14}/> Appliquer le profil</button></div>
       </div>
-      {PERMISSIONS.map(group=>{const visible=group.items.filter(([id,label,risk])=>(!criticalOnly||risk==="critical")&&(!permissionSearch||(id+" "+label+" "+group.group).toLowerCase().includes(permissionSearch.toLowerCase())));return visible.length?<div className="cz-permission-group" key={group.group}><h4>{group.group}<span className="cz-group-count">{visible.length}</span></h4>{visible.map(([id,label,risk])=><label className="cz-permission-row" key={id}><span><strong>{label}</strong><small>{id}</small></span><span className={"cz-risk "+risk}>{risk==="critical"?"CRITIQUE":risk==="high"?"ÉLEVÉ":risk==="medium"?"MODÉRÉ":"BAS"}</span><input type="checkbox" checked={activeGrants.includes(id)} onChange={e=>toggleGrant(id,e.target.checked)}/></label>)}</div>:null;})}
+      {PERMISSIONS.map(group=>{const visible=group.items.filter(([id,label,risk])=>(!criticalOnly||risk==="critical")&&(!permissionSearch||(id+" "+label+" "+group.group).toLowerCase().includes(permissionSearch.toLowerCase())));return visible.length?<div className="cz-permission-group" key={group.group}><h4>{group.group}<span className="cz-group-count">{visible.length}</span></h4>{visible.map(([id,label,risk])=><label className="cz-permission-row" key={id}><span><strong>{label}</strong><small>{id}{["high","critical"].includes(risk)&&!activeGrants.includes(id)?" · validation OWNER dédiée non disponible ici":""}</small></span><span className={"cz-risk "+risk}>{risk==="critical"?"CRITIQUE":risk==="high"?"ÉLEVÉ":risk==="medium"?"MODÉRÉ":"BAS"}</span><input type="checkbox" checked={activeGrants.includes(id)} disabled={["high","critical"].includes(risk)&&!activeGrants.includes(id)} onChange={e=>toggleGrant(id,e.target.checked)}/></label>)}</div>:null;})}
       <div className="cz-arch-panel"><h4><Shield size={16}/> Autorisations sensibles</h4><p>Les droits critiques (suppression, secrets, dépenses, publication, production, changement de rôle) doivent toujours déclencher une validation OWNER distincte, même si la capacité est accordée. Aucun agent ne peut approuver sa propre demande.</p></div>
     </>}
     {section==="links" && <>
