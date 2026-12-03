@@ -156,7 +156,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     <main className="ai-console">
       <header className="ai-console-header">
         <div><div className="ai-kicker"><span className="ai-live-dot" /> OWNER CONTROL · PRIVATE AI ENVIRONMENT</div>
-          <h1>AI Command Center</h1><p>Console OWNER connectée au registre serveur. Les profils affichés localement ne sont pas des processus permanents ; seules les tâches confirmées par le backend sont exécutées.</p></div>
+          <h1>AI Command Center</h1><p>Console OWNER connectée au contrôle de capacité serveur. Les profils affichés localement ne sont pas des processus permanents ; seules les tâches confirmées par le backend sont exécutées.</p></div>
         <div className="ai-header-actions"><span className="ai-owner-chip"><LockKeyhole size={13}/> OWNER</span><button className="ai-icon-button" onClick={exportConfig} title="Exporter la configuration"><Download size={18}/></button><button className="ai-save-button" onClick={save}><Save size={16}/> Enregistrer</button></div>
       </header>
 
