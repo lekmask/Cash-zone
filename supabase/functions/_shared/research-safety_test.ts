@@ -1,6 +1,7 @@
 import {
   parseResearchTaskPrompt,
-  validateResearchSourceUrl,\n  validateResearchProxyUrl,
+  validateResearchSourceUrl,
+  validateResearchProxyUrl,
   extractPublicText
 } from "./research-safety.ts";
 
