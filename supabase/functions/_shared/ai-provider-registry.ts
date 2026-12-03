@@ -35,10 +35,14 @@ const configured = (definition: ProviderDefinition) => {
   return Boolean(key && model && accountId);
 };
 
-function isFreeEligible(provider: ProviderDefinition, model: string): boolean {
-  if (["groq", "cerebras", "gemini"].includes(provider.id)) return true;
-  if (provider.id === "openrouter") return model.toLowerCase().endsWith(":free");
+export function isFreeEligibleModel(providerId: string, model: string): boolean {
+  if (["groq", "cerebras", "gemini"].includes(providerId)) return true;
+  if (providerId === "openrouter") return model.toLowerCase().endsWith(":free");
   return false;
+}
+
+function isFreeEligible(provider: ProviderDefinition, model: string): boolean {
+  return isFreeEligibleModel(provider.id, model);
 }
 
 export function listAiProviders() {
