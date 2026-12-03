@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowRight, Bot, CheckCircle2, ChevronRight, CircleAlert,
-  Cloud, Code2, Database, GitBranch, GitPullRequest, LayoutDashboard,
+  Cloud, Code2, Crown, Database, GitBranch, GitPullRequest, LayoutDashboard,
   LockKeyhole, LogOut, MessageSquare, Plus, RefreshCw, Send, ShieldCheck,
   Search, Sparkles, Terminal, Workflow, X
 } from "lucide-react";
@@ -18,6 +18,7 @@ const OWNER_STUDIO_URL = `${APP_HOME.endsWith("/") ? APP_HOME : `${APP_HOME}/`}o
 const NAV = [
   ["Vue générale", LayoutDashboard],
   ["Équipes IA", Bot],
+  ["Contremaître", Crown],
   ["Tâches", Workflow],
   ["Services", Cloud],
   ["Sécurité", ShieldCheck],
@@ -78,6 +79,9 @@ export default function OwnerStudio() {
   const [chatError, setChatError] = useState("");
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("ALL");
+  const [orchestrationMode, setOrchestrationMode] = useState("supervised");
+  const [capabilityFlags, setCapabilityFlags] = useState({ collective: true, debate: true, simulation: false, recovery: true, memory: true, predictive: false });
+  const [agentQuery, setAgentQuery] = useState("");
 
   const loadTasks = useCallback(async () => {
     if (!supabase || !session?.user?.id) return;
@@ -372,6 +376,67 @@ export default function OwnerStudio() {
           <button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Synchroniser et inspecter"}</button>
         </article>
         <div className="om-note"><CircleAlert size={16}/> Les agents métiers sont synchronisés depuis le manifeste serveur. Chaque action commence par l'inspection des schémas, contraintes, index, RLS et files. Les agents restent en lecture seule ; les écritures exigent une PR et une validation OWNER.</div>
+      </div>}
+
+      {section === "Contremaître" && <div className="om-page">
+        <div className="om-section-intro"><div><span className="om-eyebrow"><Crown size={13}/> CENTRAL COMMAND / OWNER ROOT</span><h2>Contremaître central</h2><p>Le point de coordination des agents, missions, connaissances et ressources autorisées. Les commandes ci-dessous utilisent les fonctions serveur déjà présentes ; les préférences expérimentales restent locales à cette session.</p></div><span className="om-pill">OWNER supervisé</span></div>
+        <article className="om-foreman om-foreman-command"><span><Crown size={25}/></span><div><b>Contremaître OWNER</b><small>Orchestration · répartition · arbitrage · synthèse · surveillance</small></div><span className="om-status active">Interface connectée</span></article>
+        <div className="om-metrics om-command-metrics">
+          <article><small>MISSIONS EN ATTENTE</small><b>{counts.requested}</b><span>File Supabase OWNER</span></article>
+          <article><small>MISSIONS EN COURS</small><b>{counts.processing}</b><span>Réservées par worker</span></article>
+          <article><small>MÉTIERS RÉPERTORIÉS</small><b>{specialistRoster.length}</b><span>Dernière inspection serveur</span></article>
+          <article><small>ÉCHECS À REVOIR</small><b>{counts.failed}</b><span>Historique de la file</span></article>
+        </div>
+        <div className="om-command-grid">
+          <section className="om-panel">
+            <header><div><small>POLITIQUE D'ORCHESTRATION</small><h3>Niveau d'autonomie</h3></div><ShieldCheck size={18}/></header>
+            <label className="om-setting-label">Mode de fonctionnement
+              <select value={orchestrationMode} onChange={event=>setOrchestrationMode(event.target.value)}>
+                <option value="supervised">Supervisé — validation des actions sensibles</option>
+                <option value="delegated">Délégation — tâches consultatives autorisées</option>
+                <option value="planning">Planification — préparation sans exécution</option>
+              </select>
+            </label>
+            <p className="om-form-help">Ce choix est un réglage d'interface temporaire : il n'est pas encore enregistré dans Supabase et ne modifie pas les droits serveur.</p>
+            <div className="om-command-actions">
+              <button className="om-button secondary" onClick={()=>setSection("Assistant OWNER")}><MessageSquare size={15}/> Ouvrir le canal du Contremaître</button>
+              <button className="om-button" onClick={()=>setSection("Tâches")}><Workflow size={15}/> Distribuer une mission</button>
+            </div>
+          </section>
+          <section className="om-panel">
+            <header><div><small>CONTRÔLE DE L'ÉCOSYSTÈME</small><h3>Actions de supervision</h3></div><Activity size={18}/></header>
+            <button className="om-action-row" onClick={()=>runArchitectureInspection("foreman_command")} disabled={inspectionBusy}><RefreshCw size={16}/>{inspectionBusy?"Inspection en cours…":"Inspecter et synchroniser le registre"}<ArrowRight size={15}/></button>
+            <button className="om-action-row" onClick={loadTasks} disabled={tasksLoading}><Database size={16}/>{tasksLoading?"Actualisation…":"Actualiser la file des missions"}<ArrowRight size={15}/></button>
+            <button className="om-action-row" onClick={()=>setSection("Sécurité")}><ShieldCheck size={16}/>Consulter les garde-fous OWNER<ArrowRight size={15}/></button>
+            <button className="om-action-row" onClick={()=>setSection("Services")}><Cloud size={16}/>Ouvrir les ressources connectées<ArrowRight size={15}/></button>
+          </section>
+        </div>
+        <section className="om-panel">
+          <header><div><small>CAPACITÉS EXPÉRIMENTALES</small><h3>Modules avancés du Contremaître</h3></div><Sparkles size={18}/></header>
+          <p className="om-muted">Sélection de conception locale. Ces interrupteurs servent à définir les modules à intégrer ; ils ne prétendent pas activer des services qui ne sont pas encore développés.</p>
+          <div className="om-capability-grid">
+            {[
+              ["collective","Intelligence collective","Consolider les analyses de plusieurs agents."],
+              ["debate","Débat contradictoire","Faire challenger un plan par des agents critiques."],
+              ["simulation","Jumeau numérique","Simuler les changements avant leur application."],
+              ["recovery","Auto-récupération contrôlée","Détecter un blocage et proposer une reprise sûre."],
+              ["memory","Mémoire vivante","Retrouver les décisions et connaissances autorisées."],
+              ["predictive","Maintenance prédictive","Détecter les risques à partir des événements observés."]
+            ].map(([key,title,description])=><label className="om-capability" key={key}>
+              <input type="checkbox" checked={Boolean(capabilityFlags[key])} onChange={event=>setCapabilityFlags(current=>({...current,[key]:event.target.checked}))}/>
+              <span><b>{title}</b><small>{description}</small></span><Sparkles size={15}/>
+            </label>)}
+          </div>
+          <small className="om-form-help">Préférences non persistées · aucun agent ni service externe n'est activé par ces cases.</small>
+        </section>
+        <section className="om-panel">
+          <header><div><small>INVENTAIRE DU REGISTRE</small><h3>Agents et compétences connus</h3></div><span className="om-team-count">{specialistRoster.length}</span></header>
+          <input className="om-agent-search" value={agentQuery} onChange={event=>setAgentQuery(event.target.value)} placeholder="Filtrer par agent, équipe ou compétence…"/>
+          {specialistRoster.length>0
+            ? <div className="om-specialist-list">{specialistRoster.filter(agent=>[agent.name,agent.slug,agent.team_key].some(value=>String(value||"").toLowerCase().includes(agentQuery.toLowerCase()))).map(agent=><div className="om-specialist-row" key={agent.slug}><span className="om-agent-dot"/><span><b>{agent.name}</b><small>{agent.team_key} · version {agent.version}</small></span><code>{agent.slug}</code></div>)}</div>
+            : <p className="om-muted">Aucun registre dynamique chargé. Lance une inspection serveur pour obtenir les métiers réellement publiés.</p>}
+        </section>
+        <div className="om-note"><LockKeyhole size={16}/> Les ressources visibles dans ce centre sont limitées aux données renvoyées par le backend. Les clés API restent côté serveur ; les changements de permissions, migrations, paiements et déploiements nécessitent une validation OWNER explicite.</div>
       </div>}
 
       {section === "Tâches" && <div className="om-page">
