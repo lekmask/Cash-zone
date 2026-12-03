@@ -4,7 +4,7 @@ create table if not exists public.memory_storage_objects (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
   space text not null check (space in ('OWNER','IA_ASSISTANT','IA_AGENT','SHARED')),
-  provider text not null default 'blomp_s3' check (provider in ('blomp_s3','ftp_sftp')),
+  provider text not null default 'blomp_s3' check (provider = 'blomp_s3'),
   object_key text not null,
   label text not null,
   content_type text not null default 'application/octet-stream',
