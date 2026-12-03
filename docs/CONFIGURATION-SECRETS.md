@@ -58,7 +58,7 @@ Ne pas tenter de remplacer les secrets système réservés. Le code des agents a
 
 - `telegram-auth` : `TELEGRAM_BOT_TOKEN` + variables système Supabase.
 - `ayet-rewards` : `AYET_PUBLISHER_API_KEY`, emplacements AYET si activés + variables système Supabase.
-- `offerwall-gg-rewards` : `OFFERWALL_GG_SECRET_KEY` + variables système Supabase. La clé publique `VITE_OFFERWALL_GG_PUBLIC_KEY` est une variable de build, jamais un secret.
+- `offerwall-gg-rewards` : `OFFERWALL_GG_SECRET_KEY` + variables système Supabase. La clé publique `VITE_OFFERWALL_GG_PUBLIC_KEY` est une variable de build, jamais un secret. Le gestionnaire OWNER sait maintenant administrer ce secret, avec MFA AAL2 récent obligatoire.
 - `private-chat` : `OPENAI_API_KEY`, `OPENAI_MODEL` + URL et clé publique Supabase.
 - `prediction-agent` : `OPENAI_API_KEY`, `OPENAI_MODEL` + URL et clé publique Supabase.
 - `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `OPENAI_API_KEY`, `OPENAI_MODEL`,
