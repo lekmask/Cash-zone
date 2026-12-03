@@ -26,6 +26,9 @@ assert.ok(app.includes('label === "Plus" && !["Accueil", "Missions", "Portefeuil
 assert.ok(app.includes('page === "Espace OWNER" && !isOwner'), "OWNER route must remain guarded");
 assert.ok(app.includes('page === "Clés & accès" && !isOwner'), "Secret manager route must remain guarded");
 assert.ok(app.includes('if (activePage === "Vidéos") return renderVideos();'), "Free videos must have a dedicated destination");
+assert.ok(app.includes('const PUBLIC_PAGES = new Set(["Accueil", "Vidéos"]);'), "The free video library must be accessible without an account");
+assert.ok(app.includes('if (!PUBLIC_PAGES.has(page) && !session)'), "Navigation must not require authentication for public pages");
+assert.ok(app.includes('if (!PUBLIC_PAGES.has(activePage) && !session) return renderHome();'), "Public pages must render for signed-out visitors");
 assert.ok(app.includes('[Play, "Vidéos", "Contenus éducatifs gratuits", "Vidéos"]'), "The home video shortcut must open the video page");
 assert.ok(app.includes('VITE_AUTH_GOOGLE_ENABLED === "true"') && app.includes('VITE_AUTH_APPLE_ENABLED === "true"'), "Social OAuth buttons must be explicitly enabled per deployment");
 assert.ok(!app.includes('provider: "github"'), "Unrequested GitHub OAuth must not be presented as a sign-in option");
