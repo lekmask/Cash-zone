@@ -13,10 +13,14 @@
 - **OWNER ROOT** : autorité humaine finale.
 - **Contremaître CASH ZONE** (`owner-control-agent`) : Directeur général IA et chef de projet ; il reçoit les demandes OWNER, priorise les travaux et coordonne les spécialistes.
 - **Contremaître adjoint CASH ZONE** (`deputy-foreman`) : Directeur des opérations IA adjoint ; il seconde le Contremaître principal et lui rend compte directement.
-- **20 spécialistes IA métier** : chacun rend compte au Contremaître principal et reste consultatif / lecture seule.
-- **7 agents classiques** : automates déterministes, rattachés au Contremaître ou au Chef d’orchestre des tâches.
+- **20 spécialistes IA métier** : chacun est assisté par un adjoint IA dédié et rend compte au Contremaître adjoint.
+- **7 agents classiques** : chacun dispose également d’un adjoint IA dédié ; leurs rapports passent par le Contremaître adjoint.
+- **27 adjoints IA métier** : un pour chacun des 20 spécialistes IA et des 7 agents classiques ; chacun est lié explicitement à son agent principal (`assistant_of`) et superviseur direct `deputy-foreman`.
+- **Circuit de rapport obligatoire** : agent principal → son adjoint dédié → Contremaître adjoint → Contremaître CASH ZONE → OWNER ROOT.
 
 ## Répertoire des métiers
+
+Le manifeste contient 55 rôles opérationnels : 1 Contremaître principal, 1 Contremaître adjoint, 20 spécialistes IA, 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Leur lien `assistant_of` est persisté dans le registre serveur ; leur `supervisor_key` pointe vers `deputy-foreman`.
 
 | Type | Nom métier | Spécialité | État du runtime | Mode |
 |---|---|---|---|---|
@@ -55,6 +59,10 @@
 - `DISABLED` : désactivé par OWNER.
 
 Ces statuts décrivent l'état du code et du runtime connu, pas une promesse de disponibilité 24/7.
+
+### Règles des adjoints
+
+Chaque adjoint IA reprend uniquement les compétences d'analyse et de contrôle de son métier principal. Il peut lire les éléments autorisés, vérifier les preuves et produire un rapport. Il ne reçoit aucun droit d'écriture métier, de déploiement, de dépense ou d'administration. Les agents classiques gardent leur mode déterministe ; leur adjoint IA ne peut pas modifier ni piloter leurs exécutions.
 
 ## Profils de permissions
 
