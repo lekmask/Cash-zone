@@ -1,9 +1,9 @@
 {
   "project_ref": "gsybqmxspsuvtypmhtwr",
   "project_name": "cash-zone",
-  "captured_at": "2026-12-02",
+  "captured_at": "2026-12-03",
   "source": "Supabase read-only migration history",
-  "note": "Version/name snapshot only. SQL source equivalence was separately reviewed; this file is not a content checksum.",
+  "note": "Remote migration versions are mapped to their local SQL source files. Five historical timestamp aliases were reconciled against the live schema objects; this is a version/file mapping, not a cryptographic SQL checksum.",
   "migrations": [
     {
       "version": "20261130193623",
@@ -108,6 +108,43 @@
     {
       "version": "20261202075627",
       "name": "require_auth_for_missions_and_gifts"
+    },
+    {
+      "version": "20261203024013",
+      "name": "cash_zone_mail",
+      "local_file": "20261203032600_031_cash_zone_mail.sql"
+    },
+    {
+      "version": "20261203025402",
+      "name": "owner_agent_atomic_task_leases",
+      "local_file": "20261202234000_owner_agent_atomic_task_leases.sql"
+    },
+    {
+      "version": "20261203025405",
+      "name": "add_foreign_key_indexes",
+      "local_file": "20261202234500_add_foreign_key_indexes.sql"
+    },
+    {
+      "version": "20261203025407",
+      "name": "owner_architecture_inspector",
+      "local_file": "20261202235000_owner_architecture_inspector.sql"
+    },
+    {
+      "version": "20261203025410",
+      "name": "owner_agent_runtime_settings",
+      "local_file": "20261203040000_owner_agent_runtime_settings.sql"
+    },
+    {
+      "version": "20261203062635",
+      "name": "ai_agent_governance"
+    },
+    {
+      "version": "20261203062651",
+      "name": "ai_agent_assistant_links"
+    },
+    {
+      "version": "20261203062718",
+      "name": "seed_ai_agent_assistant_links"
     }
   ]
 }
