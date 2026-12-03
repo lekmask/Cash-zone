@@ -33,6 +33,7 @@ import { supabase, supabaseConfigured } from "./supabase";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 import MemoryCloud from "./MemoryCloud";
+import AICommandCenter from "./AICommandCenter";
 
 // Five primary destinations keep navigation predictable on small screens.
 const PAGES = [
@@ -483,6 +484,10 @@ export default function App() {
       setAuthMode("login");
       setAuthMessage("Connecte-toi pour accéder à cet espace.");
       setAuthOpen(true);
+      return;
+    }
+    if (page === "AI Command Center" && !isOwner) {
+      setNotice("Le centre de commande IA est réservé au compte OWNER.");
       return;
     }
     if (page === "Espace OWNER" && !isOwner) {
@@ -2082,7 +2087,7 @@ export default function App() {
       ["Mes gains", "Activité et récompenses", "Gains"],
       ["Mon profil", "Compte, sécurité et préférences", "Profil"],
       ...(canUsePrivateChat ? [["Assistant privé", "Conversation réservée au compte autorisé", "Assistant"]] : []),
-      ...(isOwner ? [["Memory Cloud", "Stockage des mémoires IA, archives Blomp et gestion des espaces", "Memory Cloud"], ["Clés et accès", "État des intégrations et configuration sécurisée", "Clés & accès"], ["Espace OWNER", "Gestion et suivi de la plateforme", "Espace OWNER"]] : []),
+      ...(isOwner ? [["AI Command Center", "Centre de contrôle complet : bots, modèles, mémoire, automatisations et sécurité", "AI Command Center"], ["Memory Cloud", "Stockage des mémoires IA, archives Blomp et gestion des espaces", "Memory Cloud"], ["Clés et accès", "État des intégrations et configuration sécurisée", "Clés & accès"], ["Espace OWNER", "Gestion et suivi de la plateforme", "Espace OWNER"]] : []),
       ["Support", "Assistance et notifications", null]
     ];
     return (
@@ -3017,6 +3022,7 @@ export default function App() {
     if (activePage === "Espace OWNER") return renderOwner();
     if (activePage === "Clés & accès") return <IntegrationAccessAgent />;
     if (activePage === "Memory Cloud") return <MemoryCloud onNotice={setNotice} />;
+    if (activePage === "AI Command Center") return isOwner ? <AICommandCenter onNotice={setNotice} /> : renderHome();
     if (activePage === "Profil") return renderProfile();
     return renderPlus();
   };
