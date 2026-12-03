@@ -19,8 +19,8 @@ create table if not exists public.ai_agent_registry (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique(owner_id, agent_key),
-  unique(owner_id, id)
-  foreign key(owner_id, assistant_of) references public.ai_agent_registry(owner_id, agent_key) deferrable initially deferred
+  unique(owner_id, id),
+  constraint ai_agent_registry_assistant_of_fkey foreign key(owner_id, assistant_of) references public.ai_agent_registry(owner_id, agent_key) deferrable initially deferred
 );
 
 alter table public.ai_agent_registry add column if not exists agent_type text not null default 'AI_SPECIALIST';
