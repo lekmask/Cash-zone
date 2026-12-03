@@ -20,7 +20,7 @@
 
 ## Répertoire des métiers
 
-Le manifeste contient 56 rôles opérationnels : 1 Contremaître principal, 1 Contremaître adjoint, 20 spécialistes IA, 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Le manifeste relie chaque adjoint à son agent principal via `assistant_of`. La migration `20261203130000_ai_agent_assistant_links.sql` persiste ce lien dans `public.ai_agent_assistant_links` pendant la synchronisation OWNER/AAL2 ; leur `supervisor_key` pointe vers `deputy-foreman`.
+Le manifeste contient 56 rôles opérationnels : 1 Contremaître principal, 1 Contremaître adjoint, 20 spécialistes IA, 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Le manifeste relie chaque adjoint à son agent principal via `assistant_of`. La migration `20261203062651_ai_agent_assistant_links.sql` persiste ce lien dans `public.ai_agent_assistant_links` pendant la synchronisation OWNER/AAL2 ; leur `supervisor_key` pointe vers `deputy-foreman`.
 
 | Type | Nom métier | Spécialité | État du runtime | Mode |
 |---|---|---|---|---|
@@ -117,4 +117,4 @@ Les permissions à risque élevé ou critique nécessitent une demande, une appr
 
 ## Déploiement restant
 
-Au moment de la préparation de cette livraison, les tables et RPC de gouvernance n'existent pas encore dans Supabase distant, et `ai-permission-control` ainsi que `owner-agent-worker` ne sont pas déployés. La migration doit donc d'abord être réconciliée avec l'historique Supabase, testée sur une base jetable, puis appliquée dans un déploiement contrôlé. Ne pas annoncer les permissions comme actives en production avant ces étapes.
+Au moment de la préparation de cette livraison, les tables et RPC de gouvernance n'existent pas encore dans Supabase distant, et `ai-permission-control` ainsi que `owner-agent-worker` ne sont pas déployés. Les migrations de gouvernance sont maintenant appliquées sur Supabase : le registre des agents, le catalogue, les attributions et les 27 liens d'adjoints sont créés. L'API `ai-permission-control` et les versions mises à jour de `owner-architecture-inspector` et `owner-control-agent` restent à déployer pour rendre la gestion OWNER et le routage des adjoints accessibles. `owner-agent-worker` reste non déployé ; le Chef d'orchestre des tâches demeure PLANNED. Les 56 entrées sont des rôles et profils, pas 56 processus autonomes.
