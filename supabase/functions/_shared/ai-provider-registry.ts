@@ -127,7 +127,8 @@ async function invokeProvider(
     };
   } else {
     const accountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")!.trim();
-    url = `${provider.endpoint}/${encodeURIComponent(accountId)}/ai/run/${encodeURIComponent(model)}`;
+    const safeModelPath = model.split("/").map(segment => encodeURIComponent(segment)).join("/");
+    url = `${provider.endpoint}/${encodeURIComponent(accountId)}/ai/run/${safeModelPath}`;
     headers.Authorization = `Bearer ${apiKey}`;
     body = {
       messages: [{ role: "system", content: instructions }, ...messages],
