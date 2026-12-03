@@ -83,11 +83,13 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     setServerLimitBusy(true);
     setServerLimitMessage("");
     try {
-      const { data, error } = await supabase.rpc("owner_agent_set_model_concurrency", {
-        p_max_concurrency: Math.min(3, Math.max(1, Number(settings.maxParallel) || 3))
-      });
+      const requested = Math.min(3, Math.max(1, Number(settings.maxParallel) || 3));
+      const { data, error } = await supabase.from("owner_agent_runtime_settings")
+        .upsert({ owner_id: session.user.id, max_model_concurrency: requested })
+        .select("max_model_concurrency")
+        .single();
       if (error) throw error;
-      const applied = Number(data?.max_model_concurrency ?? settings.maxParallel);
+      const applied = Number(data.max_model_concurrency);
       setServerLimit(applied);
       setSettings(current => ({ ...current, maxParallel: applied }));
       setServerLimitMessage("Plafond serveur enregistré et appliqué aux prochaines coordinations.");
