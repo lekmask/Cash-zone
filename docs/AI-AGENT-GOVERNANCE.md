@@ -16,7 +16,7 @@
 - **20 spécialistes IA métier** : chacun est assisté par un adjoint IA dédié et rend compte au Contremaître adjoint.
 - **7 agents classiques** : chacun dispose également d’un adjoint IA dédié ; leurs rapports passent par le Contremaître adjoint.
 - **27 adjoints IA métier** : un pour chacun des 20 spécialistes IA et des 7 agents classiques ; chacun est lié explicitement à son agent principal (`assistant_of`) et superviseur direct `deputy-foreman`.
-- **Circuit de rapport obligatoire** : agent principal → son adjoint dédié → Contremaître adjoint → Contremaître CASH ZONE → OWNER ROOT.
+- **Circuit de rapport** : agent principal et adjoint IA (second avis indépendant en parallèle) → Contremaître adjoint → Contremaître CASH ZONE → OWNER ROOT. Un adjoint ne prétend pas avoir relu le rapport du principal si ce contenu ne lui a pas été transmis.
 
 ## Répertoire des métiers
 
