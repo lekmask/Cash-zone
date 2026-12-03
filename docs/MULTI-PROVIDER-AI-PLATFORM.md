@@ -30,7 +30,7 @@ Le catalogue est extensible en ajoutant un adaptateur serveur explicite. La list
 - Le routage automatique accepte les quotas gratuits éligibles de Groq, Cerebras et Gemini.
 - OpenRouter n'est éligible au mode sans paiement que si `OPENROUTER_MODEL` se termine par `:free`.
 - Les quotas gratuits sont limités, soumis à disponibilité, géographie, politique anti-abus et évolution des conditions. Une clé rattachée à un compte facturé peut comporter un risque de facturation selon les conditions du fournisseur ; vérifier le tableau de bord de facturation avant utilisation.
-- Pour autoriser un fournisseur susceptible d'être facturé, l'OWNER doit explicitement définir `AI_ALLOW_PAID_PROVIDERS=true) via le gestionnaire sécurisé de secrets. Cette bascule n'est pas activée par défaut.
+- Pour autoriser un fournisseur susceptible d'être facturé, l'OWNER doit explicitement définir `AI_ALLOW_PAID_PROVIDERS=true` via le gestionnaire sécurisé de secrets. Cette bascule n'est pas activée par défaut.
 
 Ordre facultatif : `AI_PROVIDER_ORDER`, liste séparée par virgules (ex. `groq,cerebras,gemini,openrouter`). L'ordre ne contourne jamais le verrou anti-paiement.
 
