@@ -225,7 +225,15 @@ begin
   select count(*) into invalid_count
   from jsonb_to_recordset(p_grants) as x(agent_key text, permission_code text)
   join public.ai_agent_registry a on a.owner_id=p_owner_id and a.agent_key=x.agent_key
-  where (a.agent_type='AI_SPECIALIST' and x.permission_code='workflow.run')
+  where (a.agent_type='AI_SPECIALIST' and x.permission_code not in (
+           'roles.read','audit.read','web.search','web.fetch','files.read',
+           'tools.catalog.read','tools.invoke.read','network.allowlisted',
+           'models.select','data.classify','memory.read.own','memory.write.own'
+         ))
+     or (a.agent_type='AUTOMATION' and x.permission_code not in (
+           'workflow.run','audit.read','files.read','tools.catalog.read',
+           'tools.invoke.read','memory.read.own','memory.write.own'
+         ))
      or (a.agent_type='AUTOMATION' and x.permission_code='workflow.run'
          and a.agent_key not in ('automation','ci-runner'))
      or (a.agent_type='HUMAN_REVIEW' and x.permission_code not in
