@@ -40,7 +40,7 @@ La taille PostgreSQL mesurée est d'environ **13 MB**. Ce chiffre est une mesure
 ### Frontend et publication
 
 - URL de secours/publication : https://lekmask.github.io/Cash-zone/
-- Le dernier déploiement GitHub Pages confirmé avant le commit courant a réussi sur `c355f9f509827aee179836feef6f9bfd7f3b8950` (run `47016684037`). Le commit courant doit repasser le workflow après fusion.
+- Le commit `997ee206a177a90cff398283db6193c29f8051eb` (fusion de la PR #105) a passé les contrôles qualité (run `47017675208`) et la publication GitHub Pages (run `47017675195`). La mise à jour est donc publiée sur Pages.
 - URL Worker existante : https://cash-zone.krs93bangbang.workers.dev. Son déploiement n'a pas été revalidé dans cette session ; ne pas le présenter comme la dernière version.
 - Un build réussi ne prouve pas les parcours réels Auth, OWNER, Telegram, mobile ou paiements.
 
