@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Activity, Bot, Cable, Check, Cloud, Database, GitBranch, Link2, LockKeyhole, Plus, Save, ShieldCheck, Workflow, X } from "lucide-react";
 import "./ai-architecture.css";
 
