@@ -20,3 +20,19 @@ create index if not exists ai_memory_owner_scope_updated_idx
 alter table public.ai_memory_records enable row level security;
 revoke all on public.ai_memory_records from public, anon, authenticated;
 grant all on public.ai_memory_records to service_role;
+
+create table if not exists public.ai_memory_audit (
+  id bigint generated always as identity primary key,
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  agent_key text not null,
+  memory_id uuid,
+  event_type text not null check (event_type in ('READ','WRITE','DELETE','DENIED')),
+  outcome text not null check (outcome in ('SUCCESS','DENIED','FAILURE')),
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_memory_audit_owner_created_idx
+  on public.ai_memory_audit(owner_id, created_at desc);
+alter table public.ai_memory_audit enable row level security;
+revoke all on public.ai_memory_audit from public, anon, authenticated;
+grant all on public.ai_memory_audit to service_role;
