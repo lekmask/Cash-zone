@@ -36,6 +36,7 @@ jobs:
           grep -Fq 'db push --remote="$target" --yes' scripts/supabase-push.sh
           ! grep -Fq -- '--prune' scripts/supabase-deploy.sh
           test ! -e supabase/config.toml
+          node scripts/verify-supabase-project-ref.mjs
           npm run supabase:migrations:verify
           npx --yes supabase@3.5.0 config validate
           python3 - <<'PY'
