@@ -3,7 +3,7 @@
 -- catalog, authorization boundary and role metadata without requiring a fake OWNER.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(10);
+select extensions.plan(11);
 
 select extensions.ok(
   exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='job_title')
@@ -67,6 +67,11 @@ select extensions.ok(
   and not has_function_privilege('authenticated','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE')
   and has_function_privilege('service_role','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE'),
   'only service role can synchronize grants after OWNER verification'
+);
+
+select extensions.ok(
+  position('requires_owner_approval' in pg_get_functiondef('public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0,
+  'bulk synchronization rejects approval-gated permissions'
 );
 
 select * from extensions.finish();
