@@ -331,6 +331,10 @@ Deno.serve(async request => {
     });
   } catch (error) {
     const timedOut = error instanceof DOMException && error.name === "AbortError";
+    const code = error instanceof Error ? error.message : "OWNER_AGENT_ERROR";
+    if (code === "AI_NO_FREE_PROVIDER_CONFIGURED") {
+      return json(503, { code, error: "Aucun fournisseur IA avec quota gratuit éligible n'est configuré. Ajoute une clé fournisseur gratuite côté serveur." });
+    }
     return json(timedOut ? 504 : 502, {
       error: timedOut ? "Délai de coordination dépassé. Réessaie avec une tâche plus ciblée." : "L’orchestration IA est momentanément indisponible."
     });
