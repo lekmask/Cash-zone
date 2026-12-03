@@ -9,6 +9,7 @@ import {
 import "./ai-command-center.css";
 import AIArchitecture from "./AIArchitecture.jsx";
 import AIMemory from "./AIMemory.jsx";
+import AIOperations from "./AIOperations.jsx";
 
 const MemoryCloud = lazy(() => import("./MemoryCloud"));
 
@@ -22,7 +23,7 @@ const DEFAULT_BOTS = [
 ];
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 const NAV = [
-  ["overview", "Vue générale", Activity], ["bots", "Mes bots", Bot],
+  ["overview", "Vue générale", Activity], ["operations", "Diagnostic live", Gauge], ["bots", "Mes bots", Bot],
   ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
   ["architecture", "Architecture IA", Network], ["ai-memory", "Mémoire IA", BrainCircuit],
   ...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : []), ["integrations", "Connexions", Cable],
@@ -175,6 +176,8 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
         </nav>
 
         <section className="ai-console-content">
+          {tab === "operations" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">SERVICE HEALTH</span><h2>Diagnostic live</h2><p>État vérifié depuis cette session, sans action destructive.</p></div><Gauge/></div><AIOperations/></>}
+
           {tab === "overview" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">MON ÉCOSYSTÈME</span><h2>Vue générale</h2><p>État des configurations locales et des capacités serveur confirmées.</p></div><span className="ai-status-pill"><i/> Console prête</span></div>
             <div className="ai-overview-grid">
