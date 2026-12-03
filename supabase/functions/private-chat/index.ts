@@ -67,7 +67,10 @@ Deno.serve(async request => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const supabaseKey = getSupabasePublishableKey();
-  const missingConfig = [!supabaseUrl && "SUPABASE_URL", !supabaseKey && "SUPABASE_PUBLISHABLE_KEYS"].filter(Boolean);\n  if (!supabaseUrl || !supabaseKey) return jsonResponse(503, { code: "PRIVATE_CHAT_CONFIG_MISSING", error: "Configuration Supabase incomplète.", missing: missingConfig });\n\n  const authClient = createClient(supabaseUrl, supabaseKey, {
+  const missingConfig = [!supabaseUrl && "SUPABASE_URL", !supabaseKey && "SUPABASE_PUBLISHABLE_KEYS"].filter(Boolean);
+  if (!supabaseUrl || !supabaseKey) return jsonResponse(503, { code: "PRIVATE_CHAT_CONFIG_MISSING", error: "Configuration Supabase incomplète.", missing: missingConfig });
+
+  const authClient = createClient(supabaseUrl, supabaseKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
   const { data: authData, error: authError } = await authClient.auth.getUser(token);
