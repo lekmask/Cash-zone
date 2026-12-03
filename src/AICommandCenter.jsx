@@ -7,6 +7,7 @@ import {
   Workflow, Zap
 } from "lucide-react";
 import "./ai-command-center.css";
+import AIArchitecture from "./AIArchitecture.jsx";
 
 const MemoryCloud = lazy(() => import("./MemoryCloud"));
 
@@ -22,6 +23,7 @@ const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 const NAV = [
   ["overview", "Vue générale", Activity], ["bots", "Mes bots", Bot],
   ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
+  ["architecture", "Architecture IA", Network],
   ...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : []), ["integrations", "Connexions", Cable],
   ["security", "Sécurité OWNER", ShieldCheck], ["settings", "Réglages", Settings2],
   ["logs", "Journaux système", Terminal]
@@ -176,6 +178,8 @@ export default function AICommandCenter({ onNotice }) {
             <div className="ai-panel ai-workflow-list">{workflows.map(flow=><div className="ai-workflow-row" key={flow.id}><div className="ai-workflow-icon"><GitBranch size={19}/></div><div className="ai-agent-copy"><strong>{flow.name}</strong><small>{flow.trigger} · {flow.approval?"Validation OWNER":"Sans validation configurée"}</small></div><label className="ai-switch"><input type="checkbox" checked={flow.enabled} onChange={e=>setWorkflows(current=>current.map(item=>item.id===flow.id?{...item,enabled:e.target.checked}:item))}/><span/></label></div>)}</div>
             <div className="ai-callout"><Zap size={18}/><p>Ces interrupteurs enregistrent la configuration. Les tâches ne s'exécutent pas tant que les déclencheurs et fonctions serveur correspondants ne sont pas déployés.</p></div>
           </>}
+
+          {tab === "architecture" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">ENVIRONNEMENT GLOBAL</span><h2>Architecture IA</h2><p>Cartographie interactive des agents, mémoires, services, outils et automatisations.</p></div><Network/></div><AIArchitecture bots={bots} onNotice={record}/></>}
 
           {tab === "memory" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">PERSISTENT MEMORY</span><h2>Mémoire Cloud</h2><p>Stockage fichier externe désactivé. L'alternative envisagée est une mémoire textuelle structurée dans la base Supabase existante, sous réserve de quotas et de tests.</p></div></div><Suspense fallback={<div className="ai-panel" role="status">Chargement de la mémoire…</div>}><MemoryCloud onNotice={record}/></Suspense></>}
           {tab === "integrations" && <>

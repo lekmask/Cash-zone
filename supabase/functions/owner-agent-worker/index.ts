@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 
 type Json = Record<string, unknown>;
 
@@ -104,6 +105,18 @@ Deno.serve(async request => {
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
+  try {
+    await requireAgentPermission(adminClient, auth.user.id, "automation", "workflow.run");
+  } catch (permissionError) {
+    const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
+    console.warn("Owner worker blocked by AI agent permission gate.");
+    return json(denied ? 403 : 503, {
+      code: denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_UNAVAILABLE",
+      error: denied
+        ? "Le profil Agent Automatisation ne possède pas le droit workflow.run."
+        : "Le contrôle de permission serveur est indisponible : aucune tâche n’a été réservée."
+    });
+  }
   const workerId = `owner-worker-${crypto.randomUUID()}`;
   const { data: claimed, error: claimError } = await adminClient.rpc("owner_agent_claim_task", {
     p_owner_id: auth.user.id,
