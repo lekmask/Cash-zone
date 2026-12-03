@@ -9,7 +9,8 @@ select extensions.ok(
   exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='job_title')
   and exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='skills')
   and exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='runtime_status')
-  'agent registry stores métier, skills and runtime status'
+  and exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='assistant_of'),
+  'agent registry stores métier, skills, runtime status and assistant metadata'
 );
 
 select extensions.ok(
