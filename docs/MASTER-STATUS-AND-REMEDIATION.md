@@ -10,7 +10,7 @@ Ce document est un résumé des portes de livraison. Les détails d'architecture
 
 | Domaine | État | Décision |
 |---|---|---|
-| Frontend GitHub Pages | Publication existante confirmée ; commit courant à revalider après fusion | Autorisé pour aperçu/publication web statique |
+| Frontend GitHub Pages | CI et publication réussies sur `997ee206a177a90cff398283db6193c29f8051eb` (run `47017675195`) | Autorisé pour aperçu/publication web statique |
 | Supabase | Free, `ACTIVE_HEALTHY`, 26 migrations appliquées, 4 en attente | Aucune migration distante sans revue et plan de sauvegarde |
 | Edge Functions | 6 actives ; worker et inspecteur OWNER absents | Pas de redéploiement global |
 | Sécurité Auth | Protection des mots de passe compromis désactivée | À activer et vérifier dans le Dashboard |
