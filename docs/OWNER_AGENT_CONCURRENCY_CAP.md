@@ -47,4 +47,4 @@ La suite `supabase/tests/owner_agent_concurrency_cap.sql` est portée à **27 as
 
 Les comptes et tâches synthétiques sont créés uniquement dans la base Supabase jetable du workflow CI et supprimés à la fin du test.
 
-**Limite restante :** la suite SQL valide les transitions et l'isolation par OWNER, mais ne remplace pas un stress test multi-connexion lançant plusieurs transactions PostgreSQL simultanément. Le verrou advisory transactionnel est présent dans le RPC ; la preuve de non-dépassement sous concurrence réelle reste obligatoire avant activation continue.
+**Test multi-connexion :** `scripts/test-owner-concurrency-race.sh` lance deux connexions PostgreSQL indépendantes en parallèle sur le même OWNER avec un plafond de 1. Le workflow `supabase-local-migrations.yml` exige exactement une réservation réussie et exactement une tâche active. Ce test prouve le scénario de concurrence ciblé dans la stack jetable CI ; un test de charge prolongé reste distinct avant une activation à grande échelle.
