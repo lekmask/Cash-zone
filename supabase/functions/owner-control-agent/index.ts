@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { generateWithAI } from "../_shared/ai-provider-registry.ts";
 
 type Json = Record<string, unknown>;
 type AgentResult = { role: string; task: string; text: string; ok: boolean };
@@ -91,33 +92,34 @@ const extractText = (payload: any): string => (payload.output || [])
   .map((item: any) => item.text || "")
   .join("\n").trim();
 
+let activeModelCalls = 0;
+const modelCallWaiters: Array<() => void> = [];
+async function withModelSlot<T>(operation: () => Promise<T>): Promise<T> {
+  if (activeModelCalls >= 3) await new Promise<void>(resolve => modelCallWaiters.push(resolve));
+  activeModelCalls += 1;
+  try { return await operation(); }
+  finally {
+    activeModelCalls -= 1;
+    modelCallWaiters.shift()?.();
+  }
+}
+
 async function askModel(
-  apiKey: string,
-  model: string,
+  _apiKey: string,
+  _model: string,
   instructions: string,
   input: string,
   maxOutputTokens: number,
   signal: AbortSignal
 ): Promise<string> {
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    signal,
-    body: JSON.stringify({
-      model,
-      store: false,
-      max_output_tokens: maxOutputTokens,
-      instructions,
-      input
-    })
-  });
-  if (!response.ok) {
-    console.error("Owner foreman model request failed.", response.status);
-    throw new Error(response.status === 429 ? "AI_RATE_LIMIT" : "AI_PROVIDER_ERROR");
-  }
-  const answer = extractText(await response.json());
-  if (!answer) throw new Error("AI_EMPTY_RESPONSE");
-  return answer;
+  const result = await withModelSlot(() => generateWithAI({
+    messages: [{ role: "user", content: input }],
+    instructions,
+    preferredProvider: "auto",
+    maxOutputTokens,
+    signal
+  }));
+  return result.text;
 }
 
 async function runSubagent(
@@ -217,15 +219,11 @@ Deno.serve(async request => {
   const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return json(401, { error: "Connexion OWNER requise." });
   const url = Deno.env.get("SUPABASE_URL"), anon = getSupabasePublishableKey();
-  const apiKey = Deno.env.get("OPENAI_API_KEY"), model = Deno.env.get("OPENAI_MODEL");
-  const missing = [
-    !url && "SUPABASE_URL",
-    !anon && "SUPABASE_ANON_KEY ou SUPABASE_PUBLISHABLE_KEY",
-    !apiKey && "OPENAI_API_KEY",
-    !model && "OPENAI_MODEL"
-  ].filter(Boolean);
-  if (!url || !anon || !apiKey || !model) {
-    return json(503, { code: "OWNER_AGENT_CONFIG_MISSING", error: `Configuration serveur incomplète : ${missing.join(", ")}.` });
+  // Provider keys and model selection are resolved only inside the shared server-side registry.
+  const apiKey = "server-managed", model = "auto";
+  const missing = [!url && "SUPABASE_URL", !anon && "SUPABASE_PUBLISHABLE_KEY"].filter(Boolean);
+  if (!url || !anon) {
+    return json(503, { code: "OWNER_AGENT_CONFIG_MISSING", error: `Configuration Supabase incomplète : ${missing.join(", ")}.` });
   }
 
   const client = createClient(url, anon, {
@@ -333,6 +331,10 @@ Deno.serve(async request => {
     });
   } catch (error) {
     const timedOut = error instanceof DOMException && error.name === "AbortError";
+    const code = error instanceof Error ? error.message : "OWNER_AGENT_ERROR";
+    if (code === "AI_NO_FREE_PROVIDER_CONFIGURED") {
+      return json(503, { code, error: "Aucun fournisseur IA avec quota gratuit éligible n'est configuré. Ajoute une clé fournisseur gratuite côté serveur." });
+    }
     return json(timedOut ? 504 : 502, {
       error: timedOut ? "Délai de coordination dépassé. Réessaie avec une tâche plus ciblée." : "L’orchestration IA est momentanément indisponible."
     });
