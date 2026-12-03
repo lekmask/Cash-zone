@@ -1,5 +1,6 @@
 -- pgTAP checks for CASH ZONE agent métier registry and least-privilege defaults.
--- Run only against the disposable local Supabase database after migrations.
+-- The local seed is intentionally empty, so this test validates the schema,
+-- catalog, authorization boundary and role metadata without requiring a fake OWNER.
 
 create extension if not exists pgtap with schema extensions;
 select extensions.plan(10);
@@ -12,54 +13,58 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  (select count(*)=20 from public.ai_agent_registry where agent_type='AI_SPECIALIST'),
-  'twenty AI specialist métiers are seeded for the OWNER'
+  exists(select 1 from pg_constraint where conrelid='public.ai_agent_registry'::regclass and pg_get_constraintdef(oid) like '%AI_SPECIALIST%AUTOMATION%HUMAN_REVIEW%'),
+  'agent type is constrained to declared agent classes'
 );
 
 select extensions.ok(
-  (select count(*)=7 from public.ai_agent_registry where agent_type='AUTOMATION'),
-  'seven classic deterministic agents are seeded for the OWNER'
+  exists(select 1 from pg_constraint where conrelid='public.ai_agent_registry'::regclass and pg_get_constraintdef(oid) like '%ACTIVE%CONFIGURED%PLANNED%DISABLED%'),
+  'runtime readiness has explicit allowed states'
 );
 
 select extensions.ok(
-  exists(select 1 from public.ai_agent_registry where agent_key='automation' and execution_mode='DETERMINISTIC' and runtime_status='PLANNED'),
-  'task orchestrator is named and honestly marked planned until worker deployment'
+  (select count(*) >= 30 from public.ai_permission_catalog where active),
+  'permission catalog contains a complete action vocabulary'
 );
 
 select extensions.ok(
-  exists(select 1 from public.ai_agent_permission_grants g
-    join public.ai_agent_registry a on a.id=g.agent_id
-    where a.agent_key='automation' and g.permission_code='workflow.run'),
-  'task orchestrator receives only its approved workflow capability'
+  exists(select 1 from public.ai_permission_catalog where code='workflow.run' and risk='medium' and requires_owner_approval=false)
+  and exists(select 1 from public.ai_permission_catalog where code='deploy.production' and risk='critical' and requires_owner_approval=true)
+  and exists(select 1 from public.ai_permission_catalog where code='secrets.read' and risk='critical' and requires_owner_approval=true),
+  'workflow permissions are separated from critical capabilities'
 );
 
 select extensions.ok(
-  not exists(select 1 from public.ai_agent_permission_grants g
-    where g.permission_code in ('secrets.read','billing.spend','deploy.production','system.delete','network.unrestricted','memory.read.private','permissions.grant','roles.assign')),
-  'no agent receives critical permissions by default'
-);
-
-select extensions.ok(
-  not exists(select 1 from public.ai_agent_permission_grants g
-    join public.ai_agent_registry a on a.id=g.agent_id
-    where a.agent_type='AI_SPECIALIST' and g.permission_code in ('files.write','tools.invoke.write','workflow.edit','deploy.production')),
-  'AI specialists have no default write or deployment permissions'
+  exists(select 1 from pg_class where oid='public.ai_agent_registry'::regclass and relrowsecurity)
+  and exists(select 1 from pg_class where oid='public.ai_agent_permission_grants'::regclass and relrowsecurity)
+  and exists(select 1 from pg_class where oid='public.ai_permission_audit'::regclass and relrowsecurity),
+  'agent governance tables have RLS enabled'
 );
 
 select extensions.ok(
   not has_table_privilege('authenticated','public.ai_agent_registry','SELECT')
-  and not has_table_privilege('authenticated','public.ai_agent_permission_grants','SELECT'),
-  'authenticated users cannot read agent registry or grants directly'
+  and not has_table_privilege('authenticated','public.ai_agent_permission_grants','SELECT')
+  and not has_table_privilege('authenticated','public.ai_permission_audit','SELECT'),
+  'authenticated users cannot read agent registry, grants or audit directly'
 );
 
 select extensions.ok(
-  not has_function_privilege('authenticated','public.owner_can_agent_perform(uuid,text,text)','EXECUTE')
+  has_table_privilege('service_role','public.ai_agent_registry','SELECT')
+  and has_table_privilege('service_role','public.ai_agent_permission_grants','SELECT')
+  and has_table_privilege('service_role','public.ai_permission_audit','SELECT'),
+  'service role can access server-managed agent governance'
+);
+
+select extensions.ok(
+  to_regprocedure('public.owner_can_agent_perform(uuid,text,text)') is not null
+  and not has_function_privilege('authenticated','public.owner_can_agent_perform(uuid,text,text)','EXECUTE')
   and has_function_privilege('service_role','public.owner_can_agent_perform(uuid,text,text)','EXECUTE'),
   'only service role can invoke the server-side permission gate'
 );
 
 select extensions.ok(
-  not has_function_privilege('authenticated','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE')
+  to_regprocedure('public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)') is not null
+  and not has_function_privilege('authenticated','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE')
   and has_function_privilege('service_role','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE'),
   'only service role can synchronize grants after OWNER verification'
 );
