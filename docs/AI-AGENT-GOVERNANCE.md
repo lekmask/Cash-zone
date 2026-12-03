@@ -8,6 +8,13 @@
 4. **Agents classiques** : automates déterministes qui exécutent uniquement des contrôles ou workflows préapprouvés. Ils ne prennent pas de décision financière ni juridique.
 5. **Validation humaine** : les opérations sensibles restent soumises à une approbation OWNER distincte, même si un agent possède un droit général.
 
+## Direction et hiérarchie
+
+- **OWNER ROOT** : autorité humaine finale.
+- **Contremaître CASH ZONE** (`owner-control-agent`) : Directeur général IA et chef de projet ; il reçoit les demandes OWNER, priorise les travaux et coordonne les spécialistes.
+- **20 spécialistes IA** : chacun rend compte au Contremaître et reste consultatif / lecture seule.
+- **7 agents classiques** : automates déterministes, rattachés au Contremaître ou au Chef d’orchestre des tâches.
+
 ## Répertoire des métiers
 
 | Type | Nom métier | Spécialité | État du runtime | Mode |
