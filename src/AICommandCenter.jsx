@@ -83,7 +83,7 @@ export default function AICommandCenter({ onNotice }) {
     setTab("bots");
   };
   const updateSelected = patch => setBots(current => current.map(bot => bot.id === selectedBot ? { ...bot, ...patch } : bot));
-  const exportConfig = () => {
+  const copyConfig = async () => {\n    const data = JSON.stringify({ bots, settings, workflows }, null, 2);\n    try { await navigator.clipboard.writeText(data); record("Configuration JSON copiée dans le presse-papiers."); }\n    catch { record("Copie automatique indisponible : utilise Exporter JSON pour récupérer la configuration."); }\n  };\n  const exportConfig = () => {
     const data = JSON.stringify({ bots, settings, workflows }, null, 2);
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -184,7 +184,7 @@ export default function AICommandCenter({ onNotice }) {
           {tab === "settings" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">PERSONAL CONTROL</span><h2>Réglages avancés</h2><p>Personnalise l'apparence, les limites et l'expérience.</p></div><Settings2/></div>
             <div className="ai-panel ai-settings-grid"><label>Thème<select value={settings.theme} onChange={e=>updateSetting("theme",e.target.value)}><option>Sombre</option><option>Clair</option><option>Automatique</option></select></label><label>Nombre maximum d'agents simultanés<input type="number" min="1" max="32" value={settings.maxParallel} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label><label>Budget indicatif par jour (€)<input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label></div>
-            <div className="ai-panel"><div className="ai-panel-title"><h3>Import / export</h3><button className="ai-save-button" onClick={exportConfig}><Download size={15}/> Exporter JSON</button></div><p>Exporte tes bots, workflows et réglages pour les copier ou les sauvegarder.</p><button className="ai-danger-button" onClick={()=>{if(window.confirm("Réinitialiser les paramètres locaux de la console ?")){localStorage.removeItem("cash-zone-ai-console");setBots(DEFAULT_BOTS);setWorkflows([]);record("Configuration locale réinitialisée.")}}}><RefreshCw size={15}/> Réinitialiser la console</button></div>
+            <div className="ai-panel"><div className="ai-panel-title"><h3>Import / export</h3><div><button className="ai-icon-button" onClick={copyConfig}><Copy size={15}/> Copier JSON</button> <button className="ai-save-button" onClick={exportConfig}><Download size={15}/> Exporter JSON</button></div></div><p>Exporte tes bots, workflows et réglages pour les copier ou les sauvegarder.</p><button className="ai-danger-button" onClick={()=>{if(window.confirm("Réinitialiser les paramètres locaux de la console ?")){localStorage.removeItem("cash-zone-ai-console");setBots(DEFAULT_BOTS);setWorkflows([]);record("Configuration locale réinitialisée.")}}}><RefreshCw size={15}/> Réinitialiser la console</button></div>
           </>}
 
           {tab === "logs" && <>
