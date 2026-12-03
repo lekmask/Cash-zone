@@ -38,10 +38,11 @@ Les tests unitaires présents dans cette PR vérifient uniquement le parsing du 
 
 Projet `gsybqmxspsuvtypmhtwr` : `ACTIVE_HEALTHY`, PostgreSQL 17.12, région `eu-west-3`.
 
-Historique distant : 26 migrations appliquées. Dépôt : 29 fichiers SQL. Les trois migrations suivantes restent en attente :
+Historique distant : 26 migrations appliquées au dernier contrôle. Dépôt : 30 fichiers SQL. Quatre migrations restent en attente de test et de revue ; aucune n'est appliquée en production :
 - `20261202234000_owner_agent_atomic_task_leases.sql`
 - `20261202234500_add_foreign_key_indexes.sql`
 - `20261202235000_owner_architecture_inspector.sql`
+- `20261203030000_memory_cloud_storage.sql`
 
 Le replay local des 29 migrations a déjà réussi dans une base jetable CI. Cela ne constitue pas une sauvegarde/restauration de production et ne valide pas les effets sur les données réelles. Aucun `db push`, marquage manuel d'historique, ni application de migration n'est autorisé sur la base de production dans le cadre de cette PR.
 
