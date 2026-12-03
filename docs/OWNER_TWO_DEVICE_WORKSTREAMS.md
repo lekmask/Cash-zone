@@ -54,3 +54,7 @@ Le contremaître :
 - Aucun accès au deuxième appareil, aucune commande distante, aucune lecture de données de l'appareil et aucun partage de session.
 - Aucun déploiement production, changement de solde, transaction, retrait, secret ou migration Supabase dans cette branche.
 - Les actions de production, paiements, retraits, secrets et migrations sensibles nécessitent une validation OWNER explicite après contrôles.
+
+## Boîte à idées de rémunération 2026
+
+La collaboration entre les flux A et B peut alimenter une boîte à idées commune, limitée aux pistes concrètes de rémunération encaissable avant le 31 décembre 2026. Les deux flux peuvent déposer des post-it et commenter ; le contremaître dédoublonne et fusionne sans effacer les sources. Chaque proposition doit identifier le payeur, les conditions vérifiables, l'économie nette, le délai, la conformité et la preuve de paiement. Voir [OWNER_REVENUE_IDEA_BOX_2026.md](OWNER_REVENUE_IDEA_BOX_2026.md). Les idées spéculatives, non vérifiées ou sans chemin réaliste vers un encaissement en 2026 sont exclues.
