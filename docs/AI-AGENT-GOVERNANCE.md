@@ -12,7 +12,8 @@
 
 - **OWNER ROOT** : autorité humaine finale.
 - **Contremaître CASH ZONE** (`owner-control-agent`) : Directeur général IA et chef de projet ; il reçoit les demandes OWNER, priorise les travaux et coordonne les spécialistes.
-- **20 spécialistes IA** : chacun rend compte au Contremaître et reste consultatif / lecture seule.
+- **Contremaître adjoint CASH ZONE** (`deputy-foreman`) : Directeur des opérations IA adjoint ; il seconde le Contremaître principal et lui rend compte directement.
+- **20 spécialistes IA métier** : chacun rend compte au Contremaître principal et reste consultatif / lecture seule.
 - **7 agents classiques** : automates déterministes, rattachés au Contremaître ou au Chef d’orchestre des tâches.
 
 ## Répertoire des métiers
