@@ -194,8 +194,10 @@ begin
   from jsonb_to_recordset(p_grants) as x(agent_key text, permission_code text)
   left join public.ai_agent_registry a on a.owner_id=p_owner_id and a.agent_key=x.agent_key
   left join public.ai_permission_catalog c on c.code=x.permission_code and c.active
-  where a.id is null or c.code is null;
-  if invalid_count>0 then raise exception 'unknown agent or permission code' using errcode = '22023'; end if;
+  where a.id is null or c.code is null or coalesce(c.requires_owner_approval,false);
+  if invalid_count>0 then
+    raise exception 'unknown or approval-gated permission; use a separate OWNER approval flow' using errcode = '42501';
+  end if;
 
   insert into public.ai_agent_permission_grants(owner_id,agent_id,permission_code,granted_by)
   select p_owner_id,a.id,x.permission_code,p_actor_user_id
