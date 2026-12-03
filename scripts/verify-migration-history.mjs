@@ -19,11 +19,22 @@ for (const migration of snapshot.migrations ?? []) {
   if (remoteVersions.has(version)) errors.push(`Duplicate snapshot version: ${version}`);
   remoteVersions.add(version);
   const expected = `${version}_${name}.sql`;
-  if (localByVersion.get(version) !== expected) errors.push(`Expected ${expected}; found ${localByVersion.get(version) ?? "missing"}`);
+  if (migration.local_file) {
+    const alias = migration.local_file;
+    const aliasMatch = alias.match(/^(\\d{14})_(.+)\\.sql$/);
+    if (!aliasMatch || !files.includes(alias)) {
+      errors.push(`Invalid or missing explicit local_file alias for ${version}: ${alias}`);
+    } else if (!aliasMatch[2].endsWith(name)) {
+      errors.push(`Local alias ${alias} does not match remote migration name ${name}`);
+    }
+  } else if (localByVersion.get(version) !== expected) {
+    errors.push(`Expected ${expected}; found ${localByVersion.get(version) ?? "missing"}`);
+  }
 }
 if (errors.length) { for (const error of errors) console.error(`ERROR: ${error}`); process.exit(1); }
 const pending = files.filter((file) => !remoteVersions.has(file.slice(0, 14)));
-console.log(`Verified ${remoteVersions.size} remote version/name mappings for ${snapshot.project_ref}.`);
+const aliases = (snapshot.migrations ?? []).filter((migration) => migration.local_file).length;
+console.log(`Verified ${remoteVersions.size} remote version/name mappings for ${snapshot.project_ref} (${aliases} explicit local filename aliases).`);
 console.log(`Local SQL files: ${files.length}; pending local migrations: ${pending.length}.`);
 if (pending.length) console.log(`Pending migrations: ${pending.join(", ")}`);
 console.log("This check verifies filenames only; it does not certify remote SQL checksums.");
