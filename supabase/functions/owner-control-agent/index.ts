@@ -190,7 +190,8 @@ async function runTeam(
 }
 
 type DynamicSpecialist = {
-  slug: string; name: string; team_key: string; instructions: string; keywords?: string[]; version: number;
+  slug: string; name: string; team_key: string; instructions: string;
+  keywords?: string[]; version: number; assistant_of?: string | null;
 };
 
 const specialistKeywords: Record<string, string[]> = {
@@ -326,12 +327,22 @@ Deno.serve(async request => {
       : 3;
     const requestSemaphore = new Semaphore(concurrencyLimit);
 
-    // Les métiers de gouvernance sont systématiques ; les autres sont activés selon le sujet.
+    // Les rôles principaux sont sélectionnés d'abord. Jusqu'à trois adjoints
+    // apportent un second avis indépendant, sans doubler tous les appels de modèle.
     const normalizedPrompt = prompt.trim().toLocaleLowerCase("fr");
-    const selectedSpecialists = roster.filter(specialist =>
-      mandatorySpecialists.has(specialist.slug)
-      || (specialist.keywords?.length ? specialist.keywords : (specialistKeywords[specialist.slug] || [])).some(keyword => normalizedPrompt.includes(keyword))
-    ).slice(0, 12);
+    const primaryRoster = roster.filter(specialist => !specialist.assistant_of);
+    const mandatoryRoster = primaryRoster.filter(specialist => mandatorySpecialists.has(specialist.slug));
+    const topicRoster = primaryRoster.filter(specialist =>
+      !mandatorySpecialists.has(specialist.slug)
+      && (specialist.keywords?.length ? specialist.keywords : (specialistKeywords[specialist.slug] || []))
+        .some(keyword => normalizedPrompt.includes(keyword))
+    );
+    const selectedPrimary = [...mandatoryRoster, ...topicRoster].slice(0, 9);
+    const assistantParents = [...topicRoster, ...mandatoryRoster].slice(0, 3);
+    const assistantReports = assistantParents
+      .map(parent => roster.find(specialist => specialist.assistant_of === parent.slug))
+      .filter((specialist): specialist is DynamicSpecialist => Boolean(specialist));
+    const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 12);
 
     const [teamReports, specialistReports] = await Promise.all([
       Promise.all(teams.map(team =>
