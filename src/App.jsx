@@ -2091,7 +2091,7 @@ export default function App() {
       ["Mon profil", "Compte, sécurité et préférences", "Profil"],
       ...(canUsePrivateChat ? [["Assistant privé", "Conversation réservée au compte autorisé", "Assistant"]] : []),
       ...(isOwner ? [
-        ["AI Command Center", "Centre de contrôle complet : bots, modèles, mémoire, automatisations et sécurité", "AI Command Center"],
+        ["Gestionnaire IA", "Centre de contrôle complet : bots, modèles, mémoire, automatisations et sécurité", "AI Command Center"],
         ...(memoryCloudEnabled ? [["Memory Cloud", "Stockage expérimental des archives OWNER", "Memory Cloud"]] : []),
         ["Clés et accès", "État des intégrations et configuration sécurisée", "Clés & accès"],
         ["Espace OWNER", "Gestion et suivi de la plateforme", "Espace OWNER"]
@@ -3072,9 +3072,14 @@ export default function App() {
             </button>
           ))}
           {isOwner && (
-            <button className={`owner-nav-link ${activePage === "Espace OWNER" ? "active" : ""}`} onClick={() => navigateToPage("Espace OWNER")} aria-current={activePage === "Espace OWNER" ? "page" : undefined}>
-              <Crown size={19} strokeWidth={1.8} /><span>Espace OWNER</span>{activePage === "Espace OWNER" && <span className="nav-active-mark" />}
-            </button>
+            <>
+              <button className={`owner-nav-link ${activePage === "Espace OWNER" ? "active" : ""}`} onClick={() => navigateToPage("Espace OWNER")} aria-current={activePage === "Espace OWNER" ? "page" : undefined}>
+                <Crown size={19} strokeWidth={1.8} /><span>Espace OWNER</span>{activePage === "Espace OWNER" && <span className="nav-active-mark" />}
+              </button>
+              <button className={`owner-nav-link ai-owner-nav-link ${activePage === "AI Command Center" ? "active" : ""}`} onClick={() => navigateToPage("AI Command Center")} aria-current={activePage === "AI Command Center" ? "page" : undefined} aria-label="Ouvrir le gestionnaire IA">
+                <Cpu size={19} strokeWidth={1.8} /><span>Gestionnaire IA</span>{activePage === "AI Command Center" && <span className="nav-active-mark" />}
+              </button>
+            </>
           )}
         </nav>
         <div className="sidebar-bottom">
@@ -3107,7 +3112,7 @@ export default function App() {
         <main className="main-content">{renderPage()}</main>
       </div>
 
-      <nav className="bottom-nav" aria-label="Navigation principale">
+      <nav className={isOwner ? "bottom-nav bottom-nav-owner" : "bottom-nav"} aria-label="Navigation principale">
         {PAGES.map(({ label, icon: Icon }) => {
           const isMoreActive = label === "Plus" && !["Accueil", "Missions", "Portefeuille", "Roue", "Plus"].includes(activePage);
           const isActive = activePage === label || isMoreActive;
@@ -3117,6 +3122,11 @@ export default function App() {
             </button>
           );
         })}
+        {isOwner && (
+          <button type="button" className={activePage === "AI Command Center" ? "active" : ""} onClick={() => navigateToPage("AI Command Center")} aria-current={activePage === "AI Command Center" ? "page" : undefined} aria-label="Ouvrir le gestionnaire IA">
+            <Cpu size={19} strokeWidth={1.8} /><span>Gestion IA</span>
+          </button>
+        )}
       </nav>
 
       {isOwner && (
