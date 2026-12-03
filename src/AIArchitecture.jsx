@@ -84,7 +84,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
   const selectedBot = serverAgents.find(b=>b.agent_key===selectedAgent);
   const activeGrants = grants[selectedAgent] || [];
   const permissionCount = PERMISSIONS.reduce((n,g)=>n+g.items.length,0);
-  const applyPreset = key => { const preset=PERMISSION_PRESETS[key]; if(!preset||!policyLoaded)return; setGrants(v=>({...v,[selectedAgent]:preset.rights})); setMessage("Profil « "+preset.label+" » appliqué à "+(selectedBot?.display_name||selectedAgent)+" (configuration locale, à publier après validation)."); };
+  const applyPreset = key => { const preset=PERMISSION_PRESETS[key]; if(!preset||!policyLoaded)return; const allowed=new Set(allowedPermissionsFor(selectedBot)); const rights=preset.rights.filter(permission=>allowed.has(permission)); setGrants(v=>({...v,[selectedAgent]:rights})); setMessage("Profil « "+preset.label+" » adapté au métier de "+(selectedBot?.display_name||selectedAgent)+" : "+rights.length+" droit(s) compatible(s)."); };
   const refreshServerPolicy = async (loadPolicy=false) => {
     if(!supabase){setServerState({status:"unconfigured",agents:0,grants:0,message:"Client Supabase non configuré."});return;}
     setServerBusy(true);
