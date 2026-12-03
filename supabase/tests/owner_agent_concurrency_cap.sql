@@ -1,6 +1,6 @@
 -- pgTAP checks for per-OWNER adjustable task concurrency.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(20);
+select extensions.plan(25);
 
 select extensions.ok(
   exists (select 1 from pg_class where oid='public.owner_agent_concurrency_settings'::regclass and relrowsecurity),
@@ -144,7 +144,8 @@ insert into public.owner_agent_tasks
 values
   ('11111111-1111-4111-8111-111111111111', 'Concurrency A', 'Test task A prompt', 'GENERAL', 'cap-test-a', 200),
   ('11111111-1111-4111-8111-111111111111', 'Concurrency B', 'Test task B prompt', 'GENERAL', 'cap-test-b', 100),
-  ('22222222-2222-4222-8222-222222222222', 'Concurrency C', 'Test task C prompt', 'GENERAL', 'cap-test-c', 100);
+  ('22222222-2222-4222-8222-222222222222', 'Concurrency C', 'Test task C prompt', 'GENERAL', 'cap-test-c', 100),
+  ('11111111-1111-4111-8111-111111111111', 'Concurrency D', 'Test task D prompt', 'GENERAL', 'cap-test-d', 50);
 
 select public.owner_agent_set_owner_concurrency_cap('11111111-1111-4111-8111-111111111111'::uuid, 1);
 select public.owner_agent_set_owner_concurrency_cap('22222222-2222-4222-8222-222222222222'::uuid, 1);
@@ -171,6 +172,40 @@ select extensions.ok(
 select extensions.ok(
   (select (public.owner_agent_claim_task('11111111-1111-4111-8111-111111111111'::uuid, 'test-worker-a3', 90)).id) is null,
   'OWNER A cannot exceed its configured cap of 2'
+);
+
+select public.owner_agent_set_owner_concurrency_cap('11111111-1111-4111-8111-111111111111'::uuid, 1);
+
+select extensions.ok(
+  (select count(*) = 2 from public.owner_agent_tasks
+   where owner_id = '11111111-1111-4111-8111-111111111111'
+     and status = 'PROCESSING' and lock_expires_at > now()),
+  'lowering the cap does not interrupt tasks that are already active'
+);
+
+select extensions.ok(
+  (select (public.owner_agent_claim_task('11111111-1111-4111-8111-111111111111'::uuid, 'test-worker-a4', 90)).id) is null,
+  'lowering the cap blocks new claims while active tasks remain above the new limit'
+);
+
+select extensions.ok(
+  public.owner_agent_finish_task(
+    '11111111-1111-4111-8111-111111111111'::uuid,
+    (select id from public.owner_agent_tasks where task_key = 'cap-test-a'),
+    'test-worker-a1', 'COMPLETED', 'done', '{"test":true}'::jsonb, null, 'cap-test-complete', false
+  ),
+  'an existing worker can finish its task after the cap is lowered'
+);
+
+select extensions.ok(
+  (select status = 'COMPLETED' from public.owner_agent_tasks where task_key = 'cap-test-a'),
+  'finishing an active task releases its lease and records completion'
+);
+
+select extensions.ok(
+  (select (public.owner_agent_claim_task('11111111-1111-4111-8111-111111111111'::uuid, 'test-worker-a4', 90)).id)
+    = (select id from public.owner_agent_tasks where task_key = 'cap-test-d'),
+  'new work becomes claimable once active tasks fall below the lowered cap'
 );
 
 select extensions.ok(
