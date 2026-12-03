@@ -77,10 +77,14 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SXRuPmibZoEjyjRcjezCiw_CV8pEMT-
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_SITE_URL: https://lekmask.github.io/Cash-zone/
+          VITE_OFFERWALL_GG_PUBLIC_KEY: ${{ vars.VITE_OFFERWALL_GG_PUBLIC_KEY }}
         run: npm run build
 
       - name: Run UX and wallet safety smoke checks
         run: node scripts/ux-smoke-check.mjs
+
+      - name: Run Offerwall.GG integration checks
+        run: npm run offerwall:check
 
       - name: Prepare GitHub Pages artifact
         run: |
