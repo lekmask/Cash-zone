@@ -218,7 +218,12 @@ Deno.serve(async request => {
   const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return json(401, { error: "Connexion OWNER requise." });
   const url = Deno.env.get("SUPABASE_URL"), anon = getSupabasePublishableKey();
-  // Provider keys and model selection are resolved only inside the shared server-side registry.\n  const apiKey = "server-managed", model = "auto";\n  const missing = [!url && "SUPABASE_URL", !anon && "SUPABASE_PUBLISHABLE_KEY"].filter(Boolean);\n  if (!url || !anon) {\n    return json(503, { code: "OWNER_AGENT_CONFIG_MISSING", error: `Configuration Supabase incomplète : ${missing.join(", ")}.` });\n  }
+  // Provider keys and model selection are resolved only inside the shared server-side registry.
+  const apiKey = "server-managed", model = "auto";
+  const missing = [!url && "SUPABASE_URL", !anon && "SUPABASE_PUBLISHABLE_KEY"].filter(Boolean);
+  if (!url || !anon) {
+    return json(503, { code: "OWNER_AGENT_CONFIG_MISSING", error: `Configuration Supabase incomplète : ${missing.join(", ")}.` });
+  }
 
   const client = createClient(url, anon, {
     auth: { autoRefreshToken: false, persistSession: false },
