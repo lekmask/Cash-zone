@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
 import "./owner-studio.css";
+import OwnerArchitectureStudio from "./OwnerArchitectureStudio";
 
 const REPO = "https://github.com/lekmask/Cash-zone";
 const SUPABASE_DASHBOARD = "https://supabase.com/dashboard/project/gsybqmxspsuvtypmhtwr";
@@ -19,6 +20,7 @@ const NAV = [
   ["Vue générale", LayoutDashboard],
   ["Équipes IA", Bot],
   ["Contremaître", Crown],
+  ["Architecture IA", GitBranch],
   ["Tâches", Workflow],
   ["Services", Cloud],
   ["Sécurité", ShieldCheck],
@@ -438,6 +440,8 @@ export default function OwnerStudio() {
         </section>
         <div className="om-note"><LockKeyhole size={16}/> Les ressources visibles dans ce centre sont limitées aux données renvoyées par le backend. Les clés API restent côté serveur ; les changements de permissions, migrations, paiements et déploiements nécessitent une validation OWNER explicite.</div>
       </div>}
+
+      {section === "Architecture IA" && <div className="om-page"><OwnerArchitectureStudio /></div>}
 
       {section === "Tâches" && <div className="om-page">
         {lastInspection && <div className="om-inspection-status">Dernière inspection : {new Date(lastInspection.at).toLocaleString("fr-FR")} · {lastInspection.specialists} métiers actifs · empreinte {lastInspection.fingerprint?.slice(0,12)}</div>}
