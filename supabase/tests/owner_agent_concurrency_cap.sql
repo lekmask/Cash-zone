@@ -1,6 +1,6 @@
 -- pgTAP checks for per-OWNER adjustable task concurrency.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(8);
+select extensions.plan(10);
 
 select extensions.ok(
   exists (select 1 from pg_class where oid='public.owner_agent_concurrency_settings'::regclass and relrowsecurity),
@@ -55,6 +55,17 @@ select extensions.ok(
     'public.owner_agent_claim_task(uuid,text,integer)'::regprocedure
   )) > 0,
   'claim RPC serializes concurrent claims for the same OWNER'
+);
+
+select extensions.ok(
+  to_regprocedure('public.owner_agent_get_concurrency_cap()') is not null,
+  'OWNER self-service cap getter exists'
+);
+
+select extensions.ok(
+  has_function_privilege('authenticated','public.owner_agent_get_concurrency_cap()','EXECUTE')
+  and not has_function_privilege('anon','public.owner_agent_get_concurrency_cap()','EXECUTE'),
+  'only authenticated sessions can invoke the cap getter'
 );
 
 select * from extensions.finish();
