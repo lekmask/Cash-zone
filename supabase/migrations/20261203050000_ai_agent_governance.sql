@@ -11,11 +11,22 @@ create table if not exists public.ai_agent_registry (
   specialty text not null default 'general' check (char_length(specialty) between 2 and 80),
   skills text[] not null default '{}' check (cardinality(skills) <= 20),
   execution_mode text not null default 'CONSULTATIVE' check (execution_mode in ('CONSULTATIVE','DETERMINISTIC','APPROVAL_GATED')),
-  supervisor_key text check (supervisor_key is null or supervisor_key ~ '^[A-Za-z0-9._:-]{1,100}  created_at timestamptz not null default now(),
+  supervisor_key text check (supervisor_key is null or supervisor_key ~ '^[A-Za-z0-9._:-]{1,100}$'),
+  permission_profile text not null default 'ai_specialist_readonly' check (char_length(permission_profile) between 2 and 80),
+  runtime_status text not null default 'CONFIGURED' check (runtime_status in ('ACTIVE','CONFIGURED','PLANNED','DISABLED')),
+  created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique(owner_id, agent_key),
   unique(owner_id, id)
 );
+alter table public.ai_agent_registry add column if not exists agent_type text not null default 'AI_SPECIALIST';
+alter table public.ai_agent_registry add column if not exists job_title text not null default 'Spécialiste';
+alter table public.ai_agent_registry add column if not exists specialty text not null default 'general';
+alter table public.ai_agent_registry add column if not exists skills text[] not null default '{}';
+alter table public.ai_agent_registry add column if not exists execution_mode text not null default 'CONSULTATIVE';
+alter table public.ai_agent_registry add column if not exists supervisor_key text;
+alter table public.ai_agent_registry add column if not exists permission_profile text not null default 'ai_specialist_readonly';
+alter table public.ai_agent_registry add column if not exists runtime_status text not null default 'CONFIGURED';
 create table if not exists public.ai_permission_catalog (
   code text primary key check (code ~ '^[a-z][a-z0-9._-]{1,100}$'),
   label text not null,
