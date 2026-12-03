@@ -1,6 +1,6 @@
 -- pgTAP checks for per-OWNER adjustable task concurrency.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(25);
+select extensions.plan(27);
 
 select extensions.ok(
   exists (select 1 from pg_class where oid='public.owner_agent_concurrency_settings'::regclass and relrowsecurity),
@@ -198,8 +198,24 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  (select status = 'COMPLETED' from public.owner_agent_tasks where task_key = 'cap-test-a'),
-  'finishing an active task releases its lease and records completion'
+  (select (public.owner_agent_claim_task('11111111-1111-4111-8111-111111111111'::uuid, 'test-worker-a4', 90)).id) is null,
+  'new work remains blocked while one active task still occupies the lowered cap of 1'
+);
+
+select extensions.ok(
+  public.owner_agent_finish_task(
+    '11111111-1111-4111-8111-111111111111'::uuid,
+    (select id from public.owner_agent_tasks where task_key = 'cap-test-b'),
+    'test-worker-a2', 'COMPLETED', 'done', '{"test":true}'::jsonb, null, 'cap-test-complete', false
+  ),
+  'the second existing worker can finish without being interrupted by the lower cap'
+);
+
+select extensions.ok(
+  (select count(*) = 0 from public.owner_agent_tasks
+   where owner_id = '11111111-1111-4111-8111-111111111111'
+     and status = 'PROCESSING' and lock_expires_at > now()),
+  'both existing tasks can finish and release their active leases'
 );
 
 select extensions.ok(
