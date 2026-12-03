@@ -14,7 +14,8 @@
     "supabase:push": "bash scripts/supabase-push.sh",
     "supabase:deploy": "bash scripts/supabase-deploy.sh",
     "audit:dependencies": "npm audit --audit-level=moderate",
-    "check:ci": "npm run build && node scripts/ux-smoke-check.mjs && node scripts/cash-zone-mail-check.mjs"
+    "check:ci": "npm run build && node scripts/ux-smoke-check.mjs && node scripts/cash-zone-mail-check.mjs && npm run offerwall:check",
+    "offerwall:check": "node scripts/offerwall-gg-check.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

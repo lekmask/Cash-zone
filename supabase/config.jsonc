@@ -13,6 +13,9 @@
     "ayet-rewards": {
       "verify_jwt": false
     },
+    "offerwall-gg-rewards": {
+      "verify_jwt": false
+    },
     "prediction-agent": {
       "verify_jwt": true
     },
