@@ -39,7 +39,7 @@ Deno.serve(async request => {
   if(profile?.role!=="OWNER") return json({error:"Accès réservé à OWNER."},403);
   if(!hasAal2(token)) return json({code:"OWNER_MFA_REQUIRED",error:"MFA AAL2 requise pour la mémoire IA."},403);
   if(!s3||!s3Ready) return json({code:"BLOMP_NOT_CONFIGURED",error:"Blomp n'est pas configuré côté serveur."},503);
-  const audit = async (agentKey: string, eventType: "READ"|"WRITE"|"DELETE"|"DENIED", memoryId: string | null, outcome: "SUCCESS"|"DENIED"|"FAILURE", details: Record<string, unknown> = {}) => {
+  const audit = async (agentKey: string, eventType: "READ"|"WRITE"|"DELETE"|"DENIED", memoryId: string | null, outcome: "SUCCESS"|"DENIED"|"FAILURE", details: Record<string, string | number | boolean | null> = {}) => {
     const { error } = await admin.from("ai_memory_audit").insert({
       owner_id: auth.user.id, agent_key: agentKey, memory_id: memoryId, event_type: eventType, outcome, details
     });
