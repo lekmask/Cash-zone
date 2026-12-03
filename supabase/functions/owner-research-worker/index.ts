@@ -3,7 +3,8 @@ import { hasAal2 } from "../_shared/owner-mfa.ts";
 import {
   extractPublicText,
   parseResearchTaskPrompt,
-  validateResearchSourceUrl
+  validateResearchSourceUrl,
+  validateResearchProxyUrl
 } from "../_shared/research-safety.ts";
 
 type Json = Record<string, unknown>;
@@ -118,6 +119,18 @@ Deno.serve(async request => {
     error: "Une authentification multifacteur AAL2 est nécessaire."
   });
 
+  // Fail closed: never fetch owner-supplied URLs directly from the worker runtime.
+  // The dedicated proxy must resolve A/AAAA, reject all non-public/reserved IP ranges,
+  // pin the validated destination for the connection, and never follow redirects.
+  const egressProxyUrl = validateResearchProxyUrl(Deno.env.get("RESEARCH_EGRESS_PROXY_URL"));
+  const egressProxyToken = Deno.env.get("RESEARCH_EGRESS_PROXY_TOKEN");
+  if (!egressProxyUrl || !egressProxyToken?.trim()) {
+    return json(503, {
+      code: "RESEARCH_EGRESS_PROXY_REQUIRED",
+      error: "La sortie réseau sécurisée n'est pas configurée ; aucune source externe ne sera appelée."
+    });
+  }
+
   const admin = createClient(supabaseUrl, secretKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
@@ -195,26 +208,53 @@ Deno.serve(async request => {
       if (heartbeatError || heartbeat !== true) throw new Error("RESEARCH_LEASE_LOST");
 
       try {
-        const response = await fetch(safeUrl, {
-          method: "GET",
+        // Proxy protocol: POST {target_url,max_response_bytes,follow_redirects:false}.
+        // It returns the upstream body plus x-cz-upstream-status and
+        // x-cz-upstream-content-type headers. It MUST pin a validated public DNS
+        // address to the outbound connection; a preflight DNS lookup alone is unsafe.
+        const proxyResponse = await fetch(egressProxyUrl, {
+          method: "POST",
           redirect: "manual",
-          headers: { "Accept": "text/html, text/plain;q=0.9", "User-Agent": "CASH-ZONE-Research/1.0 (+read-only public-source verification)" },
-          signal: AbortSignal.timeout(12000)
+          headers: {
+            "Authorization": `Bearer ${egressProxyToken}`,
+            "Content-Type": "application/json",
+            "Accept": "text/html, text/plain;q=0.9"
+          },
+          body: JSON.stringify({
+            target_url: safeUrl.href,
+            max_response_bytes: MAX_SOURCE_BYTES,
+            follow_redirects: false
+          }),
+          signal: AbortSignal.timeout(15000)
         });
-        if (response.status >= 300 && response.status < 400) {
-          rejected.push({ source: safeUrl.href, reason: "Redirection refusée pour empêcher une sortie de domaine" });
+        if (proxyResponse.status >= 300 && proxyResponse.status < 400) {
+          rejected.push({ source: safeUrl.href, reason: "Redirection du proxy refusée" });
           continue;
         }
-        if (!response.ok) {
-          rejected.push({ source: safeUrl.href, reason: `HTTP ${response.status}` });
+        if (!proxyResponse.ok) {
+          rejected.push({ source: safeUrl.href, reason: `EGRESS_PROXY_HTTP_${proxyResponse.status}` });
           continue;
         }
-        const contentType = response.headers.get("content-type") || "";
+        const upstreamStatus = Number(proxyResponse.headers.get("x-cz-upstream-status"));
+        const contentType = proxyResponse.headers.get("x-cz-upstream-content-type") || "";
+        if (!Number.isInteger(upstreamStatus) || upstreamStatus < 200 || upstreamStatus > 599) {
+          rejected.push({ source: safeUrl.href, reason: "Réponse du proxy invalide" });
+          continue;
+        }
+        if (upstreamStatus >= 300 && upstreamStatus < 400) {
+          rejected.push({ source: safeUrl.href, reason: "Redirection de la source refusée par le proxy" });
+          continue;
+        }
+        if (upstreamStatus < 200 || upstreamStatus >= 300) {
+          rejected.push({ source: safeUrl.href, reason: `HTTP ${upstreamStatus}` });
+          continue;
+        }
         if (!contentType.toLowerCase().includes("text/html") && !contentType.toLowerCase().includes("text/plain")) {
           rejected.push({ source: safeUrl.href, reason: "Type de contenu non pris en charge" });
           continue;
         }
-        const rawText = await readBoundedText(response);
+        const rawText = await readBoundedText(proxyResponse);
+        const responseStatus = upstreamStatus;
         const parsed = extractPublicText(rawText, contentType);
         if (parsed.text.length < 80) {
           rejected.push({ source: safeUrl.href, reason: "Contenu textuel insuffisant" });
@@ -224,7 +264,7 @@ Deno.serve(async request => {
           url: safeUrl.href,
           title: parsed.title || safeUrl.hostname,
           retrieved_at: new Date().toISOString(),
-          http_status: response.status,
+          http_status: responseStatus,
           sha256: await sha256(parsed.text),
           excerpt: parsed.text.slice(0, 1800)
         });
