@@ -180,7 +180,7 @@ Cette section est le relevé le plus récent obtenu par lecture seule des API Gi
 - **7 Edge Functions actives** : `owner-architecture-inspector` v1, `owner-control-agent` v17, `private-chat` v16, `prediction-agent` v14, `telegram-auth` v12, `ayet-rewards` v11 et `integration-control-agent` v9.
 - `owner-research-worker` n'est pas déployé ; sa migration `20261203080000_owner_research_worker` n'est pas appliquée.
 - `owner_agent_resource_locks` existe. La configuration utilisée est `owner_agent_runtime_settings` ; `owner_agent_concurrency_settings` n'existe pas.
-- Le registre `owner_agent_specialists` contient actuellement **0 spécialiste actif**. Le manifeste versionné du dépôt contient 19 profils logiques ; une inspection OWNER AAL2 réussie doit synchroniser ce manifeste.
+- Le registre `owner_agent_specialists` contient actuellement **0 spécialiste actif**. Le contrôle CI valide 20 définitions de spécialistes dans le dépôt ; le registre dynamique distant contient encore 0 spécialiste actif au relevé. Une inspection OWNER AAL2 réussie doit synchroniser le manifeste.
 - L'advisor signale 9 tables RLS sans policy. La requête directe de catalogue confirme que ces 9 tables n'accordent aucun privilège SELECT/INSERT/UPDATE/DELETE à `authenticated` au relevé ; elles sont backend-only et ne doivent pas recevoir de policies client par réflexe.
 - Le catalogue contient 43 fonctions `SECURITY DEFINER`, dont 30 exécutables par `authenticated` et zéro par `anon`. Les fonctions examinées ont un `search_path` fixé ; la revue de leurs contrôles d'identité et les tests USER/OWNER restent requis. Ne pas révoquer en bloc.
 - La protection Supabase contre les mots de passe compromis est signalée désactivée.
@@ -203,3 +203,16 @@ Cette section est le relevé le plus récent obtenu par lecture seule des API Gi
 - Les profils logiques spécialistes ne sont pas 200 workers simultanés ; le manifeste actuel en contient 19 et le registre distant est vide au relevé.
 
 **Décision : ne pas fusionner ou déployer les migrations/agents de recherche avant la revue finale, l'activation MFA OWNER vérifiée, la mise en place d'une sortie réseau sécurisée et les tests de bout en bout. Aucune donnée financière ou utilisateur n'a été modifiée pendant ce relevé.**
+
+
+### Validation finale du commit documentaire — 3 décembre 2026, 04:14 UTC
+
+Le commit `df0c19b7a0fe0dc99e33140574f45902367e5ca0` a été validé par le job `build-and-smoke-test` (SUCCESS) et le build Cloudflare Workers de preview (SUCCESS). Les logs confirment :
+- type-check Deno et tests des Edge Functions ;
+- 20 définitions de spécialistes validées par le contrôle statique ;
+- `npm audit` : 0 vulnérabilité ;
+- build Vite réussi, 2 257 modules transformés ;
+- smoke checks UX et bundle de production réussis.
+
+L'avertissement de compatibilité Node.js 20 concerne une action GitHub tierce `denoland/setup-deno` ; il n'a pas fait échouer le job et doit être mis à jour séparément vers une version vérifiée. Le contrôle Supabase Preview reste `SKIPPED` : aucun environnement Supabase Preview n'est associé à cette branche.
+
