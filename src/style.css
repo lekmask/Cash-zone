@@ -1240,3 +1240,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
  .cz-mail-row { padding:13px 12px; }
  .cz-mail-row time { font-size:10px; }
 }
+
+
+/* CASH ZONE MAIL — contrôle OWNER */
+.owner-mail-control { margin: 18px 0; }
+.owner-mail-status-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:16px 0; }
+.owner-mail-status-item { display:grid; align-content:start; gap:7px; min-width:0; padding:14px; border:1px solid rgba(141,226,162,.15); border-radius:12px; background:rgba(7,14,9,.55); }
+.owner-mail-status-item span { color:var(--muted); font-size:10px; letter-spacing:.08em; }
+.owner-mail-status-item strong { color:#a5edb2; font-size:12px; line-height:1.4; }
+.owner-mail-status-item:nth-child(2) strong { color:#e4c77c; }
+.owner-mail-status-item small { color:var(--muted); font-size:11px; line-height:1.45; }
+@media(max-width:760px) {
+  .owner-mail-status-grid { grid-template-columns:1fr; }
+  .owner-mail-status-item { padding:12px; }
+}
