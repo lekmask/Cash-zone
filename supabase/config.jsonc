@@ -30,6 +30,9 @@
     },
     "integration-control-agent": {
       "verify_jwt": true
+    },
+    "memory-cloud": {
+      "verify_jwt": true
     }
   },
 

@@ -61,6 +61,7 @@ Ne pas tenter de remplacer les secrets système réservés. Le code des agents a
 - `prediction-agent` : `OPENAI_API_KEY`, `OPENAI_MODEL` + URL et clé publique Supabase.
 - `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `OPENAI_API_KEY`, `OPENAI_MODEL`,
   `OWNER_AGENT_ALLOWED_ORIGINS` + URL et clé publique Supabase.
+- `memory-cloud` : `BLOMP_ACCESS_KEY_ID`, `BLOMP_SECRET_ACCESS_KEY`, `BLOMP_BUCKET` (optionnel). La fonction vérifie le JWT et le rôle OWNER, puis génère des URL S3 temporaires ; aucune clé Blomp ne quitte le serveur.
 - `integration-control-agent` : `CASH_ZONE_PROJECT_REF`, `CASH_ZONE_SUPABASE_PAT`,
   `INTEGRATION_ADMIN_ALLOWED_ORIGINS` + variables système Supabase.
 
