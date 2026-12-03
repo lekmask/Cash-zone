@@ -22,10 +22,11 @@ Le runner et sa base sont éphémères. Aucune URL, clé ou connexion de product
 - Le replay local complet est réussi (GitHub Actions run `46993206302`). Les trois suites pgTAP ont ensuite réussi (run `46994028460`) : les tests d'index FK, de verrous des tâches OWNER et de l'inspecteur d'architecture sont tous marqués `ok`. Le test de production reste NO-GO jusqu'à la revue SQL des trois migrations, la sauvegarde restaurable, le dry-run distant revu et la validation du plan de retour arrière.
 
 ## Inventaire constaté
-Le snapshot versionné `remote-history.json` et le relevé Supabase en lecture seule contiennent 26 versions appliquées en production. Le dépôt contient 29 fichiers SQL : les trois versions locales supplémentaires restent en attente de production :
+Le snapshot versionné `remote-history.json` et le relevé Supabase en lecture seule contiennent 26 versions appliquées en production. Le dépôt contient désormais 30 fichiers SQL : quatre versions locales supplémentaires restent en attente de production :
 - `20261202234000_owner_agent_atomic_task_leases.sql`
 - `20261202234500_add_foreign_key_indexes.sql`
 - `20261202235000_owner_architecture_inspector.sql`
+- `20261203030000_memory_cloud_storage.sql`
 
 Le workflow a rejoué avec succès les 29 migrations dans une stack Supabase locale jetable. Ce succès valide le replay à blanc, pas la sauvegarde, la restauration, les tests multi-utilisateurs, ni l'innocuité sur les données de production.
 
