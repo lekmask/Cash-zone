@@ -108,13 +108,13 @@ Les permissions à risque élevé ou critique nécessitent une demande, une appr
 ## Contrôle technique
 
 - Source des métiers : `supabase/functions/_shared/owner-agent-domains.json`.
-- Registre, catalogue et attributions : migration `20261203050000_ai_agent_governance.sql`.
+- Registre, catalogue et attributions : migration `20261203062635_ai_agent_governance.sql`.
 - Contrôle serveur : RPC `owner_can_agent_perform` via `requireAgentPermission`.
-- API OWNER : Edge Function `ai-permission-control`, protégée par rôle OWNER et AAL2 récent.
+- API OWNER : Edge Function `ai-permission-control`, lecture réservée à OWNER avec JWT valide ; synchronisation des droits protégée par AAL2 récent.
 - Journal d'audit : `ai_permission_audit`.
 - Le navigateur ne possède aucun accès direct aux tables de gouvernance.
 - Toute erreur du contrôle d'autorisation bloque l'action (fail closed).
 
 ## Déploiement restant
 
-Au moment de la préparation de cette livraison, les tables et RPC de gouvernance n'existent pas encore dans Supabase distant, et `ai-permission-control` ainsi que `owner-agent-worker` ne sont pas déployés. Les migrations de gouvernance sont maintenant appliquées sur Supabase : le registre des agents, le catalogue, les attributions et les 27 liens d'adjoints sont créés. L'API `ai-permission-control` et les versions mises à jour de `owner-architecture-inspector` et `owner-control-agent` restent à déployer pour rendre la gestion OWNER et le routage des adjoints accessibles. `owner-agent-worker` reste non déployé ; le Chef d'orchestre des tâches demeure PLANNED. Les 56 entrées sont des rôles et profils, pas 56 processus autonomes.
+État vérifié le 3 décembre 2026 : les trois migrations de gouvernance sont appliquées sur Supabase. Le registre contient 56 rôles, 27 liens d'adjoints et leurs attributions de permissions. Les Edge Functions `ai-permission-control` (v2), `owner-architecture-inspector` (v3) et `owner-control-agent` (v19) sont déployées avec JWT obligatoire. La consultation du registre est réservée à OWNER ; les changements de permissions exigent une session AAL2 récente. `owner-agent-worker` n'est pas encore déployé et le Chef d'orchestre des tâches reste PLANNED. Les 56 entrées sont des rôles/profils, pas 56 processus autonomes : les spécialistes et adjoints sont invoqués par le Contremaître IA avec une limite de 12 rôles par demande, dont au plus 3 adjoints.
