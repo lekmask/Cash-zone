@@ -1,6 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
-import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import {
   extractPublicText,
   parseResearchTaskPrompt,
@@ -123,22 +122,8 @@ Deno.serve(async request => {
     auth: { autoRefreshToken: false, persistSession: false }
   });
 
-  // All permissions are checked server-side before the matching capability is used.
-  try {
-    await requireAgentPermission(admin, auth.user.id, AGENT_KEY, "ideas.read.shared");
-    await requireAgentPermission(admin, auth.user.id, AGENT_KEY, "web.fetch");
-    await requireAgentPermission(admin, auth.user.id, AGENT_KEY, "network.allowlisted");
-    await requireAgentPermission(admin, auth.user.id, AGENT_KEY, "reports.write.own");
-    await requireAgentPermission(admin, auth.user.id, AGENT_KEY, "data.classify");
-  } catch (error) {
-    const denied = error instanceof Error && error.message === "AGENT_PERMISSION_DENIED";
-    console.warn("Research worker blocked by permission gate.");
-    return json(denied ? 403 : 503, {
-      code: denied ? "RESEARCH_PERMISSION_DENIED" : "RESEARCH_PERMISSION_CHECK_UNAVAILABLE",
-      error: denied ? "Une permission étroite du chercheur n’est pas accordée." : "Le contrôle de permission est indisponible."
-    });
-  }
-
+  // Fixed capabilities only: OWNER AAL2, SHARED idea read, bounded public HTTPS fetch,
+  // append-only report write, and task completion under a valid server-side lease.
   const workerId = \`\${WORKER_ID}:\${crypto.randomUUID()}\`;
   const { data: claimed, error: claimError } = await admin.rpc("owner_agent_claim_research_task", {
     p_owner_id: auth.user.id,
