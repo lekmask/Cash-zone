@@ -18,13 +18,21 @@ assert.deepEqual(
   "Primary navigation must stay limited to five predictable destinations"
 );
 
-for (const label of ["Gains", "Crypto", "Pronos", "Profil", "Clés & accès", "Espace OWNER"]) {
+for (const label of ["Vidéos", "Gains", "Crypto", "Pronos", "Profil", "Clés & accès", "Espace OWNER"]) {
   assert.ok(app.includes(`"${label}"`), `Expected discoverable destination: ${label}`);
 }
 assert.ok(app.includes('label === "Plus" && !["Accueil", "Missions", "Portefeuille", "Roue", "Plus"].includes(activePage)'),
   "The Plus destination must remain highlighted while a secondary page is open");
 assert.ok(app.includes('page === "Espace OWNER" && !isOwner'), "OWNER route must remain guarded");
 assert.ok(app.includes('page === "Clés & accès" && !isOwner'), "Secret manager route must remain guarded");
+assert.ok(app.includes('if (activePage === "Vidéos") return renderVideos();'), "Free videos must have a dedicated destination");
+assert.ok(app.includes('const PUBLIC_PAGES = new Set(["Accueil", "Vidéos"]);'), "The free video library must be accessible without an account");
+assert.ok(app.includes('if (!PUBLIC_PAGES.has(page) && !session)'), "Navigation must not require authentication for public pages");
+assert.ok(app.includes('if (!PUBLIC_PAGES.has(activePage) && !session) return renderHome();'), "Public pages must render for signed-out visitors");
+assert.ok(app.includes('[Play, "Vidéos", "Contenus éducatifs gratuits", "Vidéos"]'), "The home video shortcut must open the video page");
+assert.ok(app.includes('VITE_AUTH_GOOGLE_ENABLED === "true"') && app.includes('VITE_AUTH_APPLE_ENABLED === "true"'), "Social OAuth buttons must be explicitly enabled per deployment");
+assert.ok(!app.includes('provider: "github"'), "Unrequested GitHub OAuth must not be presented as a sign-in option");
+assert.ok(app.includes('SOCIAL_AUTH_PROVIDERS.length > 0 && <div className="social-divider"'), "OAuth divider must be hidden when no social provider is configured");
 assert.ok(app.includes('const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 }'), "Wallet ledgers must remain distinct");
 assert.ok(css.includes(":focus-visible"), "Visible keyboard focus styles must exist");
 assert.ok(css.includes("prefers-reduced-motion"), "Reduced-motion preference must be respected");
