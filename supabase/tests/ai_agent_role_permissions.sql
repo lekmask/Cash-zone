@@ -3,7 +3,7 @@
 -- catalog, authorization boundary and role metadata without requiring a fake OWNER.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(13);
 
 select extensions.ok(
   exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='job_title')
