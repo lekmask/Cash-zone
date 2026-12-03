@@ -19,7 +19,7 @@ Le dépôt doit être amélioré par extraction progressive de modules, sans ré
 |---|---|---|
 | Code | GitHub `lekmask/Cash-zone`, branche `main` | Source de vérité |
 | Données / Auth | Supabase `gsybqmxspsuvtypmhtwr`, région `eu-west-3` | Production protégée ; 26 migrations distantes au dernier relevé |
-| Migrations locales | `supabase/migrations/` | 29 fichiers ; trois migrations supplémentaires non appliquées en production |
+| Migrations locales | `supabase/migrations/` | 30 fichiers ; quatre migrations supplémentaires non appliquées en production |
 | Hébergement de secours | GitHub Pages | Workflow de build/publication existant |
 | Hébergement cible | Cloudflare Worker `cash-zone` | Worker existant ; recette réelle, domaine et bascule à confirmer |
 | Telegram | Bot `@Agent_cashbot` | Auth HMAC côté serveur ; recette complète et configuration BotFather à confirmer |
