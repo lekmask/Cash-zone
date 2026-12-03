@@ -154,8 +154,12 @@ Deno.serve(async request => {
     if (error instanceof DOMException && error.name === "AbortError") {
       return jsonResponse(504, { error: "La réponse a dépassé le délai autorisé. Réessaie." });
     }
-    console.error("Private chat request failed.", error);
-    return jsonResponse(502, { error: "Impossible de joindre le service IA." });
+    const code = error instanceof Error ? error.message : "AI_GATEWAY_ERROR";
+    if (code === "AI_NO_FREE_PROVIDER_CONFIGURED") {
+      return jsonResponse(503, { error: "Aucun fournisseur IA avec quota gratuit éligible n'est configuré côté serveur." });
+    }
+    console.error("Private chat request failed.", code);
+    return jsonResponse(502, { error: "Impossible de joindre les fournisseurs IA configurés." });
   } finally {
     clearTimeout(timeout);
   }
