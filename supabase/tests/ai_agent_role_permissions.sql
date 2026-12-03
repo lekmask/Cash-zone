@@ -3,7 +3,7 @@
 -- catalog, authorization boundary and role metadata without requiring a fake OWNER.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(13);
+select extensions.plan(16);
 
 select extensions.ok(
   exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='job_title')
@@ -75,6 +75,24 @@ select extensions.ok(
 select extensions.ok(
   position('requires_owner_approval' in pg_get_functiondef('public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0,
   'bulk synchronization rejects approval-gated permissions'
+);
+
+select extensions.ok(
+  position('AI_SPECIALIST' in pg_get_functiondef('public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0
+  and position('workflow.run' in pg_get_functiondef('public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)'::regprocedure)) > 0,
+  'AI specialists cannot receive workflow execution permissions'
+);
+
+select extensions.ok(
+  position('runtime_status' in pg_get_functiondef('public.owner_can_agent_perform(uuid,text,text)'::regprocedure)) > 0
+  and position('DISABLED' in pg_get_functiondef('public.owner_can_agent_perform(uuid,text,text)'::regprocedure)) > 0,
+  'disabled agents cannot pass the runtime permission gate'
+);
+
+select extensions.ok(
+  position('runtime_status' in pg_get_functiondef('public.owner_can_agent_perform(uuid,text,text)'::regprocedure)) > 0
+  and position('ACTIVE' in pg_get_functiondef('public.owner_can_agent_perform(uuid,text,text)'::regprocedure)) > 0,
+  'workflow execution requires an ACTIVE agent runtime'
 );
 
 select extensions.ok(
