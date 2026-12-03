@@ -1179,3 +1179,78 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: #fecaca;
   background: rgba(239, 68, 68, 0.08);
 }
+
+/* CASH ZONE MAIL */
+.cz-mail-page { max-width: 1180px; }
+.cz-mail-hero { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; padding:26px; margin-bottom:22px; border:1px solid rgba(215,184,106,.2); border-radius:20px; background:radial-gradient(circle at 85% 20%,rgba(141,226,162,.12),transparent 32%),linear-gradient(125deg,#111b13,#0b100c); }
+.cz-mail-hero h1 { margin:6px 0; letter-spacing:-.04em; font-size:clamp(28px,5vw,42px); }
+.cz-mail-hero h1 span { color:#d7b86a; }
+.cz-mail-hero p:last-child { margin:0; color:var(--muted); }
+.cz-mail-address { display:grid; gap:5px; min-width:230px; padding:15px; border:1px solid rgba(141,226,162,.2); border-radius:14px; background:rgba(5,12,7,.55); }
+.cz-mail-address svg { color:#9ce8ad; }
+.cz-mail-address strong { overflow-wrap:anywhere; color:#f1d88e; }
+.cz-mail-address small { color:var(--muted); }
+.cz-mail-layout { display:grid; grid-template-columns:245px minmax(0,1fr); gap:16px; min-height:440px; }
+.cz-mail-sidebar,.cz-mail-content,.cz-mail-compose,.cz-mail-reading,.cz-mail-list { min-width:0; border:1px solid rgba(141,226,162,.14); border-radius:16px; background:linear-gradient(145deg,rgba(18,27,20,.98),rgba(12,18,14,.98)); }
+.cz-mail-sidebar { display:flex; flex-direction:column; gap:8px; padding:14px; }
+.cz-mail-sidebar > button:not(.primary-button) { display:flex; align-items:center; gap:10px; padding:12px; border:0; border-radius:10px; background:transparent; color:var(--ink); text-align:left; cursor:pointer; }
+.cz-mail-sidebar > button.active { background:rgba(141,226,162,.12); color:#a5edb2; }
+.cz-mail-sidebar b { margin-left:auto; }
+.cz-mail-security { display:flex; gap:8px; align-items:center; margin:12px 2px auto; padding:12px 4px; color:#9ce8ad; font-size:12px; }
+.cz-mail-sidebar .primary-button { justify-content:center; }
+.cz-mail-refresh { justify-content:center; }
+.cz-mail-content { overflow:hidden; }
+.cz-mail-list-head,.cz-mail-compose-head,.cz-mail-reading-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:18px 20px; border-bottom:1px solid var(--line); }
+.cz-mail-list-head h2,.cz-mail-compose h2,.cz-mail-reading h2 { margin:0; font-size:19px; }
+.cz-mail-list-head span,.cz-mail-reading-head,.cz-mail-reading-meta { color:var(--muted); font-size:12px; }
+.cz-mail-row { display:flex; align-items:center; gap:13px; width:100%; padding:15px 18px; border:0; border-bottom:1px solid rgba(141,226,162,.08); background:transparent; color:var(--ink); text-align:left; cursor:pointer; }
+.cz-mail-row:hover,.cz-mail-row.unread { background:rgba(141,226,162,.055); }
+.cz-mail-row-icon { color:#9ce8ad; }
+.cz-mail-row-copy { display:grid; gap:4px; min-width:0; flex:1; }
+.cz-mail-row-copy strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cz-mail-row-copy small,.cz-mail-row time { color:var(--muted); font-size:12px; }
+.cz-mail-empty { display:grid; place-items:center; gap:8px; min-height:280px; color:var(--muted); }
+.cz-mail-empty svg { color:#d7b86a; }
+.cz-mail-compose { padding:0 20px 20px; border:0; }
+.cz-mail-compose-head { margin:0 -20px 16px; }
+.cz-mail-compose-head button,.cz-mail-reading button { border:0; background:transparent; color:#a5edb2; cursor:pointer; }
+.cz-mail-mode { display:flex; gap:8px; margin-bottom:16px; }
+.cz-mail-mode button { padding:9px 12px; border:1px solid var(--line); border-radius:9px; background:#0c130e; color:var(--ink); cursor:pointer; }
+.cz-mail-mode button.active { border-color:#8de2a2; color:#a5edb2; }
+.cz-mail-compose label { display:grid; gap:7px; margin:12px 0; color:var(--muted); font-size:13px; }
+.cz-mail-compose input,.cz-mail-compose textarea { width:100%; padding:12px; border:1px solid #34483a; border-radius:10px; background:#0c130e; color:var(--ink); }
+.cz-mail-compose textarea { resize:vertical; }
+.cz-mail-external-lock { display:flex; gap:12px; padding:16px; border:1px solid rgba(215,184,106,.25); border-radius:12px; color:var(--muted); background:rgba(215,184,106,.06); }
+.cz-mail-external-lock svg { flex:none; color:#d7b86a; }
+.cz-mail-external-lock strong { color:var(--ink); }
+.cz-mail-external-lock p { margin:6px 0 0; line-height:1.55; }
+.cz-mail-reading { padding:20px; border:0; }
+.cz-mail-reading-head { padding:15px 0; }
+.cz-mail-reading h2 { margin:20px 0 8px; }
+.cz-mail-reading-meta { margin-bottom:20px; }
+.cz-mail-body { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.7; padding:18px 0 24px; }
+.cz-mail-footnote { color:var(--muted); font-size:12px; line-height:1.55; margin-top:15px; }
+@media(max-width:760px) {
+ .cz-mail-hero { align-items:stretch; flex-direction:column; padding:19px; }
+ .cz-mail-address { min-width:0; }
+ .cz-mail-layout { grid-template-columns:1fr; }
+ .cz-mail-sidebar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .cz-mail-security { grid-column:1/-1; margin:0; }
+ .cz-mail-sidebar .primary-button,.cz-mail-refresh { justify-content:center; }
+ .cz-mail-row { padding:13px 12px; }
+ .cz-mail-row time { font-size:10px; }
+}
+
+
+/* CASH ZONE MAIL — contrôle OWNER */
+.owner-mail-control { margin: 18px 0; }
+.owner-mail-status-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:16px 0; }
+.owner-mail-status-item { display:grid; align-content:start; gap:7px; min-width:0; padding:14px; border:1px solid rgba(141,226,162,.15); border-radius:12px; background:rgba(7,14,9,.55); }
+.owner-mail-status-item span { color:var(--muted); font-size:10px; letter-spacing:.08em; }
+.owner-mail-status-item strong { color:#a5edb2; font-size:12px; line-height:1.4; }
+.owner-mail-status-item:nth-child(2) strong { color:#e4c77c; }
+.owner-mail-status-item small { color:var(--muted); font-size:11px; line-height:1.45; }
+@media(max-width:760px) {
+  .owner-mail-status-grid { grid-template-columns:1fr; }
+  .owner-mail-status-item { padding:12px; }
+}
