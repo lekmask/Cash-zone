@@ -1,9 +1,9 @@
 {
   "project_ref": "gsybqmxspsuvtypmhtwr",
   "project_name": "cash-zone",
-  "captured_at": "2026-12-02",
-  "source": "Supabase read-only migration history",
-  "note": "Version/name snapshot only. SQL source equivalence was separately reviewed; this file is not a content checksum.",
+  "captured_at": "2026-12-03",
+  "source": "Supabase read-only migration history after applying CASH ZONE agent governance",
+  "note": "Version/name snapshot only. SQL source equivalence is tracked in the repository; this file is not a content checksum.",
   "migrations": [
     {
       "version": "20261130193623",
@@ -108,6 +108,38 @@
     {
       "version": "20261202075627",
       "name": "require_auth_for_missions_and_gifts"
+    },
+    {
+      "version": "20261203024013",
+      "name": "cash_zone_mail"
+    },
+    {
+      "version": "20261203025402",
+      "name": "owner_agent_atomic_task_leases"
+    },
+    {
+      "version": "20261203025405",
+      "name": "add_foreign_key_indexes"
+    },
+    {
+      "version": "20261203025407",
+      "name": "owner_architecture_inspector"
+    },
+    {
+      "version": "20261203025410",
+      "name": "owner_agent_runtime_settings"
+    },
+    {
+      "version": "20261203062635",
+      "name": "ai_agent_governance"
+    },
+    {
+      "version": "20261203062651",
+      "name": "ai_agent_assistant_links"
+    },
+    {
+      "version": "20261203062718",
+      "name": "seed_ai_agent_assistant_links"
     }
   ]
 }
