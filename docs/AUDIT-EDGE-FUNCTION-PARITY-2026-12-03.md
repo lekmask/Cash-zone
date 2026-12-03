@@ -89,3 +89,18 @@ La revue exhaustive des 27 entrées Advisor et les tests multi-identités resten
 Sources utilisées : inventaire Supabase des fonctions actives, lecture des fichiers déployés et de leurs homologues sur `main`, catalogues `pg_proc` / `pg_policy` et privilèges SQL, liste des migrations et résultats Advisor. Les valeurs de secrets n'ont pas été lues. Aucun test HTTP avec JWT utilisateur/OWNER ni test cross-user réel n'a été effectué faute de comptes synthétiques autorisés. Aucune sauvegarde/restauration de production n'a été tentée.
 
 Statut : audit de parité initial terminé ; plan de réconciliation runtime OWNER requis avant déploiement.
+
+
+## Vérification directe complémentaire — 3 décembre 2026
+
+Le projet Supabase a été relu directement en lecture seule après la rédaction initiale de cet audit.
+
+- État : `ACTIVE_HEALTHY`, PostgreSQL `17.12.0.002`, région `eu-west-3`.
+- Historique distant : 26 migrations.
+- Catalogue : 33 tables `public`, toutes avec RLS activé.
+- Six tables RLS sans policy (`ayet_reward_events`, `integration_admin_audit`, `integration_admin_operations`, `prediction_agent_usage`, `private_chat_usage`, `telegram_accounts`) n'ont aucun privilège de table accordé à `authenticated` au relevé. Ne pas leur ajouter de policies client par défaut.
+- `public.owner_agent_resource_locks` est absente, ce qui confirme que le socle de migration des leases n'est pas appliqué en production.
+- `public.owner_agent_concurrency_settings` est absente : le plafond réglable de la branche #95 n'est pas actif en production.
+- L'inventaire des fonctions Edge actives reste limité aux six fonctions du tableau ci-dessus ; `owner-agent-worker` et `owner-architecture-inspector` ne sont pas actives à ce relevé.
+
+Ces résultats confirment que les commits et prévisualisations de branches ne doivent pas être assimilés à un déploiement Supabase. L'ordre obligatoire reste : replay local et pgTAP, revue ACL/RLS/MFA, tests de comptes synthétiques, sauvegarde/restauration, puis approbation explicite avant tout déploiement coordonné. Aucun changement de production n'a été exécuté.
