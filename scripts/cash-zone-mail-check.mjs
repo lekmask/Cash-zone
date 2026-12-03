@@ -7,6 +7,9 @@ const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 
 assert.match(migration, /ENABLE ROW LEVEL SECURITY/g, "Both mail tables must enable RLS");
 assert.match(migration, /auth\.uid\(\) = sender_id or auth\.uid\(\) = recipient_id/, "Only message participants can read");
+assert.match(migration, /using \(auth\.uid\(\) = user_id\)/, "Mailbox handles must not be enumerable by other members");
+assert.match(migration, /pg_advisory_xact_lock/, "Concurrent alias allocation must be serialized");
+assert.match(migration, /char_length\(v_base\) < 3/, "Generated aliases must satisfy the minimum handle length");
 assert.match(migration, /auth\.uid\(\) = recipient_id/, "Only recipients can update their message flags");
 assert.match(migration, /cashzone_send_message/, "Sending must use a server-side function");
 assert.match(migration, /set search_path = ''/, "SECURITY DEFINER functions must pin an empty search_path");
