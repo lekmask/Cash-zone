@@ -170,3 +170,43 @@ end;
 $$;
 revoke all on function public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb) to service_role;
+
+
+-- Server-side authorization primitive for agent runtimes.
+-- Runtime code must call this RPC before every tool/API/data operation.
+create or replace function public.owner_can_agent_perform(
+  p_owner_id uuid,
+  p_agent_key text,
+  p_permission_code text
+) returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  allowed boolean := false;
+begin
+  if auth.role() <> 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_owner_id is null or coalesce(p_agent_key,'') !~ '^[A-Za-z0-9._:-]{1,100}$'
+     or coalesce(p_permission_code,'') !~ '^[a-z][a-z0-9._-]{1,100}$' then
+    return false;
+  end if;
+  select exists(
+    select 1
+    from public.ai_agent_registry a
+    join public.ai_agent_permission_grants g on g.agent_id=a.id and g.owner_id=a.owner_id
+    join public.ai_permission_catalog c on c.code=g.permission_code and c.active
+    where a.owner_id=p_owner_id and a.agent_key=p_agent_key and a.enabled
+      and g.permission_code=p_permission_code
+  ) into allowed;
+  insert into public.ai_permission_audit(owner_id,actor_user_id,agent_key,permission_code,event_type,outcome)
+  select p_owner_id,p_owner_id,p_agent_key,p_permission_code,'CHECK',
+    case when allowed then 'SUCCESS' else 'DENIED' end
+  where exists(select 1 from public.profiles where id=p_owner_id and role='OWNER');
+  return allowed;
+end;
+$$;
+revoke all on function public.owner_can_agent_perform(uuid,text,text) from public,anon,authenticated;
+grant execute on function public.owner_can_agent_perform(uuid,text,text) to service_role;
