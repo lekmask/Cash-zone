@@ -20,6 +20,7 @@ const additionalOrigins = env("MEMORY_CLOUD_ALLOWED_ORIGINS")
   .split(",").map(value => value.trim()).filter(Boolean);
 const bucket = env("BLOMP_BUCKET");
 const s3Ready = Boolean(env("BLOMP_ACCESS_KEY_ID") && env("BLOMP_SECRET_ACCESS_KEY") && bucket);
+const uploadsEnabled = env("MEMORY_CLOUD_UPLOADS_ENABLED") === "true";
 const s3 = s3Ready ? new S3Client({
   region: "us-east-1",
   endpoint: "https://storage.blomp.com",
@@ -96,7 +97,8 @@ Deno.serve(async request => {
         addressing: "path-style"
       },
       supabase: { configured: true },
-      upload_limit_bytes: MEMORY_CLOUD_MAX_UPLOAD_BYTES
+      upload_limit_bytes: MEMORY_CLOUD_MAX_UPLOAD_BYTES,
+      uploads_enabled: uploadsEnabled
     });
 
     if (action === "list") {
@@ -109,6 +111,9 @@ Deno.serve(async request => {
       return json({ objects: data || [] });
     }
 
+    if (!uploadsEnabled) {
+      return json({ error: "Les opérations de stockage sont désactivées tant que les limites fournisseur, le coût nul et la restauration ne sont pas validés." }, 503);
+    }
     if (!s3 || !s3Ready) {
       return json({ error: "Le stockage Blomp n'est pas configuré côté serveur." }, 503);
     }
