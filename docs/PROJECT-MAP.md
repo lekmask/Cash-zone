@@ -72,6 +72,14 @@ Le fichier `supabase/config.jsonc` est une configuration locale versionnée ; il
 
 La migration est la source d'historique du schéma. `supabase/setup.sql` est un script consolidé de préparation/réparation : ne pas le relancer sur la base de production sans analyser précisément ses effets. Ne pas exécuter deux fois des scripts d'initialisation au hasard.
 
+## Memory Cloud — intégration en cours (PR #98)
+
+- La branche `feature/memory-cloud-storage` ajoute une page OWNER accessible depuis Plus, une Edge Function `memory-cloud`, un inventaire de métadonnées et un journal d'audit.
+- Blomp S3 utilise l'endpoint `https://storage.blomp.com`, la région `us-east-1`, l'adressage path-style et des URL présignées de courte durée. Les clés doivent rester dans les secrets Edge Functions.
+- La migration `20261203030000_memory_cloud_storage.sql` est proposée dans la PR #98 et **n'a pas été appliquée** au projet Supabase.
+- FTP/SFTP demeure le stockage principal prévu, mais nécessite encore une passerelle HTTPS privée ; la réplication, les sauvegardes planifiées, la restauration versionnée, les quotas et le chiffrement applicatif ne sont pas opérationnels dans cette première étape.
+- Ne pas fusionner ni déployer avant revue du code, build CI, validation des règles CORS Blomp, tests d'accès OWNER et vérification de la migration.
+
 ## 5. État fonctionnel constaté dans la documentation du dépôt
 
 ### Présent ou préparé
