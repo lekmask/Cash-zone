@@ -170,6 +170,9 @@ begin
      or coalesce(display_name,'') = '' or char_length(display_name)>120
      or char_length(coalesce(role_description,''))>500
      or coalesce(agent_type,'AI_SPECIALIST') not in ('AI_SPECIALIST','AUTOMATION','HUMAN_REVIEW')
+     or (coalesce(agent_type,'AI_SPECIALIST')='AI_SPECIALIST' and coalesce(execution_mode,'CONSULTATIVE')<>'CONSULTATIVE')
+     or (coalesce(agent_type,'AI_SPECIALIST')='AUTOMATION' and coalesce(execution_mode,'DETERMINISTIC')<>'DETERMINISTIC')
+     or (coalesce(agent_type,'AI_SPECIALIST')='HUMAN_REVIEW' and coalesce(execution_mode,'APPROVAL_GATED') not in ('APPROVAL_GATED','CONSULTATIVE'))
      or char_length(coalesce(job_title,'Spécialiste')) not between 2 and 120
      or char_length(coalesce(specialty,'general')) not between 2 and 80
      or coalesce(cardinality(skills),0)>20
@@ -217,6 +220,20 @@ begin
     raise exception 'unknown or approval-gated permission; use a separate OWNER approval flow' using errcode = '42501';
   end if;
 
+  -- AI specialists are consultative: never let an AI role acquire workflow execution.
+  -- Only the two designated deterministic runners may receive workflow.run.
+  select count(*) into invalid_count
+  from jsonb_to_recordset(p_grants) as x(agent_key text, permission_code text)
+  join public.ai_agent_registry a on a.owner_id=p_owner_id and a.agent_key=x.agent_key
+  where (a.agent_type='AI_SPECIALIST' and x.permission_code='workflow.run')
+     or (a.agent_type='AUTOMATION' and x.permission_code='workflow.run'
+         and a.agent_key not in ('automation','ci-runner'))
+     or (a.agent_type='HUMAN_REVIEW' and x.permission_code not in
+         ('roles.read','audit.read','files.read','tools.catalog.read','tools.invoke.read','data.classify'));
+  if invalid_count>0 then
+    raise exception 'permission is incompatible with agent métier or execution mode' using errcode = '42501';
+  end if;
+
   insert into public.ai_agent_permission_grants(owner_id,agent_id,permission_code,granted_by)
   select p_owner_id,a.id,x.permission_code,p_actor_user_id
   from jsonb_to_recordset(p_grants) as x(agent_key text, permission_code text)
@@ -262,6 +279,8 @@ begin
     join public.ai_agent_permission_grants g on g.agent_id=a.id and g.owner_id=a.owner_id
     join public.ai_permission_catalog c on c.code=g.permission_code and c.active
     where a.owner_id=p_owner_id and a.agent_key=p_agent_key and a.enabled
+      and a.runtime_status <> 'DISABLED'
+      and (p_permission_code <> 'workflow.run' or a.runtime_status='ACTIVE')
       and g.permission_code=p_permission_code
   ) into allowed;
   insert into public.ai_permission_audit(owner_id,actor_user_id,agent_key,permission_code,event_type,outcome)
