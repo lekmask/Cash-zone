@@ -7,7 +7,7 @@ create or replace function public.consume_private_chat_quota()
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public, auth
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
