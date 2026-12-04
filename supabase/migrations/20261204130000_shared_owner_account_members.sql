@@ -261,7 +261,8 @@ begin
   )
   where assistant_of is not null
     and (
-      assistant_of !~ '^[A-Za-z0-9._:-]{1,100}      or assistant_of = agent_key
+      assistant_of !~ '^[A-Za-z0-9._:-]{1,100}$'
+      or assistant_of = agent_key
       or coalesce(agent_type,'') <> 'AI_SPECIALIST'
       or coalesce(supervisor_key,'') <> 'deputy-foreman'
     );
