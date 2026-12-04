@@ -9,7 +9,6 @@ import {
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import {
-  getMemoryCloudSpacePrefix,
   isAllowedMemoryCloudOrigin,
   isValidMemoryObjectKey,
   MEMORY_CLOUD_MAX_UPLOAD_BYTES
