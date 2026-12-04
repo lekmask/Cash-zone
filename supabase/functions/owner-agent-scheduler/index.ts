@@ -195,7 +195,8 @@ Deno.serve(async request => {
         "Fournis une analyse structurée, les risques, les critères d'acceptation et les validations humaines nécessaires. Ne propose aucune action automatique."
       ].join("\n\n"),
       maxOutputTokens: 900,
-      signal: controller.signal
+      signal: controller.signal,
+      authToken: undefined
     });
     const output = {
       mode: "scheduled_consultative_read_only",
