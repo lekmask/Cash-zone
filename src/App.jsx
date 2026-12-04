@@ -528,7 +528,7 @@ function IntegrationAccessAgent() {
             Annuler l'inscription SMS
           </button>
         )}
-        {!mfaReady && mfaFactorId && !mfaChallengeId && !enrollmentFactorId && (
+        {!mfaReady && mfaFactorType === "phone" && mfaFactorId && !mfaChallengeId && !enrollmentFactorId && (
           <button type="button" className="primary-button" onClick={startMfaChallenge} disabled={mfaBusy}>
             {mfaBusy ? "Préparation…" : "Démarrer la vérification MFA"}
           </button>
