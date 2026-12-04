@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3@3.850.0";
 
 const PROJECT_REF = Deno.env.get("CASH_ZONE_PROJECT_REF") ?? "";
 const MANAGEMENT_TOKEN = Deno.env.get("CASH_ZONE_SUPABASE_PAT") ?? "";
@@ -41,6 +42,9 @@ const ALLOWLIST: Record<string, string> = {
   TELEGRAM_BOT_TOKEN: "telegram",
   AYET_PUBLISHER_API_KEY: "ayet",
   OFFERWALL_GG_SECRET_KEY: "offerwall-gg",
+  AI_BLOMP_ACCESS_KEY_ID: "blomp",
+  AI_BLOMP_SECRET_ACCESS_KEY: "blomp",
+  AI_BLOMP_BUCKET: "blomp",
 };
 const headers = (origin: string | null) => ({
   ...(origin && ORIGINS.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
@@ -126,6 +130,60 @@ Deno.serve(async req => {
       .limit(20);
     if (auditReadError) return reply(503, { error: "Historique de sécurité indisponible." }, origin);
     return reply(200, { configuredNames: names, auditEvents: auditEvents ?? [], valuesExposed: false }, origin);
+  }
+
+  if (body.action === "blomp-healthcheck") {
+    const accessKeyId = Deno.env.get("AI_BLOMP_ACCESS_KEY_ID") ?? "";
+    const secretAccessKey = Deno.env.get("AI_BLOMP_SECRET_ACCESS_KEY") ?? "";
+    const bucket = Deno.env.get("AI_BLOMP_BUCKET") ?? "";
+    if (!accessKeyId || !secretAccessKey || !bucket) {
+      return reply(424, { code: "BLOMP_CONFIGURATION_INCOMPLETE", error: "Les trois paramètres Blomp ne sont pas tous disponibles côté serveur. Aucune opération S3 effectuée." }, origin);
+    }
+    const client = new S3Client({
+      region: "us-east-1",
+      endpoint: "https://storage.blomp.com",
+      forcePathStyle: true,
+      credentials: { accessKeyId, secretAccessKey },
+    });
+    const key = `cash-zone-agent-healthcheck/${crypto.randomUUID()}.txt`;
+    const payload = new TextEncoder().encode("CASH ZONE Blomp connectivity check");
+    let uploaded = false;
+    let cleanupSucceeded = false;
+    try {
+      await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: payload, ContentType: "text/plain" }));
+      uploaded = true;
+      await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+      const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+      const downloaded = object.Body ? await object.Body.transformToByteArray() : new Uint8Array();
+      if (new TextDecoder().decode(downloaded) !== "CASH ZONE Blomp connectivity check") throw new Error("CONTENT_MISMATCH");
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+      cleanupSucceeded = true;
+      return reply(200, {
+        status: "ok", integration: "blomp",
+        checks: { upload: true, head: true, download: true, contentMatch: true, cleanup: true },
+        message: "Connexion Blomp S3 vérifiée. Le fichier temporaire de test a été supprimé.",
+        testedAt: new Date().toISOString(),
+      }, origin);
+    } catch (error) {
+      let cleanupError = false;
+      if (uploaded && !cleanupSucceeded) {
+        try {
+          await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+          cleanupSucceeded = true;
+        } catch { cleanupError = true; }
+      }
+      return reply(502, {
+        status: "error", integration: "blomp", code: "BLOMP_S3_CHECK_FAILED",
+        error: "Le test S3 Blomp a échoué. Vérifie l'endpoint, la région, les droits de la clé et le bucket dans le tableau de bord Blomp.",
+        cleanupSucceeded,
+        cleanupWarning: cleanupError ? "Le fichier temporaire créé par ce test n'a pas pu être supprimé. Son chemin est indiqué pour nettoyage OWNER." : undefined,
+        temporaryObjectKey: cleanupError ? key : undefined,
+        diagnostic: error instanceof Error ? error.name : "S3_ERROR",
+        testedAt: new Date().toISOString(),
+      }, origin);
+    } finally {
+      client.destroy();
+    }
   }
 
   if (body.action === "prepare") {
