@@ -68,3 +68,12 @@ No service may silently fall back to a billable provider. If a free allowance is
 - prediction-agent est suspendu : l'ancien service combinait inférence payante et recherche web avec citations. Il reste indisponible tant qu'une recherche gratuite et vérifiable n'est pas branchée.
 - Les appels gratuits restent soumis aux quotas et conditions des fournisseurs. Ce changement ne prouve pas le statut de facturation des comptes externes et ne garantit pas une disponibilité illimitée.
 - Aucun secret n'a été ajouté et aucune Edge Function n'a été déployée. Le runtime de production reste inchangé tant que cette branche n'est pas fusionnée puis configurée/testée.
+
+
+## Mise à jour des cinq chantiers IA (2026-12-04)
+
+- Le routeur partagé prend en charge Groq, OpenRouter :free, Cloudflare Workers AI (Worker dédié avec AAL2) et Ollama privé via Cloudflare Access.
+- Les appels Cloudflare exigent une confirmation explicite `AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED=true` côté Edge Function et Worker. Le Worker dédié est défini dans `cloudflare/cash-zone-ai-free/wrangler.toml`, sans toucher au Worker statique existant.
+- Le routeur Ollama exige un hôte HTTPS strictement égal à `OLLAMA_ALLOWED_HOST` et un service token Cloudflare Access. L'instance locale doit être disponible en permanence ; cela n'est pas un hébergement gratuit illimité.
+- La fonction de pronostics reste suspendue. Open-Meteo gratuit est réservé à l'usage non commercial ; ses conditions excluent les applications commerciales et publicitaires. CASH ZONE ne doit pas l'utiliser sans licence commerciale.
+- Aucun secret réel n'a été ajouté. Aucun Worker Cloudflare, tunnel Ollama ou Edge Function Supabase n'a été déployé. Aucun portefeuille, solde ou transaction n'a été modifié.
