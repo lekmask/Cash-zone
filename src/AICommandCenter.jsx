@@ -7,6 +7,7 @@ import {
   Workflow, Zap
 } from "lucide-react";
 import "./ai-command-center.css";
+import agentManifest from "../supabase/functions/_shared/owner-agent-domains.json";
 import AIArchitecture from "./AIArchitecture.jsx";
 import AIMemory from "./AIMemory.jsx";
 import AIOperations from "./AIOperations.jsx";
@@ -25,6 +26,30 @@ const DEFAULT_BOTS = [
   { id: "security-sentinel", name: "Sentinelle de sécurité", role: "Audit dépendances, secrets et politiques · sans lecture de secrets ni modification des droits", model: "Règles déterministes", status: "active", memory: "private", autonomy: "assisted", priority: "critical", approvalRequired: true, tools: ["Audit", "Dépendances", "Alertes"] }
 ];
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
+
+function buildAgentSyncPayload() {
+  const sourceAgents = [agentManifest.lead_agent, ...agentManifest.specialists, ...agentManifest.normal_agents];
+  const agents = sourceAgents.map(agent => ({
+    agent_key: agent.slug,
+    display_name: agent.name,
+    role_description: [agent.job_title || agent.name, agent.specialty].filter(Boolean).join(" · ").slice(0, 500),
+    agent_type: agent.agent_type,
+    job_title: String(agent.job_title || agent.name).slice(0, 120),
+    specialty: String(agent.specialty || "general").slice(0, 80),
+    skills: Array.isArray(agent.skills) ? agent.skills.slice(0, 20) : [],
+    execution_mode: agent.execution_mode,
+    supervisor_key: agent.supervisor_key || null,
+    assistant_of: agent.assistant_of || null,
+    permission_profile: agent.permission_profile || "ai_specialist_readonly",
+    runtime_status: agent.runtime_status || "CONFIGURED"
+  }));
+  const grants = [...new Map(sourceAgents.flatMap(agent =>
+    (agent.permissions || []).map(permission_code => [agent.slug + ":" + permission_code, {
+      agent_key: agent.slug, permission_code
+    }])
+  )).values()];
+  return { agents, grants };
+}
 const NAV = [
   ["overview", "Vue générale", Activity], ["operations", "Diagnostic live", Gauge], ["bots", "Agents & métiers", Bot],
   ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
@@ -66,6 +91,8 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   const [serverRegistryBusy, setServerRegistryBusy] = useState(false);
   const [serverRegistryMessage, setServerRegistryMessage] = useState("Lecture du registre serveur…");
   const [serverRegistryRefresh, setServerRegistryRefresh] = useState(0);
+  const [serverSyncBusy, setServerSyncBusy] = useState(false);
+  const [serverSyncMessage, setServerSyncMessage] = useState("");
   const [cartographerBusy, setCartographerBusy] = useState(false);
   const [cartographerReport, setCartographerReport] = useState(null);
   const [cartographerError, setCartographerError] = useState("");
@@ -151,6 +178,35 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     setNotice(message);
     onNotice?.(message);
   };
+  const syncAgentRegistry = async () => {
+    if (!supabase || !session?.access_token) {
+      setServerSyncMessage("Connecte-toi avec le compte OWNER et active une session MFA AAL2 récente.");
+      return;
+    }
+    setServerSyncBusy(true);
+    setServerSyncMessage("Synchronisation sécurisée du registre en cours…");
+    try {
+      const payload = buildAgentSyncPayload();
+      const { data, error } = await supabase.functions.invoke("ai-permission-control", {
+        body: { action: "sync", ...payload }
+      });
+      if (error) throw error;
+      if (data?.saved !== true) throw new Error(data?.error || "La synchronisation serveur n'a pas été confirmée.");
+      setServerSyncMessage(String(data.agents) + " profils et " + String(data.grants) + " permissions synchronisés dans Supabase. Les spécialistes restent consultatifs.");
+      setServerRegistryMessage("Synchronisation terminée. Actualisation du registre serveur…");
+      setServerRegistryRefresh(value => value + 1);
+      record("Registre IA synchronisé côté serveur · " + data.agents + " profils · " + data.grants + " permissions.");
+    } catch (error) {
+      const message = error?.message || "Synchronisation refusée.";
+      setServerSyncMessage(message.includes("OWNER_FRESH_MFA_REQUIRED") || message.includes("403")
+        ? "AAL2 récent requis : reconnecte-toi avec la double authentification puis relance la synchronisation."
+        : message);
+      record("Synchronisation du registre refusée : contrôle OWNER/AAL2 ou configuration serveur à vérifier.");
+    } finally {
+      setServerSyncBusy(false);
+    }
+  };
+
   const runCartographerInspection = async () => {
     if (!supabase || !session?.access_token) {
       setCartographerError("Connecte-toi avec le compte OWNER. Une session AAL2 est requise.");
@@ -272,11 +328,13 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
                 <p>{serverRegistryMessage}</p>
               </div>
               <div className="ai-hierarchy-alert">
-                <div><strong><Activity size={15}/> Exécution autonome : partiellement activée</strong><p>Le contremaître peut consulter et coordonner les spécialistes, mais ceux-ci restent en lecture seule. Le worker de file est déployé mais bloqué tant que le rôle « automation » reste planifié.</p></div>
-                <div><strong><LockKeyhole size={15}/> Synchronisation du registre : en attente</strong><p>0 spécialiste synchronisé dans le registre au dernier contrôle. L’activation de la synchronisation exige une session OWNER avec MFA AAL2 récente ; aucun contournement n’est effectué.</p></div>
+                <div><strong><Activity size={15}/> Exécution des spécialistes</strong><p>{cartographerReport?.specialist_count ? cartographerReport.specialist_count + " spécialistes présents dans le roster consultatif serveur." : "L'inspection OWNER doit encore synchroniser le roster consultatif. Aucun agent n'est présenté comme actif avant cette preuve."} Le worker de tâches reste séparé et nécessite son propre déclencheur sécurisé.</p></div>
+                <div><strong><LockKeyhole size={15}/> Synchronisation OWNER/AAL2</strong><p>{serverSyncMessage || "La synchronisation des profils et permissions exige une session OWNER avec MFA AAL2 récente."}</p></div>
               </div>
               <div className="ai-hierarchy-actions">
-                <button className="ai-save-button" onClick={()=>setTab("architecture")}><Network size={15}/> Voir l’architecture et les permissions</button>
+                <button className="ai-save-button" onClick={syncAgentRegistry} disabled={serverSyncBusy || !session?.access_token}><ShieldCheck size={15}/>{serverSyncBusy ? "Synchronisation…" : "Synchroniser " + (agentManifest.specialists.length + agentManifest.normal_agents.length + 1) + " profils (AAL2)"}</button>
+                <button className="ai-icon-button" onClick={runCartographerInspection} disabled={cartographerBusy || !session?.access_token}><Network size={15}/>{cartographerBusy ? "Inspection…" : "Inspecter et activer le roster"}</button>
+                <button className="ai-icon-button" onClick={()=>setTab("architecture")}><Network size={15}/> Architecture et permissions</button>
                 <button className="ai-icon-button" onClick={()=>setTab("bots")}><Bot size={15}/> Gérer les métiers</button>
               </div>
             </section>
