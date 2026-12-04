@@ -55,11 +55,9 @@ select extensions.ok(
     select 1
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
-    cross join lateral unnest(coalesce(p.proconfig, '{}'::text[])) cfg
     where n.nspname = 'public'
       and p.oid = 'public.is_owner_aal2()'::regprocedure
-      and cfg like 'search_path=%'
-      and btrim(replace(split_part(cfg, '=', 2), '"', '')) = ''
+      and p.proconfig @> ARRAY['search_path=""']::text[]
   ),
   'the AAL2 helper has an empty search_path'
 );
