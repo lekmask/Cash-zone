@@ -26,11 +26,51 @@ Dans GitHub > Actions > workflow **CASH ZONE - Free encrypted Supabase backup (G
 
 ---
 
+## Option Blomp S3 (stockage externe prioritaire, formule gratuite)
+
+Le workflow `.github/workflows/supabase-blomp-backup.yml` ajoute une cible Blomp distincte du stockage de mémoire IA :
+- export logique Supabase quotidien ;
+- chiffrement `age` avant tout transfert ;
+- dépôt de l'archive chiffrée et de son checksum SHA-256 dans Blomp via S3 ;
+- activation explicite uniquement avec `BLOMP_BACKUP_ENABLED=true` ;
+- aucune restauration automatique et aucune suppression automatique d'anciennes archives.
+
+Blomp annonce une offre gratuite de **40 Go**, extensible jusqu'à **400 Go** via des invitations admissibles. Les offres payantes commencent au-delà de l'offre gratuite ; ne jamais déclencher une mise à niveau automatique. Les conditions et quotas peuvent changer. Le compte gratuit peut être soumis à des conditions d'activité/connexion : vérifier les conditions dans le tableau de bord. Sources : [Blomp officiel](https://www.blomp.com/) et [Blomp — stockage et tarifs](https://www.blomp.com/cloud-storage/).
+
+### Séparation du compte de sauvegarde
+
+Il est possible de connecter un compte Blomp distinct déjà détenu et autorisé par l'OWNER, pour isoler les sauvegardes des objets mémoire IA. Ne pas créer de comptes multiples ou jetables pour contourner les limites de l'offre gratuite ou les règles du fournisseur. Ne pas partager les identifiants du compte : créer des clés S3 dédiées si Blomp le permet, et les conserver uniquement dans les secrets GitHub.
+
+### Configuration nécessaire
+
+Dans GitHub > Settings > Secrets and variables > Actions, créer :
+
+**Variables**
+- `BLOMP_BACKUP_ENABLED` = `false` au départ ;
+- `BLOMP_S3_ENDPOINT` = endpoint HTTPS S3 indiqué dans le tableau de bord Blomp (le dépôt utilise déjà `https://storage.blomp.com` pour la mémoire IA, mais confirmer l'endpoint de ce compte) ;
+- `BLOMP_BACKUP_BUCKET` = bucket/container de sauvegarde attribué au compte ;
+- `CZ_BACKUP_AGE_RECIPIENT` = destinataire public `age1...`.
+
+**Secrets**
+- `BLOMP_BACKUP_ACCESS_KEY_ID` = clé S3 dédiée ;
+- `BLOMP_BACKUP_SECRET_ACCESS_KEY` = secret S3 dédié ;
+- `CZ_BACKUP_DATABASE_URL` = URI PostgreSQL du pooler Supabase.
+
+Le workflow est désactivé tant que `BLOMP_BACKUP_ENABLED` n'est pas `true`. Il ne s'exécute que sur `main`, jamais sur une pull request. Il chiffre avant upload et utilise l'adressage S3 path-style. Le premier lancement devra valider un upload, le téléchargement, le checksum et une restauration sur staging. La compatibilité S3 réelle du compte doit être vérifiée : la présence d'une API S3 compatible ne garantit pas que toutes les opérations AWS soient prises en charge.
+
+**Ne colle aucune clé ici.** Ajoute-les directement dans les paramètres Secrets GitHub. Si tu ne possèdes pas encore de compte Blomp séparé, crée-le uniquement si cela respecte les conditions du fournisseur ; ne multiplie pas les comptes pour gonfler le quota.
+
+### Récupération et restauration
+
+Télécharger les objets `.age` et `.sha256` depuis Blomp, vérifier le checksum, déchiffrer avec la clé privée age conservée hors ligne, puis restaurer uniquement dans une base de staging vide. Faire un test de restauration avant de considérer la sauvegarde comme fiable.
+
+---
+
 ## Architecture générale
 
 - **Production** : le projet Supabase existant reste la base active.
 - **Tests de migrations** : branche Git GitHub + Supabase local jetable dans GitHub Actions. Le workflow de migrations reconstruit déjà une base isolée et rejoue les migrations sans toucher à la production.
-- **Sauvegarde indépendante idéale** : export logique quotidien chiffré avec age vers un bucket privé externe (R2 ou autre stockage S3-compatible).
+- **Sauvegarde indépendante** : export logique quotidien chiffré avec age vers Blomp S3 (offre gratuite, sous réserve de quota/conditions), avec GitHub Actions Artifacts comme secours court terme ; Cloudflare R2 reste facultatif.
 - **Restauration** : procédure manuelle et vérifiée vers un environnement vide/staging. Aucune restauration automatique vers la production.
 
 Une branche Supabase managée n'est pas activée par défaut : elle est facturée à l'heure. Le tarif actuellement retourné pour l'organisation du projet est de **0,01344 USD/heure**, soit environ **9,81 USD pour 730 heures** si elle reste active en continu. Ne la créer qu'après accord explicite sur ce coût. Les branches Supabase ne copient pas les données de production par défaut.
@@ -51,7 +91,7 @@ Le code des Edge Functions est versionné dans GitHub. Les fichiers Storage néc
 
 Le workflow `.github/workflows/supabase-offsite-backup.yml` reste volontairement inactif tant que la variable `CZ_BACKUP_ENABLED` n'est pas égale à `true`. Il ne s'exécute que sur `main`, jamais sur une pull request, et ne publie que des archives chiffrées.
 
-R2 n'est pas requis pour utiliser le workflow gratuit GitHub Artifacts ci-dessus. Ne pas activer R2 ni configurer des identifiants de paiement pour débloquer les sauvegardes à court terme.
+R2 n'est pas requis : Blomp S3 est la cible externe envisagée, et GitHub Artifacts reste un secours court terme. Ne pas activer R2 ni configurer des identifiants de paiement pour débloquer les sauvegardes.
 
 ## Clé de chiffrement hors ligne
 
@@ -98,4 +138,4 @@ Le workflow de test local est la solution de branchement retenue tant qu'aucun b
 - [Supabase — Branching](https://supabase.com/docs/guides/deployment/branching)
 - [Supabase — Branching usage and costs](https://supabase.com/docs/guides/platform/manage-your-usage/branching)
 - [Cloudflare R2 — S3 API](https://developers.cloudflare.com/r2/get-started/s3/)
-- [Cloudflare R2 — Pricing](https://developers.cloudflare.com/r2/pricing/)
+- [Cloudflare R2 — Pricing](https://developers.cloudflare.com/r2/pricing/)\n- [Blomp — site officiel et offre gratuite](https://www.blomp.com/)\n- [Blomp — stockage et tarifs](https://www.blomp.com/cloud-storage/)
