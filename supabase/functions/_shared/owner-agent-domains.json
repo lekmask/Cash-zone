@@ -44,7 +44,8 @@
         "livrables",
         "supervision",
         "agents"
-      ]
+      ],
+      "team": "agents"
     },
     {
       "slug": "core-platform",
