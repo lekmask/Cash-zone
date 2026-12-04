@@ -10,12 +10,13 @@ const BASE_NODES = [
   { id: "research", label: "PÔLE INTELLIGENCE", kind: "agent", detail: "Recherche · analyse · raisonnement", x: 25, y: 410 },
   { id: "operations", label: "PÔLE OPÉRATIONS", kind: "workflow", detail: "Automatisation · exécution · tâches", x: 290, y: 410 },
   { id: "security", label: "PÔLE SÉCURITÉ", kind: "security", detail: "Confidentialité · conformité · surveillance", x: 555, y: 410 },
-  { id: "memory", label: "PÔLE MÉMOIRE", kind: "cloud", detail: "Blomp · index Supabase · rétention", x: 25, y: 555 },
+  { id: "memory", label: "PÔLE MÉMOIRE", kind: "cloud", detail: "Stockage fichiers SFTP sécurisé · index et métadonnées Supabase", x: 25, y: 555 },
   { id: "integrations", label: "PÔLE INTÉGRATIONS", kind: "integration", detail: "API · connecteurs · outils", x: 290, y: 555 },
-  { id: "platform", label: "PÔLE PLATEFORME", kind: "database", detail: "Infrastructure · observabilité · modèles", x: 555, y: 555 }
+  { id: "platform", label: "PÔLE PLATEFORME", kind: "database", detail: "Infrastructure · observabilité · modèles", x: 555, y: 555 },
+  { id: "system-cartographer", label: "CARTOGRAPHE SYSTÈME", kind: "security", detail: "Audit transversal en lecture seule · supervision deputy-foreman · adjoint contre-audit", x: 290, y: 700 }
 ];
 const BASE_LINKS = [
-  ["owner","governance","définit"],["governance","orchestrator","autorise"],["orchestrator","research","délègue"],["orchestrator","operations","coordonne"],["orchestrator","security","supervise"],["research","memory","consulte selon droits"],["operations","integrations","appelle sous contrôle"],["security","platform","surveille"],["memory","platform","indexe"]
+  ["owner","governance","définit"],["governance","orchestrator","autorise"],["orchestrator","research","délègue"],["orchestrator","operations","coordonne"],["orchestrator","security","supervise"],["research","memory","consulte selon droits"],["operations","integrations","appelle sous contrôle"],["security","platform","surveille"],["memory","platform","indexe"],["orchestrator","system-cartographer","supervision · audit transversal en lecture seule"]
 ].map(([from,to,label],i)=>({id:"base-"+i,from,to,label}));
 
 const PERMISSIONS = [
@@ -62,8 +63,8 @@ const readSaved = () => { try { return typeof window !== "undefined" ? JSON.pars
 
 export default function AIArchitecture({ bots = [], onNotice }) {
   const saved = readSaved();
-  const [nodes,setNodes] = useState(saved?.nodes || BASE_NODES);
-  const [links,setLinks] = useState(saved?.links || BASE_LINKS);
+  const [nodes,setNodes] = useState(saved?.nodes ? [...saved.nodes,...BASE_NODES.filter(base=>!saved.nodes.some(node=>node.id===base.id))] : BASE_NODES);
+  const [links,setLinks] = useState(saved?.links ? [...saved.links,...BASE_LINKS.filter(base=>!saved.links.some(link=>link.id===base.id))] : BASE_LINKS);
   const [grants,setGrants] = useState({});
   const [selectedAgent,setSelectedAgent] = useState("owner-control-agent");
   const [serverAgents,setServerAgents] = useState([]);
@@ -174,6 +175,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
         <div className="cz-org-connector"/>
         <div className="cz-org-branches cz-org-services">{["memory","integrations","platform"].map(id=>{const node=nodes.find(n=>n.id===id);if(!node)return null;const Icon=ICONS[node.kind]||Bot;return <div className="cz-org-branch" key={id}><button className={"cz-org-node "+(selectedNode===id?"selected":"")} onClick={()=>setSelectedNode(id)}><Icon size={17}/><span><strong>{node.label}</strong><small>{node.detail}</small></span></button></div>;})}</div>
       </div>
+      <div className="cz-arch-panel"><h4><ShieldAlert size={16}/> Cartographe système · contrôle transversal</h4><p><strong>Rôle :</strong> inventaire et audit en lecture seule de l’architecture, des métiers, des dépendances et des écarts de configuration. <strong>Supervision :</strong> deputy-foreman. <strong>Contre-audit :</strong> assistant-system-cartographer. Le Cartographe ne modifie pas les ressources, n’accorde aucun droit et ne déclenche aucun déploiement.</p><p>Statut du registre : CONFIGURED. Une exécution réelle nécessite le runtime serveur, la fonction owner-architecture-inspector activée et une session OWNER avec MFA AAL2.</p><button className={"cz-org-node "+(selectedNode==="system-cartographer"?"selected":"")} onClick={()=>setSelectedNode("system-cartographer")}><ShieldCheck size={17}/><span><strong>CARTOGRAPHE SYSTÈME</strong><small>Audit transversal · lecture seule · adjoint contre-audit dédié</small></span><ChevronRight size={15}/></button></div>
       <div className="cz-arch-panel"><h4><ShieldCheck size={16}/> Règles de hiérarchie</h4><ul><li>OWNER ROOT est le seul niveau d'approbation finale.</li><li>La gouvernance applique les règles, sans pouvoir les contourner.</li><li>La direction IA répartit les tâches, mais ne s'accorde aucun droit.</li><li>Chaque pôle reçoit uniquement les capacités nécessaires à sa mission.</li><li>Un agent délégué ne peut jamais transmettre plus de droits qu'il n'en possède.</li></ul></div>
       <div className="cz-arch-panel"><h4><Bot size={16}/> Agents métier rattachés au Contremaître</h4>{serverAgents.length?<div className="cz-agent-grid">{serverAgents.map(agent=><button key={agent.agent_key} className="cz-agent-tile" onClick={()=>{setSelectedAgent(agent.agent_key);setSection("permissions");}}><Bot size={15}/><span><strong>{agent.display_name}</strong><small>{agent.job_title} · {agent.specialty}</small></span><i className={agent.runtime_status==="ACTIVE"?"on":"off"}/></button>)}</div>:<p>Les métiers et leurs statuts s'afficheront ici après le déploiement du registre serveur et une connexion OWNER AAL2.</p>}</div>
       <div className="cz-arch-panel"><h4><Activity size={16}/> Élément sélectionné</h4><strong>{allNodes.find(n=>n.id===selectedNode)?.label || selectedNode}</strong><p>{allNodes.find(n=>n.id===selectedNode)?.detail || "Agent spécialisé"}</p></div>
