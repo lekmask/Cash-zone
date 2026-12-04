@@ -104,21 +104,7 @@ Deno.serve(async request => {
     }, denied ? "SCHEDULER_PERMISSION_DENIED" : "SCHEDULER_PERMISSION_CHECK_FAILED");
   }
 
-  // Read-only architecture preflight before claiming a task.
-  const inspector = await fetch(`${supabaseUrl}/functions/v1/owner-architecture-inspector`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-owner-inspector-key": inspectorKey },
-    body: JSON.stringify({ trigger_source: "queue_worker" }),
-    signal: AbortSignal.timeout(60000)
-  });
-  if (!inspector.ok) {
-    return json(503, { error: "Inspection d'architecture indisponible. La file n'a pas été modifiée." }, "SCHEDULER_INSPECTION_FAILED");
-  }
-  const inspection = await inspector.json();
-  if (inspection?.ok !== true || typeof inspection?.report !== "string" || !inspection.report.trim()) {
-    return json(503, { error: "Rapport d'inspection invalide. La file n'a pas été modifiée." }, "SCHEDULER_INSPECTION_INVALID");
-  }
-
+  // Persist the signed invocation ID before any AI call. The primary key prevents replay.
   // Persist the signed invocation ID before claiming work. The primary key prevents replay.
   const { error: replayError } = await admin.from("owner_agent_scheduler_runs").insert({
     invocation_id: requestId,
@@ -140,6 +126,38 @@ Deno.serve(async request => {
     }).eq("invocation_id", requestId);
     if (error) console.error("Could not update scheduler invocation status.", error.code || "unknown");
   };
+
+  const now = new Date().toISOString();
+  const [requestedCheck, expiredCheck] = await Promise.all([
+    admin.from("owner_agent_tasks").select("id").eq("owner_id", ownerId).eq("status", "REQUESTED").limit(1),
+    admin.from("owner_agent_tasks").select("id").eq("owner_id", ownerId).eq("status", "PROCESSING")
+      .or(`lock_expires_at.is.null,lock_expires_at.lte.${now}`).limit(1)
+  ]);
+  if (requestedCheck.error || expiredCheck.error) {
+    await markRun("FAILED", null, "SCHEDULER_QUEUE_CHECK_FAILED");
+    return json(503, { error: "La file de tâches est indisponible. Aucune analyse IA n'a été lancée." }, "SCHEDULER_QUEUE_CHECK_FAILED");
+  }
+  if (!(requestedCheck.data?.length || expiredCheck.data?.length)) {
+    await markRun("NO_TASK");
+    return json(200, { ok: true, no_task: true, invocation_id: requestId });
+  }
+
+  // Read-only architecture preflight before claiming a task.
+  const inspector = await fetch(`${supabaseUrl}/functions/v1/owner-architecture-inspector`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-owner-inspector-key": inspectorKey },
+    body: JSON.stringify({ trigger_source: "queue_worker" }),
+    signal: AbortSignal.timeout(60000)
+  });
+  if (!inspector.ok) {
+    await markRun("FAILED", null, "SCHEDULER_INSPECTION_FAILED");
+    return json(503, { error: "Inspection d'architecture indisponible. La file n'a pas été modifiée." }, "SCHEDULER_INSPECTION_FAILED");
+  }
+  const inspection = await inspector.json();
+  if (inspection?.ok !== true || typeof inspection?.report !== "string" || !inspection.report.trim()) {
+    await markRun("FAILED", null, "SCHEDULER_INSPECTION_INVALID");
+    return json(503, { error: "Rapport d'inspection invalide. La file n'a pas été modifiée." }, "SCHEDULER_INSPECTION_INVALID");
+  }
 
   const workerId = `scheduled-owner-${requestId}`;
   const { data: claimed, error: claimError } = await admin.rpc("owner_agent_claim_task", {
