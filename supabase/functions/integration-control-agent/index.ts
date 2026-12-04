@@ -19,8 +19,10 @@ const getPublishableKey = () => {
 };
 const PUBLISHABLE_KEY = getPublishableKey();
 const ORIGINS = new Set([
+  // Stable production origins are always retained; environment values extend the allowlist.
+  "https://lekmask.github.io",
   "https://cash-zone.krs93bangbang.workers.dev",
-  ...(Deno.env.get("INTEGRATION_ADMIN_ALLOWED_ORIGINS") || "https://lekmask.github.io").split(",").map(x => x.trim()).filter(Boolean)
+  ...(Deno.env.get("INTEGRATION_ADMIN_ALLOWED_ORIGINS") || "").split(",").map(x => x.trim()).filter(Boolean)
 ]);
 const ALLOWLIST: Record<string, string> = {
   OPENAI_API_KEY: "openai",
