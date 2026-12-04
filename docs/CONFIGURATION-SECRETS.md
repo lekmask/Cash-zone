@@ -74,7 +74,7 @@ Ne pas tenter de remplacer les secrets système réservés. Le code des agents a
 - `owner-architecture-inspector` : `AI_PROVIDER`, `AI_MODEL`, puis les secrets spécifiques au fournisseur sélectionné + secrets système Supabase.
 - `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `AI_PROVIDER`, `AI_MODEL`, puis les secrets spécifiques au fournisseur sélectionné,
   `OWNER_AGENT_ALLOWED_ORIGINS` + URL et clé publique Supabase.
-- `memory-cloud` : `BLOMP_ACCESS_KEY_ID`, `BLOMP_SECRET_ACCESS_KEY`, `BLOMP_BUCKET` (optionnel). La fonction vérifie le JWT et le rôle OWNER, puis génère des URL S3 temporaires ; aucune clé Blomp ne quitte le serveur.
+- `memory-cloud` : `AI_BLOMP_ACCESS_KEY_ID`, `AI_BLOMP_SECRET_ACCESS_KEY`, `AI_BLOMP_BUCKET` (optionnel). La fonction vérifie le JWT et le rôle OWNER, puis génère des URL S3 temporaires ; aucune clé Blomp ne quitte le serveur. Ces identifiants sont réservés au compte Blomp IA et ne doivent jamais être réutilisés pour les sauvegardes Supabase.
 - `integration-control-agent` : `CASH_ZONE_PROJECT_REF`, `CASH_ZONE_SUPABASE_PAT`,
   `INTEGRATION_ADMIN_ALLOWED_ORIGINS` + variables système Supabase.
 
