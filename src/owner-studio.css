@@ -66,3 +66,13 @@
 .om-capability>svg{color:var(--om-green);flex:none}
 .om-agent-search{margin:8px 0 5px}
 @media(max-width:760px){.om-command-grid,.om-capability-grid,.om-command-metrics{grid-template-columns:1fr}.om-command-actions .om-button{width:100%}}
+
+
+/* OWNER sign-in gate: readable and usable inside Telegram's mobile viewport */
+.om-owner-login{display:grid;gap:9px;margin:18px 0;text-align:left}
+.om-owner-login label{color:var(--om-muted);font-size:12px;font-weight:700}
+.om-owner-login input{width:100%;min-height:46px;padding:12px 13px;border:1px solid var(--om-line);border-radius:10px;background:#0b1417;color:var(--om-text);font:inherit;outline:none}
+.om-owner-login input:focus{border-color:var(--om-green);box-shadow:0 0 0 2px #b4f56b18}
+.om-owner-login .om-button{width:100%;justify-content:center;margin-top:7px}
+.om-owner-login .om-button:disabled{opacity:.6;cursor:wait}
+.om-gate section>p{line-height:1.65}
