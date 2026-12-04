@@ -71,3 +71,11 @@ Le socle existe et plusieurs Edge Functions sont déployées, mais le runtime mu
 - Le endpoint `ai-permission-control?action=status` retourne explicitement `server_enforced:false`. Le registre et les grants sont stockés côté serveur, mais cela ne prouve pas que chaque outil d'agent est effectivement protégé. Le worker appelle un contrôle `workflow.run`; les autres outils doivent être branchés au même contrôle avant d'être autorisés.
 - La liste serveur `ai-permission-control?action=list` permet au tableau de bord de lire les statuts du registre. Elle ne doit pas être remplacée par les statuts locaux sauvegardés dans `localStorage`. Les actions `sync` exigent une session OWNER AAL2 récente (5 minutes).
 - La console `src/AICommandCenter.jsx` conserve toujours des boutons de statut local. Les intitulés locaux ne doivent pas être interprétés comme une activation serveur; le prochain correctif UI doit afficher les états du registre et séparer explicitement « préférence locale » de « runtime serveur ».
+
+
+## Correctif console et état de validation
+
+- La console OWNER lit désormais le registre via `ai-permission-control?action=list`, affiche les compteurs issus de Supabase et distingue l'état serveur de la préparation locale. Les libellés de boutons ont été renommés pour ne plus présenter une préférence `localStorage` comme une activation serveur. Correctifs dans `src/AICommandCenter.jsx`, commits `d9b887d` et `15ffe19`.
+- Le tableau de bord ne modifie toujours pas le registre par cette lecture. La synchronisation/permission reste une action séparée, protégée par AAL2 récent.
+- Le dernier HEAD de la branche est `15ffe19b1d424d96cb548ab333960fcc444b60ad`. Aucun workflow GitHub Actions n'est encore associé à ce SHA au moment du contrôle; les corrections SQL et UI restent donc à valider par CI avant fusion. La PR #163 reste ouverte en brouillon.
+- Le projet Supabase distant n'a pas été modifié pendant cette séquence : 56 lignes de registre, 0 spécialiste actif, 49 spécialistes configurés, 0 entrée dans le roster spécialiste actif, helper `is_owner_aal2()` absent et tables de mémoire absentes. Les fonctions Edge déjà déployées sont actives en version, mais leur présence ne prouve pas une exécution réelle.
