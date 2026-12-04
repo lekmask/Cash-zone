@@ -313,12 +313,24 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
             <div className="ai-integration-grid">{[
               ["Supabase","Comptes, authentification, index et métadonnées","Configuré dans le projet",Database],
               ["Mémoire projet GitHub","Documents versionnés non sensibles dans docs/knowledge","Index ajouté · lecture agents à connecter",GitBranch],
-              ["GitHub","Code source, CI et déploiement","Dépôt du projet",GitBranch],
+              ["GitHub","Code source, CI et déploiement","Dépôt CASH ZONE partagé",GitBranch],
+              ["Bolt.new","Outil de développement complémentaire · accès au même dépôt GitHub","À autoriser dans les Connectors Bolt",Zap],
               ["Fournisseurs IA","Modèles externes et clés API","À connecter côté serveur",BrainCircuit],
               ["Telegram","Bot et interface Mini App","Selon configuration existante",MessageSquare],
               ["Outils / plugins","Services externes et capacités additionnelles","À connecter individuellement",Cable]
             ].map(([name,desc,state,Icon])=><article className="ai-integration-card" key={name}><Icon size={21}/><strong>{name}</strong><p>{desc}</p><small>{state}</small></article>)}</div>
-            <div className="ai-callout"><LockKeyhole size={18}/><p>Les clés API et identifiants restent exclusivement dans les secrets serveur Supabase. Ne les colle jamais dans le code navigateur ni dans cette console.</p></div>
+            <div className="ai-panel">
+              <div className="ai-panel-title"><div><span className="ai-eyebrow">OUTIL DE DÉVELOPPEMENT EXTERNE</span><h3>Connexion Bolt.new</h3><p>Bolt reste l'environnement principal de développement et de publication. ChatGPT et Bolt peuvent travailler sur le même dépôt via leurs connexions GitHub respectives ; leurs conversations et mémoires ne sont pas fusionnées.</p></div><Cable/></div>
+              <ol>
+                <li>Dans Bolt, ouvre le projet CASH ZONE puis le menu <strong>+</strong> du chat.</li>
+                <li>Ouvre <strong>Connectors → Manage connectors</strong>, puis active le connecteur GitHub et authentifie le compte qui possède l'accès à <strong>lekmask/Cash-zone</strong>.</li>
+                <li>Autorise uniquement les actions nécessaires au travail sur le dépôt. Garde les suppressions et les opérations sensibles désactivées si elles ne sont pas nécessaires.</li>
+                <li>Conserve la synchronisation GitHub du projet Bolt : le connecteur GitHub est un accès complémentaire, pas un remplacement de Bolt ni de sa publication.</li>
+              </ol>
+              <p><a href="https://bolt.new/blog/introducing-connectors" target="_blank" rel="noreferrer">Présentation officielle des connecteurs Bolt</a> · <a href="https://github.com/lekmask/Cash-zone" target="_blank" rel="noreferrer">Dépôt partagé CASH ZONE</a></p>
+              <small>État : configuration dans le compte Bolt à confirmer. Cette carte n'indique pas une connexion active tant que Bolt n'affiche pas « Connected ».</small>
+            </div>
+            <div className="ai-callout"><LockKeyhole size={18}/><p>Les clés API et identifiants restent exclusivement dans les secrets serveur Supabase. Ne les colle jamais dans le code navigateur ni dans cette console. Une passerelle MCP dédiée n'est pas déployée : l'accès partagé au dépôt GitHub est la voie compatible immédiatement.</p></div>
           </>}
 
           {tab === "security" && <>
