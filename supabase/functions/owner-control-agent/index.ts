@@ -247,7 +247,7 @@ Deno.serve(async request => {
     !Deno.env.get("AI_PROVIDER") && "AI_PROVIDER",
     !serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY"
   ].filter(Boolean);
-  if (!url || !anon || !apiKey || !model || !serviceRoleKey) {
+  if (!url || !anon || !apiKey || !model || !Deno.env.get("AI_PROVIDER") || !serviceRoleKey) {
     return json(503, { code: "OWNER_AGENT_CONFIG_MISSING", error: `Configuration serveur incomplète : ${missing.join(", ")}.` });
   }
 
