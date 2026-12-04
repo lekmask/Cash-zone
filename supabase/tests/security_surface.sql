@@ -108,10 +108,7 @@ select extensions.ok(
     where n.nspname='public'
       and p.prosecdef
       and not (
-        (
-          p.proname = 'is_owner_aal2'
-          and p.proconfig @> ARRAY['search_path=""']::text[]
-        )
+        coalesce(p.proconfig, '{}'::text[]) @> ARRAY['search_path=""']::text[]
         or exists (
           select 1
           from unnest(coalesce(p.proconfig, '{}'::text[])) cfg

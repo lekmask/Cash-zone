@@ -38,18 +38,20 @@ select extensions.ok(
       and p.proname='current_owner_account_id'
       and p.prosecdef
       and p.provolatile='s'
-      and pg_get_functiondef(p.oid) ilike '%owner_account_members%'
+      and pg_get_functiondef(p.oid) ilike '%profiles%'
+      and pg_get_functiondef(p.oid) ilike '%role = ''OWNER''%'
       and pg_get_functiondef(p.oid) ilike '%aal2%'
+      and pg_get_functiondef(p.oid) not ilike '%owner_account_members%'
   ),
-  'canonical owner resolver is stable, security-definer, membership- and AAL2-gated'
+  'canonical owner resolver is stable, security-definer, single-profile and AAL2-gated'
 );
 
 select extensions.ok(
-  pg_get_functiondef('public.is_owner()'::regprocedure) ilike '%aal2%'
-  and pg_get_functiondef('public.is_owner()'::regprocedure) ilike '%owner_account_members%'
+  pg_get_functiondef('public.is_owner()'::regprocedure) ilike '%is_owner_aal2%'
   and pg_get_functiondef('public.is_owner_aal2()'::regprocedure) ilike '%aal2%'
-  and pg_get_functiondef('public.is_owner_aal2()'::regprocedure) ilike '%owner_account_members%',
-  'all legacy is_owner-based RPC and policy guards now require AAL2'
+  and pg_get_functiondef('public.is_owner_aal2()'::regprocedure) ilike '%profiles%'
+  and pg_get_functiondef('public.is_owner_aal2()'::regprocedure) not ilike '%owner_account_members%',
+  'legacy is_owner-based RPC and policy guards require AAL2 on the single OWNER profile'
 );
 
 select extensions.ok(
@@ -106,20 +108,18 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  (select count(*) in (0,2) from public.owner_account_members)
+  (select count(*) in (0,1) from public.owner_account_members)
   and (
     (select count(*)=0 from public.owner_account_members)
     or (
-      select count(*)=2
-      from public.owner_account_members
-      where owner_id='217fdcca-fdda-4231-ab64-9e6f6b6a2392'
-        and member_user_id in (
-          '217fdcca-fdda-4231-ab64-9e6f6b6a2392',
-          '4e620104-e386-4f47-986e-7d063bbf0985'
-        )
+      select count(*)=1
+      from public.owner_account_members m
+      join public.profiles p on p.id=m.owner_id
+      where m.owner_id=m.member_user_id
+        and p.role='OWNER'
     )
   ),
-  'clean test databases skip live identities; production mapping contains exactly Lek and Jenny'
+  'the canonical OWNER workspace maps only the existing OWNER Auth user to itself'
 );
 
 select * from extensions.finish();
