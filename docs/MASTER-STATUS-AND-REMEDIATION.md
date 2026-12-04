@@ -84,7 +84,7 @@ Les sessions restent séparées; le hub vérifie leur présence et n'exporte ni 
 2. Tester avec un compte USER que les wallets et transactions sont limités à ses propres lignes; tester qu'il ne peut pas appeler les fonctions OWNER.
 3. Tester le compte OWNER et l'espace d'administration.
 4. Ajouter les missions, vidéos rémunérées, annonces, catalogues cadeaux et campagnes de parrainage uniquement après contrat partenaire, règles de calcul, plafonds et vérification anti-fraude.
-5. Tester Telegram avec `@Agent_cashbot` dans le vrai client Telegram, pas uniquement en navigateur.
+5. Tester Telegram avec `@Czfr65bot` dans le vrai client Telegram, pas uniquement en navigateur.
 6. Refaire build, smoke tests et publication via GitHub Actions.
 
 ## Règles de protection
