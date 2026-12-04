@@ -1,87 +1,74 @@
-# CASH ZONE — Plan d’intégration d’un LLM open source
+# CASH ZONE — IA open-weight hébergée sans machine personnelle
 
 Date : 2026-12-04
 
-## Décision
+## Décision pour l'environnement actuel
 
-Le dépôt possède déjà un routeur IA serveur partagé qui sait appeler Ollama via une URL HTTPS exacte protégée par Cloudflare Access. Cette documentation fixe le chemin d’intégration d’un modèle local sans modifier les Edge Functions, les secrets de production ou les données Supabase.
+Aucun ordinateur ou serveur personnel n'est disponible. Le chemin local Ollama n'est donc pas adapté pour le moment.
 
-- **Modèle de départ à tester :** Qwen3 8B Instruct via Ollama. Choisir le tag exact disponible au moment de l’installation et vérifier sa licence sur la fiche officielle du modèle.
-- **Pourquoi :** poids ouverts, licence annoncée Apache 2.0 pour les modèles Qwen3 concernés, prise en charge multilingue et exécution locale. Cela ne signifie pas que chaque checkpoint satisfait la définition stricte OSI de l’IA open source (transparence complète des données d’entraînement).
-- **Alternative légère :** Qwen3 4B si la machine est limitée ; tester la qualité du français et l’usage d’outils avant toute mise en production.
-- **Alternative de recherche strictement ouverte :** Ai2 OLMo 3, à évaluer séparément ; le checkpoint 7B Instruct publié est documenté principalement en anglais, donc ne pas le sélectionner sans tests français.
+La voie préparée est **Qwen3.8-27B hébergé par Cloudflare Workers AI**, appelé depuis le Worker dédié CASH ZONE. Les poids Qwen3.8-27B sont publiés sous licence Apache-2.0. Cloudflare fournit l'infrastructure d'inférence : le modèle est open-weight, mais l'environnement d'exécution n'est pas auto-hébergé ni entièrement open source.
 
-## Prérequis matériels
+- Modèle : `@cf/qwen/qwen3.8-27b`
+- Carte officielle : https://huggingface.co/Qwen/Qwen3.8-27B
+- Licence du checkpoint : Apache-2.0.
+- Catalogue Workers AI : https://developers.cloudflare.com/workers-ai/models/
+- Quota Workers AI Free annoncé : 10 000 Neurons par jour ; au-delà, le plan Workers Paid est requis et des frais par Neuron peuvent s'appliquer. Le quota n'est pas une garantie d'usage illimité.
 
-Ollama doit tourner sur une machine personnelle ou un serveur qui reste allumé et connecté. Un iPhone seul n’est pas un hôte adapté pour servir simultanément tous les utilisateurs Telegram.
+## Conditions impératives avant activation
 
-Repères prudents (à confirmer selon quantification et contexte) :
-- 4B quantifié : commencer avec 8 Go de RAM disponibles ; vitesse variable sur CPU.
-- 8B quantifié : viser 16 Go de RAM disponibles ; GPU compatible recommandé pour une bonne latence.
-- Au-delà : dimensionner selon le modèle, le contexte et le nombre d’utilisateurs simultanés.
+1. Confirmer dans le tableau de bord Cloudflare que le compte reste sur Workers Free et qu'aucune option payante n'est activée.
+2. Confirmer les limites et la consommation du modèle précis. Les coûts en Neurons varient selon le modèle et la longueur des prompts/réponses.
+3. Vérifier qu'au dépassement du quota sur Workers Free, les appels échouent sans possibilité de facturation. Ne jamais passer automatiquement au plan Paid.
+4. Le secret `AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED=true` doit rester absent ou faux tant que ces vérifications ne sont pas faites.
+5. Le Worker doit conserver la validation de session Supabase, la vérification `is_owner_aal2()`, la limitation des entrées/sorties, la redaction des données sensibles et l'absence de fallback payant.
+6. Aucun secret Supabase ou Cloudflare ne doit apparaître dans le frontend, GitHub, Telegram ou les journaux.
 
-Ces chiffres sont des repères de démarrage, pas des garanties de performance. Un usage multi-utilisateur exige des tests de charge et des limites de concurrence.
+## Architecture
 
-## Installation locale de test
+Telegram Mini App → Supabase Auth/RLS → Edge Function CASH ZONE → routeur IA partagé → Worker Cloudflare dédié → Workers AI Qwen3.8-27B.
 
-Sur un ordinateur compatible, installer Ollama depuis https://ollama.com/download, puis exécuter :
+Le Worker dédié est distinct du Worker existant qui sert les fichiers statiques. Ne pas écraser ni modifier ce dernier.
 
-```bash
-ollama pull qwen3:8b
-ollama run qwen3:8b
-```
+Le routeur Supabase utilise :
+- `AI_PROVIDER=cloudflare`
+- `AI_CLOUDFLARE_URL=https://<origine exacte du Worker dédié>`
+- `AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED=true` uniquement après validation du plan et du garde-fou de dépense.
+- Le Worker doit lui aussi avoir `AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED=true` après validation.
 
-Tester en français avec des questions non sensibles. Vérifier la qualité, la latence, la mémoire consommée et la licence du tag téléchargé. Pour une machine plus limitée, tester un tag Qwen3 4B proposé par le catalogue Ollama.
-
-Le serveur Ollama écoute normalement sur le port 11434. **Ne pas publier ce port sur Internet.** Pour un test local uniquement, limiter l’écoute à localhost et ne pas créer de règle de pare-feu entrante.
-
-## Architecture de production visée
-
-Telegram Mini App → Supabase Auth/RLS → Edge Function CASH ZONE → routeur IA partagé → tunnel HTTPS Cloudflare Access → Ollama privé → Qwen3.
-
-Le routeur existant attend les secrets serveur suivants dans Supabase Edge Functions :
-- `AI_PROVIDER=ollama`
-- `AI_MODEL=qwen3:8b`
-- `OLLAMA_MODEL=qwen3:8b`
-- `OLLAMA_BASE_URL=https://<hôte exact du tunnel>`
-- `OLLAMA_ALLOWED_HOST=<même nom d’hôte, sans schéma ni chemin>`
-- `OLLAMA_CF_ACCESS_CLIENT_ID`
-- `OLLAMA_CF_ACCESS_CLIENT_SECRET`
-
-Les valeurs entre chevrons sont des emplacements à remplacer. Ne jamais mettre ces secrets dans Vite/React, GitHub, Telegram, une variable `VITE_*`, ni dans une conversation.
-
-Le tunnel doit exiger les service tokens Cloudflare Access. Le routeur vérifie HTTPS, l’égalité exacte de l’hôte et la présence des deux jetons. Ne pas exposer Ollama directement ni accepter un endpoint choisi par le navigateur.
+Les deux secrets de confirmation sont des barrières de configuration, pas une preuve du statut de facturation Cloudflare. La vérification réelle du plan doit précéder leur activation.
 
 ## Sécurité CASH ZONE
 
-- Garder Supabase comme source d’autorité pour l’identité et les autorisations.
-- Conserver AAL2 pour les opérations OWNER ; ne jamais demander au modèle de décider s’il est OWNER.
-- Le modèle peut proposer une réponse ou une intention d’outil, mais un code serveur déterministe valide chaque action.
-- Interdire au modèle tout accès direct aux tables financières, soldes, portefeuilles, transactions, retraits, KYC et paiements.
-- Ne pas transmettre de données personnelles, secrets, données bancaires ou KYC au modèle.
-- Appliquer quotas par utilisateur, limite de taille, timeout, concurrence limitée et journalisation sans prompts/secrets.
-- Si Ollama, le tunnel ou le quota est indisponible : réponse indisponible, sans fournisseur de secours payant.
-- Aucun déploiement automatique, aucune activation de secret et aucune modification de données financières dans cette étape.
+- L'IA n'est jamais une autorité de sécurité ou de comptabilité.
+- Conserver AAL2 pour les actions OWNER.
+- Le modèle peut proposer du texte ou une intention, mais seul le backend détermine les autorisations et valide les opérations.
+- Aucun accès direct du modèle aux soldes, portefeuilles, transactions, retraits, paiements ou données KYC.
+- Ne pas transmettre de données personnelles, bancaires, secrets, jetons Telegram ou documents KYC.
+- Appliquer quotas par utilisateur, limites de taille, timeouts, concurrence limitée et journaux sans prompts ni secrets.
+- Si le quota, le Worker ou le modèle est indisponible : afficher « IA temporairement indisponible » et ne jamais appeler un fournisseur payant en secours.
 
-## Tests obligatoires avant activation
+## Autre possibilité non retenue pour la production
 
-1. Vérifier l’authentification Supabase et le niveau AAL2 pour les routes OWNER.
-2. Tester les réponses en français, les sorties vides, les caractères spéciaux et les prompts malveillants.
-3. Vérifier qu’un hôte différent, HTTP, localhost ou IP privée est refusé.
-4. Vérifier que l’absence d’un des deux jetons Cloudflare Access bloque l’appel.
-5. Simuler indisponibilité, timeout, HTTP 429 et réponse malformée : aucun fallback payant.
-6. Tester la charge et la concurrence sur la machine cible.
-7. Vérifier les logs : aucune clé, aucun prompt privé et aucune donnée personnelle.
-8. Confirmer le coût d’hébergement : logiciel et poids peuvent être gratuits, mais matériel, électricité, Internet et maintenance ne le sont pas.
+Hugging Face Spaces gratuits peuvent servir des démonstrations et certains espaces ZeroGPU, mais le mode gratuit s'endort et les ressources sont limitées. Google Colab gratuit est destiné aux notebooks interactifs, ses sessions expirent et l'hébergement d'un service web distant n'est pas l'usage autorisé. Aucun des deux ne doit être utilisé comme backend permanent de CASH ZONE.
+
+## Test et déploiement
+
+Avant toute mise en service :
+- tester le Worker avec un compte OWNER AAL2 réel ;
+- tester les erreurs 401/403/429/5xx, les dépassements de taille et les réponses malformées ;
+- tester le quota et confirmer qu'il ne déclenche aucun paiement ;
+- vérifier le fonctionnement français et la latence ;
+- vérifier qu'aucune donnée financière ou sensible n'est transmise ;
+- contrôler les journaux et la consommation Cloudflare.
+
+## Portée de cette PR
+
+Cette PR prépare le code et la documentation du modèle Qwen3.8-27B sur le Worker Cloudflare dédié. Elle ne déploie pas le Worker, n'ajoute aucun secret, ne modifie aucun paramètre de facturation et ne touche ni Supabase, ni les soldes, ni les portefeuilles, ni les transactions.
 
 ## Références officielles
 
-- Qwen3 : https://github.com/QwenLM/Qwen3
-- Ollama : https://ollama.com/download
-- API Ollama : https://github.com/ollama/ollama/blob/main/docs/api.md
-- Définition OSI de l’IA open source : https://opensource.org/ai/open-source-ai-definition
-- Ai2 OLMo : https://allenai.org/olmo
-
-## État
-
-Cette PR ajoute uniquement une documentation d’architecture et de déploiement. Elle ne modifie aucun code d’exécution, secret, configuration Cloudflare, fonction Supabase, portefeuille, solde ou transaction. Elle ne déploie pas de modèle.
+- Modèle Qwen3.8-27B et licence Apache-2.0 : https://huggingface.co/Qwen/Qwen3.8-27B
+- Catalogue Workers AI : https://developers.cloudflare.com/workers-ai/models/
+- Tarification Workers AI : https://developers.cloudflare.com/workers-ai/platform/pricing/
+- Quotas Workers AI : https://developers.cloudflare.com/workers-ai/platform/limits/
+- Définition OSI de l'IA open source : https://opensource.org/ai/open-source-ai-definition
