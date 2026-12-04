@@ -568,8 +568,6 @@ export default function App() {
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState("");
-  const [telegramLinkBusy, setTelegramLinkBusy] = useState(false);
-  const [telegramLinkStatus, setTelegramLinkStatus] = useState("");
   const sessionRef = useRef(null);
   const [giftOrders, setGiftOrders] = useState([]);
   const [giftCatalogs, setGiftCatalogs] = useState([]);
@@ -611,41 +609,6 @@ export default function App() {
       setActivePage("Espace OWNER");
     }
   }, [session?.user?.id, profile?.role, recoveryMode]);
-
-  const linkTelegramOwner = async () => {
-    const telegram = window.Telegram?.WebApp;
-    if (!session || !isOwner) {
-      setNotice("Connecte-toi avec le compte OWNER existant avant d’associer Telegram.");
-      return;
-    }
-    if (!telegram?.initData) {
-      setNotice("Ouvre CASH ZONE depuis le bot Telegram officiel pour associer ce compte.");
-      return;
-    }
-    if (telegramLinkBusy) return;
-    setTelegramLinkBusy(true);
-    setTelegramLinkStatus("");
-    try {
-      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (assuranceError) throw assuranceError;
-      if (assurance?.currentLevel !== "aal2") {
-        throw new Error("Valide d’abord la MFA AAL2 dans cette session OWNER, puis recommence l’association.");
-      }
-      const { data, error } = await supabase.functions.invoke("link-owner-telegram", {
-        body: { initData: telegram.initData }
-      });
-      if (error) throw error;
-      if (!data?.linked) throw new Error(data?.error || "L’association Telegram n’a pas été confirmée.");
-      setTelegramLinkStatus("Telegram est associé au compte OWNER existant. Garde cette session sécurisée dans Telegram.");
-      setNotice("Association Telegram OWNER confirmée.");
-    } catch (error) {
-      const message = error?.message || "Impossible d’associer Telegram.";
-      setTelegramLinkStatus(message);
-      setNotice(message);
-    } finally {
-      setTelegramLinkBusy(false);
-    }
-  };
 
   const navigateToPage = page => {
     if (!PUBLIC_PAGES.has(page) && !session) {
@@ -2590,20 +2553,6 @@ export default function App() {
             <span className="owner-command-mark"><Crown size={25} /></span>
           </div>
         </header>
-
-        <article className="owner-panel">
-          <div className="owner-panel-heading">
-            <div><span className="owner-panel-index">00.0</span><h2>Connexion Telegram OWNER</h2></div>
-            <span className="status">IDENTITÉ + MFA AAL2</span>
-          </div>
-          <p className="owner-panel-description">Associe le compte Telegram ouvert à cette Mini App au compte OWNER déjà connecté. Cette opération exige une session OWNER et une vérification MFA AAL2 récente ; elle ne change aucun rôle, solde ou compte membre.</p>
-          {window.Telegram?.WebApp?.initData
-            ? <button type="button" className="primary-button" onClick={linkTelegramOwner} disabled={telegramLinkBusy}>
-                {telegramLinkBusy ? "Vérification en cours…" : "Associer ce compte Telegram"}
-              </button>
-            : <p className="owner-empty-state">Pour associer Telegram, ouvre cette application depuis le bot officiel @Czfr65bot, connecte-toi avec le compte OWNER et valide la MFA AAL2.</p>}
-          {telegramLinkStatus && <p className="owner-agent-reply" role="status">{telegramLinkStatus}</p>}
-        </article>
 
         <article className="owner-panel owner-manager-launch">
           <div className="owner-panel-heading">
