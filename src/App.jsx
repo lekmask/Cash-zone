@@ -37,6 +37,78 @@ import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
+
+function PasskeyPanel() {
+  const [passkeys, setPasskeys] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const refreshPasskeys = async () => {
+    const { data, error } = await supabase.auth.passkey.list();
+    if (error) throw error;
+    setPasskeys(Array.isArray(data) ? data : []);
+  };
+
+  useEffect(() => {
+    refreshPasskeys().catch(error => setMessage(error?.message || "Liste des passkeys indisponible."));
+  }, []);
+
+  const addPasskey = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.auth.registerPasskey();
+      if (error) throw error;
+      await refreshPasskeys();
+      setMessage("Passkey enregistrée. Utilise-la pour te connecter sur cet appareil.");
+    } catch (error) {
+      setMessage(error?.message || "Inscription passkey impossible. Vérifie que le navigateur et Supabase prennent cette fonction en charge.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removePasskey = async passkeyId => {
+    if (busy || !window.confirm("Révoquer cette passkey ? Elle ne pourra plus ouvrir ce compte.")) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.auth.passkey.delete({ passkeyId });
+      if (error) throw error;
+      await refreshPasskeys();
+      setMessage("Passkey révoquée.");
+    } catch (error) {
+      setMessage(error?.message || "Impossible de révoquer cette passkey.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className="profile-panel">
+      <div className="profile-panel-heading">
+        <span className="profile-panel-icon"><LockKeyhole size={18} /></span>
+        <div><h2>Connexion Face ID / passkey</h2><p>Ajoute une clé d’accès sécurisée à cet appareil. Le système peut demander Face ID, Touch ID, le code de l’appareil ou une clé de sécurité.</p></div>
+      </div>
+      <button type="button" className="secondary-button" onClick={addPasskey} disabled={busy}>
+        {busy ? "Opération en cours…" : "Ajouter une passkey"}
+      </button>
+      <div className="passkey-list" aria-live="polite">
+        {passkeys.map(item => (
+          <div className="passkey-row" key={item.id}>
+            <span><strong>{item.friendly_name || "Clé d’accès"}</strong><small>Ajoutée le {item.created_at ? new Date(item.created_at).toLocaleDateString("fr-FR") : "date inconnue"}{item.last_used_at ? ` · Utilisée le ${new Date(item.last_used_at).toLocaleDateString("fr-FR")}` : ""}</small></span>
+            <button type="button" className="text-button" disabled={busy} onClick={() => removePasskey(item.id)}>Révoquer</button>
+          </div>
+        ))}
+        {passkeys.length === 0 && <small>Aucune passkey enregistrée pour le moment.</small>}
+      </div>
+      {message && <p className="auth-message" role="status">{message}</p>}
+      <p className="profile-security-note">La passkey facilite la connexion, mais ne remplace pas encore le MFA AAL2 exigé pour les opérations OWNER sensibles. Conserve ton facteur MFA jusqu’à validation d’une méthode AAL2 compatible.</p>
+    </article>
+  );
+}
+
 import AICommandCenter from "./AICommandCenter";
 import CashZoneMail from "./CashZoneMail";
 import OfferwallGG from "./OfferwallGG";
@@ -1238,6 +1310,25 @@ export default function App() {
     }
   };
 
+  const handlePasskeyLogin = async () => {
+    if (!supabaseConfigured || authBusy) {
+      setAuthMessage("Le service de connexion n’est pas disponible.");
+      return;
+    }
+    setAuthBusy(true);
+    setAuthMessage("");
+    try {
+      const { error } = await supabase.auth.signInWithPasskey();
+      if (error) throw error;
+      setAuthOpen(false);
+      setAuthMessage("");
+    } catch (error) {
+      setAuthMessage(error?.message || "Connexion par passkey impossible. Essaie le mot de passe ou le lien e-mail.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleSocialLogin = async (provider) => {
     if (!supabaseConfigured) {
       setAuthMessage("Supabase n’est pas configuré dans cette version. Vérifie VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY, puis relance le déploiement.");
@@ -2422,6 +2513,7 @@ export default function App() {
                 <button className="secondary-button" type="submit"><LockKeyhole size={16} /> Modifier le mot de passe</button>
               </form>
             </article>
+            <PasskeyPanel />
             <AccountMfaPanel />
           </div>
 
@@ -3679,6 +3771,11 @@ export default function App() {
               {authBusy ? "Un instant…" : authMode === "login" ? "Se connecter" : authMode === "signup" ? "Créer mon compte" : authMode === "magiclink" ? "M’envoyer un lien de connexion" : "Envoyer le lien"}
               {!authBusy && <ArrowRight size={17} />}
             </button>
+            {authMode === "login" && (
+              <button type="button" className="secondary-button auth-passkey-button" onClick={handlePasskeyLogin} disabled={authBusy}>
+                <LockKeyhole size={17} /> {authBusy ? "Connexion…" : "Se connecter avec Face ID / passkey"}
+              </button>
+            )}
             {["login", "signup"].includes(authMode) ? (
               <>
                 {authMode === "login" && (

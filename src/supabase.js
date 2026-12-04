@@ -28,5 +28,11 @@ const supabaseUrl = typeof rawSupabaseUrl === "string" ? rawSupabaseUrl.trim() :
 const supabaseKey = typeof rawSupabaseKey === "string" ? rawSupabaseKey.trim() : "";
 export const supabaseConfigured = isValidSupabaseUrl(supabaseUrl) && isSafePublicKey(supabaseKey);
 export const supabase = supabaseConfigured ? createClient(supabaseUrl, supabaseKey, {
-  auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true,
+    // Supabase Auth passkeys are experimental; keep password and TOTP fallback.
+    experimental: { passkey: true }
+  }
 }) : null;
