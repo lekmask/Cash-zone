@@ -188,6 +188,38 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
               <article className="ai-info-card"><Database/><span>Stockage mémoire</span><strong>GitHub Docs</strong><small>Base documentaire versionnée · aucune donnée privée</small></article>
               <article className="ai-info-card"><LockKeyhole/><span>Validation OWNER</span><strong>{settings.approval ? "Obligatoire" : "Désactivée"}</strong><small>Pour les actions sensibles</small></article>
             </div>
+            <section className="ai-panel ai-hierarchy-panel" aria-labelledby="ai-hierarchy-title">
+              <div className="ai-panel-title">
+                <div><span className="ai-eyebrow">GOUVERNANCE MULTI-AGENTS</span><h3 id="ai-hierarchy-title">Ta chaîne de commandement IA</h3><p>La structure prévue est visible ici, avec la différence entre profils, services actifs et agents réellement exécutables.</p></div>
+                <span className="ai-hierarchy-stamp">ÉTAT DU DERNIER AUDIT</span>
+              </div>
+              <div className="ai-hierarchy-root"><Crown size={18}/><div><strong>OWNER ROOT · TOI</strong><small>Autorité finale · valide les actions sensibles et les changements de production</small></div><span className="ai-hierarchy-tag">AUTORITÉ</span></div>
+              <div className="ai-hierarchy-connector" aria-hidden="true"/>
+              <div className="ai-hierarchy-foreman"><BrainCircuit size={20}/><div><strong>CONTREMAÎTRE IA · owner-control-agent</strong><small>Reçoit tes demandes, les découpe, consulte les équipes et rassemble leurs réponses</small></div><span className="ai-hierarchy-tag">DÉPLOYÉ · CONSULTATIF</span></div>
+              <div className="ai-hierarchy-teams">
+                {[
+                  ["GitHub & ingénierie","Code, dépôts, CI et Pull Requests"],
+                  ["Supabase & données","Schéma, RLS, SQL et Edge Functions"],
+                  ["Cloud & DevOps","Hébergement, infrastructure et déploiement"],
+                  ["Sécurité & conformité","Identités, permissions, fraude et conformité"],
+                  ["Architecture & QA","Contrats API, tests, performance et régressions"]
+                ].map(([name,desc],index)=><div className="ai-hierarchy-team" key={name}><span className="ai-hierarchy-team-index">{String(index+1).padStart(2,"0")}</span><div><strong>{name}</strong><small>{desc}</small></div><span className="ai-hierarchy-tag">ÉQUIPE</span></div>)}
+              </div>
+              <div className="ai-hierarchy-counts">
+                <article><strong>49</strong><span>profils IA configurés</span><small>Profils et adjoints · pas 49 processus autonomes</small></article>
+                <article><strong>4</strong><span>agents classiques actifs</span><small>CI, revue PR, validation release, sécurité</small></article>
+                <article><strong>1</strong><span>agent classique configuré</span><small>Auditeur de migrations · lecture seule</small></article>
+                <article><strong>2</strong><span>agents classiques planifiés</span><small>Orchestrateur de file et gardien webhooks</small></article>
+              </div>
+              <div className="ai-hierarchy-alert">
+                <div><strong><Activity size={15}/> Exécution autonome : partiellement activée</strong><p>Le contremaître peut consulter et coordonner les spécialistes, mais ceux-ci restent en lecture seule. Le worker de file est déployé mais bloqué tant que le rôle « automation » reste planifié.</p></div>
+                <div><strong><LockKeyhole size={15}/> Synchronisation du registre : en attente</strong><p>0 spécialiste synchronisé dans le registre au dernier contrôle. L’activation de la synchronisation exige une session OWNER avec MFA AAL2 récente ; aucun contournement n’est effectué.</p></div>
+              </div>
+              <div className="ai-hierarchy-actions">
+                <button className="ai-save-button" onClick={()=>setTab("architecture")}><Network size={15}/> Voir l’architecture et les permissions</button>
+                <button className="ai-icon-button" onClick={()=>setTab("bots")}><Bot size={15}/> Gérer les métiers</button>
+              </div>
+            </section>
             <div className="ai-panel"><div className="ai-panel-title"><div><h3>Agents configurés</h3><p>État de configuration enregistré sur cet appareil (pas encore synchronisé au serveur).</p></div><button className="ai-text-button" onClick={()=>setTab("bots")}>Tous les bots <ChevronRight size={14}/></button></div>
               <div className="ai-agent-list">{bots.slice(0,5).map(bot=><div className="ai-agent-row" key={bot.id}><div className="ai-agent-avatar"><Bot size={18}/></div><div className="ai-agent-copy"><strong>{bot.name}</strong><small>{bot.role}</small></div><span className={bot.status==="active"?"ai-state-on":"ai-state-off"}>{bot.status==="active"?"ACTIF":"EN PAUSE"}</span><button className="ai-icon-button" onClick={()=>{setSelectedBot(bot.id);setTab("bots")}}><Settings2 size={16}/></button></div>)}</div>
             </div>
