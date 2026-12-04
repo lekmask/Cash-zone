@@ -32,7 +32,7 @@ Cash-zone/
 │   ├── OfferwallGG.jsx        # interface Offerwall.GG, en attente d'activation
 │   ├── CashZoneMail.jsx       # messagerie interne
 │   ├── pokerProvider.js       # adaptateur poker, fournisseur non configuré
-│   └── compliance.js          # garde-fous de conformité
+│   ├── compliance.js          # garde-fous de conformité
 │   ├── supabase.js            # client Supabase navigateur
 │   └── *.css                  # styles par écran et styles globaux
 ├── supabase/
@@ -68,7 +68,14 @@ src/
 │   ├── referrals/
 │   ├── wallet/
 │   ├── gift-cards/
-│   ├── integrations/\n│   │   ├── advertising/       # AYET / Offerwall et partenaires validés\n│   │   ├── payments/          # après choix et validation du prestataire\n│   │   ├── gift-card-providers/\n│   │   ├── poker-providers/\n│   │   ├── ai-providers/\n│   │   └── identity-providers/\n│   ├── owner/
+│   ├── integrations/
+│   │   ├── advertising/       # AYET / Offerwall et partenaires validés
+│   │   ├── payments/          # après choix et validation du prestataire
+│   │   ├── gift-card-providers/
+│   │   ├── poker-providers/
+│   │   ├── ai-providers/
+│   │   └── identity-providers/
+│   ├── owner/
 │   ├── ai-command-center/
 │   ├── memory-cloud/
 │   └── poker/                 # désactivé tant que l'autorisation manque
