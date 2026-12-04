@@ -64,3 +64,8 @@ La présence du code et des variables attendues ne constitue pas une preuve de t
 ## Portée de cette mise à jour
 
 Cette note améliore la traçabilité et empêche de confondre publication du frontend et disponibilité réelle du backend. Elle ne modifie aucune base Supabase, aucun secret, aucun compte, aucun objet Blomp et aucun réglage de production.
+
+
+### Cloisonnement Blomp (décembre 2026)
+
+Le stockage IA utilise les secrets Edge Functions `AI_BLOMP_ACCESS_KEY_ID`, `AI_BLOMP_SECRET_ACCESS_KEY` et `AI_BLOMP_BUCKET`. Les sauvegardes PostgreSQL utilisent des secrets GitHub Actions distincts `BLOMP_BACKUP_ACCESS_KEY_ID`, `BLOMP_BACKUP_SECRET_ACCESS_KEY` et la variable `BLOMP_BACKUP_BUCKET`. Ne jamais réutiliser les clés entre comptes.
