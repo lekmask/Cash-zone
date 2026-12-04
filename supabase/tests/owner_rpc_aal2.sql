@@ -1,7 +1,7 @@
 -- Structural regression tests for the sensitive OWNER RPC AAL2 migration.
 -- This file runs only in the disposable local Supabase test database.
--- Runtime AAL1/AAL2 tests with an authenticated OWNER fixture remain a
--- separate acceptance requirement; these assertions do not replace them.
+-- Runtime AAL1/AAL2 behavior is exercised below with isolated JWT claim fixtures.
+-- Real browser MFA enrollment and authenticated-session acceptance remain separate.
 
 create extension if not exists pgtap with schema extensions;
 select extensions.plan(13);
