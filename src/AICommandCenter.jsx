@@ -62,6 +62,9 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   const [serverLimit, setServerLimit] = useState(null);
   const [serverLimitBusy, setServerLimitBusy] = useState(false);
   const [serverLimitMessage, setServerLimitMessage] = useState("");
+  const [cartographerBusy, setCartographerBusy] = useState(false);
+  const [cartographerReport, setCartographerReport] = useState(null);
+  const [cartographerError, setCartographerError] = useState("");
 
   useEffect(() => {
     if (!supabase || !session?.user?.id) return undefined;
@@ -118,6 +121,29 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     setLogs(current => [new Date().toLocaleString("fr-FR") + " · " + message, ...current].slice(0, 40));
     setNotice(message);
     onNotice?.(message);
+  };
+  const runCartographerInspection = async () => {
+    if (!supabase || !session?.access_token) {
+      setCartographerError("Connecte-toi avec le compte OWNER. Une session AAL2 est requise.");
+      return;
+    }
+    setCartographerBusy(true);
+    setCartographerError("");
+    setCartographerReport(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("owner-architecture-inspector", {
+        body: { trigger_source: "owner_action" }
+      });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || "L'inspection n'a pas abouti.");
+      setCartographerReport(data);
+      record("Inspection Cartographe terminée · instantané " + data.snapshot_id);
+    } catch (error) {
+      setCartographerError(error?.message || "Inspection serveur indisponible.");
+      record("Inspection Cartographe non exécutée : authentification, configuration ou migration à vérifier.");
+    } finally {
+      setCartographerBusy(false);
+    }
   };
   const save = () => {
     localStorage.setItem("cash-zone-ai-console", JSON.stringify({ bots, settings, workflows, logs }));
@@ -230,7 +256,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
             <div className="ai-section-heading"><div><span className="ai-eyebrow">AGENTS AUTONOMES</span><h2>Agents & métiers</h2><p>Profils locaux de référence. Les droits réellement actifs proviennent du registre serveur et de ses contrôles.</p></div><button className="ai-save-button" onClick={()=>setShowCreate(v=>!v)}><Plus size={16}/> Nouveau bot</button></div>
             {showCreate && <div className="ai-panel ai-create-row"><input value={newBotName} onChange={e=>setNewBotName(e.target.value)} placeholder="Nom du nouvel agent"/><button className="ai-save-button" onClick={addBot} disabled={!newBotName.trim()}>Créer</button></div>}
             <div className="ai-bot-layout"><div className="ai-panel"><input className="ai-search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Rechercher un bot…"/>{filteredBots.map(bot=><button key={bot.id} className={"ai-bot-select "+(selectedBot===bot.id?"selected":"")} onClick={()=>setSelectedBot(bot.id)}><Bot size={17}/><span><strong>{bot.name}</strong><small>{bot.role}</small></span><i className={bot.status==="active"?"on":"off"}/></button>)}</div>
-              {selected && <div className="ai-panel ai-bot-editor"><div className="ai-panel-title"><div><h3>{selected.name}</h3><p>Paramètres locaux individuels · non synchronisés au runtime serveur</p></div><button className="ai-save-button" onClick={()=>toggleBot(selected.id)}>{selected.status==="active"?<><CirclePause size={15}/> Mettre en pause</>:<><Zap size={15}/> Activer</>}</button></div>
+              {selected && <div className="ai-panel ai-bot-editor"><div className="ai-panel-title"><div><h3>{selected.name}</h3><p>Paramètres locaux individuels · non synchronisés au runtime serveur</p></div>{selected.id === "system-cartographer" ? <span className="ai-status-pill">Runtime serveur · validation OWNER</span> : <button className="ai-save-button" onClick={()=>toggleBot(selected.id)}>{selected.status==="active"?<><CirclePause size={15}/> Mettre en pause</>:<><Zap size={15}/> Activer</>}</button>}</div>
                 <label>Nom du bot<input value={selected.name} onChange={e=>updateSelected({name:e.target.value})}/></label>
                 <label>Mission et rôle<textarea value={selected.role} onChange={e=>updateSelected({role:e.target.value})}/></label>
                 <label>Modèle<select value={selected.model} onChange={e=>updateSelected({model:e.target.value})}><option>IA principale</option><option>IA rapide</option><option>IA raisonnement</option><option>IA locale (si connectée)</option><option>Multi-modèles</option></select></label>
@@ -240,6 +266,12 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
                   <label>Priorité<select value={selected.priority || "normal"} onChange={e=>updateSelected({priority:e.target.value})}><option value="low">Basse</option><option value="normal">Normale</option><option value="high">Haute</option><option value="critical">Critique</option></select></label>
                   <label className="ai-agent-approval"><span>Validation OWNER avant action sensible</span><input type="checkbox" checked={selected.approvalRequired !== false} onChange={e=>updateSelected({approvalRequired:e.target.checked})}/></label>
                 </div>
+                {selected.id === "system-cartographer" && <section className="ai-panel ai-cartographer-panel">
+                  <div className="ai-panel-title"><div><h3>Inspection réelle du système</h3><p>Lecture seule · schéma Supabase et preuves GitHub du commit courant · compte OWNER avec MFA AAL2 requis</p></div><button className="ai-save-button" onClick={runCartographerInspection} disabled={cartographerBusy || !supabase}>{cartographerBusy ? "Inspection…" : "Lancer l’inspection OWNER"}</button></div>
+                  {!supabase && <p>Connexion Supabase indisponible dans cette session.</p>}
+                  {cartographerError && <p role="alert">{cartographerError}</p>}
+                  {cartographerReport && <div className="ai-cartographer-result"><p><strong>Inspection confirmée</strong> · ID {cartographerReport.snapshot_id}</p><p>Spécialistes serveur actifs : {cartographerReport.specialist_count} · Preuves GitHub : {cartographerReport.git_evidence_available ? "disponibles" : "indisponibles"}</p><pre>{cartographerReport.report}</pre></div>}
+                </section>}
                 <div className="ai-field-label">Outils autorisés</div><div className="ai-chip-list">{["Recherche web","Analyse","Fichiers","Mémoire structurée","Workflows","Notifications","API externes","Code"].map(tool=><label className="ai-check-chip" key={tool}><input type="checkbox" checked={selected.tools.includes(tool)} onChange={e=>updateSelected({tools:e.target.checked?[...selected.tools,tool]:selected.tools.filter(t=>t!==tool)})}/>{tool}</label>)}</div>
                 <button className="ai-danger-button" onClick={()=>{if(window.confirm("Supprimer cet agent de la configuration locale ?")){setBots(current=>current.filter(bot=>bot.id!==selected.id));setSelectedBot(bots.find(bot=>bot.id!==selected.id)?.id||"");record("Agent supprimé de la configuration locale.")}}}><Trash2 size={15}/> Supprimer cet agent</button>
               </div>}
