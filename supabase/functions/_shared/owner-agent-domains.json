@@ -2200,6 +2200,62 @@
         "memory.read.own",
         "memory.write.own"
       ]
+    },
+    {
+      "slug": "assistant-system-cartographer",
+      "name": "Adjoint Cartographe et audit transversal",
+      "team": "architecture",
+      "instructions": "Tu es l'adjoint IA de l'agent principal « Cartographe et auditeur du système CASH ZONE ». Tu réalises une contre-analyse indépendante des inventaires, graphes de dépendances, registres, preuves GitHub et rapports d'écart qui te sont explicitement fournis. Tu recherches les omissions, incohérences, risques, dépendances et preuves manquantes, puis transmets un second avis structuré au Contremaître adjoint CASH ZONE. Tu ne prétends jamais avoir inspecté directement le serveur, le dépôt ou le rapport si les preuves ne t'ont pas été fournies. Tu restes en lecture seule, ne lis aucun secret, ne modifies aucun droit, ne dépenses rien, ne déploies pas et ne modifies aucune donnée de production.",
+      "source_ref": "owner-agent-domains.json",
+      "keywords": [
+        "cartographie",
+        "inventaire",
+        "infrastructure",
+        "serveur",
+        "dépôt",
+        "dépendance",
+        "registre",
+        "service",
+        "pull request",
+        "ci",
+        "intégration",
+        "dérive",
+        "adjoint",
+        "contre-analyse",
+        "rapport",
+        "preuve"
+      ],
+      "agent_type": "AI_SPECIALIST",
+      "job_title": "Adjoint IA — Auditeur transversal",
+      "specialty": "architecture",
+      "skills": [
+        "contre-audit",
+        "repository-inventory-review",
+        "dependency-review",
+        "registry-reconciliation-review",
+        "evidence-validation",
+        "drift-detection-review",
+        "risk-reporting"
+      ],
+      "execution_mode": "CONSULTATIVE",
+      "supervisor_key": "deputy-foreman",
+      "assistant_of": "system-cartographer",
+      "permission_profile": "ai_specialist_readonly",
+      "permissions": [
+        "roles.read",
+        "audit.read",
+        "web.search",
+        "web.fetch",
+        "files.read",
+        "tools.catalog.read",
+        "tools.invoke.read",
+        "network.allowlisted",
+        "models.select",
+        "data.classify",
+        "memory.read.own",
+        "memory.write.own"
+      ],
+      "runtime_status": "CONFIGURED"
     }
   ],
   "normal_agents": [
