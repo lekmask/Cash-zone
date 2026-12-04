@@ -324,8 +324,8 @@ function IntegrationAccessAgent() {
   };
 
   const startPhoneEnrollment = async () => {
-    const phone = mfaPhoneNumber.trim().replace(/[\\s().-]/g, "");
-    if (mfaBusy || enrollmentFactorId || !/^\\+[1-9]\\d{7,14}$/.test(phone)) {
+    const phone = mfaPhoneNumber.trim().replace(/[\s().-]/g, "");
+    if (mfaBusy || enrollmentFactorId || !/^\+[1-9]\d{7,14}$/.test(phone)) {
       setError("Saisis un numéro au format international, par exemple +33612345678.");
       return;
     }
@@ -517,7 +517,7 @@ function IntegrationAccessAgent() {
               type="button"
               className="primary-button"
               onClick={startPhoneEnrollment}
-              disabled={mfaBusy || !/^\\s*\\+[1-9][\\d\\s().-]{7,18}$/.test(mfaPhoneNumber)}
+              disabled={mfaBusy || !/^\s*\+[1-9][\d\s().-]{7,18}$/.test(mfaPhoneNumber)}
             >
               {mfaBusy ? "Envoi du SMS…" : "Recevoir mon code SMS"}
             </button>
