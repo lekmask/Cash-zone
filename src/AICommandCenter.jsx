@@ -96,6 +96,14 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   const [cartographerBusy, setCartographerBusy] = useState(false);
   const [cartographerReport, setCartographerReport] = useState(null);
   const [cartographerError, setCartographerError] = useState("");
+  const [mfaFactors, setMfaFactors] = useState([]);
+  const [mfaCurrentLevel, setMfaCurrentLevel] = useState("aal1");
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaQrCode, setMfaQrCode] = useState("");
+  const [mfaSecret, setMfaSecret] = useState("");
+  const [mfaFactorId, setMfaFactorId] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaMessage, setMfaMessage] = useState("");
 
   useEffect(() => {
     if (!supabase || !session?.user?.id) return undefined;
@@ -141,6 +149,29 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
       .finally(() => { if (!cancelled) setServerRegistryBusy(false); });
     return () => { cancelled = true; };
   }, [supabase, session?.access_token, serverRegistryRefresh]);
+
+  useEffect(() => {
+    if (tab !== "security" || !supabase || !session?.access_token) return undefined;
+    let cancelled = false;
+    setMfaBusy(true);
+    Promise.all([supabase.auth.mfa.listFactors(), supabase.auth.mfa.getAuthenticatorAssuranceLevel()])
+      .then(([factorResult, levelResult]) => {
+        if (cancelled) return;
+        if (factorResult.error) throw factorResult.error;
+        if (levelResult.error) throw levelResult.error;
+        const verified = (factorResult.data?.totp || []).filter(factor => factor.status === "verified");
+        setMfaFactors(verified);
+        setMfaCurrentLevel(levelResult.data?.currentLevel || "aal1");
+        setMfaMessage(verified.length
+          ? "Facteur TOTP vérifié. La synchronisation du registre exige une session AAL2 récente."
+          : "Aucun facteur TOTP vérifié pour le compte OWNER.");
+      })
+      .catch(error => {
+        if (!cancelled) setMfaMessage(error?.message || "Lecture de l'état MFA impossible.");
+      })
+      .finally(() => { if (!cancelled) setMfaBusy(false); });
+    return () => { cancelled = true; };
+  }, [tab, supabase, session?.access_token]);
 
   const saveServerLimit = async () => {
     if (!supabase || !session?.user?.id) return;
