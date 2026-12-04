@@ -276,6 +276,8 @@ function IntegrationAccessAgent() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
+  const [blompBusy, setBlompBusy] = useState(false);
+  const [blompResult, setBlompResult] = useState(null);
   const [mfaFactorId, setMfaFactorId] = useState("");
   const [mfaFactorType, setMfaFactorType] = useState("");
   const [mfaChallengeId, setMfaChallengeId] = useState("");
@@ -310,6 +312,22 @@ function IntegrationAccessAgent() {
       setError(err?.message || "Inventaire indisponible. Vérifie la session OWNER et la configuration serveur.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const runBlompHealthCheck = async () => {
+    if (!mfaReady || blompBusy || loading) return;
+    setBlompBusy(true);
+    setBlompResult(null);
+    setError("");
+    setMessage("");
+    try {
+      const data = await invoke({ action: "blomp-healthcheck" });
+      setBlompResult(data);
+    } catch (err) {
+      setBlompResult({ status: "error", error: err?.message || "Diagnostic Blomp indisponible." });
+    } finally {
+      setBlompBusy(false);
     }
   };
 
@@ -562,6 +580,16 @@ function IntegrationAccessAgent() {
           <button type="button" className="secondary-button" onClick={refreshInventory} disabled={loading}>Actualiser</button>
         </div>
         <p className="owner-empty-state">Seuls les noms des paramètres autorisés et leur présence sont consultés. Les valeurs ne sont jamais renvoyées à l'application.</p>
+        <div className="owner-management-form">
+          <button type="button" className="primary-button" onClick={runBlompHealthCheck} disabled={!mfaReady || blompBusy || loading || !["AI_BLOMP_ACCESS_KEY_ID", "AI_BLOMP_SECRET_ACCESS_KEY", "AI_BLOMP_BUCKET"].every(name => configuredNames.includes(name))}>
+            {blompBusy ? "Test Blomp en cours…" : "Tester la connexion Blomp"}
+          </button>
+          <small>Test côté serveur : dépôt, lecture, vérification puis suppression du seul fichier temporaire créé par ce test. Les clés restent privées.</small>
+          {blompResult && <p className={blompResult.status === "ok" ? "owner-agent-reply" : "form-error"} role="status">
+            {blompResult.status === "ok" ? "Blomp fonctionne : dépôt, lecture et nettoyage confirmés." : (blompResult.error || "Échec du test Blomp.")}
+            {blompResult.cleanupWarning ? ` ${blompResult.cleanupWarning} Chemin : ${blompResult.temporaryObjectKey}` : ""}
+          </p>}
+        </div>
         <div className="owner-record-list">
           {SECRET_OPTIONS.map(item => (
             <article className="owner-catalog-card" key={item.name}>
