@@ -45,7 +45,8 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  pg_get_functiondef('public.is_owner()'::regprocedure) ilike '%aal2%',
+  pg_get_functiondef('public.is_owner()'::regprocedure) ilike '%aal2%'
+  and pg_get_functiondef('public.is_owner()'::regprocedure) ilike '%owner_account_members%',
   'all legacy is_owner-based RPC and policy guards now require AAL2'
 );
 
