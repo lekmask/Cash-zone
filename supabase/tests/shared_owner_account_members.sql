@@ -108,20 +108,18 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  (select count(*) in (0,2) from public.owner_account_members)
+  (select count(*) in (0,1) from public.owner_account_members)
   and (
     (select count(*)=0 from public.owner_account_members)
     or (
-      select count(*)=2
-      from public.owner_account_members
-      where owner_id='217fdcca-fdda-4231-ab64-9e6f6b6a2392'
-        and member_user_id in (
-          '217fdcca-fdda-4231-ab64-9e6f6b6a2392',
-          '4e620104-e386-4f47-986e-7d063bbf0985'
-        )
+      select count(*)=1
+      from public.owner_account_members m
+      join public.profiles p on p.id=m.owner_id
+      where m.owner_id=m.member_user_id
+        and p.role='OWNER'
     )
   ),
-  'clean test databases skip live identities; production mapping contains exactly Lek and Jenny'
+  'the canonical OWNER workspace maps only the existing OWNER Auth user to itself'
 );
 
 select * from extensions.finish();
