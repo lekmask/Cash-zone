@@ -20,11 +20,12 @@
 
 ## Répertoire des métiers
 
-Le manifeste contient 56 rôles déclarés : 1 Contremaître principal, 1 Contremaître adjoint, 20 spécialistes IA, 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Le manifeste relie chaque adjoint à son agent principal via `assistant_of`. La migration `20261203062651_ai_agent_assistant_links.sql` persiste ce lien dans `public.ai_agent_assistant_links` pendant la synchronisation OWNER/AAL2 ; leur `supervisor_key` pointe vers `deputy-foreman`.
+Le manifeste contient désormais 57 rôles déclarés : 1 Contremaître principal, 1 Contremaître adjoint, 21 spécialistes IA métier (dont le Cartographe transversal), 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Le manifeste relie chaque adjoint à son agent principal via `assistant_of`. La migration `20261203062651_ai_agent_assistant_links.sql` persiste ce lien dans `public.ai_agent_assistant_links` pendant la synchronisation OWNER/AAL2 ; leur `supervisor_key` pointe vers `deputy-foreman`.
 
 | Type | Nom métier | Spécialité | État du runtime | Mode |
 |---|---|---|---|---|
 | IA | **Architecture plateforme** | Directeur technique de plateforme | CONFIGURED | Consultatif, lecture seule |
+| IA | **Cartographe et auditeur du système CASH ZONE** | Inventaire transversal serveur, dépôt, dépendances, PR, CI et prestataires | CONFIGURED | Consultatif, lecture seule |
 | IA | **Architecture PostgreSQL** | Architecte bases de données | CONFIGURED | Consultatif, lecture seule |
 | IA | **Sécurité Supabase et RLS** | Responsable sécurité applicative | CONFIGURED | Consultatif, lecture seule |
 | IA | **Files et orchestration** | Ingénieur orchestration et files de tâches | CONFIGURED | Consultatif, lecture seule |
@@ -128,7 +129,7 @@ Edge Functions déployées :
 - `owner-agent-worker` v2 — worker déployé, mais il reste bloqué par le statut PLANNED du rôle `automation`.
 
 Statuts réels :
-- 49 rôles IA : CONFIGURED. Ce sont des profils spécialistes/adjoints invoqués par le Contremaître, pas 49 processus autonomes.
+- 50 rôles IA : CONFIGURED. Ce sont des profils spécialistes/adjoints invoqués par le Contremaître, pas 49 processus autonomes.
 - 4 agents classiques ACTIVE : `ci-runner`, `pr-reviewer`, `release-validator`, `security-sentinel`.
 - 1 agent classique CONFIGURED : `migration-auditor`.
 - 2 agents classiques PLANNED : `automation`, `webhook-guardian`.
@@ -136,3 +137,8 @@ Statuts réels :
 **Dernière activation OWNER requise :** le registre de permissions est déjà en base, mais `owner_agent_specialists` contient encore 0 entrée. Le bouton OWNER « Synchroniser et inspecter » remplit ce registre depuis le manifeste après authentification AAL2. Le compte OWNER a actuellement 0 facteur MFA vérifié ; il faut d'abord activer le MFA (TOTP) dans Supabase Authentication. La consultation du registre reste possible avec une session OWNER valide, mais la synchronisation et toute modification des droits sont bloquées sans AAL2 récent.
 
 Les versions de migration locales sont alignées sur l'historique Supabase ; cinq versions historiques distantes sont reliées explicitement à leurs fichiers SQL locaux via `remote-history.json`.
+
+
+## Cartographe transversal — 4 décembre 2026
+
+Le spécialiste `system-cartographer` est désormais déclaré dans `supabase/functions/_shared/owner-agent-domains.json`. Il est rattaché à `deputy-foreman`, utilise `ai_specialist_readonly` et reste consultatif. Le déploiement du manifeste ne prouve pas à lui seul sa synchronisation dans `owner_agent_specialists`, son invocation réelle ni sa capacité à inspecter tous les fournisseurs distants. Ces étapes exigent une inspection OWNER authentifiée AAL2 et des connecteurs/API explicitement autorisés. Jusqu'à preuve d'exécution, son état est `CONFIGURED`, pas `ACTIVE`.
