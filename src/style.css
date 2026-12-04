@@ -1262,3 +1262,94 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .bottom-nav.bottom-nav-owner { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .bottom-nav.bottom-nav-owner button { min-width: 0; padding-right: 1px; padding-left: 1px; font-size: 8px; }
 }
+
+
+/* CASH ZONE premium neon-green and metallic-gold refresh.
+   Additive overrides only: existing screens, data, and backend actions stay intact. */
+:root {
+  --accent: #f2cf70;
+  --accent-dark: #b98d32;
+  --neon: #39ff68;
+  --neon-soft: rgba(57,255,104,.16);
+  --canvas: #050906;
+  --surface: #0b120d;
+  --line: rgba(57,255,104,.22);
+}
+body {
+  background:
+    radial-gradient(ellipse at 82% 4%, rgba(35,255,91,.12), transparent 34%),
+    radial-gradient(ellipse at 8% 32%, rgba(221,176,65,.09), transparent 32%),
+    #050906;
+}
+.brand-mark {
+  color: #10150b;
+  background: linear-gradient(145deg,#fff0a8,#d8a936 58%,#8c641b);
+  box-shadow: 0 0 22px rgba(245,198,70,.3), 0 5px 22px rgba(215,184,106,.18);
+}
+.brand-wordmark > span, .eyebrow, .sidebar-note svg { color: #f2cf70; }
+.sidebar-nav button.active {
+  color: #a9ffb9;
+  background: linear-gradient(90deg,rgba(57,255,104,.16),rgba(215,184,106,.07));
+  box-shadow: inset 3px 0 #39ff68, 0 0 20px rgba(57,255,104,.07);
+}
+.primary-button {
+  color: #061008;
+  background: linear-gradient(135deg,#dfffa0,#45f56b 52%,#16bd45);
+  box-shadow: 0 0 24px rgba(57,255,104,.18), 0 7px 22px rgba(0,0,0,.2);
+}
+.primary-button:hover:not(:disabled) {
+  background: linear-gradient(135deg,#efffc0,#72ff8d 52%,#27d958);
+  box-shadow: 0 0 30px rgba(57,255,104,.28);
+}
+.secondary-button { border-color: rgba(242,207,112,.42); }
+.hero-feature {
+  border-color: rgba(242,207,112,.42);
+  background:
+    radial-gradient(circle at 78% 45%,rgba(57,255,104,.19),transparent 36%),
+    linear-gradient(120deg,#0d180f,#080d09 68%,#1b170b);
+  box-shadow: 0 20px 70px rgba(0,0,0,.42), inset 0 0 40px rgba(57,255,104,.035);
+}
+.hero-token {
+  border: 2px solid rgba(255,235,166,.9);
+  box-shadow: 0 0 0 8px rgba(242,207,112,.09), 0 0 42px rgba(57,255,104,.25);
+}
+.balance-card, .activity-card, .wallet-card, .conversion-card, .transaction-list,
+.wheel-card, .list-card, .plus-card, .profile-panel, .owner-panel {
+  border-color: rgba(57,255,104,.19);
+  background: linear-gradient(145deg,rgba(13,23,15,.98),rgba(6,12,8,.99));
+}
+.balance-card:hover, .activity-card:hover {
+  border-color: rgba(57,255,104,.52);
+  box-shadow: 0 0 24px rgba(57,255,104,.11), 0 14px 32px rgba(0,0,0,.24);
+}
+.balance-icon, .activity-icon, .mission-icon, .free-video-icon {
+  color: #b4ff83;
+  background: rgba(57,255,104,.12);
+  box-shadow: inset 0 0 14px rgba(57,255,104,.08);
+}
+.bottom-nav {
+  border-top: 1px solid rgba(242,207,112,.32);
+  background: rgba(4,9,6,.97);
+  box-shadow: 0 -8px 32px rgba(0,0,0,.38), 0 0 24px rgba(57,255,104,.05);
+}
+.bottom-nav button.active {
+  color: #b7ff89;
+  background: rgba(57,255,104,.08);
+  text-shadow: 0 0 14px rgba(57,255,104,.4);
+}
+.notice { border-color: rgba(57,255,104,.4); }
+@media (max-width: 760px) {
+  .bottom-nav {
+    grid-template-columns: repeat(7,minmax(0,1fr));
+    gap: 1px;
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+  .bottom-nav button { gap: 3px; font-size: clamp(7px,2.1vw,9px); }
+  .bottom-nav button svg { width: 18px; height: 18px; }
+  .bottom-nav button.active { box-shadow: inset 0 0 0 1px rgba(57,255,104,.24); }
+}
+@media (max-width: 390px) {
+  .bottom-nav button { font-size: 7px; }
+  .bottom-nav button svg { width: 16px; height: 16px; }
+}
