@@ -5,6 +5,7 @@ const OwnerStudio = lazy(() => import("./OwnerStudio.jsx"));
 import "./style.css";
 import "./ux-polish.css";
 import "./cash-zone-futuristic.css";
+import "./cash-zone-experience-refresh.css";
 
 class AppErrorBoundary extends React.Component {
   constructor(props) {
