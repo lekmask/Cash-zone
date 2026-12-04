@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../src/ux-polish.css", import.meta.url), "utf8");
+const theme = await readFile(new URL("../src/style.css", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8");
 const aiConsole = await readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8");
 const memoryKnowledge = await readFile(new URL("../docs/knowledge/INDEX.md", import.meta.url), "utf8");
@@ -14,15 +15,15 @@ assert.ok(navBlock, "Primary navigation definition must exist");
 const destinations = [...navBlock[1].matchAll(/label: "([^"]+)"/g)].map(match => match[1]);
 assert.deepEqual(
   destinations,
-  ["Accueil", "Missions", "Portefeuille", "Roue", "Plus"],
-  "Primary navigation must stay limited to five predictable destinations"
+  ["Accueil", "Missions", "Vidéos", "Casino", "Parrainage", "Portefeuille", "Profil"],
+  "Primary navigation must expose the seven requested destinations"
 );
 
 for (const label of ["Vidéos", "Gains", "Crypto", "Pronos", "Profil", "Clés & accès", "Espace OWNER"]) {
   assert.ok(app.includes(`"${label}"`), `Expected discoverable destination: ${label}`);
 }
-assert.ok(app.includes('label === "Plus" && !["Accueil", "Missions", "Portefeuille", "Roue", "Plus"].includes(activePage)'),
-  "The Plus destination must remain highlighted while a secondary page is open");
+assert.ok(app.includes('destination: "Plus"'), "Casino and referral shortcuts must resolve to the existing Plus feature hub without inventing backend flows");
+assert.ok(app.includes('activePage === destination'), "Desktop and mobile navigation must highlight their resolved destination");
 assert.ok(app.includes('page === "Espace OWNER" && !isOwner'), "OWNER route must remain guarded");
 assert.ok(app.includes('page === "Clés & accès" && !isOwner'), "Secret manager route must remain guarded");
 assert.ok(app.includes('if (activePage === "Vidéos") return renderVideos();'), "Free videos must have a dedicated destination");
@@ -37,6 +38,8 @@ assert.ok(app.includes('const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 }'),
 assert.ok(css.includes(":focus-visible"), "Visible keyboard focus styles must exist");
 assert.ok(css.includes("prefers-reduced-motion"), "Reduced-motion preference must be respected");
 assert.ok(css.includes("env(safe-area-inset-bottom"), "iOS safe-area support must exist");
+assert.ok(theme.includes("CASH ZONE premium neon-green and metallic-gold refresh"), "Premium neon-green and gold visual layer must exist");
+assert.ok(theme.includes("repeat(7,minmax(0,1fr))"), "Seven-item mobile navigation must fit narrow screens");
 
 
 assert.ok(app.includes('noValidate onSubmit={handleAuth}'), "Auth form must show inline validation feedback on mobile");
