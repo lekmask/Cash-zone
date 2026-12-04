@@ -16,7 +16,7 @@ Ce document consolide les constats du dépôt et ordonne les travaux. Il ne pré
 | Fonctions serveur | Supabase Edge Functions | Plusieurs fonctions documentées comme déployées ; vérifier leur version distante avant évolution |
 | Hébergement cible | Cloudflare Worker `cash-zone` | Worker documenté ; recette fonctionnelle complète requise |
 | Hébergement de secours | GitHub Pages | Conservé comme secours, pas comme backend distinct |
-| Telegram | Bot `@Agent_cashbot` + Mini App | SDK et authentification serveur présents ; configuration BotFather et tests appareils à valider |
+| Telegram | Bot `@Czfr65bot` + Mini App | SDK et authentification serveur présents ; configuration BotFather et tests appareils à valider |
 | iOS / Android | Capacitor | Cible prévue, dépendances et plateformes natives non présentes dans l'état documenté |
 | Google Cloud | Terraform + GitHub OIDC/WIF | Configuration Terraform intégrée ; ressources distantes non confirmées |
 
