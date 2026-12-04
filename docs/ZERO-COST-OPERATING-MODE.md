@@ -57,3 +57,14 @@ No service may silently fall back to a billable provider. If a free allowance is
 - Supabase pricing and Free plan: https://supabase.com/pricing
 - Ollama local model quickstart: https://ollama.readthedocs.io/en/quickstart/
 - Ollama download and local/cloud distinction: https://ollama.com/download
+
+
+## Routeur IA zéro coût — branche feature/zero-cost-ai-router
+
+- Un module commun Edge Functions est ajouté dans supabase/functions/_shared/ai-provider.js.
+- Les seuls endpoints autorisés sont Groq et OpenRouter, codés en dur ; aucune URL de fournisseur fournie par le client.
+- OpenRouter est limité aux modèles dont l'identifiant se termine par :free. Groq exige une liste blanche de modèles et le secret AI_ZERO_SPEND_CONFIRMED=true après contrôle du compte.
+- private-chat et les deux agents OWNER utilisent le routeur ; aucune clé OPENAI_API_KEY n'est lue par ces chemins.
+- prediction-agent est suspendu : l'ancien service combinait inférence payante et recherche web avec citations. Il reste indisponible tant qu'une recherche gratuite et vérifiable n'est pas branchée.
+- Les appels gratuits restent soumis aux quotas et conditions des fournisseurs. Ce changement ne prouve pas le statut de facturation des comptes externes et ne garantit pas une disponibilité illimitée.
+- Aucun secret n'a été ajouté et aucune Edge Function n'a été déployée. Le runtime de production reste inchangé tant que cette branche n'est pas fusionnée puis configurée/testée.
