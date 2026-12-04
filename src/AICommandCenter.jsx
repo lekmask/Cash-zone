@@ -231,7 +231,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   };
 
   const verifyMfaEnrollment = async () => {
-    if (!supabase || !mfaFactorId || !/^\\d{6}$/.test(mfaCode.trim())) {
+    if (!supabase || !mfaFactorId || !/^\d{6}$/.test(mfaCode.trim())) {
       setMfaMessage("Saisis le code à 6 chiffres de ton application d'authentification.");
       return;
     }
@@ -512,6 +512,20 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
 
           {tab === "security" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">OWNER SECURITY</span><h2>Sécurité et permissions</h2><p>Définis les limites et les validations de ton environnement.</p></div><ShieldCheck/></div>
+            <div className="ai-panel">
+              <div className="ai-panel-title"><div><h3>Authentification forte OWNER (AAL2)</h3><p>Un facteur TOTP vérifié est nécessaire pour synchroniser les agents et gérer les permissions.</p></div><span className="ai-status-pill">{mfaCurrentLevel.toUpperCase()}</span></div>
+              <p>{mfaMessage || "État MFA en attente de vérification."}</p>
+              {mfaFactors.length > 0 && <p><strong>{mfaFactors.length} facteur(s) TOTP vérifié(s).</strong></p>}
+              {!mfaFactors.length && !mfaFactorId && <button className="ai-save-button" onClick={startMfaEnrollment} disabled={mfaBusy || !session?.access_token}><ShieldCheck size={15}/>{mfaBusy ? "Préparation…" : "Configurer l'authentification TOTP"}</button>}
+              {mfaQrCode && <div className="ai-mfa-enrollment">
+                <p>Scanne le QR code avec une application d'authentification. Si tu utilises le même iPhone, tu peux saisir la clé manuelle dans ton application.</p>
+                <img src={mfaQrCode} alt="QR code privé pour l'authentification TOTP" />
+                <p>Clé manuelle privée : <code>{mfaSecret}</code></p>
+                <label>Code de vérification à 6 chiffres<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={e=>setMfaCode(e.target.value.replace(/\D/g,"").slice(0,6))} /></label>
+                <button className="ai-save-button" onClick={verifyMfaEnrollment} disabled={mfaBusy || mfaCode.length!==6}>{mfaBusy ? "Vérification…" : "Vérifier et activer AAL2"}</button>
+              </div>}
+              {!supabase && <p role="alert">Connexion Supabase indisponible.</p>}
+            </div>
             <div className="ai-panel ai-toggle-list">{[["approval","Validation explicite des actions sensibles"],["encryption","Chiffrement applicatif des mémoires"],["autoBackup","Sauvegardes récurrentes"],["multiAgent","Communication entre agents"]].map(([key,label])=><label key={key}><span>{label}</span><input type="checkbox" checked={settings[key]} onChange={e=>updateSetting(key,e.target.checked)}/></label>)}</div>
             <div className="ai-panel"><h3>Règles de sécurité recommandées</h3><ul><li>Chaque bot reçoit uniquement les outils dont il a besoin.</li><li>Les suppressions et opérations financières demandent une validation OWNER.</li><li>Les clés restent côté serveur et ne sont jamais affichées.</li><li>Les actions importantes doivent être inscrites dans un journal d'audit.</li></ul></div>
           </>}
