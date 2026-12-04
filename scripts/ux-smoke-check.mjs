@@ -65,8 +65,9 @@ assert.ok(memoryKnowledge.includes("aucune donnée privée ou secrète"), "Share
 assert.ok(main.includes('class AppErrorBoundary extends React.Component'), "A React error boundary must protect the application shell");
 assert.ok(main.includes('window.location.reload()'), "The error boundary must offer a recovery action");
 assert.ok(main.includes("telegramWebApp.ready()") && main.includes("telegramWebApp.expand()"), "Telegram Mini App host must initialize and expand without handling authentication");
-assert.ok(!app.includes('functions.invoke("telegram-auth"'), "Telegram must not create or authenticate CASH ZONE sessions");
-assert.ok(!app.includes('functions.invoke("link-owner-telegram"'), "Telegram identity linking must remain removed from the frontend");
+assert.ok(app.includes('"telegram-auth"') && app.includes('initData: telegramInitData'), "Telegram Mini App must send initData to the server-side authentication function");
+assert.ok(app.includes('supabase.auth.verifyOtp({') && app.includes('token_hash: telegramAuth.token_hash'), "Telegram authentication must exchange the server-issued one-time hash for a Supabase session");
+assert.ok(!app.includes('functions.invoke(\n            "link-owner-telegram"'), "OWNER Telegram linking must remain a separate authenticated OWNER action");
 assert.ok(app.includes("function AccountMfaPanel()") && app.includes("<AccountMfaPanel />"), "Every signed-in account must have a profile MFA enrollment panel");
 assert.ok(app.includes('supabase.auth.mfa.enroll({') && app.includes('supabase.auth.mfa.verify({'), "Profile MFA enrollment must use Supabase TOTP enrollment and verification");
 assert.ok(app.includes("setPendingFactorIds") && app.includes("restartEnrollment"), "Incomplete MFA enrollment must require an explicit restart action");
