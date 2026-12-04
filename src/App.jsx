@@ -1047,21 +1047,28 @@ export default function App() {
         let activeSession = data.session;
 
         // Telegram Mini App authentication: initData is verified by the server.
-        // Never trust initDataUnsafe or a Telegram username for account access.
+        // Always reconcile the current session with the Telegram-linked account.
+        // This also switches legacy sessions after two accounts have been merged.
         const telegramInitData = typeof telegram?.initData === "string" ? telegram.initData : "";
-        if (!activeSession && telegramInitData) {
+        if (telegramInitData) {
           const { data: telegramAuth, error: telegramAuthError } = await supabase.functions.invoke(
             "telegram-auth",
             { body: { initData: telegramInitData } }
           );
           if (telegramAuthError) throw telegramAuthError;
-          if (!telegramAuth?.token_hash) throw new Error("La connexion Telegram n’a pas fourni de jeton valide.");
-          const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
-            token_hash: telegramAuth.token_hash,
-            type: "magiclink"
-          });
-          if (verifyError) throw verifyError;
-          activeSession = verified.session;
+          if (!telegramAuth?.token_hash || !telegramAuth?.email) {
+            throw new Error("La connexion Telegram n’a pas fourni les informations de session attendues.");
+          }
+          const linkedEmail = String(telegramAuth.email).trim().toLowerCase();
+          const activeEmail = String(activeSession?.user?.email || "").trim().toLowerCase();
+          if (!activeSession || activeEmail !== linkedEmail) {
+            const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
+              token_hash: telegramAuth.token_hash,
+              type: "magiclink"
+            });
+            if (verifyError) throw verifyError;
+            activeSession = verified.session;
+          }
         }
 
         sessionRef.current = activeSession;
