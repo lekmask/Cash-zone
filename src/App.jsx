@@ -245,10 +245,17 @@ const getReferralUrl = referralCode => {
 
 function IntegrationAccessAgent() {
   const SECRET_OPTIONS = [
-    { name: "AI_PROVIDER", label: "Fournisseur IA gratuit (groq / openrouter)" },
-    { name: "AI_API_KEY", label: "Clé privée du fournisseur IA gratuit" },
+    { name: "AI_PROVIDER", label: "Fournisseur IA (groq / openrouter / cloudflare / ollama)" },
+    { name: "AI_API_KEY", label: "Clé privée Groq ou OpenRouter (inutile pour Cloudflare / Ollama)" },
     { name: "AI_MODEL", label: "Identifiant du modèle gratuit autorisé" },
     { name: "AI_ZERO_SPEND_CONFIRMED", label: "Confirmation du mode Groq sans dépense (true)" },
+    { name: "AI_CLOUDFLARE_URL", label: "URL HTTPS exacte du Worker Cloudflare AI" },
+    { name: "AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED", label: "Confirmation Workers Free / zéro dépense (true)" },
+    { name: "OLLAMA_BASE_URL", label: "URL HTTPS du tunnel Ollama" },
+    { name: "OLLAMA_ALLOWED_HOST", label: "Nom d’hôte exact autorisé pour Ollama" },
+    { name: "OLLAMA_MODEL", label: "Modèle Ollama installé localement" },
+    { name: "OLLAMA_CF_ACCESS_CLIENT_ID", label: "Cloudflare Access Client ID pour Ollama" },
+    { name: "OLLAMA_CF_ACCESS_CLIENT_SECRET", label: "Cloudflare Access Client Secret pour Ollama" },
     { name: "OWNER_AGENT_ENABLED", label: "Activation agent OWNER" },
     { name: "OWNER_AGENT_ALLOWED_ORIGINS", label: "Origines autorisées agent OWNER" },
     { name: "TELEGRAM_BOT_TOKEN", label: "Jeton Telegram" },
