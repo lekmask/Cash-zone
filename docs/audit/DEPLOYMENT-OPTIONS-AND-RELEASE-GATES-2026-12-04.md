@@ -32,6 +32,16 @@ Avant de le choisir comme cible principale : vérifier en navigateur que la vers
 
 Le compte Vercel connecté est sur le plan Hobby et ne retourne aucun projet lié à ce dépôt. Aucun preview n'est disponible. Vercel n'est donc pas une solution prête à publier actuellement. On pourra créer un projet lié au dépôt si nécessaire, après choix explicite de l'équipe et contrôle des variables d'environnement ; ne pas créer un doublon pour le moment.
 
+## Audit Edge Functions déployées
+
+Inventaire Supabase consulté en lecture seule le 4 décembre 2026 : 10 fonctions actives.
+- `telegram-auth` v14 — `verify_jwt=false`, validation Telegram `initData` côté fonction.
+- `link-owner-telegram` v1 — `verify_jwt=false`, validation manuelle de la session utilisateur et de `initData`.
+- `ayet-rewards` v11 — webhook sans JWT Supabase, dépend de la validation de signature et des secrets côté fonction.
+- `ai-permission-control` v2, `integration-control-agent` v9, `prediction-agent` v14, `owner-agent-worker` v2, `owner-architecture-inspector` v4, `owner-control-agent` v19 et `private-chat` v16 — fonctions actives selon l'inventaire.
+
+Le dépôt contient aussi les répertoires `ai-memory`, `memory-cloud`, `offerwall-gg-rewards` et `owner-research-worker`, mais ils ne figurent pas dans l'inventaire des fonctions actives. Ne pas considérer ces modules comme disponibles en production ni activer leurs tables/callbacks avant tests, secrets et déploiement contrôlé. Les noms/présences de secrets serveur ne sont pas exposés par l'inventaire consulté ; la présence de `TELEGRAM_BOT_TOKEN`, des clés partenaire et des secrets de signature reste donc à confirmer sans révéler leurs valeurs.
+ 
 ## Conditions obligatoires avant production
 
 1. Rejouer toutes les migrations sur une base Supabase locale jetable.
