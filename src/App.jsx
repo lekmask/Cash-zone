@@ -54,11 +54,14 @@ const PAGES = [
 
 const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 };
 const PUBLIC_PAGES = new Set(["Accueil", "Vidéos"]);
+// Email authentication links must return to the published app, not to a developer's
+// local localhost URL. Override only when a deployment explicitly provides its own URL.
+const AUTH_REDIRECT_URL = import.meta.env.VITE_AUTH_REDIRECT_URL || "https://lekmask.github.io/Cash-zone/";
 const getAuthRedirectUrl = () => {
-  const currentUrl = new URL(window.location.href);
-  currentUrl.search = "";
-  currentUrl.hash = "";
-  return currentUrl.toString();
+  const redirectUrl = new URL(AUTH_REDIRECT_URL, window.location.origin);
+  redirectUrl.search = "";
+  redirectUrl.hash = "";
+  return redirectUrl.toString();
 };
 // OAuth providers are displayed only when explicitly enabled for this deployment.
 const SOCIAL_AUTH_PROVIDERS = [
