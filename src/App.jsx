@@ -534,7 +534,11 @@ function IntegrationAccessAgent() {
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState("Accueil");
+  const [activePage, setActivePage] = useState(() => {
+    const requestedOwnerPage = new URLSearchParams(window.location.search).get("ownerPage");
+    const ownerPages = ["Espace OWNER", "AI Command Center", "Clés & accès", "Cash Zone Mail", "Pronos"];
+    return ownerPages.includes(requestedOwnerPage) ? requestedOwnerPage : "Accueil";
+  });
   const [session, setSession] = useState(null);
   const [authInitializing, setAuthInitializing] = useState(true);
   const [profile, setProfile] = useState(null);

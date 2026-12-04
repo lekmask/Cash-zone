@@ -396,6 +396,20 @@ export default function OwnerStudio() {
         {telegramLinkError && <small role="alert">{telegramLinkError}</small>}
       </div>
       <nav>{NAV.map(([label, Icon]) => <button key={label} className={section === label ? "selected" : ""} onClick={() => setSection(label)}><Icon size={17}/>{label}<ChevronRight size={14}/></button>)}</nav>
+      <div className="om-cross-console-links">
+        <b>TOUS LES ESPACES OWNER</b>
+        {[
+          ["Console métier", "Espace OWNER"],
+          ["Centre de commande IA", "AI Command Center"],
+          ["Clés & accès", "Clés & accès"],
+          ["Pronostics IA", "Pronos"],
+          ["Messagerie", "Cash Zone Mail"]
+        ].map(([label, page]) => {
+          const url = new URL(APP_HOME || "/", window.location.origin);
+          url.searchParams.set("ownerPage", page);
+          return <a key={page} href={url.toString()}>{label}<ArrowRight size={13}/></a>;
+        })}
+      </div>
       <div className="om-sidebar-bottom"><span className="om-live-dot"/> Session sécurisée <button onClick={signOut}><LogOut size={14}/> Déconnexion</button></div>
     </aside>
 
