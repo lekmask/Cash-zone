@@ -1,5 +1,7 @@
 -- Harden every public SECURITY DEFINER function against search_path shadowing.
 -- Keep pg_temp explicitly last; client roles cannot CREATE in public.
+-- The AAL2 helper qualifies every relation/function reference, so it remains
+-- safe with the same fixed path as the other public SECURITY DEFINER routines.
 set local search_path = pg_catalog;
 
 do $$
@@ -12,7 +14,6 @@ begin
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and p.prosecdef
-      and p.proname <> 'is_owner_aal2' -- preserve the helper's required empty search_path
   loop
     execute format(
       'alter function %s set search_path to pg_catalog, public, auth, pg_temp',
