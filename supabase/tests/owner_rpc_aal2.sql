@@ -1,0 +1,70 @@
+-- Structural regression tests for the sensitive OWNER RPC AAL2 migration.
+-- This file runs only in the disposable local Supabase test database.
+-- Runtime AAL1/AAL2 tests with a real authenticated OWNER fixture remain a
+-- separate acceptance requirement; these assertions do not pretend to replace them.
+
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(4);
+
+select extensions.ok(
+  to_regprocedure('public.is_owner_aal2()') is not null,
+  'the AAL2 OWNER guard exists'
+);
+
+select extensions.ok(
+  has_function_privilege('authenticated', 'public.is_owner_aal2()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.is_owner_aal2()', 'EXECUTE')
+  and not has_function_privilege('public', 'public.is_owner_aal2()', 'EXECUTE'),
+  'only authenticated backend callers can execute the AAL2 helper; anon and PUBLIC are denied'
+);
+
+select extensions.ok(
+  (
+    select count(*) = 16
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.prosecdef
+      and p.proname = any(array[
+        'approve_mission',
+        'configure_wheel',
+        'owner_adjust_wallet',
+        'owner_delete_gift_card',
+        'owner_delete_mission',
+        'owner_list_users',
+        'owner_list_withdrawals',
+        'owner_review_mission',
+        'owner_review_withdrawal',
+        'owner_save_gift_card',
+        'owner_save_mission',
+        'owner_set_catalog_active',
+        'owner_set_user_role',
+        'owner_set_user_suspended',
+        'record_referral_commission',
+        'set_user_jurisdiction'
+      ])
+      and position('public.is_owner_aal2()' in pg_get_functiondef(p.oid)) > 0
+  ),
+  'all 16 targeted SECURITY DEFINER RPCs enforce the AAL2 OWNER guard'
+);
+
+select extensions.ok(
+  exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.oid = 'public.is_owner_aal2()'::regprocedure
+      and p.prosecdef
+      and p.provolatile = 's'
+      and coalesce(p.proconfig, '{}'::text[]) @> array['search_path=""']
+      and position('auth.uid()' in pg_get_functiondef(p.oid)) > 0
+      and position('auth.jwt()' in pg_get_functiondef(p.oid)) > 0
+      and position('aal2' in pg_get_functiondef(p.oid)) > 0
+      and position('public.profiles' in pg_get_functiondef(p.oid)) > 0
+      and position('OWNER' in pg_get_functiondef(p.oid)) > 0
+  ),
+  'the AAL2 helper is SECURITY DEFINER, uses an empty search_path, and checks authenticated identity, JWT assurance and OWNER role'
+);
+
+select * from extensions.finish();
