@@ -28,7 +28,7 @@ class Semaphore {
   }
 }
 
-const GLOBAL_MODEL_SEMAPHORE = new Semaphore(3);
+const GLOBAL_MODEL_SEMAPHORE = new Semaphore(2);
 
 
 const getSupabasePublishableKey = () => {
@@ -338,13 +338,13 @@ Deno.serve(async request => {
       console.error("Owner AI runtime settings unavailable.", runtimeSettingsError.code);
       return json(503, { code: "OWNER_AI_SETTINGS_UNAVAILABLE", error: "Le plafond de concurrence serveur est indisponible. Aucune orchestration n'a été lancée." });
     }
-    const configuredConcurrency = Number(runtimeSettings?.max_model_concurrency ?? 3);
+    const configuredConcurrency = Number(runtimeSettings?.max_model_concurrency ?? 2);
     const concurrencyLimit = Number.isInteger(configuredConcurrency)
-      ? Math.min(3, Math.max(1, configuredConcurrency))
-      : 3;
+      ? Math.min(2, Math.max(1, configuredConcurrency))
+      : 2;
     const requestSemaphore = new Semaphore(concurrencyLimit);
 
-    // Les rôles principaux sont sélectionnés d'abord. Jusqu'à trois adjoints
+    // Les rôles principaux sont sélectionnés d'abord. Jusqu'à deux adjoints
     // apportent un second avis indépendant, sans doubler tous les appels de modèle.
     const normalizedPrompt = prompt.trim().toLocaleLowerCase("fr");
     const primaryRoster = roster.filter(specialist => !specialist.assistant_of);

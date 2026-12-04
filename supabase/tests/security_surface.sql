@@ -3,7 +3,7 @@
 -- These assertions intentionally preserve backend-only tables without public policies.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(10);
+select extensions.plan(11);
 
 select extensions.ok(
   not exists (
@@ -107,11 +107,19 @@ select extensions.ok(
     join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public'
       and p.prosecdef
-      and (p.proconfig is null or not exists (
-        select 1 from unnest(p.proconfig) cfg where cfg like 'search_path=%'
-      ))
+      and not (
+        (
+          p.proname = 'is_owner_aal2'
+          and p.proconfig @> ARRAY['search_path=""']::text[]
+        )
+        or exists (
+          select 1
+          from unnest(coalesce(p.proconfig, '{}'::text[])) cfg
+          where cfg = 'search_path=pg_catalog, public, auth, pg_temp'
+        )
+      )
   ),
-  'all public SECURITY DEFINER functions set an explicit search_path'
+  'all public SECURITY DEFINER functions use the hardened search_path with pg_temp last'
 );
 
 select extensions.ok(
@@ -137,8 +145,26 @@ select extensions.ok(
       and lower(pg_get_functiondef(p.oid)) not like '%auth.uid(%'
       and lower(pg_get_functiondef(p.oid)) not like '%public.is_owner(%'
       and lower(pg_get_functiondef(p.oid)) not like '%public.is_privileged(%'
+      and lower(pg_get_functiondef(p.oid)) not like '%public.is_owner_aal2(%'
   ),
   'authenticated SECURITY DEFINER RPCs include an identity or OWNER guard'
+);
+
+select extensions.ok(
+  not exists (
+    select 1
+    from pg_policy pol
+    join pg_class c on c.oid=pol.polrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public'
+      and (
+        coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') like '%is_owner()%'
+        or coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') like '%is_privileged()%'
+        or coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), '') like '%is_owner()%'
+        or coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), '') like '%is_privileged()%'
+      )
+  ),
+  'public RLS policies no longer grant OWNER access through AAL1-only helpers'
 );
 
 select extensions.ok(

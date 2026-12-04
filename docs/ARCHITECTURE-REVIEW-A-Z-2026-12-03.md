@@ -22,7 +22,7 @@ Le dépôt doit être amélioré par extraction progressive de modules, sans ré
 | Migrations locales | `supabase/migrations/` | 30 fichiers ; quatre migrations supplémentaires non appliquées en production |
 | Hébergement de secours | GitHub Pages | Workflow de build/publication existant |
 | Hébergement cible | Cloudflare Worker `cash-zone` | Worker existant ; recette réelle, domaine et bascule à confirmer |
-| Telegram | Bot `@Agent_cashbot` | Auth HMAC côté serveur ; recette complète et configuration BotFather à confirmer |
+| Telegram | Bot `@Czfr65bot` | Auth HMAC côté serveur ; recette complète et configuration BotFather à confirmer |
 | Natif | Capacitor iOS / Android | Pas de configuration Capacitor recensée dans l'audit multiplateforme |
 
 Les anciennes URL Bolt sont historiques et ne doivent pas devenir des environnements concurrents sans décision explicite.

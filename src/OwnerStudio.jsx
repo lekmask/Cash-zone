@@ -88,6 +88,13 @@ export default function OwnerStudio() {
   const [orchestrationMode, setOrchestrationMode] = useState("supervised");
   const [capabilityFlags, setCapabilityFlags] = useState({ collective: true, debate: true, simulation: false, recovery: true, memory: true, predictive: false });
   const [agentQuery, setAgentQuery] = useState("");
+  const [mfaFactorId, setMfaFactorId] = useState("");
+  const [mfaChallengeId, setMfaChallengeId] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaStatus, setMfaStatus] = useState("");
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaQrCode, setMfaQrCode] = useState("");
+  const [mfaSecret, setMfaSecret] = useState("");
 
   const loadTasks = useCallback(async () => {
     if (!supabase || !session?.user?.id) return;
@@ -108,6 +115,103 @@ export default function OwnerStudio() {
       setTasksLoading(false);
     }
   }, [session?.user?.id]);
+
+  const prepareOwnerSession = async (currentSession, currentProfile) => {
+    const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError) throw assuranceError;
+    if (assurance?.currentLevel === "aal2") {
+      setSession(currentSession);
+      setProfile(currentProfile);
+      setAuthState("owner");
+      return;
+    }
+
+    const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+    if (factorsError) throw factorsError;
+    const verifiedTotp = (factors?.totp || []).find(factor => factor.status === "verified");
+    if (verifiedTotp) {
+      setMfaFactorId(verifiedTotp.id);
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedTotp.id });
+      if (challengeError) throw challengeError;
+      setMfaChallengeId(challenge.id);
+      setMfaStatus("Saisis le code à six chiffres de ton application d'authentification.");
+    } else {
+      const unverified = (factors?.totp || []).filter(factor => factor.status === "unverified");
+      for (const factor of unverified) {
+        const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+        if (removeError) throw removeError;
+      }
+      const { data: enrollment, error: enrollmentError } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "CASH ZONE OWNER"
+      });
+      if (enrollmentError) throw enrollmentError;
+      if (!enrollment?.id || !enrollment?.totp?.qr_code || !enrollment?.totp?.secret) {
+        throw new Error("Supabase n'a pas renvoyé les données TOTP attendues.");
+      }
+      setMfaFactorId(enrollment.id);
+      setMfaQrCode(enrollment.totp.qr_code);
+      setMfaSecret(enrollment.totp.secret);
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: enrollment.id });
+      if (challengeError) throw challengeError;
+      setMfaChallengeId(challenge.id);
+      setMfaStatus("Scanne le QR code avec une application d'authentification, puis valide le code à six chiffres.");
+    }
+    setSession(currentSession);
+    setProfile(currentProfile);
+    setAuthState("mfa-required");
+  };
+
+  const verifyOwnerMfa = async event => {
+    event.preventDefault();
+    if (!mfaFactorId || !mfaChallengeId || !/^\d{6}$/.test(mfaCode.trim()) || mfaBusy) return;
+    setMfaBusy(true);
+    setAuthError("");
+    try {
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: mfaFactorId,
+        challengeId: mfaChallengeId,
+        code: mfaCode.trim()
+      });
+      if (verifyError) throw verifyError;
+      const [{ data: sessionData, error: sessionError }, { data: assurance, error: assuranceError }] = await Promise.all([
+        supabase.auth.getSession(),
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      ]);
+      if (sessionError) throw sessionError;
+      if (assuranceError) throw assuranceError;
+      if (assurance?.currentLevel !== "aal2" || !sessionData?.session) {
+        throw new Error("La session n'a pas atteint le niveau AAL2. Vérifie le code MFA puis réessaie.");
+      }
+      setSession(sessionData.session);
+      setMfaCode("");
+      setMfaQrCode("");
+      setMfaSecret("");
+      setMfaStatus("Authentification renforcée validée.");
+      setAuthState("owner");
+    } catch (error) {
+      setAuthError(error?.message || "La vérification MFA a échoué.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const refreshOwnerMfaChallenge = async () => {
+    if (!mfaFactorId || mfaBusy) return;
+    setMfaBusy(true);
+    setAuthError("");
+    try {
+      const { data, error } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
+      if (error) throw error;
+      setMfaChallengeId(data.id);
+      setMfaCode("");
+      setMfaStatus("Un nouveau code de vérification a été demandé.");
+    } catch (error) {
+      setAuthError(error?.message || "Impossible de renouveler le défi MFA.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -132,9 +236,7 @@ export default function OwnerStudio() {
         setAuthError(error.message);
         setAuthState("error");
       } else if (data?.role === "OWNER") {
-        setSession(currentSession);
-        setProfile(data);
-        setAuthState("owner");
+        await prepareOwnerSession(currentSession, data);
       } else {
         setAuthState("forbidden");
       }
@@ -318,10 +420,8 @@ export default function OwnerStudio() {
         await supabase.auth.signOut();
         throw new Error("Ce compte n’a pas le rôle OWNER. Aucun accès de gestion n’a été accordé.");
       }
-      setSession(authData.session);
-      setProfile(data);
       setLoginPassword("");
-      setAuthState("owner");
+      await prepareOwnerSession(authData.session, data);
     } catch (error) {
       setAuthError(error?.message || "Connexion impossible. Vérifie les identifiants.");
     } finally {
@@ -363,12 +463,25 @@ export default function OwnerStudio() {
     const title = authState === "checking" ? "Vérification OWNER…" :
       authState === "unconfigured" ? "Backend non configuré" :
       authState === "unauthenticated" ? "Connexion requise" :
+      authState === "mfa-required" ? "Vérification MFA AAL2 requise" :
       authState === "forbidden" ? "Accès réservé au OWNER" : "Vérification impossible";
     return <main className="owner-manager om-gate">
       <section><span className="om-brand">CASH ZONE <i>/</i> MANAGER</span><LockKeyhole size={28}/><h1>{title}</h1>
         <p>{authState === "unauthenticated" ? "Dans Telegram, connecte-toi ici avec les identifiants de ton compte OWNER existant. Le compte Telegram automatique peut être différent : il ne reçoit jamais les droits OWNER tout seul." :
+          authState === "mfa-required" ? mfaStatus :
           authState === "forbidden" ? "La session actuelle n’a pas le rôle OWNER. Déconnecte-toi de ce compte Telegram puis utilise les identifiants de ton compte OWNER existant." :
           authError || "La session et le rôle sont vérifiés côté Supabase."}</p>
+        {authState === "mfa-required" && authError && <p role="alert" className="om-error">{authError}</p>}
+        {authState === "mfa-required" && <form className="om-owner-login" onSubmit={verifyOwnerMfa}>
+          {mfaQrCode && <div style={{ display: "grid", gap: 8, justifyItems: "center" }}>
+            <img src={mfaQrCode} alt="QR code d'authentification CASH ZONE OWNER" style={{ width: 190, height: 190, background: "#fff", padding: 8, borderRadius: 10 }} />
+            <small>Clé de secours TOTP : {mfaSecret}</small>
+          </div>}
+          <label htmlFor="owner-mfa-code">Code MFA à 6 chiffres</label>
+          <input id="owner-mfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+          <button className="om-button" type="submit" disabled={mfaBusy || mfaCode.length !== 6}>{mfaBusy ? "Vérification…" : "Valider MFA et ouvrir OWNER"}</button>
+          <button className="om-button" type="button" onClick={refreshOwnerMfaChallenge} disabled={mfaBusy}>Renvoyer un code</button>
+        </form>}
         {authState === "unauthenticated" && <form className="om-owner-login" onSubmit={signInOwner}>
           <label htmlFor="owner-login-email">E-mail du compte OWNER</label>
           <input id="owner-login-email" type="email" autoComplete="username" value={loginEmail} onChange={event => setLoginEmail(event.target.value)} required />

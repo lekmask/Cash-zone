@@ -9,7 +9,7 @@ Branche de travail : `feat/telegram-web-native-foundation`
 CASH ZONE doit être une seule plateforme accessible par trois clients :
 
 1. **Web responsive** : site indépendant, ouvert dans Safari, Chrome et ordinateur.
-2. **Telegram Mini App** : interface ouverte depuis le bot `@Agent_cashbot`.
+2. **Telegram Mini App** : interface ouverte depuis le bot `@Czfr65bot`.
 3. **Application native iOS et Android** : application installable, construite à partir du frontend partagé avec Capacitor.
 
 Les trois clients doivent utiliser le même backend Supabase et les mêmes règles métier. Les comptes, profils, portefeuilles, transactions, missions, vidéos, parrainages, catalogues et outils OWNER ne doivent jamais être dupliqués par plateforme.
@@ -66,7 +66,7 @@ Le client natif Capacitor embarque le même build web et expose uniquement les c
 - Ajouter des tests de build et de détection des trois contextes.
 
 ### Phase 2 — Telegram Mini App
-- Vérifier le domaine HTTPS public et le configurer dans BotFather pour `@Agent_cashbot`.
+- Vérifier le domaine HTTPS public et le configurer dans BotFather pour `@Czfr65bot`.
 - Configurer le bouton/menu Mini App du bot.
 - Configurer les secrets Telegram exclusivement dans Supabase Edge Function Secrets.
 - Tester l'ouverture depuis Telegram iOS, Android et Desktop.

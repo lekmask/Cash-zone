@@ -95,7 +95,9 @@ Deno.serve(async request => {
       console.error("Linked Telegram account no longer resolves to an OWNER profile.");
       return jsonResponse(403, { error: "L’association OWNER doit être vérifiée par le support." });
     }
-    email = ownerUser.user.email;
+    // Telegram identity alone must never create an OWNER session or bypass MFA.
+    // The OWNER signs in with the normal account flow, completes AAL2, then links Telegram.
+    return jsonResponse(403, { error: "Pour le compte OWNER, connecte-toi avec ton adresse habituelle et valide la MFA AAL2, puis associe Telegram depuis ton espace OWNER." });
   } else {
     const { data: linkedAccount, error: lookupError } = await admin
       .from("telegram_accounts")

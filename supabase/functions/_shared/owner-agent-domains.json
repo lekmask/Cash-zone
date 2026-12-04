@@ -44,7 +44,8 @@
         "livrables",
         "supervision",
         "agents"
-      ]
+      ],
+      "team": "agents"
     },
     {
       "slug": "core-platform",
@@ -2303,7 +2304,8 @@
         "tools.catalog.read",
         "tools.invoke.read",
         "memory.read.own",
-        "data.classify"
+        "data.classify",
+        "models.select"
       ],
       "runtime_status": "CONFIGURED"
     },
@@ -2344,7 +2346,8 @@
         "tools.catalog.read",
         "tools.invoke.read",
         "memory.read.own",
-        "data.classify"
+        "data.classify",
+        "models.select"
       ],
       "runtime_status": "CONFIGURED"
     },

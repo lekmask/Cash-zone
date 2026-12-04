@@ -7,7 +7,7 @@ Document de référence : ce cahier des charges décrit le produit cible et dist
 
 ## 1. Vision et objectifs
 
-CASH ZONE est une application web responsive, utilisable sur iPhone, Android et ordinateur, avec compatibilité prévue avec Telegram Mini App et le bot `@Agent_cashbot`. Elle combine des missions, des contenus vidéo, des points et portefeuilles distincts, le parrainage, des catalogues de cartes cadeaux, un espace propriétaire et des modules ludiques. Les fonctions de jeu d'argent et de paiement réel sont conditionnées aux autorisations et partenaires requis.
+CASH ZONE est une application web responsive, utilisable sur iPhone, Android et ordinateur, avec compatibilité prévue avec Telegram Mini App et le bot `@Czfr65bot`. Elle combine des missions, des contenus vidéo, des points et portefeuilles distincts, le parrainage, des catalogues de cartes cadeaux, un espace propriétaire et des modules ludiques. Les fonctions de jeu d'argent et de paiement réel sont conditionnées aux autorisations et partenaires requis.
 
 Objectifs :
 - offrir une interface stable, rapide, accessible et utilisable sur mobile ;
@@ -193,7 +193,7 @@ Assistant privé :
 
 ## 14. Telegram Mini App et bot
 
-- bot cible : `@Agent_cashbot` ;
+- bot cible : `@Czfr65bot` ;
 - application accessible via Telegram Mini App et navigateur classique ;
 - validation cryptographique des données d'initialisation Telegram côté serveur ;
 - association du compte Telegram à un compte CASH ZONE sans usurpation ;

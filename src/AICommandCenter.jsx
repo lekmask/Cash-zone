@@ -7,6 +7,7 @@ import {
   Workflow, Zap
 } from "lucide-react";
 import "./ai-command-center.css";
+import agentManifest from "../supabase/functions/_shared/owner-agent-domains.json";
 import AIArchitecture from "./AIArchitecture.jsx";
 import AIMemory from "./AIMemory.jsx";
 import AIOperations from "./AIOperations.jsx";
@@ -25,6 +26,30 @@ const DEFAULT_BOTS = [
   { id: "security-sentinel", name: "Sentinelle de sécurité", role: "Audit dépendances, secrets et politiques · sans lecture de secrets ni modification des droits", model: "Règles déterministes", status: "active", memory: "private", autonomy: "assisted", priority: "critical", approvalRequired: true, tools: ["Audit", "Dépendances", "Alertes"] }
 ];
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
+
+function buildAgentSyncPayload() {
+  const sourceAgents = [agentManifest.lead_agent, ...agentManifest.specialists, ...agentManifest.normal_agents];
+  const agents = sourceAgents.map(agent => ({
+    agent_key: agent.slug,
+    display_name: agent.name,
+    role_description: [agent.job_title || agent.name, agent.specialty].filter(Boolean).join(" · ").slice(0, 500),
+    agent_type: agent.agent_type,
+    job_title: String(agent.job_title || agent.name).slice(0, 120),
+    specialty: String(agent.specialty || "general").slice(0, 80),
+    skills: Array.isArray(agent.skills) ? agent.skills.slice(0, 20) : [],
+    execution_mode: agent.execution_mode,
+    supervisor_key: agent.supervisor_key || null,
+    assistant_of: agent.assistant_of || null,
+    permission_profile: agent.permission_profile || "ai_specialist_readonly",
+    runtime_status: agent.runtime_status || "CONFIGURED"
+  }));
+  const grants = [...new Map(sourceAgents.flatMap(agent =>
+    (agent.permissions || []).map(permission_code => [agent.slug + ":" + permission_code, {
+      agent_key: agent.slug, permission_code
+    }])
+  )).values()];
+  return { agents, grants };
+}
 const NAV = [
   ["overview", "Vue générale", Activity], ["operations", "Diagnostic live", Gauge], ["bots", "Agents & métiers", Bot],
   ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
@@ -44,7 +69,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   const [settings, setSettings] = useState(() => readConfig()?.settings || {
     model: "IA principale", creativity: 65, responseSpeed: 60, memoryMode: "Étendue",
     approval: true, multiAgent: true, autoBackup: true, encryption: true,
-    theme: "Sombre", maxParallel: 4, dailyBudget: 10
+    theme: "Sombre", maxParallel: 2, dailyBudget: 10
   });
   const [workflows, setWorkflows] = useState(() => readConfig()?.workflows || [
     { id: "backup", name: "Sauvegarde des mémoires", trigger: "Chaque nuit", enabled: true, approval: false },
@@ -62,9 +87,23 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   const [serverLimit, setServerLimit] = useState(null);
   const [serverLimitBusy, setServerLimitBusy] = useState(false);
   const [serverLimitMessage, setServerLimitMessage] = useState("");
+  const [serverAgents, setServerAgents] = useState(null);
+  const [serverRegistryBusy, setServerRegistryBusy] = useState(false);
+  const [serverRegistryMessage, setServerRegistryMessage] = useState("Lecture du registre serveur…");
+  const [serverRegistryRefresh, setServerRegistryRefresh] = useState(0);
+  const [serverSyncBusy, setServerSyncBusy] = useState(false);
+  const [serverSyncMessage, setServerSyncMessage] = useState("");
   const [cartographerBusy, setCartographerBusy] = useState(false);
   const [cartographerReport, setCartographerReport] = useState(null);
   const [cartographerError, setCartographerError] = useState("");
+  const [mfaFactors, setMfaFactors] = useState([]);
+  const [mfaCurrentLevel, setMfaCurrentLevel] = useState("aal1");
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaQrCode, setMfaQrCode] = useState("");
+  const [mfaSecret, setMfaSecret] = useState("");
+  const [mfaFactorId, setMfaFactorId] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaMessage, setMfaMessage] = useState("");
 
   useEffect(() => {
     if (!supabase || !session?.user?.id) return undefined;
@@ -80,18 +119,66 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
           setServerLimitMessage("Réglage serveur indisponible : applique la migration et vérifie les droits OWNER.");
           return;
         }
-        setServerLimit(Number(data?.max_model_concurrency ?? 3));
+        setServerLimit(Number(data?.max_model_concurrency ?? 2));
         setServerLimitMessage("Plafond lu depuis Supabase. Il est appliqué aux appels de modèle côté serveur.");
       });
     return () => { cancelled = true; };
   }, [supabase, session?.user?.id]);
+
+  useEffect(() => {
+    if (!supabase || !session?.access_token) {
+      setServerAgents(null);
+      setServerRegistryMessage("Connexion OWNER requise pour lire le registre serveur.");
+      return undefined;
+    }
+    let cancelled = false;
+    setServerRegistryBusy(true);
+    supabase.functions.invoke("ai-permission-control", { body: { action: "list" } })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) throw error;
+        if (!Array.isArray(data?.agents)) throw new Error(data?.error || "Réponse du registre invalide.");
+        setServerAgents(data.agents);
+        setServerRegistryMessage("Registre serveur lu. Ces états proviennent de Supabase, pas du stockage local.");
+      })
+      .catch(error => {
+        if (cancelled) return;
+        setServerAgents(null);
+        setServerRegistryMessage(error?.message || "Registre serveur indisponible.");
+      })
+      .finally(() => { if (!cancelled) setServerRegistryBusy(false); });
+    return () => { cancelled = true; };
+  }, [supabase, session?.access_token, serverRegistryRefresh]);
+
+  useEffect(() => {
+    if (tab !== "security" || !supabase || !session?.access_token) return undefined;
+    let cancelled = false;
+    setMfaBusy(true);
+    Promise.all([supabase.auth.mfa.listFactors(), supabase.auth.mfa.getAuthenticatorAssuranceLevel()])
+      .then(([factorResult, levelResult]) => {
+        if (cancelled) return;
+        if (factorResult.error) throw factorResult.error;
+        if (levelResult.error) throw levelResult.error;
+        const verified = (factorResult.data?.totp || []).filter(factor => factor.status === "verified");
+        setMfaFactors(verified);
+        setMfaCurrentLevel(levelResult.data?.currentLevel || "aal1");
+        setMfaMessage(verified.length
+          ? "Facteur TOTP vérifié. La synchronisation du registre exige une session AAL2 récente."
+          : "Aucun facteur TOTP vérifié pour le compte OWNER.");
+      })
+      .catch(error => {
+        if (!cancelled) setMfaMessage(error?.message || "Lecture de l'état MFA impossible.");
+      })
+      .finally(() => { if (!cancelled) setMfaBusy(false); });
+    return () => { cancelled = true; };
+  }, [tab, supabase, session?.access_token]);
 
   const saveServerLimit = async () => {
     if (!supabase || !session?.user?.id) return;
     setServerLimitBusy(true);
     setServerLimitMessage("");
     try {
-      const requested = Math.min(3, Math.max(1, Number(settings.maxParallel) || 3));
+      const requested = Math.min(2, Math.max(1, Number(settings.maxParallel) || 2));
       const { data, error } = await supabase.from("owner_agent_runtime_settings")
         .upsert({ owner_id: session.user.id, max_model_concurrency: requested })
         .select("max_model_concurrency")
@@ -122,6 +209,90 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     setNotice(message);
     onNotice?.(message);
   };
+  const startMfaEnrollment = async () => {
+    if (!supabase || !session?.access_token) return;
+    setMfaBusy(true);
+    setMfaMessage("Préparation de l'authentification TOTP…");
+    try {
+      const { data, error } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "CASH ZONE OWNER"
+      });
+      if (error) throw error;
+      setMfaFactorId(data.id);
+      setMfaQrCode(data.totp?.qr_code || "");
+      setMfaSecret(data.totp?.secret || "");
+      setMfaMessage("Ajoute ce facteur dans ton application d'authentification, puis saisis le code à 6 chiffres.");
+    } catch (error) {
+      setMfaMessage("Enrôlement TOTP impossible. Vérifie que TOTP est activé dans Supabase Auth > Multi-factor Authentication. " + (error?.message || ""));
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const verifyMfaEnrollment = async () => {
+    if (!supabase || !mfaFactorId || !/^\d{6}$/.test(mfaCode.trim())) {
+      setMfaMessage("Saisis le code à 6 chiffres de ton application d'authentification.");
+      return;
+    }
+    setMfaBusy(true);
+    try {
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
+      if (challengeError) throw challengeError;
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: mfaFactorId,
+        challengeId: challenge.id,
+        code: mfaCode.trim()
+      });
+      if (verifyError) throw verifyError;
+      await supabase.auth.refreshSession();
+      const { data: levelData, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (levelError) throw levelError;
+      setMfaCurrentLevel(levelData?.currentLevel || "aal2");
+      setMfaFactors(current => [...current, { id: mfaFactorId, status: "verified", factor_type: "totp" }]);
+      setMfaQrCode("");
+      setMfaSecret("");
+      setMfaFactorId("");
+      setMfaCode("");
+      setMfaMessage("Facteur TOTP vérifié. Reconnecte-toi avec le second facteur si la session actuelle n'est pas encore AAL2.");
+      setServerRegistryRefresh(value => value + 1);
+      record("Authentification TOTP OWNER vérifiée. Les opérations sensibles restent soumises à une session AAL2 récente.");
+    } catch (error) {
+      setMfaMessage(error?.message || "Vérification TOTP refusée. Vérifie le code et réessaie.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const syncAgentRegistry = async () => {
+    if (!supabase || !session?.access_token) {
+      setServerSyncMessage("Connecte-toi avec le compte OWNER et active une session MFA AAL2 récente.");
+      return;
+    }
+    setServerSyncBusy(true);
+    setServerSyncMessage("Synchronisation sécurisée du registre en cours…");
+    try {
+      const payload = buildAgentSyncPayload();
+      const { data, error } = await supabase.functions.invoke("ai-permission-control", {
+        body: { action: "sync", ...payload }
+      });
+      if (error) throw error;
+      if (data?.saved !== true) throw new Error(data?.error || "La synchronisation serveur n'a pas été confirmée.");
+      setServerSyncMessage(String(data.agents) + " profils et " + String(data.grants) + " permissions synchronisés dans Supabase. Les spécialistes restent consultatifs.");
+      setServerRegistryMessage("Synchronisation terminée. Actualisation du registre serveur…");
+      setServerRegistryRefresh(value => value + 1);
+      record("Registre IA synchronisé côté serveur · " + data.agents + " profils · " + data.grants + " permissions.");
+    } catch (error) {
+      const message = error?.message || "Synchronisation refusée.";
+      setServerSyncMessage(message.includes("OWNER_FRESH_MFA_REQUIRED") || message.includes("403")
+        ? "AAL2 récent requis : reconnecte-toi avec la double authentification puis relance la synchronisation."
+        : message);
+      record("Synchronisation du registre refusée : contrôle OWNER/AAL2 ou configuration serveur à vérifier.");
+    } finally {
+      setServerSyncBusy(false);
+    }
+  };
+
   const runCartographerInspection = async () => {
     if (!supabase || !session?.access_token) {
       setCartographerError("Connecte-toi avec le compte OWNER. Une session AAL2 est requise.");
@@ -233,22 +404,28 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
                 ].map(([name,desc],index)=><div className="ai-hierarchy-team" key={name}><span className="ai-hierarchy-team-index">{String(index+1).padStart(2,"0")}</span><div><strong>{name}</strong><small>{desc}</small></div><span className="ai-hierarchy-tag">ÉQUIPE</span></div>)}
               </div>
               <div className="ai-hierarchy-counts">
-                <article><strong>49</strong><span>profils IA configurés</span><small>Profils et adjoints · pas 49 processus autonomes</small></article>
-                <article><strong>4</strong><span>agents classiques actifs</span><small>CI, revue PR, validation release, sécurité</small></article>
-                <article><strong>1</strong><span>agent classique configuré</span><small>Auditeur de migrations · lecture seule</small></article>
-                <article><strong>2</strong><span>agents classiques planifiés</span><small>Orchestrateur de file et gardien webhooks</small></article>
+                <article><strong>{serverAgents === null ? "—" : serverAgents.filter(agent => agent.agent_type === "AI_SPECIALIST").length}</strong><span>profils IA au registre</span><small>Profils configurés, pas des processus permanents</small></article>
+                <article><strong>{serverAgents === null ? "—" : serverAgents.filter(agent => agent.agent_type === "AUTOMATION" && agent.enabled && agent.runtime_status === "ACTIVE").length}</strong><span>automatisations actives</span><small>Statut déclaré par le registre serveur</small></article>
+                <article><strong>{serverAgents === null ? "—" : serverAgents.filter(agent => agent.agent_type === "AUTOMATION" && agent.runtime_status === "CONFIGURED").length}</strong><span>automatisations configurées</span><small>À tester avant activation</small></article>
+                <article><strong>{serverAgents === null ? "—" : serverAgents.filter(agent => agent.agent_type === "AUTOMATION" && agent.runtime_status === "PLANNED").length}</strong><span>automatisations planifiées</span><small>Non exécutées</small></article>
+              </div>
+              <div className="ai-panel ai-registry-status" role="status">
+                <div className="ai-panel-title"><strong>Registre Supabase</strong><button className="ai-icon-button" onClick={() => { setServerRegistryMessage("Actualisation du registre…"); setServerRegistryRefresh(value => value + 1); }} disabled={serverRegistryBusy}><RefreshCw size={15}/>{serverRegistryBusy ? "Lecture…" : "Actualiser"}</button></div>
+                <p>{serverRegistryMessage}</p>
               </div>
               <div className="ai-hierarchy-alert">
-                <div><strong><Activity size={15}/> Exécution autonome : partiellement activée</strong><p>Le contremaître peut consulter et coordonner les spécialistes, mais ceux-ci restent en lecture seule. Le worker de file est déployé mais bloqué tant que le rôle « automation » reste planifié.</p></div>
-                <div><strong><LockKeyhole size={15}/> Synchronisation du registre : en attente</strong><p>0 spécialiste synchronisé dans le registre au dernier contrôle. L’activation de la synchronisation exige une session OWNER avec MFA AAL2 récente ; aucun contournement n’est effectué.</p></div>
+                <div><strong><Activity size={15}/> Exécution des spécialistes</strong><p>{cartographerReport?.specialist_count ? cartographerReport.specialist_count + " spécialistes présents dans le roster consultatif serveur." : "L'inspection OWNER doit encore synchroniser le roster consultatif. Aucun agent n'est présenté comme actif avant cette preuve."} Le worker de tâches reste séparé et nécessite son propre déclencheur sécurisé.</p></div>
+                <div><strong><LockKeyhole size={15}/> Synchronisation OWNER/AAL2</strong><p>{serverSyncMessage || "La synchronisation des profils et permissions exige une session OWNER avec MFA AAL2 récente."}</p></div>
               </div>
               <div className="ai-hierarchy-actions">
-                <button className="ai-save-button" onClick={()=>setTab("architecture")}><Network size={15}/> Voir l’architecture et les permissions</button>
+                <button className="ai-save-button" onClick={syncAgentRegistry} disabled={serverSyncBusy || !session?.access_token}><ShieldCheck size={15}/>{serverSyncBusy ? "Synchronisation…" : "Synchroniser " + (agentManifest.specialists.length + agentManifest.normal_agents.length + 1) + " profils (AAL2)"}</button>
+                <button className="ai-icon-button" onClick={runCartographerInspection} disabled={cartographerBusy || !session?.access_token}><Network size={15}/>{cartographerBusy ? "Inspection…" : "Inspecter et activer le roster"}</button>
+                <button className="ai-icon-button" onClick={()=>setTab("architecture")}><Network size={15}/> Architecture et permissions</button>
                 <button className="ai-icon-button" onClick={()=>setTab("bots")}><Bot size={15}/> Gérer les métiers</button>
               </div>
             </section>
             <div className="ai-panel"><div className="ai-panel-title"><div><h3>Agents configurés</h3><p>État de configuration enregistré sur cet appareil (pas encore synchronisé au serveur).</p></div><button className="ai-text-button" onClick={()=>setTab("bots")}>Tous les bots <ChevronRight size={14}/></button></div>
-              <div className="ai-agent-list">{bots.slice(0,5).map(bot=><div className="ai-agent-row" key={bot.id}><div className="ai-agent-avatar"><Bot size={18}/></div><div className="ai-agent-copy"><strong>{bot.name}</strong><small>{bot.role}</small></div><span className={bot.status==="active"?"ai-state-on":"ai-state-off"}>{bot.status==="active"?"ACTIF":"EN PAUSE"}</span><button className="ai-icon-button" onClick={()=>{setSelectedBot(bot.id);setTab("bots")}}><Settings2 size={16}/></button></div>)}</div>
+              <div className="ai-agent-list">{bots.slice(0,5).map(bot=>{const serverAgent=serverAgents?.find(agent=>agent.agent_key===bot.id);const serverState=serverAgents===null?"NON VÉRIFIÉ":serverAgent?(serverAgent.enabled?serverAgent.runtime_status:"DISABLED"):"NON SYNCHRONISÉ";return <div className="ai-agent-row" key={bot.id}><div className="ai-agent-avatar"><Bot size={18}/></div><div className="ai-agent-copy"><strong>{bot.name}</strong><small>{bot.role}</small></div><span className={serverState==="ACTIVE"?"ai-state-on":"ai-state-off"}>{serverState}</span><button className="ai-icon-button" onClick={()=>{setSelectedBot(bot.id);setTab("bots")}}><Settings2 size={16}/></button></div>})}</div>
             </div>
           </>}
 
@@ -256,7 +433,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
             <div className="ai-section-heading"><div><span className="ai-eyebrow">AGENTS AUTONOMES</span><h2>Agents & métiers</h2><p>Profils locaux de référence. Les droits réellement actifs proviennent du registre serveur et de ses contrôles.</p></div><button className="ai-save-button" onClick={()=>setShowCreate(v=>!v)}><Plus size={16}/> Nouveau bot</button></div>
             {showCreate && <div className="ai-panel ai-create-row"><input value={newBotName} onChange={e=>setNewBotName(e.target.value)} placeholder="Nom du nouvel agent"/><button className="ai-save-button" onClick={addBot} disabled={!newBotName.trim()}>Créer</button></div>}
             <div className="ai-bot-layout"><div className="ai-panel"><input className="ai-search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Rechercher un bot…"/>{filteredBots.map(bot=><button key={bot.id} className={"ai-bot-select "+(selectedBot===bot.id?"selected":"")} onClick={()=>setSelectedBot(bot.id)}><Bot size={17}/><span><strong>{bot.name}</strong><small>{bot.role}</small></span><i className={bot.status==="active"?"on":"off"}/></button>)}</div>
-              {selected && <div className="ai-panel ai-bot-editor"><div className="ai-panel-title"><div><h3>{selected.name}</h3><p>Paramètres locaux individuels · non synchronisés au runtime serveur</p></div>{selected.id === "system-cartographer" ? <span className="ai-status-pill">Runtime serveur · validation OWNER</span> : <button className="ai-save-button" onClick={()=>toggleBot(selected.id)}>{selected.status==="active"?<><CirclePause size={15}/> Mettre en pause</>:<><Zap size={15}/> Activer</>}</button>}</div>
+              {selected && <div className="ai-panel ai-bot-editor"><div className="ai-panel-title"><div><h3>{selected.name}</h3><p>Paramètres locaux individuels · non synchronisés au runtime serveur</p></div>{selected.id === "system-cartographer" ? <span className="ai-status-pill">Runtime serveur · validation OWNER</span> : <button className="ai-save-button" onClick={()=>toggleBot(selected.id)}>{selected.status==="active"?<><CirclePause size={15}/> Retirer de la sélection locale</>:<><Zap size={15}/> Préparer localement</>}</button>}</div>
                 <label>Nom du bot<input value={selected.name} onChange={e=>updateSelected({name:e.target.value})}/></label>
                 <label>Mission et rôle<textarea value={selected.role} onChange={e=>updateSelected({role:e.target.value})}/></label>
                 <label>Modèle<select value={selected.model} onChange={e=>updateSelected({model:e.target.value})}><option>IA principale</option><option>IA rapide</option><option>IA raisonnement</option><option>IA locale (si connectée)</option><option>Multi-modèles</option></select></label>
@@ -284,7 +461,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
               <label>Créativité <b>{settings.creativity}%</b><input type="range" min="0" max="100" value={settings.creativity} onChange={e=>updateSetting("creativity",Number(e.target.value))}/></label>
               <label>Vitesse / concision <b>{settings.responseSpeed}%</b><input type="range" min="0" max="100" value={settings.responseSpeed} onChange={e=>updateSetting("responseSpeed",Number(e.target.value))}/></label>
               <label>Profondeur mémoire<select value={settings.memoryMode} onChange={e=>updateSetting("memoryMode",e.target.value)}><option>Courte</option><option>Normale</option><option>Étendue</option><option>Maximale selon ressources</option></select></label>
-              <label>Plafond serveur par demande <b>{settings.maxParallel}</b><input type="range" min="1" max="3" value={Math.min(3, Math.max(1, Number(settings.maxParallel) || 3))} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label>
+              <label>Plafond serveur par demande <b>{Math.min(2, Math.max(1, Number(settings.maxParallel) || 2))}</b><input type="range" min="1" max="2" value={Math.min(2, Math.max(1, Number(settings.maxParallel) || 2))} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label>
               <label>Budget indicatif journalier (€) <input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label>
             </div>
             <div className="ai-panel">
@@ -335,13 +512,27 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
 
           {tab === "security" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">OWNER SECURITY</span><h2>Sécurité et permissions</h2><p>Définis les limites et les validations de ton environnement.</p></div><ShieldCheck/></div>
+            <div className="ai-panel">
+              <div className="ai-panel-title"><div><h3>Authentification forte OWNER (AAL2)</h3><p>Un facteur TOTP vérifié est nécessaire pour synchroniser les agents et gérer les permissions.</p></div><span className="ai-status-pill">{mfaCurrentLevel.toUpperCase()}</span></div>
+              <p>{mfaMessage || "État MFA en attente de vérification."}</p>
+              {mfaFactors.length > 0 && <p><strong>{mfaFactors.length} facteur(s) TOTP vérifié(s).</strong></p>}
+              {!mfaFactors.length && !mfaFactorId && <button className="ai-save-button" onClick={startMfaEnrollment} disabled={mfaBusy || !session?.access_token}><ShieldCheck size={15}/>{mfaBusy ? "Préparation…" : "Configurer l'authentification TOTP"}</button>}
+              {mfaQrCode && <div className="ai-mfa-enrollment">
+                <p>Scanne le QR code avec une application d'authentification. Si tu utilises le même iPhone, tu peux saisir la clé manuelle dans ton application.</p>
+                <img src={mfaQrCode} alt="QR code privé pour l'authentification TOTP" />
+                <p>Clé manuelle privée : <code>{mfaSecret}</code></p>
+                <label>Code de vérification à 6 chiffres<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={e=>setMfaCode(e.target.value.replace(/\D/g,"").slice(0,6))} /></label>
+                <button className="ai-save-button" onClick={verifyMfaEnrollment} disabled={mfaBusy || mfaCode.length!==6}>{mfaBusy ? "Vérification…" : "Vérifier et activer AAL2"}</button>
+              </div>}
+              {!supabase && <p role="alert">Connexion Supabase indisponible.</p>}
+            </div>
             <div className="ai-panel ai-toggle-list">{[["approval","Validation explicite des actions sensibles"],["encryption","Chiffrement applicatif des mémoires"],["autoBackup","Sauvegardes récurrentes"],["multiAgent","Communication entre agents"]].map(([key,label])=><label key={key}><span>{label}</span><input type="checkbox" checked={settings[key]} onChange={e=>updateSetting(key,e.target.checked)}/></label>)}</div>
             <div className="ai-panel"><h3>Règles de sécurité recommandées</h3><ul><li>Chaque bot reçoit uniquement les outils dont il a besoin.</li><li>Les suppressions et opérations financières demandent une validation OWNER.</li><li>Les clés restent côté serveur et ne sont jamais affichées.</li><li>Les actions importantes doivent être inscrites dans un journal d'audit.</li></ul></div>
           </>}
 
           {tab === "settings" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">PERSONAL CONTROL</span><h2>Réglages avancés</h2><p>Personnalise l'apparence, les limites et l'expérience.</p></div><Settings2/></div>
-            <div className="ai-panel ai-settings-grid"><label>Thème<select value={settings.theme} onChange={e=>updateSetting("theme",e.target.value)}><option>Sombre</option><option>Clair</option><option>Automatique</option></select></label><label>Nombre maximum d'agents simultanés<input type="number" min="1" max="32" value={settings.maxParallel} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label><label>Budget indicatif par jour (€)<input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label></div>
+            <div className="ai-panel ai-settings-grid"><label>Thème<select value={settings.theme} onChange={e=>updateSetting("theme",e.target.value)}><option>Sombre</option><option>Clair</option><option>Automatique</option></select></label><label>Nombre maximum d'agents simultanés<input type="number" min="1" max="2" value={Math.min(2, Math.max(1, Number(settings.maxParallel) || 2))} onChange={e=>updateSetting("maxParallel",Math.min(2, Math.max(1, Number(e.target.value) || 2)))}/></label><label>Budget indicatif par jour (€)<input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label></div>
             <div className="ai-panel"><div className="ai-panel-title"><h3>Import / export</h3><div><button className="ai-icon-button" onClick={copyConfig}><Copy size={15}/> Copier JSON</button> <button className="ai-save-button" onClick={exportConfig}><Download size={15}/> Exporter JSON</button></div></div><p>Exporte tes bots, workflows et réglages pour les copier ou les sauvegarder.</p><button className="ai-danger-button" onClick={()=>{if(window.confirm("Réinitialiser les paramètres locaux de la console ?")){localStorage.removeItem("cash-zone-ai-console");setBots(DEFAULT_BOTS);setWorkflows([]);record("Configuration locale réinitialisée.")}}}><RefreshCw size={15}/> Réinitialiser la console</button></div>
           </>}
 

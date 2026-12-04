@@ -108,7 +108,7 @@ Fonctions actives observées : `ayet-rewards`, `owner-control-agent`, `integrati
 - [ ] Vérifier états de chargement, erreurs réseau, absence de données, accessibilité clavier et lecteurs d'écran.
 - [ ] Vérifier qu'aucune clé `service_role` / `sb_secret` n'est embarquée dans le bundle Vite.
 - [ ] Vérifier l'URL de base et le chemin GitHub Pages `/Cash-zone/`.
-- [ ] Tester Telegram Mini App dans un vrai client Telegram avec `@Agent_cashbot`.
+- [ ] Tester Telegram Mini App dans un vrai client Telegram avec `@Czfr65bot`.
 - [ ] Préparer Capacitor iOS/Android seulement après stabilisation de l'application web.
 
 ## 6. Portefeuille, récompenses et conformité
