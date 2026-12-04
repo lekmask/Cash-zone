@@ -8,7 +8,9 @@ import {
   ChevronRight,
   CircleCheck,
   CircleHelp,
+  CircleUserRound,
   Clock3,
+  Dices,
   Copy,
   Crown,
   Cpu,
@@ -26,6 +28,7 @@ import {
   Sparkles,
   Target,
   UserRound,
+  Users,
   Wallet,
   X
 } from "lucide-react";
@@ -38,13 +41,15 @@ import AICommandCenter from "./AICommandCenter";
 import CashZoneMail from "./CashZoneMail";
 import OfferwallGG from "./OfferwallGG";
 
-// Five primary destinations keep navigation predictable on small screens.
+// Seven primary destinations. Existing detailed feature pages remain intact.
 const PAGES = [
-  { label: "Accueil", icon: Home },
-  { label: "Missions", icon: Target },
-  { label: "Portefeuille", icon: Wallet },
-  { label: "Roue", icon: RotateCw },
-  { label: "Plus", icon: Menu }
+  { label: "Accueil", icon: Home, destination: "Accueil" },
+  { label: "Missions", icon: Target, destination: "Missions" },
+  { label: "Vidéos", icon: Play, destination: "Vidéos" },
+  { label: "Casino", icon: Dices, destination: "Casino" },
+  { label: "Parrainage", icon: Users, destination: "Parrainage" },
+  { label: "Portefeuille", icon: Wallet, destination: "Portefeuille" },
+  { label: "Profil", icon: CircleUserRound, destination: "Profil" }
 ];
 
 const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 };
@@ -2206,6 +2211,70 @@ export default function App() {
     </section>
   );
 
+  const renderCasino = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">JEUX ET DIVERTISSEMENT</p>
+        <h1>Casino</h1>
+        <p>Les jeux disponibles sont clairement séparés des services en argent réel.</p>
+      </div>
+      <div className="plus-grid">
+        <article className="plus-card">
+          <h3>Machine à sous — démonstration</h3>
+          <p>Jeu fictif avec jetons POKER de démonstration, sans valeur monétaire.</p>
+          <div className="catalog-status">
+            <span>Solde : {Number(wallets.POKER).toLocaleString("fr-FR")} jetons test</span>
+            <div className="slot-reels" aria-live="polite" aria-label="Résultat du dernier tour">
+              {(slotsResult?.symbols || ["?", "?", "?"]).map((symbol, index) => <span key={index}>{symbol}</span>)}
+            </div>
+            {slotsResult && <small>{slotsResult.payout > 0 ? `Gain net : ${slotsResult.net_change} jetons` : `Perte : ${slotsResult.bet} jetons`}</small>}
+            <button className="primary-button" disabled={!session || slotsBusy || wallets.POKER < 10} onClick={playDemoSlots}>
+              {slotsBusy ? "En cours…" : "Jouer pour 10 jetons test"}
+            </button>
+            {wallets.POKER < 10 && <small>Ajoute des jetons de démonstration depuis ton portefeuille pour jouer.</small>}
+            <small>Aucun paiement, aucune valeur monétaire et aucun retrait.</small>
+          </div>
+        </article>
+        <article className="plus-card">
+          <h3>Poker gratuit</h3>
+          <p>Texas Hold’em via un prestataire externe à sélectionner et configurer.</p>
+          <div className="catalog-status">
+            <span>Prestataire : {pokerProviderConfig.provider}</span>
+            <button className="primary-button" disabled={pokerProviderConfig.provider === "not_configured"} onClick={() => openPokerTable("FREE")}>
+              {pokerProviderConfig.provider === "not_configured" ? "Prestataire requis" : "Préparer une table"}
+            </button>
+          </div>
+        </article>
+        <article className="plus-card">
+          <h3>Poker avec argent réel</h3>
+          <p>Fonction indisponible tant que les autorisations, contrôles et prestataires ne sont pas validés.</p>
+          <span className="status disabled">ARGENT RÉEL DÉSACTIVÉ</span>
+        </article>
+      </div>
+    </section>
+  );
+
+  const renderReferral = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">INVITE ET GAGNE</p>
+        <h1>Parrainage</h1>
+        <p>Partage ton lien personnel. Les commissions ne sont comptabilisées que sur les revenus éligibles effectivement vérifiés.</p>
+      </div>
+      <article className="plus-card">
+        <h3>Mon lien de parrainage</h3>
+        <p>{profile?.referral_code ? "Ton lien personnel est prêt à être partagé." : "Connecte-toi pour obtenir ton lien personnel."}</p>
+        <div className="catalog-status">
+          <code>{profile?.referral_code ? getReferralUrl(profile.referral_code) : "Lien indisponible"}</code>
+          <button type="button" className="primary-button" disabled={!session || !profile?.referral_code} onClick={copyReferralLink}>
+            Copier mon lien <Copy size={15} />
+          </button>
+        </div>
+        <small>Le filleul doit s’inscrire avec ce lien pour rattacher le parrainage à ton compte.</small>
+      </article>
+    </section>
+  );
+
   const renderPlus = () => {
     const items = [
       ["Vidéos gratuites", "Contenus éducatifs sans récompense", "Vidéos"],
@@ -3183,6 +3252,8 @@ export default function App() {
     if (activePage === "Roue") return renderWheel();
     if (activePage === "Missions") return renderMissions();
     if (activePage === "Vidéos") return renderVideos();
+    if (activePage === "Casino") return renderCasino();
+    if (activePage === "Parrainage") return renderReferral();
     if (activePage === "Espace OWNER") return renderOwner();
     if (activePage === "Clés & accès") return <IntegrationAccessAgent />;
     if (activePage === "Memory Cloud" && (!isOwner || !memoryCloudEnabled)) return renderHome();
@@ -3205,9 +3276,9 @@ export default function App() {
         </button>
         <p className="sidebar-label">ESPACE PERSONNEL</p>
         <nav className="sidebar-nav" aria-label="Navigation principale">
-          {PAGES.filter(page => (page.label !== "Assistant" || canUsePrivateChat) && (page.label !== "Clés & accès" || isOwner)).map(({ label, icon: Icon }) => (
-            <button key={label} className={activePage === label ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={activePage === label ? "page" : undefined}>
-              <Icon size={19} strokeWidth={1.8} /><span>{label}</span>{activePage === label && <span className="nav-active-mark" />}
+          {PAGES.map(({ label, icon: Icon, destination }) => (
+            <button key={label} className={activePage === destination ? "active" : ""} onClick={() => navigateToPage(destination)} aria-current={activePage === destination ? "page" : undefined}>
+              <Icon size={19} strokeWidth={1.8} /><span>{label}</span>{activePage === destination && <span className="nav-active-mark" />}
             </button>
           ))}
           {isOwner && (
@@ -3252,11 +3323,10 @@ export default function App() {
       </div>
 
       <nav className={isOwner ? "bottom-nav bottom-nav-owner" : "bottom-nav"} aria-label="Navigation principale">
-        {PAGES.map(({ label, icon: Icon }) => {
-          const isMoreActive = label === "Plus" && !["Accueil", "Missions", "Portefeuille", "Roue", "Plus"].includes(activePage);
-          const isActive = activePage === label || isMoreActive;
+        {PAGES.map(({ label, icon: Icon, destination }) => {
+          const isActive = activePage === destination;
           return (
-            <button key={label} className={isActive ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={isActive ? "page" : undefined}>
+            <button key={label} className={isActive ? "active" : ""} onClick={() => navigateToPage(destination)} aria-current={isActive ? "page" : undefined}>
               <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
             </button>
           );
