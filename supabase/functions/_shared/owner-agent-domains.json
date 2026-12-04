@@ -2199,7 +2199,8 @@
         "data.classify",
         "memory.read.own",
         "memory.write.own"
-      ]
+      ],
+      "assistant_required": false
     }
   ],
   "normal_agents": [
