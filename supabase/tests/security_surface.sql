@@ -114,6 +114,31 @@ select extensions.ok(
   'all public SECURITY DEFINER functions set an explicit search_path'
 );
 
+do $
+declare r record;
+begin
+  for r in
+    select p.oid::regprocedure::text as signature,
+           has_function_privilege('anon',p.oid,'EXECUTE') as anon_exec,
+           has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_exec,
+           coalesce(array_to_string(p.proconfig, ', '), '<unset>') as function_config
+    from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef
+      and (has_function_privilege('anon',p.oid,'EXECUTE')
+        or (has_function_privilege('authenticated',p.oid,'EXECUTE')
+          and lower(pg_get_functiondef(p.oid)) not like '%auth.uid(%'
+          and lower(pg_get_functiondef(p.oid)) not like '%public.is_owner(%'
+          and lower(pg_get_functiondef(p.oid)) not like '%public.is_privileged(%'
+      and lower(pg_get_functiondef(p.oid)) not like '%public.is_owner_aal2(%'
+          and lower(pg_get_functiondef(p.oid)) not like '%public.is_owner_aal2(%')))
+    order by p.proname
+  loop
+    raise notice 'SECURITY DEFINER audit: %, anon_exec=%, authenticated_exec=%, config=%',
+      r.signature, r.anon_exec, r.authenticated_exec, r.function_config;
+  end loop;
+end;
+$;
+
 select extensions.ok(
   not exists (
     select 1
