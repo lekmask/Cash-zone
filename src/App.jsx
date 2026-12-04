@@ -248,6 +248,7 @@ function IntegrationAccessAgent() {
     { name: "AI_PROVIDER", label: "Fournisseur IA gratuit (groq / openrouter)" },
     { name: "AI_API_KEY", label: "Clé privée du fournisseur IA gratuit" },
     { name: "AI_MODEL", label: "Identifiant du modèle gratuit autorisé" },
+    { name: "AI_ZERO_SPEND_CONFIRMED", label: "Confirmation du mode Groq sans dépense (true)" },
     { name: "OWNER_AGENT_ENABLED", label: "Activation agent OWNER" },
     { name: "OWNER_AGENT_ALLOWED_ORIGINS", label: "Origines autorisées agent OWNER" },
     { name: "TELEGRAM_BOT_TOKEN", label: "Jeton Telegram" },
