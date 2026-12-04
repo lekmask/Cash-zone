@@ -268,6 +268,8 @@ function IntegrationAccessAgent() {
   const [mfaFactorType, setMfaFactorType] = useState("");
   const [mfaChallengeId, setMfaChallengeId] = useState("");
   const [mfaCode, setMfaCode] = useState("");
+  const [mfaPhoneNumber, setMfaPhoneNumber] = useState("");
+  const [phoneMfaEnrolled, setPhoneMfaEnrolled] = useState(false);
   const [mfaStatus, setMfaStatus] = useState("Vérification MFA requise.");
   const [mfaReady, setMfaReady] = useState(false);
   const [mfaBusy, setMfaBusy] = useState(false);
@@ -304,48 +306,58 @@ function IntegrationAccessAgent() {
     setMfaStatus("Recherche d'un facteur MFA vérifié…");
     const { data, error: factorError } = await supabase.auth.mfa.listFactors();
     if (factorError) throw factorError;
-    const verified = [...(data?.totp || []), ...(data?.phone || [])]
-      .find(factor => factor.status === "verified");
+    const verifiedPhone = (data?.phone || []).find(factor => factor.status === "verified");
+    const verifiedTotp = (data?.totp || []).find(factor => factor.status === "verified");
+    setPhoneMfaEnrolled(Boolean(verifiedPhone));
+    const verified = verifiedPhone || verifiedTotp;
     if (!verified) {
       setMfaFactorId("");
       setMfaChallengeId("");
-      setMfaStatus("Aucun facteur MFA vérifié. Configure une application d'authentification avec le bouton ci-dessous.");
+      setMfaStatus("Aucun facteur MFA vérifié. Saisis ton numéro pour recevoir un code SMS.");
       return;
     }
     setMfaFactorId(verified.id);
     setMfaFactorType(verified.factor_type);
-    setMfaStatus("Facteur MFA trouvé. Lance une vérification récente pour accéder à la gestion des clés.");
+    setMfaStatus(verifiedPhone
+      ? "Téléphone vérifié. Lance un SMS pour confirmer l'accès OWNER."
+      : "Un ancien facteur MFA existe. Ajoute aussi ton téléphone pour passer à la vérification par SMS.");
   };
 
-  const startTotpEnrollment = async () => {
-    if (mfaBusy || enrollmentFactorId) return;
+  const startPhoneEnrollment = async () => {
+    const phone = mfaPhoneNumber.trim().replace(/[\\s().-]/g, "");
+    if (mfaBusy || enrollmentFactorId || !/^\\+[1-9]\\d{7,14}$/.test(phone)) {
+      setError("Saisis un numéro au format international, par exemple +33612345678.");
+      return;
+    }
     setMfaBusy(true);
     setError("");
     setMessage("");
     try {
-      const { data, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "CASH ZONE OWNER" });
+      const { data, error: enrollError } = await supabase.auth.mfa.enroll({
+        factorType: "phone",
+        phone,
+        friendlyName: "CASH ZONE OWNER — téléphone"
+      });
       if (enrollError) throw enrollError;
       const factor = data?.id;
-      if (!factor || !data?.totp?.secret) throw new Error("Supabase n'a pas renvoyé les données TOTP attendues.");
+      if (!factor) throw new Error("Supabase n'a pas renvoyé l'identifiant du facteur téléphone.");
       setEnrollmentFactorId(factor);
-      setEnrollmentQrCode(data.totp.qr_code);
-      setEnrollmentSecret(data.totp.secret);
-      setEnrollmentUri(data.totp.uri || "");
       setMfaFactorId(factor);
-      setMfaFactorType("totp");
-      setMfaStatus("Scanne le QR code avec une application d'authentification, puis valide le code à six chiffres.");
+      setMfaFactorType("phone");
+      setMfaStatus("Envoi du code SMS en cours…");
       const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: factor });
       if (challengeError) throw challengeError;
       setMfaChallengeId(challenge.id);
       setMfaCode("");
+      setMfaStatus("Code SMS envoyé. Saisis les 6 chiffres reçus sur ton téléphone.");
     } catch (err) {
-      setError(err?.message || "Could not start MFA enrollment.");
+      setError(err?.message || "Impossible d'envoyer le code SMS. Vérifie la configuration du fournisseur SMS Supabase.");
     } finally {
       setMfaBusy(false);
     }
   };
 
-  const cancelTotpEnrollment = async () => {
+  const cancelPhoneEnrollment = async () => {
     if (!enrollmentFactorId || mfaBusy) return;
     setMfaBusy(true);
     setError("");
@@ -359,7 +371,7 @@ function IntegrationAccessAgent() {
       setMfaFactorId("");
       setMfaChallengeId("");
       setMfaCode("");
-      setMfaStatus("Inscription MFA annulée. Aucun facteur n'a été activé.");
+      setMfaStatus("Inscription par SMS annulée. Aucun nouveau facteur n'a été activé.");
     } catch (err) {
       setError(err?.message || "Could not cancel MFA enrollment.");
     } finally {
@@ -401,6 +413,7 @@ function IntegrationAccessAgent() {
       if (aalError) throw aalError;
       if (aal?.currentLevel !== "aal2") throw new Error("La session n'a pas atteint le niveau MFA AAL2.");
       setMfaReady(true);
+      if (mfaFactorType === "phone") setPhoneMfaEnrolled(true);
       setMfaChallengeId("");
       setMfaCode("");
       setEnrollmentFactorId("");
@@ -486,33 +499,34 @@ function IntegrationAccessAgent() {
       <article className="owner-panel">
         <div className="owner-panel-heading"><div><span className="owner-panel-index">00</span><h2>Vérification MFA récente</h2></div></div>
         <p>{mfaStatus}</p>
-        {!mfaReady && !mfaFactorId && !enrollmentFactorId && (
-          <button type="button" className="primary-button" onClick={startTotpEnrollment} disabled={mfaBusy}>
-            {mfaBusy ? "Préparation…" : "Configurer une application d'authentification"}
-          </button>
-        )}
-        {enrollmentQrCode && (
+        {!mfaReady && !phoneMfaEnrolled && !enrollmentFactorId && (
           <div className="owner-management-form">
-            <p>1. Scanne ce QR code avec une application TOTP (Aegis, 2FAS ou Google Authenticator).</p>
-            <img src={enrollmentQrCode} alt="QR code d'inscription MFA CASH ZONE OWNER" width="220" height="220" />
-            <label htmlFor="integration-totp-secret">Clé manuelle à saisir dans l'application</label>
-            <code id="integration-totp-secret">{enrollmentSecret}</code>
-            <button type="button" className="secondary-button" onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(enrollmentSecret);
-                setMfaStatus("Clé copiée. Colle-la dans l'application d'authentification, puis récupère le code à 6 chiffres.");
-              } catch {
-                setMfaStatus("Copie automatique indisponible : sélectionne la clé ci-dessus et copie-la manuellement.");
-              }
-            }} disabled={!enrollmentSecret}>Copier la clé secrète</button>
-            {enrollmentUri && <a href={enrollmentUri}>Ouvrir le lien d'inscription</a>}
-            <ol>
-              <li>Sur iPhone, ouvre l'app Mots de passe, va dans Codes, puis ajoute un code de validation en collant la clé si le scan du QR code n'est pas possible. Tu peux aussi utiliser Google Authenticator ou 2FAS.</li>
-              <li>Récupère le code à 6 chiffres et saisis-le ci-dessous pour confirmer l'inscription.</li>
-            </ol>
-            <p>Ne partage jamais le QR code, la clé secrète ni le code temporaire.</p>
-            <button type="button" className="secondary-button" onClick={cancelTotpEnrollment} disabled={mfaBusy}>Annuler l'inscription</button>
+            <label htmlFor="owner-mfa-phone">Ton numéro de téléphone (format international)</label>
+            <input
+              id="owner-mfa-phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="+33612345678"
+              value={mfaPhoneNumber}
+              onChange={event => setMfaPhoneNumber(event.target.value)}
+              disabled={mfaBusy}
+            />
+            <p>Utilise le numéro de ton compte Telegram. Telegram ne transmet pas automatiquement ce numéro à CASH ZONE : saisis-le ici une seule fois.</p>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={startPhoneEnrollment}
+              disabled={mfaBusy || !/^\\s*\\+[1-9][\\d\\s().-]{7,18}$/.test(mfaPhoneNumber)}
+            >
+              {mfaBusy ? "Envoi du SMS…" : "Recevoir mon code SMS"}
+            </button>
           </div>
+        )}
+        {enrollmentFactorId && (
+          <button type="button" className="secondary-button" onClick={cancelPhoneEnrollment} disabled={mfaBusy}>
+            Annuler l'inscription SMS
+          </button>
         )}
         {!mfaReady && mfaFactorId && !mfaChallengeId && !enrollmentFactorId && (
           <button type="button" className="primary-button" onClick={startMfaChallenge} disabled={mfaBusy}>
@@ -521,7 +535,7 @@ function IntegrationAccessAgent() {
         )}
         {!mfaReady && mfaChallengeId && (
           <div className="owner-management-form">
-            <label htmlFor="integration-mfa-code">Code de l'application d'authentification</label>
+            <label htmlFor="integration-mfa-code">{mfaFactorType === "phone" ? "Code reçu par SMS" : "Code de l'application d'authentification"}</label>
             <input id="integration-mfa-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 8))} disabled={mfaBusy} />
             <button type="button" className="primary-button" onClick={verifyMfaChallenge} disabled={mfaBusy || !/^\d{6,8}$/.test(mfaCode.trim())}>
               {mfaBusy ? "Vérification…" : "Valider le code MFA"}
