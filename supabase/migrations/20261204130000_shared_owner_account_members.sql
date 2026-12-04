@@ -16,58 +16,64 @@ alter table public.owner_account_members enable row level security;
 revoke all on table public.owner_account_members from public, anon, authenticated;
 grant all on table public.owner_account_members to service_role;
 
--- The OWNER account is shared at the authorization layer only. Do not copy
--- or consolidate any user financial or activity records.
-update public.profiles
-set role = 'OWNER'
-where id = '217fdcca-fdda-4231-ab64-9e6f6b6a2392'
-  and role in ('USER', 'OWNER');
-
+-- Seed the two live identities only when both production profiles exist.
+-- A clean disposable Supabase test database has neither identity and must still
+-- be able to replay every migration without importing production user records.
 do $$
+declare
+  lek_exists boolean;
+  jenny_exists boolean;
 begin
-  if not exists (
+  select exists (
     select 1 from public.profiles
     where id = '217fdcca-fdda-4231-ab64-9e6f6b6a2392'
-      and role = 'OWNER'
-  ) then
-    raise exception 'Lek profile is missing or cannot be promoted to OWNER';
-  end if;
-  if not exists (
+  ) into lek_exists;
+  select exists (
     select 1 from public.profiles
     where id = '4e620104-e386-4f47-986e-7d063bbf0985'
-      and role = 'OWNER'
-  ) then
-    raise exception 'Jenny Wap profile is missing or is not OWNER';
-  end if;
-end
-$$;
+  ) into jenny_exists;
 
-insert into public.owner_account_members(owner_id, member_user_id)
-values
-  ('217fdcca-fdda-4231-ab64-9e6f6b6a2392', '217fdcca-fdda-4231-ab64-9e6f6b6a2392'),
-  ('217fdcca-fdda-4231-ab64-9e6f6b6a2392', '4e620104-e386-4f47-986e-7d063bbf0985')
-on conflict (member_user_id) do nothing;
+  if lek_exists and jenny_exists then
+    update public.profiles
+    set role = 'OWNER'
+    where id = '217fdcca-fdda-4231-ab64-9e6f6b6a2392'
+      and role in ('USER', 'OWNER');
 
-do $$
-begin
-  if exists (
-    select 1
-    from public.owner_account_members
-    where member_user_id in (
-      '217fdcca-fdda-4231-ab64-9e6f6b6a2392',
-      '4e620104-e386-4f47-986e-7d063bbf0985'
-    )
-    group by member_user_id
-    having count(*) <> 1
-  ) or (
-    select count(*) from public.owner_account_members
-    where owner_id = '217fdcca-fdda-4231-ab64-9e6f6b6a2392'
-      and member_user_id in (
-        '217fdcca-fdda-4231-ab64-9e6f6b6a2392',
-        '4e620104-e386-4f47-986e-7d063bbf0985'
-      )
-  ) <> 2 then
-    raise exception 'Owner account membership conflicts with the expected two identities';
+    if not exists (
+      select 1 from public.profiles
+      where id = '217fdcca-fdda-4231-ab64-9e6f6b6a2392'
+        and role = 'OWNER'
+    ) then
+      raise exception 'Lek profile cannot be promoted to OWNER';
+    end if;
+    if not exists (
+      select 1 from public.profiles
+      where id = '4e620104-e386-4f47-986e-7d063bbf0985'
+        and role = 'OWNER'
+    ) then
+      raise exception 'Jenny Wap profile is missing or is not OWNER';
+    end if;
+
+    insert into public.owner_account_members(owner_id, member_user_id)
+    values
+      ('217fdcca-fdda-4231-ab64-9e6f6b6a2392', '217fdcca-fdda-4231-ab64-9e6f6b6a2392'),
+      ('217fdcca-fdda-4231-ab64-9e6f6b6a2392', '4e620104-e386-4f47-986e-7d063bbf0985')
+    on conflict (member_user_id) do nothing;
+
+    if (
+      select count(*) from public.owner_account_members
+      where owner_id = '217fdcca-fdda-4231-ab64-9e6f6b6a2392'
+        and member_user_id in (
+          '217fdcca-fdda-4231-ab64-9e6f6b6a2392',
+          '4e620104-e386-4f47-986e-7d063bbf0985'
+        )
+    ) <> 2 then
+      raise exception 'Owner account membership conflicts with the expected two identities';
+    end if;
+  elsif not lek_exists and not jenny_exists then
+    raise notice 'No live CASH ZONE owner profiles in this disposable database; skipping identity seed';
+  else
+    raise exception 'Both live owner profiles must exist before shared identity can be seeded';
   end if;
 end
 $$;
