@@ -24,9 +24,17 @@ declare
   v_owner_id uuid;
   v_owner_count integer;
 begin
-  select count(*), min(id) into v_owner_count, v_owner_id
+  select count(*) into v_owner_count
   from public.profiles
   where role = 'OWNER';
+
+  if v_owner_count = 1 then
+    select id into v_owner_id
+    from public.profiles
+    where role = 'OWNER'
+    order by id
+    limit 1;
+  end if;
 
   if v_owner_count = 1 then
     insert into public.owner_account_members(owner_id, member_user_id)
