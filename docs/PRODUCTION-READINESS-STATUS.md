@@ -34,9 +34,11 @@ Un contrôle Supabase Preview a précédemment échoué avec `Remote migration v
 
 L'intégration Blomp est présente dans le code, avec les secrets attendus côté serveur :
 
-- `BLOMP_ACCESS_KEY_ID`
-- `BLOMP_SECRET_ACCESS_KEY`
-- `BLOMP_BUCKET`
+- `AI_BLOMP_ACCESS_KEY_ID`
+- `AI_BLOMP_SECRET_ACCESS_KEY`
+- `AI_BLOMP_BUCKET`
+
+Ces trois secrets sont réservés au compte Blomp IA et doivent être ajoutés directement dans Supabase Edge Functions → Secrets. Les fonctions `ai-memory` et `memory-cloud` sont présentes dans le dépôt, mais absentes de la liste des Edge Functions déployées lors du contrôle du 4 décembre 2026. Elles ne sont donc pas encore opérationnelles.
 
 Les écritures mémoire et les uploads cloud doivent rester désactivés tant que les secrets ne sont pas confirmés dans l'environnement Supabase, que les quotas ne sont pas contrôlés et qu'un test d'écriture puis de restauration n'a pas réussi. Ne jamais placer ces secrets dans le frontend, le dépôt ou une conversation.
 
