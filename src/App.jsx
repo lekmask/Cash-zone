@@ -1875,8 +1875,8 @@ export default function App() {
             [Play, "Vidéos", "Contenus éducatifs gratuits", "Vidéos"],
             [RotateCw, "La roue", "Récompenses configurées", "Roue"],
             [Gift, "Cartes cadeaux", "Catalogue et avantages", "Plus"],
-            [Cpu, "Casino démo", "Jeux virtuels uniquement", "Plus"],
-            [ArrowDownLeft, "Parrainage", "Ton lien personnel", "Plus"]
+            [Cpu, "Casino démo", "Jeux virtuels uniquement", "Casino"],
+            [ArrowDownLeft, "Parrainage", "Ton lien personnel", "Parrainage"]
           ].map(([Icon, title, subtitle, page]) => (
             <button className="activity-card" key={title} onClick={() => navigateToPage(page)} aria-label={`Ouvrir ${title}`}>
               <span className="activity-icon"><Icon size={20} /></span>
