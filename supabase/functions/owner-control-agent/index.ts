@@ -127,10 +127,11 @@ async function askModel(
   input: string,
   maxOutputTokens: number,
   signal: AbortSignal,
-  requestSemaphore: Semaphore
+  requestSemaphore: Semaphore,
+  authToken: string
 ): Promise<string> {
   return requestSemaphore.run(() => GLOBAL_MODEL_SEMAPHORE.run(async () => {
-  const aiResult = await generateFreeAI({ instructions, input, maxOutputTokens, signal });
+  const aiResult = await generateFreeAI({ instructions, input, maxOutputTokens, signal, authToken });
   const answer = aiResult.text;
   if (!answer) throw new Error("AI_EMPTY_RESPONSE");
   return answer;
@@ -139,14 +140,14 @@ async function askModel(
 
 async function runSubagent(
   apiKey: string, model: string, role: string, task: string, request: string,
-  architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore
+  architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore, authToken: string
 ): Promise<AgentResult> {
   try {
     const text = await askModel(
       apiKey, model,
       `${FOREMAN_RULES} Tu es un sous-agent spécialisé : ${role}. Ta mission unique : ${task} Donne constats, incertitudes, risques et recommandations concises.`,
       `Demande OWNER :\n${request}\n\nInspection architecture/base de données :\n${architectureReport}\n\nPérimètre de cette sous-tâche : ${task}`,
-      350, signal, requestSemaphore
+      350, signal, requestSemaphore, authToken
     );
     return { role, task, text, ok: true };
   } catch (error) {
@@ -156,10 +157,10 @@ async function runSubagent(
 
 async function runTeam(
   apiKey: string, model: string, team: typeof teams[number], request: string,
-  architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore
+  architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore, authToken: string
 ): Promise<{ role: string; report: string; agents: AgentResult[] }> {
   const agents = await Promise.all(team.tasks.map(([role, task]) =>
-    runSubagent(apiKey, model, role, task, request, architectureReport, signal, requestSemaphore)
+    runSubagent(apiKey, model, role, task, request, architectureReport, signal, requestSemaphore, authToken)
   ));
   const evidence = agents.map(agent =>
     `### ${agent.role} — ${agent.ok ? "résultat" : "indisponible"}\nTâche : ${agent.task}\n${agent.text}`
@@ -169,7 +170,7 @@ async function runTeam(
       apiKey, model,
       `${FOREMAN_RULES} Tu es ${team.role}. Tu consolides les rapports de tes deux sous-agents. Distingue faits et hypothèses, supprime les doublons, expose les conflits et priorise les actions. Tu ne peux pas inventer de vérification.`,
       `Demande OWNER :\n${request}\n\nRapport d’inspection architecture/base de données :\n${architectureReport}\n\nRapports des sous-agents :\n${evidence}`,
-      500, signal, requestSemaphore
+      500, signal, requestSemaphore, authToken
     );
     return { role: team.role, report, agents };
   } catch {
@@ -204,7 +205,7 @@ const mandatorySpecialists = new Set([
 async function runDynamicSpecialist(
   admin: { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }> },
   ownerId: string, apiKey: string, model: string, specialist: DynamicSpecialist,
-  request: string, architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore
+  request: string, architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore, authToken: string
 ): Promise<AgentResult> {
   const role = specialist.name;
   const task = specialist.instructions;
@@ -214,7 +215,7 @@ async function runDynamicSpecialist(
       apiKey, model,
       `${FOREMAN_RULES} Tu es l'agent métier ${specialist.slug}, équipe ${specialist.team_key}. Périmètre : ${task} Tu es consultatif et en lecture seule. Ne prétends pas avoir accès à des systèmes ou exécuté des actions.`,
       `Demande OWNER :\n${request}\n\nRapport complet de l'inspecteur :\n${architectureReport}\n\nExamine ton domaine et renvoie preuves, risques, conflits et recommandations.`,
-      420, signal, requestSemaphore
+      420, signal, requestSemaphore, authToken
     );
     return { role, task, text, ok: true };
   } catch (error) {
@@ -364,7 +365,7 @@ Deno.serve(async request => {
       apiKey, model,
       `${FOREMAN_RULES} Tu es le responsable de synthèse des équipes CASH ZONE. Analyse en un seul passage tous les périmètres fournis, distingue les faits des hypothèses et n'invente aucune vérification.`,
       `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nPérimètres des équipes :\n${teamBrief}\n\nProduis une synthèse concise avec preuves, risques et actions sûres.`,
-      1000, controller.signal, requestSemaphore
+      1000, controller.signal, requestSemaphore, authToken
     );
     const permittedSpecialists: DynamicSpecialist[] = [];
     for (const specialist of selectedSpecialists) {
