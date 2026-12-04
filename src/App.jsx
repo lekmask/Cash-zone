@@ -568,7 +568,6 @@ export default function App() {
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState("");
-  const telegramAuthStarted = useRef(false);
   const [telegramLinkBusy, setTelegramLinkBusy] = useState(false);
   const [telegramLinkStatus, setTelegramLinkStatus] = useState("");
   const sessionRef = useRef(null);
@@ -761,7 +760,7 @@ export default function App() {
     telegram?.ready?.();
     telegram?.expand?.();
     if (!supabaseConfigured) {
-      if (telegram?.initData) setNotice("Configurez Supabase avant la connexion Telegram.");
+      setNotice("Configure Supabase pour activer la connexion sécurisée par e-mail.");
       setAuthInitializing(false);
       return;
     }
@@ -773,39 +772,7 @@ export default function App() {
         sessionRef.current = data.session;
         setSession(data.session);
 
-        if (!data.session && telegram?.initData && !telegramAuthStarted.current) {
-          telegramAuthStarted.current = true;
-          setAuthBusy(true);
-          try {
-            const { data: telegramAuth, error: telegramError } = await supabase.functions.invoke("telegram-auth", {
-              body: { initData: telegram.initData }
-            });
-            if (telegramError) throw telegramError;
-            if (!telegramAuth?.email || !telegramAuth?.token_hash) {
-              throw new Error("La réponse de connexion Telegram est invalide.");
-            }
 
-            const { data: authData, error: authError } = await supabase.auth.verifyOtp({
-              token_hash: telegramAuth.token_hash,
-              type: "magiclink"
-            });
-            if (authError) throw authError;
-            if (!authData.session) throw new Error("Aucune session n’a été créée.");
-            setNotice("Connexion Telegram réussie.");
-          } catch (error) {
-            const rawMessage = String(error?.message || "");
-            const telegramExpired = rawMessage.toLowerCase().includes("données telegram invalides ou expirées");
-            const message = telegramExpired
-              ? "Les données de connexion Telegram ont expiré. Ferme complètement cette Mini App, puis relance-la depuis @Czfr65bot pour obtenir une nouvelle preuve de connexion."
-              : formatAuthError(error);
-            setNotice(`Connexion Telegram impossible : ${message}`);
-            setAuthMode("login");
-            setAuthMessage(message);
-            setAuthOpen(true);
-          } finally {
-            setAuthBusy(false);
-          }
-        }
       } catch (error) {
         setNotice(formatAuthError(error));
       } finally {
