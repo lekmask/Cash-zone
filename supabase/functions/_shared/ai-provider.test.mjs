@@ -9,7 +9,7 @@ test("blocks OpenRouter paid model identifiers", async () => {
   await assert.rejects(generateFreeAI({ input: "bonjour", env: envFor({ AI_PROVIDER: "openrouter", AI_API_KEY: "test", AI_MODEL: "openai/gpt-4o" }), fetchImpl: async () => { throw new Error("must not fetch"); } }), error => error.code === "AI_PAID_MODEL_BLOCKED");
 });
 test("blocks Groq models outside the allowlist", async () => {
-  await assert.rejects(generateFreeAI({ input: "bonjour", env: envFor({ AI_PROVIDER: "groq", AI_API_KEY: "test", AI_MODEL: "unknown-model" }), fetchImpl: async () => { throw new Error("must not fetch"); } }), error => error.code === "AI_MODEL_NOT_ALLOWLISTED");
+  await assert.rejects(generateFreeAI({ input: "bonjour", env: envFor({ AI_PROVIDER: "groq", AI_API_KEY: "test", AI_MODEL: "unknown-model", AI_ZERO_SPEND_CONFIRMED: "true" }), fetchImpl: async () => { throw new Error("must not fetch"); } }), error => error.code === "AI_MODEL_NOT_ALLOWLISTED");
 });
 test("uses only the selected free provider and returns text", async () => {
   let calledUrl = "";
