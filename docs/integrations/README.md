@@ -18,6 +18,7 @@ Un fournisseur ne devient pas « actif » simplement parce que son nom apparaît
 | Prestataire | Rôle | Preuve vérifiée | État |
 |---|---|---|---|
 | GitHub | Code, branches, PR, CI | Dépôt public `lekmask/Cash-zone`, branche `main` | Référence canonique |
+| Bolt.new | Environnement principal de développement assisté ; connecteur GitHub complémentaire | Carte et procédure dans `src/AICommandCenter.jsx` et `docs/integrations/BOLT-CONNECTOR.md` | À autoriser et vérifier dans le compte Bolt du propriétaire ; connexion non confirmée |
 | GitHub Pages | Publication web de secours | Workflow `deploy-pages.yml` et publication de `main` | Déployé ; recette utilisateur complète à poursuivre |
 | Cloudflare Workers | Hébergement cible | Worker `cash-zone` présent ; sous-domaine Workers activé ; déploiement du 4 décembre | Déployé, mais pas de domaine personnalisé |
 | Supabase | Auth, PostgreSQL, fonctions serveur | Projet `cash-zone` actif, `eu-west-3`, PostgreSQL 17 | Déployé ; 35 migrations distantes |
