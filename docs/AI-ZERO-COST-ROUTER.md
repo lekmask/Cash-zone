@@ -15,7 +15,7 @@ Le routage est déterministe : un seul fournisseur par requête. Erreur réseau,
 Configurer uniquement dans Supabase Edge Functions > Secrets :
 - AI_PROVIDER = groq ou openrouter
 - AI_API_KEY = clé privée du fournisseur choisi
-- AI_MODEL = modèle autorisé ci-dessus (Groq) ou modèle OpenRouter suffixé :free
+- AI_MODEL = modèle autorisé ci-dessus (Groq) ou modèle OpenRouter suffixé :free. Pour Groq, AI_ZERO_SPEND_CONFIRMED=true est également requis après vérification que le compte n'engage aucun coût.
 
 Ne jamais placer ces valeurs dans Vite, React, GitHub Pages, Telegram, une variable VITE_ ou le dépôt Git. Ne jamais coller les clés dans une conversation.
 
