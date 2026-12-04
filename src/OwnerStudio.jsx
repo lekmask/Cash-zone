@@ -114,8 +114,12 @@ export default function OwnerStudio() {
     }
   }, [canonicalOwnerId]);
 
-  const resolveCanonicalOwner = async () => {
+  const resolveCanonicalOwner = async (fallbackUserId) => {
     const { data, error } = await supabase.rpc("current_owner_account_id");
+    if (error?.code === "PGRST202" && fallbackUserId) {
+      setCanonicalOwnerId(fallbackUserId);
+      return fallbackUserId;
+    }
     if (error) throw error;
     if (typeof data !== "string" || !data) throw new Error("Espace OWNER partagé indisponible : vérifie la MFA AAL2.");
     setCanonicalOwnerId(data);
@@ -126,7 +130,7 @@ export default function OwnerStudio() {
     const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (assuranceError) throw assuranceError;
     if (assurance?.currentLevel === "aal2") {
-      await resolveCanonicalOwner();
+      await resolveCanonicalOwner(currentSession.user.id);
       setSession(currentSession);
       setProfile(currentProfile);
       setAuthState("owner");
@@ -190,7 +194,7 @@ export default function OwnerStudio() {
       if (assurance?.currentLevel !== "aal2" || !sessionData?.session) {
         throw new Error("La session n'a pas atteint le niveau AAL2. Vérifie le code MFA puis réessaie.");
       }
-      await resolveCanonicalOwner();
+      await resolveCanonicalOwner(sessionData.session.user.id);
       setSession(sessionData.session);
       setMfaCode("");
       setMfaQrCode("");
