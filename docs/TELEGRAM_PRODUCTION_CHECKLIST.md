@@ -14,7 +14,7 @@ Ce document décrit le déploiement contrôlé de la PR #23. Il ne lance aucun d
 ## Pré-requis bloquants
 
 1. Confirmer l'URL HTTPS publique réellement publiée et accessible depuis un navigateur externe. URL de publication actuellement documentée : `https://lekmask.github.io/Cash-zone/`.
-2. Dans BotFather, configurer le bouton/menu de la Mini App du bot `@Agent_cashbot` avec cette URL exacte. Vérifier également que le bot ouvre bien cette URL depuis iOS et Android.
+2. Dans BotFather, configurer le bouton/menu de la Mini App du bot `@Czfr65bot` avec cette URL exacte. Vérifier également que le bot ouvre bien cette URL depuis iOS et Android.
 3. Dans Supabase Dashboard > Edge Functions > Secrets, vérifier la présence de `TELEGRAM_BOT_TOKEN` pour le projet `gsybqmxspsuvtypmhtwr`. Ne jamais copier le token dans GitHub, le navigateur ou une conversation. Ne pas remplacer les secrets système Supabase.
 4. Confirmer que les URL d'authentification Supabase autorisées incluent l'URL de l'application et son chemin `/Cash-zone/`.
 5. Vérifier que la configuration publique du build contient `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` (ou l'ancien nom `VITE_SUPABASE_ANON_KEY`). Ne jamais utiliser une clé `service_role` dans le navigateur.
@@ -34,7 +34,7 @@ Ce document décrit le déploiement contrôlé de la PR #23. Il ne lance aucun d
 - Première connexion : la requête `telegram-auth` reçoit un `initData` valide, crée une session Supabase, puis le profil et les trois portefeuilles sont présents.
 - Relancer la Mini App : la session existante est réutilisée sans créer un second compte.
 - Bouton Retour : ferme d'abord le formulaire de connexion, puis revient à l'accueil depuis une page secondaire.
-- Lien de parrainage : ouvrir un lien `https://t.me/Agent_cashbot?startapp=ref_CODE` avec un code de test valide et vérifier uniquement sur un compte de test que `profiles.referred_by` est renseigné.
+- Lien de parrainage : ouvrir un lien `https://t.me/Czfr65bot?startapp=ref_CODE` avec un code de test valide et vérifier uniquement sur un compte de test que `profiles.referred_by` est renseigné.
 - Sécurité : un `initData` falsifié ou expiré doit être refusé (401) ; une requête sans configuration serveur doit échouer sans exposer de secret.
 - Vérifier les logs Edge Function sans afficher de token, d'initData complet, de données personnelles ou de session.
 
