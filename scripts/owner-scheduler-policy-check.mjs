@@ -1,0 +1,23 @@
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+
+const source = await readFile("supabase/functions/owner-agent-scheduler/index.ts", "utf8");
+const config = await readFile("supabase/config.toml", "utf8");
+const worker = await readFile("cloudflare/cash-zone-owner-scheduler/src/index.js", "utf8");
+assert.match(source, /verifySchedulerPayload/);
+assert.match(source, /OWNER_AGENT_SCHEDULER_ENABLED/);
+assert.match(source, /requireAgentPermission\(admin, ownerId, "automation", "workflow\.run"\)/);
+assert.match(source, /owner_agent_claim_task/);
+assert.match(source, /owner_agent_finish_task/);
+assert.match(source, /ALLOWED_CATEGORIES/);
+assert.match(source, /AAL2 bearer token/);
+assert.doesNotMatch(source, /hasAal2|Authorization:\s*`Bearer/);
+assert.match(source, /generateFreeAI/);
+assert.match(source, /human_approval_required_for_changes: true/);
+assert.match(config, /\[functions\.owner-agent-scheduler\]\s+verify_jwt = false/);
+assert.match(config, /\[functions\.owner-architecture-inspector\]\s+verify_jwt = false/);
+assert.match(worker, /async scheduled\(/);
+assert.match(worker, /SCHEDULER_SHARED_SECRET/);
+assert.match(worker, /X-CZ-Scheduler-Signature/);
+assert.doesNotMatch(worker, /SUPABASE_SERVICE_ROLE_KEY|AI_API_KEY/);
+console.log("Owner scheduler policy verified: signed service-to-service auth, allowlisted read-only AI, permission gates, and no secrets in Cloudflare code.");
