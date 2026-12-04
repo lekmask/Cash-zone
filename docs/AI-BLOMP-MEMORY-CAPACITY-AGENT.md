@@ -1,9 +1,18 @@
 # Agent CASH ZONE — Gestionnaire de capacité mémoire Blomp
 
-Statut : SPECIFICATION — non déployé, aucun runtime déclaré actif
+Statut : ENREGISTRÉ DANS LE MANIFESTE — CONFIGURED ; interface d’architecture ajoutée ; aucun runtime autonome déclaré actif
 Date : 2026-12-04
 Supervision : Contremaître / deputy-foreman
 Autorité finale : OWNER ROOT
+
+## État de l’intégration vérifié (2026-12-04)
+
+- Le spécialiste `blomp-memory-manager` et son adjoint `assistant-blomp-memory-manager` sont enregistrés dans `owner-agent-domains.json` avec le statut `CONFIGURED` et une supervision `deputy-foreman`.
+- L’interface `AIArchitecture` présente le gestionnaire dans le graphe et précise ses limites.
+- `supabase/functions/memory-cloud/index.ts` utilise déjà le client AWS S3 compatible avec l’endpoint `https://storage.blomp.com`, le bucket `BLOMP_BUCKET` et les clés serveur `BLOMP_ACCESS_KEY_ID` / `BLOMP_SECRET_ACCESS_KEY`. L’accès est protégé par OWNER et MFA AAL2.
+- Le statut du service peut indiquer si les clés et le bucket sont présents. Les métadonnées des objets sont indexées dans `memory_storage_objects`.
+- Les écritures sont désactivées par défaut tant que `MEMORY_CLOUD_UPLOADS_ENABLED` n’est pas explicitement `true`. Cette variable ne doit pas être activée avant validation OWNER des limites gratuites, de la restauration et des tests.
+- La fonction actuelle ne prouve pas le quota total disponible chez Blomp ni un runtime autonome du gestionnaire. Le gestionnaire reste donc consultatif et n’annonce pas une capacité fournisseur mesurée.
 
 ## Mission
 
