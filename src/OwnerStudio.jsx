@@ -13,7 +13,7 @@ const SUPABASE_DASHBOARD = "https://supabase.com/dashboard/project/gsybqmxspsuvt
 const VERCEL_PROJECT = "https://vercel.com/krs93bangbang-8237/cash-zone";
 const GCP_PROJECT = "https://console.cloud.google.com/home/dashboard?project=scenic-edition-516510-v4";
 const APP_HOME = window.location.pathname.replace(/owner-studio\/?$/, "") || "/";
-const OWNER_STUDIO_URL = `${APP_HOME.endsWith("/") ? APP_HOME : `${APP_HOME}/`}owner-studio`;
+const OWNER_STUDIO_URL = `${APP_HOME.endsWith("/") ? APP_HOME : `${APP_HOME}/`}?owner=1`;
 
 const NAV = [
   ["Vue générale", LayoutDashboard],
@@ -61,6 +61,9 @@ export default function OwnerStudio() {
   const [profile, setProfile] = useState(null);
   const [authState, setAuthState] = useState("checking");
   const [authError, setAuthError] = useState("");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
   const [tasks, setTasks] = useState([]);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [taskError, setTaskError] = useState("");
@@ -290,6 +293,39 @@ export default function OwnerStudio() {
     }
   };
 
+  const signInOwner = async event => {
+    event.preventDefault();
+    if (!supabase || loginBusy) return;
+    setLoginBusy(true);
+    setAuthError("");
+    try {
+      const { data: authData, error: signInError } = await supabase.auth.signInWithPassword({
+        email: loginEmail.trim(),
+        password: loginPassword
+      });
+      if (signInError) throw signInError;
+      if (!authData?.session?.user) throw new Error("La session OWNER n’a pas été créée.");
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("role,display_name")
+        .eq("id", authData.session.user.id)
+        .maybeSingle();
+      if (error) throw error;
+      if (data?.role !== "OWNER") {
+        await supabase.auth.signOut();
+        throw new Error("Ce compte n’a pas le rôle OWNER. Aucun accès de gestion n’a été accordé.");
+      }
+      setSession(authData.session);
+      setProfile(data);
+      setLoginPassword("");
+      setAuthState("owner");
+    } catch (error) {
+      setAuthError(error?.message || "Connexion impossible. Vérifie les identifiants.");
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
   const signOut = async () => {
     await supabase?.auth.signOut();
     window.location.assign(APP_HOME);
@@ -302,9 +338,17 @@ export default function OwnerStudio() {
       authState === "forbidden" ? "Accès réservé au OWNER" : "Vérification impossible";
     return <main className="owner-manager om-gate">
       <section><span className="om-brand">CASH ZONE <i>/</i> MANAGER</span><LockKeyhole size={28}/><h1>{title}</h1>
-        <p>{authState === "unauthenticated" ? "Connecte-toi avec ton compte OWNER depuis CASH ZONE, puis ouvre ce manager." :
-          authState === "forbidden" ? "Ton profil n’a pas le rôle OWNER. Aucun accès aux données de gestion n’a été accordé." :
+        <p>{authState === "unauthenticated" ? "Dans Telegram, connecte-toi ici avec les identifiants de ton compte OWNER existant. Le compte Telegram automatique peut être différent : il ne reçoit jamais les droits OWNER tout seul." :
+          authState === "forbidden" ? "La session actuelle n’a pas le rôle OWNER. Déconnecte-toi de ce compte Telegram puis utilise les identifiants de ton compte OWNER existant." :
           authError || "La session et le rôle sont vérifiés côté Supabase."}</p>
+        {authState === "unauthenticated" && <form className="om-owner-login" onSubmit={signInOwner}>
+          <label htmlFor="owner-login-email">E-mail du compte OWNER</label>
+          <input id="owner-login-email" type="email" autoComplete="username" value={loginEmail} onChange={event => setLoginEmail(event.target.value)} required />
+          <label htmlFor="owner-login-password">Mot de passe</label>
+          <input id="owner-login-password" type="password" autoComplete="current-password" value={loginPassword} onChange={event => setLoginPassword(event.target.value)} required />
+          <button className="om-button" type="submit" disabled={loginBusy}>{loginBusy ? "Vérification…" : "Se connecter comme OWNER"}</button>
+        </form>}
+        {authState === "forbidden" && <button className="om-button" type="button" onClick={async () => { await supabase?.auth.signOut(); setSession(null); setProfile(null); setAuthState("unauthenticated"); }}>Changer de compte</button>}
         <a className="om-button" href={APP_HOME}>Retour à CASH ZONE</a>
       </section>
     </main>;
