@@ -173,4 +173,127 @@ using (public.is_owner() and owner_id = public.current_owner_account_id());
 comment on table public.owner_account_members is
   'Maps distinct authenticated identities to one canonical CASH ZONE OWNER workspace; does not merge wallets or financial histories.';
 
+
+-- The existing synchronizer historically required actor_user_id = owner_id.
+-- Keep the real member identity in the audit row while calling its validated
+-- base implementation with the canonical owner identity.
+create or replace function public.owner_sync_ai_agent_permissions(
+  p_owner_id uuid,
+  p_actor_user_id uuid,
+  p_agents jsonb,
+  p_grants jsonb
+) returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, pg_temp
+as $function$
+declare
+  base_result jsonb;
+  invalid_count integer;
+  previous_audit_id bigint;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_owner_id is null or p_actor_user_id is null
+     or not exists (
+       select 1
+       from public.owner_account_members m
+       join public.profiles p on p.id = m.member_user_id
+       where m.owner_id = p_owner_id
+         and m.member_user_id = p_actor_user_id
+         and p.role = 'OWNER'
+     ) then
+    raise exception 'owner account membership required' using errcode = '42501';
+  end if;
+
+  select coalesce(max(id), 0) into previous_audit_id
+  from public.ai_permission_audit
+  where owner_id = p_owner_id;
+
+  -- Serialize synchronizations per canonical owner so the audit actor update
+  -- below can target exactly the row written by this invocation.
+  perform pg_advisory_xact_lock(hashtextextended(p_owner_id::text, 0));
+
+  select coalesce(max(id), 0) into previous_audit_id
+  from public.ai_permission_audit
+  where owner_id = p_owner_id;
+
+  select count(*) into invalid_count
+  from jsonb_to_recordset(p_agents) as x(
+    agent_key text, assistant_of text, agent_type text, supervisor_key text
+  )
+  where assistant_of is not null
+    and (
+      assistant_of !~ '^[A-Za-z0-9._:-]{1,100}
+      or assistant_of = agent_key
+      or coalesce(agent_type,'') <> 'AI_SPECIALIST'
+      or coalesce(supervisor_key,'') <> 'deputy-foreman'
+    );
+  if invalid_count > 0 then
+    raise exception 'invalid assistant relationship metadata' using errcode = '22023';
+  end if;
+
+  base_result := public.owner_sync_ai_agent_permissions_base(
+    p_owner_id, p_owner_id, p_agents, p_grants
+  );
+
+  update public.ai_permission_audit
+  set actor_user_id = p_actor_user_id
+  where id = (
+    select id
+    from public.ai_permission_audit
+    where owner_id = p_owner_id
+      and id > previous_audit_id
+      and event_type = 'SYNC'
+    order by id desc
+    limit 1
+  );
+
+  select count(*) into invalid_count
+  from jsonb_to_recordset(p_agents) as x(
+    agent_key text, assistant_of text
+  )
+  left join public.ai_agent_registry assistant
+    on assistant.owner_id=p_owner_id and assistant.agent_key=x.agent_key
+  left join public.ai_agent_registry primary_agent
+    on primary_agent.owner_id=p_owner_id and primary_agent.agent_key=x.assistant_of
+  where x.assistant_of is not null
+    and (assistant.id is null or primary_agent.id is null or assistant.id=primary_agent.id);
+  if invalid_count > 0 then
+    raise exception 'assistant or primary agent not found' using errcode = '22023';
+  end if;
+
+  delete from public.ai_agent_assistant_links l
+  using public.ai_agent_registry a
+  where l.owner_id=p_owner_id
+    and l.assistant_agent_id=a.id
+    and a.owner_id=p_owner_id
+    and a.agent_key in (
+      select agent_key from jsonb_to_recordset(p_agents) as x(agent_key text)
+    );
+
+  insert into public.ai_agent_assistant_links(owner_id,assistant_agent_id,primary_agent_id,updated_at)
+  select p_owner_id,assistant.id,primary_agent.id,now()
+  from jsonb_to_recordset(p_agents) as x(agent_key text,assistant_of text)
+  join public.ai_agent_registry assistant
+    on assistant.owner_id=p_owner_id and assistant.agent_key=x.agent_key
+  join public.ai_agent_registry primary_agent
+    on primary_agent.owner_id=p_owner_id and primary_agent.agent_key=x.assistant_of
+  where x.assistant_of is not null
+  on conflict(owner_id,assistant_agent_id) do update
+    set primary_agent_id=excluded.primary_agent_id,updated_at=now();
+
+  return base_result || jsonb_build_object(
+    'assistant_links',
+    (select count(*) from public.ai_agent_assistant_links where owner_id=p_owner_id)
+  );
+end;
+$function$;
+
+revoke all on function public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)
+  from public, anon, authenticated;
+grant execute on function public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)
+  to service_role;
+
 commit;
