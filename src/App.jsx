@@ -2397,6 +2397,7 @@ export default function App() {
                 <button className="secondary-button" type="submit"><LockKeyhole size={16} /> Modifier le mot de passe</button>
               </form>
             </article>
+            <AccountMfaPanel />
           </div>
 
           <article className="profile-logout-panel">
