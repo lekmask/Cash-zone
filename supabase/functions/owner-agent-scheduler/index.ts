@@ -119,6 +119,28 @@ Deno.serve(async request => {
     return json(503, { error: "Rapport d'inspection invalide. La file n'a pas été modifiée." }, "SCHEDULER_INSPECTION_INVALID");
   }
 
+  // Persist the signed invocation ID before claiming work. The primary key prevents replay.
+  const { error: replayError } = await admin.from("owner_agent_scheduler_runs").insert({
+    invocation_id: requestId,
+    scheduled_at: payload.scheduled_at,
+    status: "STARTED"
+  });
+  if (replayError) {
+    if (replayError.code === "23505") {
+      return json(409, { error: "Cette invocation a déjà été traitée." }, "SCHEDULER_REPLAY_REJECTED");
+    }
+    return json(503, { error: "Le registre anti-rejeu est indisponible. Applique d'abord la migration du scheduler." }, "SCHEDULER_RUN_REGISTRY_UNAVAILABLE");
+  }
+  const markRun = async (status: string, taskId: string | null = null, errorCode: string | null = null) => {
+    const { error } = await admin.from("owner_agent_scheduler_runs").update({
+      status,
+      task_id: taskId,
+      error_code: errorCode,
+      finished_at: status === "STARTED" ? null : new Date().toISOString()
+    }).eq("invocation_id", requestId);
+    if (error) console.error("Could not update scheduler invocation status.", error.code || "unknown");
+  };
+
   const workerId = `scheduled-owner-${requestId}`;
   const { data: claimed, error: claimError } = await admin.rpc("owner_agent_claim_task", {
     p_owner_id: ownerId,
@@ -127,10 +149,14 @@ Deno.serve(async request => {
   });
   if (claimError) {
     console.error("Scheduled worker could not claim a task.", claimError.code || "unknown");
+    await markRun("FAILED", null, "SCHEDULER_CLAIM_FAILED");
     return json(503, { error: "La file de tâches n'a pas pu réserver une tâche." }, "SCHEDULER_CLAIM_FAILED");
   }
   const task = Array.isArray(claimed) ? claimed[0] : claimed;
-  if (!task?.id) return json(200, { ok: true, no_task: true, invocation_id: requestId });
+  if (!task?.id) {
+    await markRun("NO_TASK");
+    return json(200, { ok: true, no_task: true, invocation_id: requestId });
+  }
 
   const finish = async (status: "COMPLETED" | "FAILED", result: string | null, errorCode: string | null, output: Json | null, retry: boolean) => {
     const { data, error } = await admin.rpc("owner_agent_finish_task", {
@@ -152,6 +178,7 @@ Deno.serve(async request => {
   const category = typeof task.category === "string" ? task.category.trim().toUpperCase() : "";
   if (prompt.length < 5 || prompt.length > 5000 || !ALLOWED_CATEGORIES.has(category)) {
     await finish("FAILED", null, "SCHEDULER_TASK_INPUT_REJECTED", null, false);
+    await markRun("FAILED", task.id, "SCHEDULER_TASK_INPUT_REJECTED");
     return json(422, { error: "La tâche a été refusée : consigne ou catégorie non autorisée.", task_id: task.id }, "SCHEDULER_TASK_INPUT_REJECTED");
   }
 
@@ -179,12 +206,17 @@ Deno.serve(async request => {
       human_approval_required_for_changes: true
     };
     const saved = await finish("COMPLETED", ai.text.slice(0, 12000), null, output, false);
-    if (!saved) return json(409, { error: "Le bail a expiré avant l'enregistrement. La prochaine exécution pourra reprendre la tâche.", task_id: task.id }, "SCHEDULER_LEASE_LOST");
+    if (!saved) {
+      await markRun("FAILED", task.id, "SCHEDULER_LEASE_LOST");
+      return json(409, { error: "Le bail a expiré avant l'enregistrement. La prochaine exécution pourra reprendre la tâche.", task_id: task.id }, "SCHEDULER_LEASE_LOST");
+    }
+    await markRun("COMPLETED", task.id);
     return json(200, { ok: true, task_id: task.id, status: "COMPLETED", mode: output.mode });
   } catch (error) {
     const timedOut = error instanceof DOMException && error.name === "AbortError";
     const errorCode = error instanceof FreeAIError ? error.code : timedOut ? "SCHEDULER_AI_TIMEOUT" : "SCHEDULER_AI_FAILED";
     const saved = await finish("FAILED", null, errorCode, null, true);
+    await markRun("FAILED", task.id, errorCode);
     return json(503, {
       error: "Le fournisseur IA n'a pas terminé la tâche. Elle sera retentée si le nombre maximal de tentatives le permet.",
       task_id: task.id,
