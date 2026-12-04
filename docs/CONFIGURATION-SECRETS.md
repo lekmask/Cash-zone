@@ -33,10 +33,17 @@ Elles ne sont pas des clés administrateur. Si elles sont externalisées plus ta
 
 | Nom exact | Fonction concernée | Usage |
 |---|---|---|
-| `AI_PROVIDER` | `private-chat`, `owner-control-agent`, `owner-architecture-inspector` | `groq` ou `openrouter`, aucun fournisseur par défaut |
+| `AI_PROVIDER` | `private-chat`, `owner-control-agent`, `owner-architecture-inspector` | `groq`, `openrouter`, `cloudflare` ou `ollama`, aucun fournisseur par défaut |
 | `AI_API_KEY` | mêmes fonctions | Clé privée du fournisseur choisi, côté serveur uniquement |
 | `AI_MODEL` | mêmes fonctions | Modèle Groq en liste blanche ou modèle OpenRouter suffixé `:free` |
 | `AI_ZERO_SPEND_CONFIRMED` | fonctions IA si Groq est choisi | Doit être exactement `true` après vérification de l'absence de dépense côté compte Groq ; inutile pour OpenRouter :free |
+| `AI_CLOUDFLARE_URL` | fonctions IA si Cloudflare est choisi | Origine HTTPS exacte du Worker dédié, sur le domaine `.workers.dev` |
+| `AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED` | routeur et Worker Cloudflare | Doit être exactement `true` uniquement après vérification du plan Workers Free et des contrôles de dépense |
+| `OLLAMA_BASE_URL` | fonctions IA si Ollama est choisi | URL HTTPS du tunnel privé Cloudflare Access |
+| `OLLAMA_ALLOWED_HOST` | mêmes fonctions | Nom d'hôte exact attendu ; comparaison stricte contre l'URL |
+| `OLLAMA_MODEL` | mêmes fonctions | Nom du modèle déjà installé sur la machine Ollama |
+| `OLLAMA_CF_ACCESS_CLIENT_ID` | mêmes fonctions | Identifiant du service token Cloudflare Access |
+| `OLLAMA_CF_ACCESS_CLIENT_SECRET` | mêmes fonctions | Secret du service token Cloudflare Access |
 | `OWNER_AGENT_ENABLED` | `owner-control-agent` | Valeur texte `true` pour activer l'agent OWNER après vérification |
 | `OWNER_AGENT_ALLOWED_ORIGINS` | `owner-control-agent` | Liste séparée par virgules des origines HTTPS exactes autorisées |
 | `TELEGRAM_BOT_TOKEN` | `telegram-auth` | Jeton privé fourni par BotFather |
@@ -61,10 +68,11 @@ Ne pas tenter de remplacer les secrets système réservés. Le code des agents a
 - `telegram-auth` : `TELEGRAM_BOT_TOKEN` + variables système Supabase.
 - `ayet-rewards` : `AYET_PUBLISHER_API_KEY`, emplacements AYET si activés + variables système Supabase.
 - `offerwall-gg-rewards` : `OFFERWALL_GG_SECRET_KEY` + variables système Supabase. La clé publique `VITE_OFFERWALL_GG_PUBLIC_KEY` est une variable de build, jamais un secret. Le gestionnaire OWNER sait maintenant administrer ce secret, avec MFA AAL2 récent obligatoire.
-- `private-chat` : `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` + URL et clé publique Supabase.
+- `private-chat` : `AI_PROVIDER`, `AI_MODEL`, puis les secrets spécifiques au fournisseur sélectionné + URL et clé publique Supabase ; exige OWNER AAL2.
+
 - `prediction-agent` : désactivé tant qu'une recherche web gratuite avec sources vérifiables n'est pas raccordée ; aucun appel payant.
-- `owner-architecture-inspector` : `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` + secrets système Supabase.
-- `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`,
+- `owner-architecture-inspector` : `AI_PROVIDER`, `AI_MODEL`, puis les secrets spécifiques au fournisseur sélectionné + secrets système Supabase.
+- `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `AI_PROVIDER`, `AI_MODEL`, puis les secrets spécifiques au fournisseur sélectionné,
   `OWNER_AGENT_ALLOWED_ORIGINS` + URL et clé publique Supabase.
 - `memory-cloud` : `BLOMP_ACCESS_KEY_ID`, `BLOMP_SECRET_ACCESS_KEY`, `BLOMP_BUCKET` (optionnel). La fonction vérifie le JWT et le rôle OWNER, puis génère des URL S3 temporaires ; aucune clé Blomp ne quitte le serveur.
 - `integration-control-agent` : `CASH_ZONE_PROJECT_REF`, `CASH_ZONE_SUPABASE_PAT`,
@@ -118,3 +126,12 @@ ne les consomme pas : ne pas créer ces secrets sans activer un déploiement Clo
 - La fonction de pronostics reste volontairement indisponible jusqu'à l'ajout d'une recherche web gratuite vérifiable ; elle ne doit pas inventer de citations ni utiliser OpenAI.
 - Aucun secret réel n'est ajouté par ce document. Les valeurs doivent être fournies par les fournisseurs et saisies directement dans leur coffre de secrets.
 - Ne pas activer les paiements poker en argent réel : la configuration observée était en mode sandbox / argent réel désactivé, et la conformité/licence doit être validée avant toute activation.
+
+
+### Fournisseurs IA gratuits — choix et limites
+
+- **OpenRouter** : configurer `AI_PROVIDER=openrouter`, `AI_API_KEY` et un identifiant de modèle finissant par `:free`. Le suffixe ne garantit pas la disponibilité permanente ni une licence commerciale ; vérifier les conditions et quotas du modèle sélectionné.
+- **Groq** : configurer `AI_PROVIDER=groq`, `AI_API_KEY`, un modèle de la liste blanche et `AI_ZERO_SPEND_CONFIRMED=true` seulement après vérification du compte.
+- **Cloudflare** : configurer le Worker dédié séparément avec le binding AI et les secrets système Supabase ; ne pas réutiliser le Worker statique `cash-zone`. Le déploiement est bloqué jusqu'à confirmation du plan gratuit et de l'absence de facturation.
+- **Ollama** : nécessite une machine allumée, Ollama installé, un tunnel Cloudflare Access et un service token. Ne jamais exposer le port 11434 publiquement.
+- Les valeurs des clés doivent être saisies dans le coffre serveur sécurisé. Ne jamais les transmettre dans le chat ni les intégrer au frontend.
