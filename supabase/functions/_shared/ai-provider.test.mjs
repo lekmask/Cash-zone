@@ -39,7 +39,7 @@ test("Groq remains blocked until zero-spend status is explicitly confirmed", asy
 test("redacts common email addresses and bearer secrets before sending prompts", async () => {
   let sent = "";
   await generateFreeAI({
-    input: "Contact test@example.com with Bearer abcdefghijklmnopqrstuvwxyz0123456789",
+    input: "Contact test@example.com, phone 0612345678, IBAN FR7612345678901234567890123, card 4242 4242 4242 4242 and Bearer abcdefghijklmnopqrstuvwxyz0123456789",
     env: envFor({ AI_PROVIDER: "openrouter", AI_API_KEY: "test", AI_MODEL: "vendor/model:free" }),
     fetchImpl: async (_url, options) => {
       sent = options.body;
@@ -50,6 +50,9 @@ test("redacts common email addresses and bearer secrets before sending prompts",
   assert.equal(sent.includes("abcdefghijklmnopqrstuvwxyz0123456789"), false);
   assert.match(sent, /email masqué/);
   assert.match(sent, /secret masqué/);
+  assert.equal(sent.includes("0612345678"), false);
+  assert.equal(sent.includes("FR7612345678901234567890123"), false);
+  assert.equal(sent.includes("4242 4242 4242 4242"), false);
 });
 
 test("Cloudflare adapter requires AAL2 token and explicit zero-spend confirmation", async () => {
