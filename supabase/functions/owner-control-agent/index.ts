@@ -329,9 +329,8 @@ Deno.serve(async request => {
       return json(503, { code: "OWNER_AI_SETTINGS_UNAVAILABLE", error: "Le plafond de concurrence serveur est indisponible. Aucune orchestration n'a été lancée." });
     }
     const configuredConcurrency = Number(runtimeSettings?.max_model_concurrency ?? 2);
-    const concurrencyLimit = Number.isInteger(configuredConcurrency)
-      ? Math.min(2, Math.max(1, configuredConcurrency))
-      : 2;
+    // Zero-cost mode deliberately serializes model requests to conserve provider quotas.
+    const concurrencyLimit = 1;
     const requestSemaphore = new Semaphore(concurrencyLimit);
 
     // Les rôles principaux sont sélectionnés d'abord. Jusqu'à deux adjoints
