@@ -117,11 +117,16 @@ begin
                        'is_privileged()', 'public.is_owner_aal2()');
 
     v_sql := format('ALTER POLICY %I ON %I.%I', r.polname, r.schema_name, r.table_name);
-    if r.polcmd in ('*', 'r', 'w', 'd') then
+    if r.polcmd in ('*', 'r', 'w', 'd') and v_using is not null then
       v_sql := v_sql || format(' USING (%s)', v_using);
     end if;
     if r.polcmd in ('*', 'a', 'w') then
-      v_sql := v_sql || format(' WITH CHECK (%s)', v_check);
+      -- PostgreSQL defaults WITH CHECK to USING for ALL/UPDATE policies.
+      -- Preserve that behavior when pg_policy.polwithcheck is NULL.
+      v_check := coalesce(v_check, v_using);
+      if v_check is not null then
+        v_sql := v_sql || format(' WITH CHECK (%s)', v_check);
+      end if;
     end if;
     execute v_sql;
   end loop;
