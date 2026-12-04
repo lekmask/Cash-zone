@@ -59,7 +59,10 @@ export async function generateFreeAI({ instructions, input, maxOutputTokens = 70
     try {
       ollamaUrl = new URL(env("OLLAMA_BASE_URL"));
       const allowedHost = env("OLLAMA_ALLOWED_HOST").toLowerCase();
-      if (ollamaUrl.protocol !== "https:" || ollamaUrl.hostname.toLowerCase() !== allowedHost || ollamaUrl.username || ollamaUrl.password || ollamaUrl.search || ollamaUrl.hash || !allowedHost.includes(".")) throw new Error("invalid Ollama tunnel URL");
+      const hostLooksPrivate = allowedHost === "localhost" || allowedHost.endsWith(".localhost")
+        || allowedHost.endsWith(".local") || allowedHost.endsWith(".internal")
+        || allowedHost.startsWith("[") || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(allowedHost);
+      if (ollamaUrl.protocol !== "https:" || ollamaUrl.hostname.toLowerCase() !== allowedHost || ollamaUrl.username || ollamaUrl.password || ollamaUrl.search || ollamaUrl.hash || !allowedHost.includes(".") || hostLooksPrivate) throw new Error("invalid Ollama tunnel URL");
     } catch { throw new FreeAIError("AI_OLLAMA_URL_INVALID", "L’URL Ollama doit être HTTPS et correspondre exactement à l’hôte Cloudflare Access autorisé."); }
     endpoint = new URL("/api/chat", ollamaUrl).toString();
     headers["CF-Access-Client-Id"] = env("OLLAMA_CF_ACCESS_CLIENT_ID");
