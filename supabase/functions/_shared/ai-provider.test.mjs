@@ -24,3 +24,14 @@ test("never retries or falls back after provider quota exhaustion", async () => 
   await assert.rejects(generateFreeAI({ input: "bonjour", env: envFor({ AI_PROVIDER: "groq", AI_API_KEY: "test", AI_MODEL: "openai/gpt-oss-120b" }), fetchImpl: async () => { calls++; return new Response("{}", { status: 429 }); }}), error => error.code === "AI_FREE_QUOTA_EXHAUSTED" && error.status === 429);
   assert.equal(calls, 1);
 });
+
+test("Groq remains blocked until zero-spend status is explicitly confirmed", async () => {
+  await assert.rejects(
+    generateFreeAI({
+      input: "bonjour",
+      env: envFor({ AI_PROVIDER: "groq", AI_API_KEY: "test", AI_MODEL: "openai/gpt-oss-120b" }),
+      fetchImpl: async () => { throw new Error("must not fetch"); }
+    }),
+    error => error.code === "AI_ZERO_SPEND_NOT_CONFIRMED"
+  );
+});
