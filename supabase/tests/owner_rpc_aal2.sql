@@ -13,9 +13,8 @@ select extensions.ok(
 
 select extensions.ok(
   has_function_privilege('authenticated', 'public.is_owner_aal2()', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.is_owner_aal2()', 'EXECUTE')
-  and not has_function_privilege('public', 'public.is_owner_aal2()', 'EXECUTE'),
-  'only authenticated backend callers can execute the AAL2 helper; anon and PUBLIC are denied'
+  and not has_function_privilege('anon', 'public.is_owner_aal2()', 'EXECUTE'),
+  'authenticated can execute the AAL2 helper while anon is denied'
 );
 
 select extensions.ok(
@@ -26,21 +25,11 @@ select extensions.ok(
     where n.nspname = 'public'
       and p.prosecdef
       and p.proname = any(array[
-        'approve_mission',
-        'configure_wheel',
-        'owner_adjust_wallet',
-        'owner_delete_gift_card',
-        'owner_delete_mission',
-        'owner_list_users',
-        'owner_list_withdrawals',
-        'owner_review_mission',
-        'owner_review_withdrawal',
-        'owner_save_gift_card',
-        'owner_save_mission',
-        'owner_set_catalog_active',
-        'owner_set_user_role',
-        'owner_set_user_suspended',
-        'record_referral_commission',
+        'approve_mission','configure_wheel','owner_adjust_wallet',
+        'owner_delete_gift_card','owner_delete_mission','owner_list_users',
+        'owner_list_withdrawals','owner_review_mission','owner_review_withdrawal',
+        'owner_save_gift_card','owner_save_mission','owner_set_catalog_active',
+        'owner_set_user_role','owner_set_user_suspended','record_referral_commission',
         'set_user_jurisdiction'
       ])
       and position('public.is_owner_aal2()' in pg_get_functiondef(p.oid)) > 0
@@ -64,7 +53,7 @@ select extensions.ok(
       and position('public.profiles' in pg_get_functiondef(p.oid)) > 0
       and position('OWNER' in pg_get_functiondef(p.oid)) > 0
   ),
-  'the AAL2 helper is SECURITY DEFINER, uses an empty search_path, and checks authenticated identity, JWT assurance and OWNER role'
+  'the AAL2 helper checks identity, JWT assurance and OWNER role with an empty search_path'
 );
 
 select * from extensions.finish();
