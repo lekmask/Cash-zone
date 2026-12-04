@@ -4,7 +4,7 @@
 -- separate acceptance requirement; these assertions do not replace them.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(11);
+select extensions.plan(13);
 
 -- Runtime JWT-claim fixtures are created only in the disposable local test database.
 -- The auth.users trigger creates the matching profile and wallets.
@@ -130,6 +130,20 @@ select extensions.is(
   public.is_owner_aal2(),
   false,
   'non-OWNER with AAL2 is denied by the runtime helper'
+);
+
+select extensions.throws_ok(
+  $select * from public.owner_list_users('')$,
+  'P0001',
+  'Accès réservé au propriétaire',
+  'OWNER AAL1 is denied by a sensitive OWNER RPC'
+);
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a201',true);
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a201","role":"authenticated","aal":"aal2"}',true);
+select extensions.lives_ok(
+  $select * from public.owner_list_users('')$,
+  'OWNER AAL2 can invoke a sensitive read-only OWNER RPC'
 );
 
 select set_config('request.jwt.claim.sub','',true);
