@@ -27,6 +27,8 @@ jobs:
         run: deno check --node-modules-dir=auto supabase/functions/owner-control-agent/index.ts supabase/functions/owner-agent-worker/index.ts supabase/functions/ai-permission-control/index.ts supabase/functions/owner-research-worker/index.ts supabase/functions/owner-architecture-inspector/index.ts supabase/functions/integration-control-agent/index.ts supabase/functions/telegram-auth/index.ts supabase/functions/ayet-rewards/index.ts supabase/functions/prediction-agent/index.ts supabase/functions/private-chat/index.ts supabase/functions/memory-cloud/index.ts supabase/functions/offerwall-gg-rewards/index.ts
       - name: Test OWNER AAL2 claim guard and Telegram authentication
         run: deno test supabase/functions/_shared/owner-mfa.test.ts supabase/functions/_shared/memory-cloud-security.test.ts supabase/functions/_shared/research-safety_test.ts supabase/functions/_shared/telegram-init-data.test.ts
+      - name: Verify partner callback safeguards (no real wallet writes)
+        run: npm run offerwall:check && npm run ayet:check
       - name: Validate Supabase CLI v3, JSONC config and migration baseline
         run: |
           set -euo pipefail
@@ -44,8 +46,8 @@ jobs:
           import re
           from pathlib import Path
           text = Path("supabase/config.jsonc").read_text()
-          text = re.sub(r"(?m)^\s*//.*$", "", text)
-          text = re.sub(r",\s*([}\]])", r"\1", text)
+          text = re.sub(r"(?m)^\\s*//.*$", "", text)
+          text = re.sub(r",\\s*([}\\]])", r"\\1", text)
           config = json.loads(text)
           assert config["project_id"] == "cash-zone"
           expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "owner-agent-worker": True, "owner-architecture-inspector": False, "integration-control-agent": True, "memory-cloud": True}
@@ -95,7 +97,7 @@ jobs:
           assistant_map={entry["assistant_of"]: entry for entry in assistant_entries}
           assert set(assistant_map) == expected_parents, "Every métier and classic agent must have exactly one dedicated assistant"
           assert len(assistant_entries) == 27 and len(assistant_map) == 27, "Expected 27 dedicated AI assistants"
-          assert all(entry["supervisor_key"] == "deputy-foreman" and entry["agent_type"] == "AI_SPECIALIST" and entry["execution_mode"] == "CONSULTATIVE" for entry in assistant_entries), "Assistants must report through the deputy and remain consultative"
+          assert all(entry["supervisor_key"] == "deputy-foreman" and entry["agent_type"] == "AI_SPECIALIST" and entry["execution_mode"] == "CONSULTATIVE" for entry in assistant_entries), "Assistants must report through the deputy"
           all_slugs=set(slugs) | set(normal_slugs)
           assert len(all_slugs) == len(slugs) + len(normal_slugs), "AI and classic agent keys must be unique"
           for entry in entries:
@@ -124,9 +126,9 @@ jobs:
           const html=await readFile(resolve(root,"index.html"),"utf8");
           if(!html.includes('id="root"'))throw new Error("React root missing");
           if(!html.includes("CASH ZONE"))throw new Error("CASH ZONE title missing");
-          const assets=[...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(x=>x[1]).filter(x=>!/^(?:https?:)?\/\//.test(x));
+          const assets=[...html.matchAll(/(?:src|href)="([^"]+\\.(?:js|css))"/g)].map(x=>x[1]).filter(x=>!/^(?:https?:)?\\/\\//.test(x));
           if(!assets.length)throw new Error("No local JS/CSS asset");
-          for(const asset of assets){const file=resolve(root,asset.replace(/^\.\//,"").replace(/^\//,""));const rel=relative(root,file);if(rel.startsWith("..")||isAbsolute(rel))throw new Error("Asset escapes dist");const info=await stat(file);if(!info.isFile()||!info.size)throw new Error("Missing asset: "+asset);}
+          for(const asset of assets){const file=resolve(root,asset.replace(/^\\.\\//,"").replace(/^\\//,""));const rel=relative(root,file);if(rel.startsWith("..")||isAbsolute(rel))throw new Error("Asset escapes dist");const info=await stat(file);if(!info.isFile()||!info.size)throw new Error("Missing asset: "+asset);}
           console.log("Production bundle smoke test passed.");
           NODE
       - name: Notify server-side architecture inspector
@@ -161,8 +163,8 @@ jobs:
           }))
           PY
           )"
-          curl --fail-with-body --silent --show-error --max-time 60 \
-            -X POST "$OWNER_INSPECTOR_URL" \
-            -H "x-owner-inspector-key: $OWNER_INSPECTOR_INGEST_KEY" \
-            -H "Content-Type: application/json" \
+          curl --fail-with-body --silent --show-error --max-time 60 \\
+            -X POST "$OWNER_INSPECTOR_URL" \\
+            -H "x-owner-inspector-key: $OWNER_INSPECTOR_INGEST_KEY" \\
+            -H "Content-Type: application/json" \\
             --data "$payload"
