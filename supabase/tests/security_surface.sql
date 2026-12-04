@@ -107,10 +107,16 @@ select extensions.ok(
     join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public'
       and p.prosecdef
-      and not exists (
-        select 1
-        from unnest(coalesce(p.proconfig, '{}'::text[])) cfg
-        where cfg = 'search_path=pg_catalog, public, auth, pg_temp'
+      and not (
+        (
+          p.proname = 'is_owner_aal2'
+          and p.proconfig @> ARRAY['search_path=""']::text[]
+        )
+        or exists (
+          select 1
+          from unnest(coalesce(p.proconfig, '{}'::text[])) cfg
+          where cfg = 'search_path=pg_catalog, public, auth, pg_temp'
+        )
       )
   ),
   'all public SECURITY DEFINER functions use the hardened search_path with pg_temp last'
