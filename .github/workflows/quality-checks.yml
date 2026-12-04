@@ -93,9 +93,11 @@ jobs:
           assert deputy["execution_mode"] == "CONSULTATIVE" and deputy["runtime_status"] == "CONFIGURED"
           assert all(entry["supervisor_key"] == "deputy-foreman" for entry in normal), "Classic agents must report through the deputy foreman"
           assistant_entries=[entry for entry in entries if entry.get("assistant_of")]
-          expected_parents={entry["slug"] for entry in entries if entry["slug"] not in {"deputy-foreman"} and not entry.get("assistant_of")} | {entry["slug"] for entry in normal}
+          expected_parents={entry["slug"] for entry in entries if entry["slug"] not in {"deputy-foreman"} and not entry.get("assistant_of") and entry.get("assistant_required", True)} | {entry["slug"] for entry in normal}
           assistant_map={entry["assistant_of"]: entry for entry in assistant_entries}
-          assert set(assistant_map) == expected_parents, "Every métier and classic agent must have exactly one dedicated assistant"
+          assert set(assistant_map) == expected_parents, "Every assistant-required métier and classic agent must have exactly one dedicated assistant"
+          exempt_parents={entry["slug"] for entry in entries if entry.get("assistant_required") is False}
+          assert not (exempt_parents & set(assistant_map)), "Roles explicitly exempt from assistants must not have one"
           assert len(assistant_entries) == 27 and len(assistant_map) == 27, "Expected 27 dedicated AI assistants"
           assert all(entry["supervisor_key"] == "deputy-foreman" and entry["agent_type"] == "AI_SPECIALIST" and entry["execution_mode"] == "CONSULTATIVE" for entry in assistant_entries), "Assistants must report through the deputy and remain consultative"
           all_slugs=set(slugs) | set(normal_slugs)
