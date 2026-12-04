@@ -46,8 +46,8 @@ const PAGES = [
   { label: "Accueil", icon: Home, destination: "Accueil" },
   { label: "Missions", icon: Target, destination: "Missions" },
   { label: "Vidéos", icon: Play, destination: "Vidéos" },
-  { label: "Casino", icon: Dices, destination: "Plus" },
-  { label: "Parrainage", icon: Users, destination: "Plus" },
+  { label: "Casino", icon: Dices, destination: "Casino" },
+  { label: "Parrainage", icon: Users, destination: "Parrainage" },
   { label: "Portefeuille", icon: Wallet, destination: "Portefeuille" },
   { label: "Profil", icon: CircleUserRound, destination: "Profil" }
 ];
@@ -2211,6 +2211,70 @@ export default function App() {
     </section>
   );
 
+  const renderCasino = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">JEUX ET DIVERTISSEMENT</p>
+        <h1>Casino</h1>
+        <p>Les jeux disponibles sont clairement séparés des services en argent réel.</p>
+      </div>
+      <div className="plus-grid">
+        <article className="plus-card">
+          <h3>Machine à sous — démonstration</h3>
+          <p>Jeu fictif avec jetons POKER de démonstration, sans valeur monétaire.</p>
+          <div className="catalog-status">
+            <span>Solde : {Number(wallets.POKER).toLocaleString("fr-FR")} jetons test</span>
+            <div className="slot-reels" aria-live="polite" aria-label="Résultat du dernier tour">
+              {(slotsResult?.symbols || ["?", "?", "?"]).map((symbol, index) => <span key={index}>{symbol}</span>)}
+            </div>
+            {slotsResult && <small>{slotsResult.payout > 0 ? `Gain net : ${slotsResult.net_change} jetons` : `Perte : ${slotsResult.bet} jetons`}</small>}
+            <button className="primary-button" disabled={!session || slotsBusy || wallets.POKER < 10} onClick={playDemoSlots}>
+              {slotsBusy ? "En cours…" : "Jouer pour 10 jetons test"}
+            </button>
+            {wallets.POKER < 10 && <small>Ajoute des jetons de démonstration depuis ton portefeuille pour jouer.</small>}
+            <small>Aucun paiement, aucune valeur monétaire et aucun retrait.</small>
+          </div>
+        </article>
+        <article className="plus-card">
+          <h3>Poker gratuit</h3>
+          <p>Texas Hold’em via un prestataire externe à sélectionner et configurer.</p>
+          <div className="catalog-status">
+            <span>Prestataire : {pokerProviderConfig.provider}</span>
+            <button className="primary-button" disabled={pokerProviderConfig.provider === "not_configured"} onClick={() => openPokerTable("FREE")}>
+              {pokerProviderConfig.provider === "not_configured" ? "Prestataire requis" : "Préparer une table"}
+            </button>
+          </div>
+        </article>
+        <article className="plus-card">
+          <h3>Poker avec argent réel</h3>
+          <p>Fonction indisponible tant que les autorisations, contrôles et prestataires ne sont pas validés.</p>
+          <span className="status disabled">ARGENT RÉEL DÉSACTIVÉ</span>
+        </article>
+      </div>
+    </section>
+  );
+
+  const renderReferral = () => (
+    <section className="page-section">
+      <div className="page-heading">
+        <p className="eyebrow">INVITE ET GAGNE</p>
+        <h1>Parrainage</h1>
+        <p>Partage ton lien personnel. Les commissions ne sont comptabilisées que sur les revenus éligibles effectivement vérifiés.</p>
+      </div>
+      <article className="plus-card">
+        <h3>Mon lien de parrainage</h3>
+        <p>{profile?.referral_code ? "Ton lien personnel est prêt à être partagé." : "Connecte-toi pour obtenir ton lien personnel."}</p>
+        <div className="catalog-status">
+          <code>{profile?.referral_code ? getReferralUrl(profile.referral_code) : "Lien indisponible"}</code>
+          <button type="button" className="primary-button" disabled={!session || !profile?.referral_code} onClick={copyReferralLink}>
+            Copier mon lien <Copy size={15} />
+          </button>
+        </div>
+        <small>Le filleul doit s’inscrire avec ce lien pour rattacher le parrainage à ton compte.</small>
+      </article>
+    </section>
+  );
+
   const renderPlus = () => {
     const items = [
       ["Vidéos gratuites", "Contenus éducatifs sans récompense", "Vidéos"],
@@ -3188,6 +3252,8 @@ export default function App() {
     if (activePage === "Roue") return renderWheel();
     if (activePage === "Missions") return renderMissions();
     if (activePage === "Vidéos") return renderVideos();
+    if (activePage === "Casino") return renderCasino();
+    if (activePage === "Parrainage") return renderReferral();
     if (activePage === "Espace OWNER") return renderOwner();
     if (activePage === "Clés & accès") return <IntegrationAccessAgent />;
     if (activePage === "Memory Cloud" && (!isOwner || !memoryCloudEnabled)) return renderHome();
