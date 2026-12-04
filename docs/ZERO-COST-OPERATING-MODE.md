@@ -21,10 +21,10 @@ No service may silently fall back to a billable provider. If a free allowance is
 
 1. **Frontend:** keep GitHub Pages while its free usage and terms fit the project.
 2. **Database and authentication:** keep the existing Supabase project only while the account is on the Free plan and usage stays inside its allowances. Monitor usage; accept inactivity pausing. Do not upgrade automatically.
-3. **Inference:** introduce a server-side provider adapter compatible with OpenAI-style chat APIs. Select only a provider whose current free tier is explicitly confirmed by the owner. Store its key only in server secrets. Never expose provider keys to the browser. Do not use OpenAI billing as a fallback.
-4. **Local inference option:** Ollama can run open models on a computer the owner controls without per-token API charges. This is not a hosted 24/7 service: it requires a compatible computer, local installation, sufficient memory, power and network access. Do not expose an unauthenticated local model port to the public internet.
-5. **Memory files:** preserve the owner's SFTP preference. Use SFTP only if an already-owned server or genuinely free provider is available and its terms, storage quota, retention and backup capability are verified. Until then, keep writes disabled rather than silently substitute a paid storage service or claim SFTP is live.
-6. **Automation:** use GitHub Actions only within the applicable free minutes and repository limits. Schedule work conservatively; no always-on worker is promised by a free CI plan.
+3. **Inference:** use the isolated Cloudflare Workers AI adapter added in `cloudflare/cash-zone-ai-free/` only after Workers Free / zero-spend status is confirmed. Cloudflare currently advertises 10,000 Neurons/day at no charge; this is not unlimited, and Workers Paid can bill above the daily allowance. Never fall back to OpenAI or another paid provider.
+4. **Authentication:** Supabase Free does not include its built-in leaked-password check. Keep AAL2, login rate limits and password-reset throttling; require long, unique passphrases (at least 12 characters) and never reuse passwords. This is a risk-reduction measure, not an equivalent breached-password database check. Do not send full passwords to third-party checkers.
+5. **Backups:** the in-project snapshot is not an independent backup. Until an independent free destination is verified, use encrypted offline exports; never commit auth users, personal data, wallets or transactions to GitHub. Cloudflare R2's free allowance can be evaluated later, but do not enable it until billing and retention controls are verified.
+6. **Automation:** use GitHub Actions only within the applicable free minutes and repository limits. The Cloudflare AI adapter security tests now run in the quality workflow. Schedule work conservatively; no always-on worker is promised by a free CI plan.
 7. **Email, SMS, domains and integrations:** disabled unless a verified free allowance exists and the owner has explicitly configured it. Never send paid SMS or trigger paid transactional services.
 
 ## Required implementation gates
@@ -39,7 +39,7 @@ No service may silently fall back to a billable provider. If a free allowance is
 
 ## Current status
 
-**Policy documented; runtime conversion is not complete.** The app's latest frontend deployment is successful, but the backend still has paid-OpenAI integration points and the memory runtime still has Blomp references. No secrets were changed, no paid service was activated, no Supabase migration or Edge Function deployment was performed, and no account plan was changed by this commit.
+**Policy documented; runtime conversion is not complete.** The isolated Cloudflare AI adapter has been merged to `main` and its security tests passed in GitHub Actions. It is not deployed or invoked because Billing Read permission is unavailable, so the Workers plan and spend policies cannot be confirmed. Existing Supabase Edge Functions still contain direct OpenAI call sites and have not yet been rerouted. The memory runtime still has Blomp references. No secrets, Supabase data, balances, transactions or production Edge Functions were changed.
 
 
 
