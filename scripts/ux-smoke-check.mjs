@@ -48,6 +48,7 @@ assert.ok(theme.includes("repeat(7,minmax(0,1fr))"), "Seven-item mobile navigati
 
 assert.ok(app.includes('noValidate onSubmit={handleAuth}'), "Auth form must show inline validation feedback on mobile");
 assert.ok(app.includes('const getAuthRedirectUrl = () => {'), "Auth callbacks must return to the current app URL");
+assert.ok(app.includes('new URL(AUTH_REDIRECT_URL || window.location.href, window.location.origin)'), "Auth callbacks must stay on the active deployment host unless explicitly overridden");
 assert.ok(app.includes('redirectTo: getAuthRedirectUrl()'), "Recovery and social auth must use the current app URL");
 assert.ok(app.includes('Le mot de passe doit contenir au moins 6 caractères.'), "Auth form must validate password length explicitly");
 assert.ok(app.includes('if (!supabaseConfigured)'), "Auth must stop with a visible message when Supabase is not configured");
