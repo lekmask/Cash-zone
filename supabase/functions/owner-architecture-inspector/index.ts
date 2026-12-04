@@ -143,7 +143,14 @@ Deno.serve(async request => {
   const aiApiKey = Deno.env.get("AI_API_KEY");
   const aiModel = Deno.env.get("AI_MODEL");
   const aiProvider = Deno.env.get("AI_PROVIDER");
-  if (!supabaseUrl || !publishableKey || !serviceRoleKey || !aiApiKey || !aiModel || !aiProvider) {
+  const providerReady = ["groq", "openrouter"].includes(aiProvider || "")
+    ? Boolean(aiApiKey)
+    : aiProvider === "cloudflare"
+      ? Boolean(Deno.env.get("AI_CLOUDFLARE_URL") && Deno.env.get("AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED") === "true")
+      : aiProvider === "ollama"
+        ? Boolean(Deno.env.get("OLLAMA_BASE_URL") && Deno.env.get("OLLAMA_ALLOWED_HOST") && Deno.env.get("OLLAMA_CF_ACCESS_CLIENT_ID") && Deno.env.get("OLLAMA_CF_ACCESS_CLIENT_SECRET"))
+        : false;
+  if (!supabaseUrl || !publishableKey || !serviceRoleKey || !providerReady || !aiModel || !aiProvider) {
     return json(503, { code: "INSPECTOR_CONFIG_MISSING", error: "Configuration serveur de l’inspecteur incomplète." });
   }
 
@@ -260,6 +267,7 @@ Deno.serve(async request => {
         instruction: "Analyse les métadonnées et les preuves fournies. Ne déduis aucun accès aux données financières."
       }),
       maxOutputTokens: 1200,
+      authToken: token || undefined,
       signal: controller.signal
     });
     const report = aiResult.text;
