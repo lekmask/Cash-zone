@@ -148,7 +148,7 @@ const getLaunchReferralCode = () => {
 const getReferralUrl = referralCode => {
   const telegram = window.Telegram?.WebApp;
   if (telegram?.initData && telegram?.initDataUnsafe?.user?.id) {
-    return `https://t.me/Agent_cashbot?startapp=ref_${encodeURIComponent(referralCode)}`;
+    return `https://t.me/Czfr65bot?startapp=ref_${encodeURIComponent(referralCode)}`;
   }
 
   const referralUrl = new URL(window.location.href);
