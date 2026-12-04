@@ -579,6 +579,7 @@ export default function App() {
   const [missionFilter, setMissionFilter] = useState("all");
   const [missionBusyId, setMissionBusyId] = useState(null);
   const [notice, setNotice] = useState("");
+  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [ownerBonuses, setOwnerBonuses] = useState([]);
   const [ownerAgentTasks, setOwnerAgentTasks] = useState([]);
   const [ownerUsers, setOwnerUsers] = useState([]);
@@ -3397,19 +3398,36 @@ export default function App() {
         <main className="main-content">{renderPage()}</main>
       </div>
 
-      <nav className={isOwner ? "bottom-nav bottom-nav-owner" : "bottom-nav"} aria-label="Navigation principale">
-        {PAGES.map(({ label, icon: Icon, destination }) => {
+      <nav className="bottom-nav bottom-nav-modern" aria-label="Navigation principale">
+        {[
+          ...PAGES.filter(({ destination }) => ["Accueil", "Missions", "Vidéos", "Portefeuille", "Profil"].includes(destination)),
+        ].map(({ label, icon: Icon, destination }) => {
           const isActive = activePage === destination;
           return (
-            <button key={label} className={isActive ? "active" : ""} onClick={() => navigateToPage(destination)} aria-current={isActive ? "page" : undefined}>
+            <button key={destination} type="button" className={isActive ? "active" : ""} onClick={() => { setQuickMenuOpen(false); navigateToPage(destination); }} aria-current={isActive ? "page" : undefined}>
               <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
             </button>
           );
         })}
-        {isOwner && (
-          <button type="button" className={activePage === "AI Command Center" ? "active" : ""} onClick={() => navigateToPage("AI Command Center")} aria-current={activePage === "AI Command Center" ? "page" : undefined} aria-label="Ouvrir le gestionnaire IA">
-            <Cpu size={19} strokeWidth={1.8} /><span>Gestion IA</span>
-          </button>
+        <button type="button" className={quickMenuOpen ? "active nav-more-trigger" : "nav-more-trigger"} onClick={() => setQuickMenuOpen(open => !open)} aria-expanded={quickMenuOpen} aria-label="Ouvrir toutes les fonctions">
+          {quickMenuOpen ? <X size={19} /> : <Menu size={19} />}<span>Plus</span>
+        </button>
+        {quickMenuOpen && (
+          <div className="bottom-nav-more-menu" role="menu" aria-label="Autres fonctions">
+            {[
+              ["Casino", Dices],
+              ["Parrainage", Users],
+              ["Roue", RotateCw],
+              ["Gains", Banknote],
+              ["Pronos", Target],
+              ["Plus", Gift],
+              ...(isOwner ? [["Espace OWNER", Crown], ["AI Command Center", Cpu], ["Clés & accès", LockKeyhole]] : [])
+            ].map(([destination, Icon]) => (
+              <button key={destination} type="button" role="menuitem" className={activePage === destination ? "active" : ""} onClick={() => { setQuickMenuOpen(false); navigateToPage(destination); }}>
+                <Icon size={17} /><span>{destination === "AI Command Center" ? "Gestion IA" : destination}</span><ChevronRight size={15} />
+              </button>
+            ))}
+          </div>
         )}
       </nav>
 
