@@ -11,7 +11,7 @@ Interface React/Vite pour la plateforme de récompenses CASH ZONE.
 > - **Code :** [lekmask/Cash-zone](https://github.com/lekmask/Cash-zone), branche de référence `main`.
 > - **Base et authentification :** projet Supabase `cash-zone`, région Paris (`eu-west-3`), référence `gsybqmxspsuvtypmhtwr`.
 > - **Hébergement cible :** Cloudflare Worker `cash-zone`, https://cash-zone.krs93bangbang.workers.dev (recette et bascule du domaine encore à valider). **Publication de secours actuelle :** GitHub Pages, [lekmask.github.io/Cash-zone](https://lekmask.github.io/Cash-zone/).
-> - **Carte unique du projet et état vérifié :** voir [docs/PROJECT-MAP.md](./docs/PROJECT-MAP.md).
+> - **Carte unique du projet et état vérifié :** voir [docs/PROJECT-MAP.md](./docs/PROJECT-MAP.md).\n> - **Sauvegardes Supabase hors site et restauration :** voir [docs/operations/supabase-backups.md](./docs/operations/supabase-backups.md).
 - **Partenaires, prestataires, fournisseurs et intégrations :** voir [docs/integrations/README.md](./docs/integrations/README.md).
 - **Arborescence, règles de rangement et plan de modularisation :** voir [docs/ARBORESCENCE-REPOSITORY.md](./docs/ARBORESCENCE-REPOSITORY.md).
 - **Alternative mémoire à coût nul (sans stockage objet externe) :** voir [docs/ALTERNATIVE-MEMOIRE-COUT-ZERO.md](./docs/ALTERNATIVE-MEMOIRE-COUT-ZERO.md).
@@ -67,7 +67,7 @@ explicite. Ne contournez jamais les verrous de sécurité.
 Le fichier [supabase/setup.sql](./supabase/setup.sql) contient la création
 complète du schéma de base pour un projet Supabase neuf uniquement.
 
-**Important — migrations de production :** le relevé Supabase en lecture seule du 4 décembre 2026 contient **35 migrations distantes**. Le dépôt contient **40 fichiers SQL** : 35 sources sont reliées à l'historique distant (dont un alias explicite) et **5 fichiers locaux restent en attente de réconciliation**. Ils ne sont pas considérés comme appliqués en production. Voir [la carte projet](./docs/PROJECT-MAP.md). Ne lancez pas `npm run supabase:push`, ne marquez pas manuellement de migration comme appliquée et ne supprimez aucune source SQL pour contourner l'écart.
+**Important — migrations de production :** la réconciliation de la PR #207 a aligné le dépôt sur les **48 migrations** de l'historique Supabase vérifié le 4 décembre 2026. La PR a été fusionnée après rejeu complet des migrations et tests de sécurité sur une base locale jetable. Aucune migration de production n'a été exécutée par cette réconciliation. Conservez les verrous de `npm run supabase:push` : sauvegarde hors site restaurable, dry-run ciblé, revue SQL et approbation explicite restent obligatoires avant toute migration en production. Voir [la carte projet](./docs/PROJECT-MAP.md).
 
 Pour le créer ou le régénérer, ainsi que les bundles temporaires :
 
@@ -79,8 +79,8 @@ npm run supabase:repair:sql
 uniquement à une base réellement neuve et vide. Ne l'exécutez jamais sur le
 projet CASH ZONE existant : il ne remplace pas une migration versionnée et
 pourrait modifier des objets déjà présents. Pour CASH ZONE, conservez le verrou
-de `npm run supabase:push` jusqu'à validation des 35 migrations distantes,
-des 5 fichiers SQL locaux en attente, d'une sauvegarde restaurable et d'un dry-run relu.
+de `npm run supabase:push` jusqu'à validation d'une sauvegarde restaurable
+et d'un dry-run relu pour chaque évolution future.
 
 ## Base de données
 
