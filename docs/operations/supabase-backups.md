@@ -139,3 +139,14 @@ Le workflow de test local est la solution de branchement retenue tant qu'aucun b
 - [Supabase — Branching usage and costs](https://supabase.com/docs/guides/platform/manage-your-usage/branching)
 - [Cloudflare R2 — S3 API](https://developers.cloudflare.com/r2/get-started/s3/)
 - [Cloudflare R2 — Pricing](https://developers.cloudflare.com/r2/pricing/)\n- [Blomp — site officiel et offre gratuite](https://www.blomp.com/)\n- [Blomp — stockage et tarifs](https://www.blomp.com/cloud-storage/)
+
+
+## Séparation stricte des deux comptes Blomp
+
+Les fonctions IA utilisent exclusivement les variables et secrets serveur préfixés `AI_BLOMP_` :
+- Secrets Edge Functions : `AI_BLOMP_ACCESS_KEY_ID`, `AI_BLOMP_SECRET_ACCESS_KEY`.
+- Secret/bucket Edge Functions : `AI_BLOMP_BUCKET`.
+
+Le workflow de sauvegarde Supabase utilise exclusivement les paramètres GitHub Actions `BLOMP_BACKUP_ACCESS_KEY_ID`, `BLOMP_BACKUP_SECRET_ACCESS_KEY`, `BLOMP_BACKUP_BUCKET`, `BLOMP_S3_ENDPOINT` et `BLOMP_BACKUP_ENABLED`. Il ne réutilise aucun identifiant du compte IA. Le destinataire age et l'URI PostgreSQL sont des paramètres propres au pipeline de sauvegarde.
+
+Ne configure pas les identifiants IA dans GitHub Actions, ni les identifiants de sauvegarde dans les secrets Edge Functions. Les deux comptes et buckets doivent être distincts. Les deux intégrations restent désactivées tant que les identifiants propres à chaque compte n'ont pas été ajoutés et testés. Aucun secret ne doit être commité.

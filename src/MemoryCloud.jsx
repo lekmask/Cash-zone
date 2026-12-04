@@ -121,7 +121,7 @@ export default function MemoryCloud({ onNotice }) {
         <div><small>BUCKET</small><code>{status?.blomp?.bucket || "Non configuré"}</code></div>
         <div><small>ADRESSAGE</small><code>Path-style</code></div>
       </div>
-      <p className="mc-security-note"><LockKeyhole size={16}/> Ajoute BLOMP_ACCESS_KEY_ID et BLOMP_SECRET_ACCESS_KEY dans les secrets Supabase Edge Functions. Ne les colle jamais dans cette page, le chat ou GitHub.</p>
+      <p className="mc-security-note"><LockKeyhole size={16}/> Ajoute AI_BLOMP_ACCESS_KEY_ID et AI_BLOMP_SECRET_ACCESS_KEY dans les secrets Supabase Edge Functions. Ne les colle jamais dans cette page, le chat ou GitHub.</p>
     </article>
 
     <article className="mc-panel">

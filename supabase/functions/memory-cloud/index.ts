@@ -18,16 +18,16 @@ import {
 const env = (name: string) => Deno.env.get(name) || "";
 const additionalOrigins = env("MEMORY_CLOUD_ALLOWED_ORIGINS")
   .split(",").map(value => value.trim()).filter(Boolean);
-const bucket = env("BLOMP_BUCKET");
-const s3Ready = Boolean(env("BLOMP_ACCESS_KEY_ID") && env("BLOMP_SECRET_ACCESS_KEY") && bucket);
+const bucket = env("AI_BLOMP_BUCKET");
+const s3Ready = Boolean(env("AI_BLOMP_ACCESS_KEY_ID") && env("AI_BLOMP_SECRET_ACCESS_KEY") && bucket);
 const uploadsEnabled = env("MEMORY_CLOUD_UPLOADS_ENABLED") === "true";
 const s3 = s3Ready ? new S3Client({
   region: "us-east-1",
   endpoint: "https://storage.blomp.com",
   forcePathStyle: true,
   credentials: {
-    accessKeyId: env("BLOMP_ACCESS_KEY_ID"),
-    secretAccessKey: env("BLOMP_SECRET_ACCESS_KEY")
+    accessKeyId: env("AI_BLOMP_ACCESS_KEY_ID"),
+    secretAccessKey: env("AI_BLOMP_SECRET_ACCESS_KEY")
   }
 }) : null;
 

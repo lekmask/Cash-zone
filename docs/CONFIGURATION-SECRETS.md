@@ -74,7 +74,7 @@ Ne pas tenter de remplacer les secrets système réservés. Le code des agents a
 - `owner-architecture-inspector` : `AI_PROVIDER`, `AI_MODEL`, puis les secrets spécifiques au fournisseur sélectionné + secrets système Supabase.
 - `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `AI_PROVIDER`, `AI_MODEL`, puis les secrets spécifiques au fournisseur sélectionné,
   `OWNER_AGENT_ALLOWED_ORIGINS` + URL et clé publique Supabase.
-- `memory-cloud` : `BLOMP_ACCESS_KEY_ID`, `BLOMP_SECRET_ACCESS_KEY`, `BLOMP_BUCKET` (optionnel). La fonction vérifie le JWT et le rôle OWNER, puis génère des URL S3 temporaires ; aucune clé Blomp ne quitte le serveur.
+- `memory-cloud` : `AI_BLOMP_ACCESS_KEY_ID`, `AI_BLOMP_SECRET_ACCESS_KEY`, `AI_BLOMP_BUCKET` (optionnel). La fonction vérifie le JWT et le rôle OWNER, puis génère des URL S3 temporaires ; aucune clé Blomp ne quitte le serveur. Ces identifiants sont réservés au compte Blomp IA et ne doivent jamais être réutilisés pour les sauvegardes Supabase.
 - `integration-control-agent` : `CASH_ZONE_PROJECT_REF`, `CASH_ZONE_SUPABASE_PAT`,
   `INTEGRATION_ADMIN_ALLOWED_ORIGINS` + variables système Supabase.
 
@@ -135,3 +135,8 @@ ne les consomme pas : ne pas créer ces secrets sans activer un déploiement Clo
 - **Cloudflare** : configurer le Worker dédié séparément avec le binding AI et les secrets système Supabase ; ne pas réutiliser le Worker statique `cash-zone`. Le déploiement est bloqué jusqu'à confirmation du plan gratuit et de l'absence de facturation.
 - **Ollama** : nécessite une machine allumée, Ollama installé, un tunnel Cloudflare Access et un service token. Ne jamais exposer le port 11434 publiquement.
 - Les valeurs des clés doivent être saisies dans le coffre serveur sécurisé. Ne jamais les transmettre dans le chat ni les intégrer au frontend.
+
+
+### Cloisonnement Blomp (décembre 2026)
+
+Le stockage IA utilise les secrets Edge Functions `AI_BLOMP_ACCESS_KEY_ID`, `AI_BLOMP_SECRET_ACCESS_KEY` et `AI_BLOMP_BUCKET`. Les sauvegardes PostgreSQL utilisent des secrets GitHub Actions distincts `BLOMP_BACKUP_ACCESS_KEY_ID`, `BLOMP_BACKUP_SECRET_ACCESS_KEY` et la variable `BLOMP_BACKUP_BUCKET`. Ne jamais réutiliser les clés entre comptes.
