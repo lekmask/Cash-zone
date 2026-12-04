@@ -793,7 +793,11 @@ export default function App() {
             if (!authData.session) throw new Error("Aucune session n’a été créée.");
             setNotice("Connexion Telegram réussie.");
           } catch (error) {
-            const message = formatAuthError(error);
+            const rawMessage = String(error?.message || "");
+            const telegramExpired = rawMessage.toLowerCase().includes("données telegram invalides ou expirées");
+            const message = telegramExpired
+              ? "Les données de connexion Telegram ont expiré. Ferme complètement cette Mini App, puis relance-la depuis @Czfr65bot pour obtenir une nouvelle preuve de connexion."
+              : formatAuthError(error);
             setNotice(`Connexion Telegram impossible : ${message}`);
             setAuthMode("login");
             setAuthMessage(message);
