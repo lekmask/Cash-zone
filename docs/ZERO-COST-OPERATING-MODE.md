@@ -1,0 +1,48 @@
+# CASH ZONE — Zero-cost operating mode
+
+Last reviewed: 2026-12-04
+
+## Owner policy
+
+The target operating budget is **€0/month**. This means no paid plan, paid inference, paid API, paid storage, paid email/SMS, paid domain, or paid automation may be enabled by default. A free tier is not unlimited: each provider's quotas, inactivity rules, fair-use policy, and terms remain binding.
+
+No service may silently fall back to a billable provider. If a free allowance is exhausted, the affected feature must pause or switch to an explicitly configured free alternative. It must never incur a charge to keep operating.
+
+## Verified repository state (not a claim of live billing status)
+
+- The public frontend is published through GitHub Pages. The repository's latest verified Pages run for commit `95c3db63b754f3c9bd7e21e1b6fa51451c1b775a` completed successfully.
+- Supabase is the backend recorded by the repository. Its published Free plan currently includes bounded database, storage, egress and Edge Function allowances; free projects can pause after inactivity. The owner must verify the actual project plan and usage in the dashboard.
+- `private-chat`, `prediction-agent`, `owner-control-agent`, `owner-architecture-inspector` and `integration-control-agent` currently reference `OPENAI_API_KEY` / `OPENAI_MODEL`. These functions are not a zero-cost inference stack: OpenAI API usage can be billable. Do not enable paid calls under this policy.
+- `private-chat` currently calls the OpenAI Responses API and enforces a database quota of 30 messages/day. That quota is a product guardrail, not a free-inference entitlement.
+- Memory storage is not yet reconciled with the intended SFTP architecture. The worker code and secret documentation still contain Blomp/S3-compatible integration references, while the architecture UI now describes SFTP. Do not represent SFTP as deployed until the runtime is actually migrated and tested.
+- No repository inspection can prove that the user's Supabase, storage, inference or email accounts are on a $0 plan or have unused free quota.
+
+## Target zero-cost architecture
+
+1. **Frontend:** keep GitHub Pages while its free usage and terms fit the project.
+2. **Database and authentication:** keep the existing Supabase project only while the account is on the Free plan and usage stays inside its allowances. Monitor usage; accept inactivity pausing. Do not upgrade automatically.
+3. **Inference:** introduce a server-side provider adapter compatible with OpenAI-style chat APIs. Select only a provider whose current free tier is explicitly confirmed by the owner. Store its key only in server secrets. Never expose provider keys to the browser. Do not use OpenAI billing as a fallback.
+4. **Local inference option:** Ollama can run open models on a computer the owner controls without per-token API charges. This is not a hosted 24/7 service: it requires a compatible computer, local installation, sufficient memory, power and network access. Do not expose an unauthenticated local model port to the public internet.
+5. **Memory files:** preserve the owner's SFTP preference. Use SFTP only if an already-owned server or genuinely free provider is available and its terms, storage quota, retention and backup capability are verified. Until then, keep writes disabled rather than silently substitute a paid storage service or claim SFTP is live.
+6. **Automation:** use GitHub Actions only within the applicable free minutes and repository limits. Schedule work conservatively; no always-on worker is promised by a free CI plan.
+7. **Email, SMS, domains and integrations:** disabled unless a verified free allowance exists and the owner has explicitly configured it. Never send paid SMS or trigger paid transactional services.
+
+## Required implementation gates
+
+- Add an explicit `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL` and server-only `AI_API_KEY` configuration, with an allowlist of supported provider hosts.
+- Remove implicit OpenAI fallback. A missing, exhausted or failed free provider must return a clear unavailable response and must not try a billable provider.
+- Add per-provider request/token ceilings, daily budget set to zero currency spend, concurrency limits, timeout, retry backoff and usage logging that excludes prompts/secrets.
+- Keep paid provider support disabled unless the OWNER deliberately changes the policy through an authenticated, audited action. A chat message alone must not change billing configuration.
+- Migrate memory storage to SFTP only after the server endpoint and credentials are supplied directly to the server secret store, then test upload, read, delete, quota handling and restore.
+- Verify Supabase plan, current usage, project inactivity and storage provider in their dashboards. These account facts cannot be established from repository source code.
+- Test all functions with missing credentials, provider quota exhaustion, network failure and an attempted paid-provider fallback. All must fail closed without charges.
+
+## Current status
+
+**Policy documented; runtime conversion is not complete.** The app's latest frontend deployment is successful, but the backend still has paid-OpenAI integration points and the memory runtime still has Blomp references. No secrets were changed, no paid service was activated, no Supabase migration or Edge Function deployment was performed, and no account plan was changed by this commit.
+
+## Official references
+
+- Supabase pricing and Free plan: https://supabase.com/pricing
+- Ollama local model quickstart: https://ollama.readthedocs.io/en/quickstart/
+- Ollama download and local/cloud distinction: https://ollama.com/download
