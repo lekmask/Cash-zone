@@ -12,6 +12,7 @@ begin
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and p.prosecdef
+      and p.proname <> 'is_owner_aal2' -- preserve the helper's required empty search_path
   loop
     execute format(
       'alter function %s set search_path to pg_catalog, public, auth, pg_temp',
