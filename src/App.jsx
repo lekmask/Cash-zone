@@ -254,7 +254,7 @@ function IntegrationAccessAgent() {
       const { data, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "CASH ZONE OWNER" });
       if (enrollError) throw enrollError;
       const factor = data?.id;
-      if (!factor || !data?.totp?.qr_code || !data?.totp?.secret) throw new Error("Supabase n'a pas renvoyé les données TOTP attendues.");
+      if (!factor || !data?.totp?.secret) throw new Error("Supabase n'a pas renvoyé les données TOTP attendues.");
       setEnrollmentFactorId(factor);
       setEnrollmentQrCode(data.totp.qr_code);
       setEnrollmentSecret(data.totp.secret);
@@ -551,8 +551,8 @@ function AccountMfaPanel() {
   const [verifiedFactorId, setVerifiedFactorId] = useState("");
   const [pendingFactorIds, setPendingFactorIds] = useState([]);
   const [enrollmentFactorId, setEnrollmentFactorId] = useState("");
-  const [qrCode, setQrCode] = useState("");
   const [secret, setSecret] = useState("");
+  const [secretCopied, setSecretCopied] = useState(false);
   const [challengeId, setChallengeId] = useState("");
   const [code, setCode] = useState("");
   const [aal, setAal] = useState("aal1");
@@ -600,23 +600,23 @@ function AccountMfaPanel() {
         friendlyName: "CASH ZONE"
       });
       if (enrollError) throw enrollError;
-      if (!data?.id || !data?.totp?.qr_code || !data?.totp?.secret) {
-        throw new Error("Supabase n'a pas renvoyé le QR code MFA attendu.");
+      if (!data?.id || !data?.totp?.secret) {
+        throw new Error("Supabase n'a pas renvoyé la clé de configuration MFA attendue.");
       }
       setEnrollmentFactorId(data.id);
-      setQrCode(data.totp.qr_code);
       setSecret(data.totp.secret);
+      setSecretCopied(false);
       const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: data.id });
       if (challengeError) throw challengeError;
       setChallengeId(challenge.id);
       setCode("");
-      setStatus("Scanne ce QR code maintenant, puis saisis le code à six chiffres. Ne ferme pas cette page avant validation.");
+      setStatus("Ajoute la clé manuellement dans Mots de passe sur ton iPhone, puis saisis le code à six chiffres généré.");
     } catch (err) {
       setEnrollmentFactorId("");
-      setQrCode("");
       setSecret("");
+      setSecretCopied(false);
       setChallengeId("");
-      setError(err?.message || "Impossible de créer le QR code MFA.");
+      setError(err?.message || "Impossible de créer la clé MFA.");
       await refresh().catch(() => {});
     } finally {
       setBusy(false);
@@ -633,29 +633,29 @@ function AccountMfaPanel() {
         if (unenrollError) throw unenrollError;
       }
       setPendingFactorIds([]);
-      setStatus("Ancienne inscription non vérifiée annulée. Création d'un nouveau QR…");
+      setStatus("Ancienne inscription non vérifiée annulée. Création d'une nouvelle clé…");
       const { data, error: enrollError } = await supabase.auth.mfa.enroll({
         factorType: "totp",
         friendlyName: "CASH ZONE"
       });
       if (enrollError) throw enrollError;
-      if (!data?.id || !data?.totp?.qr_code || !data?.totp?.secret) {
-        throw new Error("Supabase n'a pas renvoyé le QR code MFA attendu.");
+      if (!data?.id || !data?.totp?.secret) {
+        throw new Error("Supabase n'a pas renvoyé la clé de configuration MFA attendue.");
       }
       setEnrollmentFactorId(data.id);
-      setQrCode(data.totp.qr_code);
       setSecret(data.totp.secret);
+      setSecretCopied(false);
       const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: data.id });
       if (challengeError) throw challengeError;
       setChallengeId(challenge.id);
       setCode("");
-      setStatus("Scanne le nouveau QR code immédiatement, puis valide le code à six chiffres.");
+      setStatus("Ajoute la nouvelle clé manuellement dans Mots de passe, puis valide le code à six chiffres.");
     } catch (err) {
       setEnrollmentFactorId("");
-      setQrCode("");
       setSecret("");
+      setSecretCopied(false);
       setChallengeId("");
-      setError(err?.message || "Impossible de renouveler l'inscription MFA.");
+      setError(err?.message || "Impossible de renouveler la clé MFA.");
       await refresh().catch(() => {});
     } finally {
       setBusy(false);
@@ -670,8 +670,8 @@ function AccountMfaPanel() {
       const { data, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactorId });
       if (challengeError) throw challengeError;
       setEnrollmentFactorId("");
-      setQrCode("");
       setSecret("");
+      setSecretCopied(false);
       setChallengeId(data.id);
       setCode("");
       setStatus("Saisis le code à six chiffres de ton application d'authentification.");
@@ -697,8 +697,8 @@ function AccountMfaPanel() {
       });
       if (verifyError) throw verifyError;
       setEnrollmentFactorId("");
-      setQrCode("");
       setSecret("");
+      setSecretCopied(false);
       setChallengeId("");
       setCode("");
       await refresh();
@@ -731,11 +731,29 @@ function AccountMfaPanel() {
           {busy ? "Renouvellement…" : "Recommencer l'inscription MFA"}
         </button>
       )}
-      {qrCode && (
+      {secret && (
         <div className="profile-mfa-enrollment">
-          <img src={qrCode} alt="QR code de configuration de la double authentification CASH ZONE" width="220" height="220" style={{ display: "block", width: "220px", height: "220px", maxWidth: "100%", background: "#fff", padding: "10px", borderRadius: "12px" }} />
-          <p>Scanne le QR code avec une application d'authentification. Garde la clé manuelle privée.</p>
-          <code style={{ display: "block", maxWidth: "100%", overflowWrap: "anywhere" }}>{secret}</code>
+          <p><strong>Configuration sans QR code — iPhone</strong></p>
+          <ol>
+            <li>Ouvre l'app Mots de passe et choisis le compte CASH ZONE.</li>
+            <li>Choisis « Configurer un code de validation », puis « Saisir une clé de configuration ».</li>
+            <li>Copie la clé ci-dessous dans le champ prévu, puis enregistre.</li>
+            <li>Reviens ici et saisis le code à six chiffres généré par Apple.</li>
+          </ol>
+          <label htmlFor="cash-zone-mfa-secret">Clé de configuration privée</label>
+          <code id="cash-zone-mfa-secret" style={{ display: "block", maxWidth: "100%", overflowWrap: "anywhere", userSelect: "all" }}>{secret}</code>
+          <button type="button" className="secondary-button" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(secret);
+              setSecretCopied(true);
+              setError("");
+            } catch {
+              setError("La copie automatique est indisponible. Sélectionne la clé et copie-la manuellement.");
+            }
+          }}>
+            {secretCopied ? "Clé copiée" : "Copier la clé de configuration"}
+          </button>
+          <p>Cette clé permet de générer tes codes MFA. Ne la partage avec personne.</p>
         </div>
       )}
       {challengeId && (
