@@ -62,6 +62,9 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   const [serverLimit, setServerLimit] = useState(null);
   const [serverLimitBusy, setServerLimitBusy] = useState(false);
   const [serverLimitMessage, setServerLimitMessage] = useState("");
+  const [serverAgents, setServerAgents] = useState(null);
+  const [serverRegistryBusy, setServerRegistryBusy] = useState(false);
+  const [serverRegistryMessage, setServerRegistryMessage] = useState("Lecture du registre serveur…");
   const [cartographerBusy, setCartographerBusy] = useState(false);
   const [cartographerReport, setCartographerReport] = useState(null);
   const [cartographerError, setCartographerError] = useState("");
@@ -85,6 +88,31 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
       });
     return () => { cancelled = true; };
   }, [supabase, session?.user?.id]);
+
+  useEffect(() => {
+    if (!supabase || !session?.access_token) {
+      setServerAgents(null);
+      setServerRegistryMessage("Connexion OWNER requise pour lire le registre serveur.");
+      return undefined;
+    }
+    let cancelled = false;
+    setServerRegistryBusy(true);
+    supabase.functions.invoke("ai-permission-control", { body: { action: "list" } })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) throw error;
+        if (!Array.isArray(data?.agents)) throw new Error(data?.error || "Réponse du registre invalide.");
+        setServerAgents(data.agents);
+        setServerRegistryMessage("Registre serveur lu. Ces états proviennent de Supabase, pas du stockage local.");
+      })
+      .catch(error => {
+        if (cancelled) return;
+        setServerAgents(null);
+        setServerRegistryMessage(error?.message || "Registre serveur indisponible.");
+      })
+      .finally(() => { if (!cancelled) setServerRegistryBusy(false); });
+    return () => { cancelled = true; };
+  }, [supabase, session?.access_token]);
 
   const saveServerLimit = async () => {
     if (!supabase || !session?.user?.id) return;
@@ -233,10 +261,14 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
                 ].map(([name,desc],index)=><div className="ai-hierarchy-team" key={name}><span className="ai-hierarchy-team-index">{String(index+1).padStart(2,"0")}</span><div><strong>{name}</strong><small>{desc}</small></div><span className="ai-hierarchy-tag">ÉQUIPE</span></div>)}
               </div>
               <div className="ai-hierarchy-counts">
-                <article><strong>49</strong><span>profils IA configurés</span><small>Profils et adjoints · pas 49 processus autonomes</small></article>
-                <article><strong>4</strong><span>agents classiques actifs</span><small>CI, revue PR, validation release, sécurité</small></article>
-                <article><strong>1</strong><span>agent classique configuré</span><small>Auditeur de migrations · lecture seule</small></article>
-                <article><strong>2</strong><span>agents classiques planifiés</span><small>Orchestrateur de file et gardien webhooks</small></article>
+                <article><strong>{serverAgents === null ? "—" : serverAgents.filter(agent => agent.agent_type === "AI_SPECIALIST").length}</strong><span>profils IA au registre</span><small>Profils configurés, pas des processus permanents</small></article>
+                <article><strong>{serverAgents === null ? "—" : serverAgents.filter(agent => agent.agent_type === "AUTOMATION" && agent.enabled && agent.runtime_status === "ACTIVE").length}</strong><span>automatisations actives</span><small>Statut déclaré par le registre serveur</small></article>
+                <article><strong>{serverAgents === null ? "—" : serverAgents.filter(agent => agent.agent_type === "AUTOMATION" && agent.runtime_status === "CONFIGURED").length}</strong><span>automatisations configurées</span><small>À tester avant activation</small></article>
+                <article><strong>{serverAgents === null ? "—" : serverAgents.filter(agent => agent.agent_type === "AUTOMATION" && agent.runtime_status === "PLANNED").length}</strong><span>automatisations planifiées</span><small>Non exécutées</small></article>
+              </div>
+              <div className="ai-panel ai-registry-status" role="status">
+                <div className="ai-panel-title"><strong>Registre Supabase</strong><button className="ai-icon-button" onClick={() => { setServerAgents(null); setServerRegistryMessage("Actualisation du registre…"); }} disabled={serverRegistryBusy}><RefreshCw size={15}/>{serverRegistryBusy ? "Lecture…" : "Actualiser"}</button></div>
+                <p>{serverRegistryMessage}</p>
               </div>
               <div className="ai-hierarchy-alert">
                 <div><strong><Activity size={15}/> Exécution autonome : partiellement activée</strong><p>Le contremaître peut consulter et coordonner les spécialistes, mais ceux-ci restent en lecture seule. Le worker de file est déployé mais bloqué tant que le rôle « automation » reste planifié.</p></div>
@@ -248,7 +280,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
               </div>
             </section>
             <div className="ai-panel"><div className="ai-panel-title"><div><h3>Agents configurés</h3><p>État de configuration enregistré sur cet appareil (pas encore synchronisé au serveur).</p></div><button className="ai-text-button" onClick={()=>setTab("bots")}>Tous les bots <ChevronRight size={14}/></button></div>
-              <div className="ai-agent-list">{bots.slice(0,5).map(bot=><div className="ai-agent-row" key={bot.id}><div className="ai-agent-avatar"><Bot size={18}/></div><div className="ai-agent-copy"><strong>{bot.name}</strong><small>{bot.role}</small></div><span className={bot.status==="active"?"ai-state-on":"ai-state-off"}>{bot.status==="active"?"ACTIF":"EN PAUSE"}</span><button className="ai-icon-button" onClick={()=>{setSelectedBot(bot.id);setTab("bots")}}><Settings2 size={16}/></button></div>)}</div>
+              <div className="ai-agent-list">{bots.slice(0,5).map(bot=>{const serverAgent=serverAgents?.find(agent=>agent.agent_key===bot.id);const serverState=serverAgents===null?"NON VÉRIFIÉ":serverAgent?(serverAgent.enabled?serverAgent.runtime_status:"DISABLED"):"NON SYNCHRONISÉ";return <div className="ai-agent-row" key={bot.id}><div className="ai-agent-avatar"><Bot size={18}/></div><div className="ai-agent-copy"><strong>{bot.name}</strong><small>{bot.role}</small></div><span className={serverState==="ACTIVE"?"ai-state-on":"ai-state-off"}>{serverState}</span><button className="ai-icon-button" onClick={()=>{setSelectedBot(bot.id);setTab("bots")}}><Settings2 size={16}/></button></div>})}</div>
             </div>
           </>}
 
@@ -256,7 +288,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
             <div className="ai-section-heading"><div><span className="ai-eyebrow">AGENTS AUTONOMES</span><h2>Agents & métiers</h2><p>Profils locaux de référence. Les droits réellement actifs proviennent du registre serveur et de ses contrôles.</p></div><button className="ai-save-button" onClick={()=>setShowCreate(v=>!v)}><Plus size={16}/> Nouveau bot</button></div>
             {showCreate && <div className="ai-panel ai-create-row"><input value={newBotName} onChange={e=>setNewBotName(e.target.value)} placeholder="Nom du nouvel agent"/><button className="ai-save-button" onClick={addBot} disabled={!newBotName.trim()}>Créer</button></div>}
             <div className="ai-bot-layout"><div className="ai-panel"><input className="ai-search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Rechercher un bot…"/>{filteredBots.map(bot=><button key={bot.id} className={"ai-bot-select "+(selectedBot===bot.id?"selected":"")} onClick={()=>setSelectedBot(bot.id)}><Bot size={17}/><span><strong>{bot.name}</strong><small>{bot.role}</small></span><i className={bot.status==="active"?"on":"off"}/></button>)}</div>
-              {selected && <div className="ai-panel ai-bot-editor"><div className="ai-panel-title"><div><h3>{selected.name}</h3><p>Paramètres locaux individuels · non synchronisés au runtime serveur</p></div>{selected.id === "system-cartographer" ? <span className="ai-status-pill">Runtime serveur · validation OWNER</span> : <button className="ai-save-button" onClick={()=>toggleBot(selected.id)}>{selected.status==="active"?<><CirclePause size={15}/> Mettre en pause</>:<><Zap size={15}/> Activer</>}</button>}</div>
+              {selected && <div className="ai-panel ai-bot-editor"><div className="ai-panel-title"><div><h3>{selected.name}</h3><p>Paramètres locaux individuels · non synchronisés au runtime serveur</p></div>{selected.id === "system-cartographer" ? <span className="ai-status-pill">Runtime serveur · validation OWNER</span> : <button className="ai-save-button" onClick={()=>toggleBot(selected.id)}>{selected.status==="active"?<><CirclePause size={15}/> Retirer de la sélection locale</>:<><Zap size={15}/> Préparer localement</>}</button>}</div>
                 <label>Nom du bot<input value={selected.name} onChange={e=>updateSelected({name:e.target.value})}/></label>
                 <label>Mission et rôle<textarea value={selected.role} onChange={e=>updateSelected({role:e.target.value})}/></label>
                 <label>Modèle<select value={selected.model} onChange={e=>updateSelected({model:e.target.value})}><option>IA principale</option><option>IA rapide</option><option>IA raisonnement</option><option>IA locale (si connectée)</option><option>Multi-modèles</option></select></label>
