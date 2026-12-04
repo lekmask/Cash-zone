@@ -36,6 +36,7 @@ Elles ne sont pas des clés administrateur. Si elles sont externalisées plus ta
 | `AI_PROVIDER` | `private-chat`, `owner-control-agent`, `owner-architecture-inspector` | `groq` ou `openrouter`, aucun fournisseur par défaut |
 | `AI_API_KEY` | mêmes fonctions | Clé privée du fournisseur choisi, côté serveur uniquement |
 | `AI_MODEL` | mêmes fonctions | Modèle Groq en liste blanche ou modèle OpenRouter suffixé `:free` |
+| `AI_ZERO_SPEND_CONFIRMED` | fonctions IA si Groq est choisi | Doit être exactement `true` après vérification de l'absence de dépense côté compte Groq ; inutile pour OpenRouter :free |
 | `OWNER_AGENT_ENABLED` | `owner-control-agent` | Valeur texte `true` pour activer l'agent OWNER après vérification |
 | `OWNER_AGENT_ALLOWED_ORIGINS` | `owner-control-agent` | Liste séparée par virgules des origines HTTPS exactes autorisées |
 | `TELEGRAM_BOT_TOKEN` | `telegram-auth` | Jeton privé fourni par BotFather |
