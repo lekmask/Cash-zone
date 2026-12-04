@@ -390,7 +390,7 @@ function IntegrationAccessAgent() {
       setMfaCode("");
       setMfaStatus(mfaFactorType === "totp"
         ? "Saisis le code à 6 chiffres de ton application d'authentification."
-        : "Un code de vérification vient d'être demandé.");
+        : "Un code SMS vient d'être envoyé. Saisis les 6 chiffres reçus.");
     } catch (err) {
       setError(err?.message || "Impossible de démarrer la vérification MFA.");
     } finally {
