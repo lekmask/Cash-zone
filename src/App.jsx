@@ -612,7 +612,12 @@ function AccountMfaPanel() {
       setCode("");
       setStatus("Scanne ce QR code maintenant, puis saisis le code à six chiffres. Ne ferme pas cette page avant validation.");
     } catch (err) {
+      setEnrollmentFactorId("");
+      setQrCode("");
+      setSecret("");
+      setChallengeId("");
       setError(err?.message || "Impossible de créer le QR code MFA.");
+      await refresh().catch(() => {});
     } finally {
       setBusy(false);
     }
@@ -646,6 +651,10 @@ function AccountMfaPanel() {
       setCode("");
       setStatus("Scanne le nouveau QR code immédiatement, puis valide le code à six chiffres.");
     } catch (err) {
+      setEnrollmentFactorId("");
+      setQrCode("");
+      setSecret("");
+      setChallengeId("");
       setError(err?.message || "Impossible de renouveler l'inscription MFA.");
       await refresh().catch(() => {});
     } finally {
@@ -724,9 +733,9 @@ function AccountMfaPanel() {
       )}
       {qrCode && (
         <div className="profile-mfa-enrollment">
-          <img src={qrCode} alt="QR code de configuration de la double authentification CASH ZONE" width="220" height="220" />
+          <img src={qrCode} alt="QR code de configuration de la double authentification CASH ZONE" width="220" height="220" style={{ display: "block", width: "220px", height: "220px", maxWidth: "100%", background: "#fff", padding: "10px", borderRadius: "12px" }} />
           <p>Scanne le QR code avec une application d'authentification. Garde la clé manuelle privée.</p>
-          <code>{secret}</code>
+          <code style={{ display: "block", maxWidth: "100%", overflowWrap: "anywhere" }}>{secret}</code>
         </div>
       )}
       {challengeId && (
