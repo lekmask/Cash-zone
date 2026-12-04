@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { generateFreeAI } from "../_shared/ai-provider.js";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
@@ -129,23 +130,8 @@ async function askModel(
   requestSemaphore: Semaphore
 ): Promise<string> {
   return requestSemaphore.run(() => GLOBAL_MODEL_SEMAPHORE.run(async () => {
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    signal,
-    body: JSON.stringify({
-      model,
-      store: false,
-      max_output_tokens: maxOutputTokens,
-      instructions,
-      input
-    })
-  });
-  if (!response.ok) {
-    console.error("Owner foreman model request failed.", response.status);
-    throw new Error(response.status === 429 ? "AI_RATE_LIMIT" : "AI_PROVIDER_ERROR");
-  }
-  const answer = extractText(await response.json());
+  const aiResult = await generateFreeAI({ instructions, input, maxOutputTokens, signal });
+  const answer = aiResult.text;
   if (!answer) throw new Error("AI_EMPTY_RESPONSE");
   return answer;
   }));
@@ -251,13 +237,14 @@ Deno.serve(async request => {
   const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return json(401, { error: "Connexion OWNER requise." });
   const url = Deno.env.get("SUPABASE_URL"), anon = getSupabasePublishableKey();
-  const apiKey = Deno.env.get("OPENAI_API_KEY"), model = Deno.env.get("OPENAI_MODEL");
+  const apiKey = Deno.env.get("AI_API_KEY"), model = Deno.env.get("AI_MODEL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const missing = [
     !url && "SUPABASE_URL",
     !anon && "SUPABASE_ANON_KEY ou SUPABASE_PUBLISHABLE_KEY",
-    !apiKey && "OPENAI_API_KEY",
-    !model && "OPENAI_MODEL",
+    !apiKey && "AI_API_KEY",
+    !model && "AI_MODEL",
+    !Deno.env.get("AI_PROVIDER") && "AI_PROVIDER",
     !serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY"
   ].filter(Boolean);
   if (!url || !anon || !apiKey || !model || !serviceRoleKey) {
