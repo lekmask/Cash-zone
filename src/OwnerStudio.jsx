@@ -534,6 +534,15 @@ export default function OwnerStudio() {
 
       {notice && <div className="om-notice"><CheckCircle2 size={16}/>{notice}<button onClick={() => setNotice("")}><X size={15}/></button></div>}
 
+      <section className="om-panel" aria-label="Comptes du propriétaire">
+        <header><div><small>IDENTITÉ DU PROPRIÉTAIRE</small><h3>Comptes reconnus comme les tiens</h3></div><ShieldCheck size={18}/></header>
+        <div className="om-team-grid">
+          <article className="om-team"><header><b>Lek</b><span className="om-pill">Compte associé</span></header><p className="om-muted">Connexion e-mail</p></article>
+          <article className="om-team"><header><b>Jenny Wap</b><span className="om-pill">Compte associé</span></header><p className="om-muted">Compte OWNER</p></article>
+        </div>
+        <p className="om-muted">Ces deux profils sont présentés comme appartenant au même propriétaire. Leurs connexions, rôles techniques, soldes et historiques restent distincts ; cette mention ne modifie aucun droit d’accès.</p>
+      </section>
+
       {section === "Vue générale" && <div className="om-page">
         <section className="om-hero"><div><span className="om-eyebrow"><Sparkles size={13}/> OWNER COMMAND CENTER</span><h2>Le poste de pilotage<br/><em>de CASH ZONE.</em></h2><p>Gère les tâches du projet, supervise les équipes IA et accède aux services depuis une console protégée.</p></div><div className="om-hero-mark"><Bot size={42}/><b>OWNER CORE</b><small>6 équipes · rôles métiers dynamiques</small></div></section>
         <div className="om-metrics">
@@ -558,7 +567,7 @@ export default function OwnerStudio() {
       </div>}
 
       {section === "Équipes IA" && <div className="om-page">
-        <div className="om-section-intro"><div><span className="om-eyebrow">ORCHESTRATION HIÉRARCHIQUE</span><h2>Contremaître & équipes spécialisées</h2><p>Le contremaître inspecte la base avant chaque action, distribue les missions aux équipes et active les agents métiers pertinents depuis le registre serveur.</p></div><span className="om-pill pending">Worker serveur à déployer</span></div>
+        <div className="om-section-intro"><div><span className="om-eyebrow">ORCHESTRATION HIÉRARCHIQUE</span><h2>Contremaître & équipes spécialisées</h2><p>Le contremaître inspecte la base avant chaque action, distribue les missions aux équipes et active les agents métiers pertinents depuis le registre serveur.</p></div><span className="om-pill pending">Worker publié · activation à vérifier</span></div>
         <article className="om-foreman"><span><Bot size={25}/></span><div><b>Contremaître OWNER</b><small>Planification · arbitrage · synthèse finale · validation des dépendances</small></div><span className="om-pill">Coordinateur</span></article>
         <article className="om-panel om-device-panel">
           <header><div><small>FLUX DE TRAVAIL SÉPARÉS</small><h3>Appareils rattachés au pilotage IA</h3></div><Workflow size={18}/></header>
