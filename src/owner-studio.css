@@ -76,3 +76,12 @@
 .om-owner-login .om-button{width:100%;justify-content:center;margin-top:7px}
 .om-owner-login .om-button:disabled{opacity:.6;cursor:wait}
 .om-gate section>p{line-height:1.65}
+
+
+/* Shared OWNER identity linking panel */
+.om-identity-link{display:grid;gap:8px;margin:12px 10px;padding:12px;border:1px solid var(--om-line);border-radius:12px;background:#0b1417}
+.om-identity-link>b{font-size:12px;color:var(--om-text)}
+.om-identity-link>p,.om-identity-link>small{margin:0;color:var(--om-muted);font-size:11px;line-height:1.5}
+.om-identity-link .om-button{width:100%;justify-content:center;min-height:38px}
+.om-identity-link [role="alert"]{color:#ff9b9b}
+.om-identity-link [role="status"]{color:var(--om-green)}
