@@ -3212,7 +3212,7 @@ export default function App() {
         <nav className="sidebar-nav" aria-label="Navigation principale">
           {PAGES.map(({ label, icon: Icon, destination }) => (
             <button key={label} className={activePage === destination ? "active" : ""} onClick={() => navigateToPage(destination)} aria-current={activePage === destination ? "page" : undefined}>
-              <Icon size={19} strokeWidth={1.8} /><span>{label}</span>{activePage === label && <span className="nav-active-mark" />}
+              <Icon size={19} strokeWidth={1.8} /><span>{label}</span>{activePage === destination && <span className="nav-active-mark" />}
             </button>
           ))}
           {isOwner && (
@@ -3260,7 +3260,7 @@ export default function App() {
         {PAGES.map(({ label, icon: Icon, destination }) => {
           const isActive = activePage === destination;
           return (
-            <button key={label} className={isActive ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={isActive ? "page" : undefined}>
+            <button key={label} className={isActive ? "active" : ""} onClick={() => navigateToPage(destination)} aria-current={isActive ? "page" : undefined}>
               <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
             </button>
           );
