@@ -14,9 +14,10 @@
     "supabase:push": "bash scripts/supabase-push.sh",
     "supabase:deploy": "bash scripts/supabase-deploy.sh",
     "audit:dependencies": "npm audit --audit-level=moderate",
-    "check:ci": "npm run build && node scripts/ux-smoke-check.mjs && node scripts/cash-zone-mail-check.mjs && npm run offerwall:check && npm run ayet:check",
+    "check:ci": "npm run build && node scripts/ux-smoke-check.mjs && node scripts/cash-zone-mail-check.mjs && npm run offerwall:check && npm run ayet:check && npm run test:cloudflare-ai",
     "offerwall:check": "node scripts/offerwall-gg-check.mjs",
-    "ayet:check": "node scripts/ayet-rewards-check.mjs"
+    "ayet:check": "node scripts/ayet-rewards-check.mjs",
+    "test:cloudflare-ai": "node --test cloudflare/cash-zone-ai-free/index.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
