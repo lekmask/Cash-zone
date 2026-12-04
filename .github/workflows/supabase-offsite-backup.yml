@@ -1,0 +1,114 @@
+name: CASH ZONE - Encrypted off-site Supabase backup
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cash-zone-offsite-backup
+  cancel-in-progress: false
+
+jobs:
+  encrypted-backup:
+    # Deliberately disabled until the R2 bucket and scoped credentials are configured.
+    if: github.ref == 'refs/heads/main' && vars.CZ_BACKUP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout trusted main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install encryption and storage clients
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age awscli
+
+      - name: Validate backup configuration without printing secrets
+        env:
+          CZ_BACKUP_DATABASE_URL: ${{ secrets.CZ_BACKUP_DATABASE_URL }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CZ_BACKUP_AGE_RECIPIENT: ${{ vars.CZ_BACKUP_AGE_RECIPIENT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CZ_BACKUP_DATABASE_URL R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY CZ_BACKUP_AGE_RECIPIENT; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required backup setting: $name"
+              exit 1
+            fi
+          done
+          if [[ "$CZ_BACKUP_DATABASE_URL" != postgresql://* && "$CZ_BACKUP_DATABASE_URL" != postgres://* ]]; then
+            echo "::error::CZ_BACKUP_DATABASE_URL must be a PostgreSQL connection URI."
+            exit 1
+          fi
+          if [[ "$CZ_BACKUP_AGE_RECIPIENT" != age1* ]]; then
+            echo "::error::CZ_BACKUP_AGE_RECIPIENT must be an age public recipient (age1...)."
+            exit 1
+          fi
+          aws --version
+          age --version
+
+      - name: Export logical database backup, encrypt, and upload to Cloudflare R2
+        env:
+          CZ_BACKUP_DATABASE_URL: ${{ secrets.CZ_BACKUP_DATABASE_URL }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CZ_BACKUP_AGE_RECIPIENT: ${{ vars.CZ_BACKUP_AGE_RECIPIENT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          cd "$workdir"
+
+          # Supabase CLI applies platform-specific filters; do not replace this with raw pg_dump.
+          npx --yes supabase@3.5.0 db dump --db-url "$CZ_BACKUP_DATABASE_URL" -f roles.sql --role-only
+          npx --yes supabase@3.5.0 db dump --db-url "$CZ_BACKUP_DATABASE_URL" -f schema.sql
+          npx --yes supabase@3.5.0 db dump --db-url "$CZ_BACKUP_DATABASE_URL" -f data.sql --use-copy --data-only
+
+          test -s roles.sql
+          test -s schema.sql
+          test -s data.sql
+          cat > manifest.txt <<EOF
+          project_ref=gsybqmxspsuvtypmhtwr
+          repository=lekmask/Cash-zone
+          source_commit=${GITHUB_SHA}
+          created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          backup_type=logical-postgresql
+          encryption=age
+          EOF
+
+          archive="cash-zone-postgres-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA:0:12}.tar.gz"
+          tar -czf "$archive" roles.sql schema.sql data.sql manifest.txt
+          age --recipient "$CZ_BACKUP_AGE_RECIPIENT" --output "$archive.age" "$archive"
+          sha256sum "$archive.age" > "$archive.age.sha256"
+          rm -f "$archive" roles.sql schema.sql data.sql manifest.txt
+
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          prefix="cash-zone/postgres/$(date -u +%Y/%m/%d)"
+          aws s3 cp "$archive.age" "s3://${R2_BUCKET}/${prefix}/$archive.age" --endpoint-url "$endpoint" --no-progress --only-show-errors
+          aws s3 cp "$archive.age.sha256" "s3://${R2_BUCKET}/${prefix}/$archive.age.sha256" --endpoint-url "$endpoint" --no-progress --only-show-errors
+
+          echo "Encrypted database backup uploaded successfully."
+          echo "Object prefix: ${prefix}/"
