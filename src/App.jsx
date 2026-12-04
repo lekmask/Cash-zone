@@ -128,8 +128,18 @@ const formatAuthError = error => {
     return "Un compte utilise déjà cette adresse. Essaie de te connecter.";
   }
   const authErrorMessage = String(error?.message || "").toLowerCase();
+  if (
+    ["over_email_send_rate_limit", "email_rate_limit_exceeded", "over_request_rate_limit"].includes(error?.code)
+    || authErrorMessage.includes("email rate limit")
+    || authErrorMessage.includes("email send rate limit")
+  ) {
+    return "La limite d’envoi d’e-mails est atteinte. Attends avant de redemander un lien. Si le problème persiste, l’envoi doit être configuré avec un service SMTP transactionnel vérifié.";
+  }
   if (error?.code === "provider_disabled" || authErrorMessage.includes("provider is not enabled") || authErrorMessage.includes("unsupported provider")) {
     return "Cette connexion externe n’est pas activée dans Supabase. Utilise l’e-mail et le mot de passe ou le lien de connexion par e-mail.";
+  }
+  if (error?.code === "otp_disabled") {
+    return "La connexion par lien ou code e-mail est désactivée sur le service d’authentification. Utilise le mot de passe ou demande l’activation du fournisseur e-mail.";
   }
   if (["otp_expired", "token_expired"].includes(error?.code)) {
     return "Ce lien de connexion a expiré ou a déjà été utilisé. Demande-en un nouveau.";

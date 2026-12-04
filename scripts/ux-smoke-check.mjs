@@ -53,6 +53,8 @@ assert.ok(app.includes('Le mot de passe doit contenir au moins 6 caractères.'),
 assert.ok(app.includes('if (!supabaseConfigured)'), "Auth must stop with a visible message when Supabase is not configured");
 assert.ok(app.includes('setAuthBusy(true);') && app.includes('finally {\n      setAuthBusy(false);'), "Auth busy state must always be reset after a request");
 assert.ok(app.includes('authMessage && <p className={`auth-message') && app.includes('role="status">{authMessage}</p>'), "Auth feedback must be announced to assistive technology");
+assert.ok(app.includes('over_email_send_rate_limit') && app.includes("La limite d’envoi d’e-mails est atteinte"), "Email provider rate limits must have actionable inline feedback");
+assert.ok(app.includes('error?.code === "otp_disabled"') && app.includes("La connexion par lien ou code e-mail est désactivée"), "Disabled email OTP must have actionable inline feedback");
 assert.ok(app.includes('disabled={authBusy}'), "Auth submit controls must prevent duplicate submissions while busy");
 assert.ok(aiConsole.includes('const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true"'), "External memory storage must remain opt-in");
 assert.ok(aiConsole.includes('...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : [])'), "External memory navigation must remain hidden by default");
