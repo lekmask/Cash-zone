@@ -236,6 +236,28 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     setMfaBusy(true);
     setMfaMessage("Préparation de l'authentification TOTP…");
     try {
+      // Re-read server state before enrolling: the button state can be stale
+      // after a refresh or a second owner page has already enrolled TOTP.
+      const { data: factorData, error: factorListError } = await supabase.auth.mfa.listFactors();
+      if (factorListError) throw factorListError;
+      const verifiedTotp = (factorData?.totp || []).find(factor => factor.status === "verified");
+      if (verifiedTotp) {
+        setMfaFactors([verifiedTotp]);
+        setMfaFactorId("");
+        setMfaQrCode("");
+        setMfaSecret("");
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError) throw assuranceError;
+        setMfaCurrentLevel(assurance?.currentLevel || "aal1");
+        setMfaMessage("Un facteur TOTP est déjà configuré. Aucun nouvel enrôlement n'est nécessaire.");
+        return;
+      }
+      const pendingTotp = (factorData?.totp || []).filter(factor => factor.status === "unverified");
+      if (pendingTotp.length) {
+        setMfaFactors([]);
+        setMfaMessage("Une inscription TOTP incomplète existe déjà. Termine-la ou supprime-la depuis le panneau MFA du profil avant d'en créer une autre.");
+        return;
+      }
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: "totp",
         friendlyName: "CASH ZONE OWNER"
