@@ -1181,7 +1181,7 @@ export default function App() {
     setPasskeyBusy(true);
     setPasskeyMessage("");
     try {
-      const { data, error } = await supabase.auth.registerPasskey();
+      const { error } = await supabase.auth.registerPasskey();
       if (error) throw error;
       setPasskeyMessage("Passkey enregistrée sur cet appareil. Tu pourras l’utiliser pour te connecter avec Face ID, Touch ID ou le code de déverrouillage.");
       setNotice("Passkey enregistrée. Les contrôles OWNER sensibles conservent leur vérification renforcée.");
