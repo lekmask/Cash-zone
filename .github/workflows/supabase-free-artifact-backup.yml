@@ -1,0 +1,119 @@
+name: CASH ZONE - Free encrypted Supabase backup (GitHub artifact)
+
+on:
+  schedule:
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cash-zone-free-artifact-backup
+  cancel-in-progress: false
+
+jobs:
+  encrypted-backup:
+    # Explicit opt-in; no third-party storage account or billing method is used.
+    if: github.ref == 'refs/heads/main' && vars.CZ_FREE_BACKUP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout trusted main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Install age encryption
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age
+
+      - name: Validate backup configuration without printing secrets
+        env:
+          CZ_BACKUP_DATABASE_URL: ${{ secrets.CZ_BACKUP_DATABASE_URL }}
+          CZ_BACKUP_AGE_RECIPIENT: ${{ vars.CZ_BACKUP_AGE_RECIPIENT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CZ_BACKUP_DATABASE_URL CZ_BACKUP_AGE_RECIPIENT; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required backup setting: $name"
+              exit 1
+            fi
+          done
+          if [[ "$CZ_BACKUP_DATABASE_URL" != postgresql://* && "$CZ_BACKUP_DATABASE_URL" != postgres://* ]]; then
+            echo "::error::CZ_BACKUP_DATABASE_URL must be a PostgreSQL connection URI."
+            exit 1
+          fi
+          if [[ "$CZ_BACKUP_AGE_RECIPIENT" != age1* ]]; then
+            echo "::error::CZ_BACKUP_AGE_RECIPIENT must be an age public recipient (age1...)."
+            exit 1
+          fi
+          age --version
+
+      - name: Export, encrypt, and prepare bounded backup artifact
+        id: backup
+        env:
+          CZ_BACKUP_DATABASE_URL: ${{ secrets.CZ_BACKUP_DATABASE_URL }}
+          CZ_BACKUP_AGE_RECIPIENT: ${{ vars.CZ_BACKUP_AGE_RECIPIENT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          cd "$workdir"
+
+          # Supabase CLI applies platform-specific filters; do not replace with raw pg_dump.
+          npx --yes supabase@3.5.0 db dump --db-url "$CZ_BACKUP_DATABASE_URL" -f roles.sql --role-only
+          npx --yes supabase@3.5.0 db dump --db-url "$CZ_BACKUP_DATABASE_URL" -f schema.sql
+          npx --yes supabase@3.5.0 db dump --db-url "$CZ_BACKUP_DATABASE_URL" -f data.sql --use-copy --data-only
+
+          test -s roles.sql
+          test -s schema.sql
+          test -s data.sql
+          cat > manifest.txt <<EOF
+          project_ref=gsybqmxspsuvtypmhtwr
+          repository=lekmask/Cash-zone
+          source_commit=${GITHUB_SHA}
+          created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          backup_type=logical-postgresql
+          encryption=age
+          storage=github-actions-artifact
+          EOF
+
+          archive="cash-zone-postgres-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA:0:12}.tar.gz"
+          tar -czf "$archive" roles.sql schema.sql data.sql manifest.txt
+          age --recipient "$CZ_BACKUP_AGE_RECIPIENT" --output "$archive.age" "$archive"
+          sha256sum "$archive.age" > "$archive.age.sha256"
+          rm -f "$archive" roles.sql schema.sql data.sql manifest.txt
+
+          # GitHub Free includes only 500 MB of Actions artifact storage.
+          # Keep each daily encrypted snapshot <= 50 MiB: seven daily snapshots
+          # then use at most ~350 MiB, leaving room for other repository artifacts.
+          size_bytes=$(stat -c '%s' "$archive.age")
+          if (( size_bytes > 52428800 )); then
+            echo "::error::Encrypted backup exceeds the 50 MiB safety cap; refusing upload to avoid exhausting free artifact storage."
+            exit 1
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/backup-output"
+          mv "$archive.age" "$archive.age.sha256" "$GITHUB_WORKSPACE/backup-output/"
+          echo "artifact_name=cash-zone-postgres-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          echo "encrypted_bytes=$size_bytes" >> "$GITHUB_OUTPUT"
+
+      - name: Upload encrypted backup to GitHub Actions artifact storage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.backup.outputs.artifact_name }}
+          path: backup-output/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: true
+
+      - name: Report backup metadata
+        run: |
+          echo "Encrypted database backup uploaded as a GitHub Actions artifact."
+          echo "Encrypted size: ${{ steps.backup.outputs.encrypted_bytes }} bytes"
+          echo "Retention: 7 days; this is a short-term free fallback, not long-term archival."

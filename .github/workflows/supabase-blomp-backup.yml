@@ -1,0 +1,115 @@
+name: CASH ZONE - Encrypted Supabase backup to Blomp
+
+on:
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cash-zone-blomp-backup
+  cancel-in-progress: false
+
+jobs:
+  encrypted-backup:
+    # Separate, explicitly authorized Blomp account; disabled until OWNER configures scoped credentials.
+    if: github.ref == 'refs/heads/main' && vars.BLOMP_BACKUP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout trusted main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Install encryption and S3 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age awscli
+
+      - name: Validate backup configuration without printing secrets
+        env:
+          CZ_BACKUP_DATABASE_URL: ${{ secrets.CZ_BACKUP_DATABASE_URL }}
+          BLOMP_BACKUP_ACCESS_KEY_ID: ${{ secrets.BLOMP_BACKUP_ACCESS_KEY_ID }}
+          BLOMP_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.BLOMP_BACKUP_SECRET_ACCESS_KEY }}
+          BLOMP_S3_ENDPOINT: ${{ vars.BLOMP_S3_ENDPOINT }}
+          BLOMP_BACKUP_BUCKET: ${{ vars.BLOMP_BACKUP_BUCKET }}
+          CZ_BACKUP_AGE_RECIPIENT: ${{ vars.CZ_BACKUP_AGE_RECIPIENT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CZ_BACKUP_DATABASE_URL BLOMP_BACKUP_ACCESS_KEY_ID BLOMP_BACKUP_SECRET_ACCESS_KEY BLOMP_S3_ENDPOINT BLOMP_BACKUP_BUCKET CZ_BACKUP_AGE_RECIPIENT; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required backup setting: $name"
+              exit 1
+            fi
+          done
+          if [[ "$CZ_BACKUP_DATABASE_URL" != postgresql://* && "$CZ_BACKUP_DATABASE_URL" != postgres://* ]]; then
+            echo "::error::CZ_BACKUP_DATABASE_URL must be a PostgreSQL connection URI."
+            exit 1
+          fi
+          if [[ "$BLOMP_S3_ENDPOINT" != https://* ]]; then
+            echo "::error::BLOMP_S3_ENDPOINT must use HTTPS."
+            exit 1
+          fi
+          if [[ "$CZ_BACKUP_AGE_RECIPIENT" != age1* ]]; then
+            echo "::error::CZ_BACKUP_AGE_RECIPIENT must be an age public recipient (age1...)."
+            exit 1
+          fi
+          age --version
+          aws --version
+
+      - name: Export, encrypt, and upload backup to Blomp
+        env:
+          CZ_BACKUP_DATABASE_URL: ${{ secrets.CZ_BACKUP_DATABASE_URL }}
+          BLOMP_BACKUP_ACCESS_KEY_ID: ${{ secrets.BLOMP_BACKUP_ACCESS_KEY_ID }}
+          BLOMP_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.BLOMP_BACKUP_SECRET_ACCESS_KEY }}
+          BLOMP_S3_ENDPOINT: ${{ vars.BLOMP_S3_ENDPOINT }}
+          BLOMP_BACKUP_BUCKET: ${{ vars.BLOMP_BACKUP_BUCKET }}
+          CZ_BACKUP_AGE_RECIPIENT: ${{ vars.CZ_BACKUP_AGE_RECIPIENT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BLOMP_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BLOMP_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_EC2_METADATA_DISABLED: "true"
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          cd "$workdir"
+
+          # Supabase CLI applies platform-specific filters; do not replace with raw pg_dump.
+          npx --yes supabase@3.5.0 db dump --db-url "$CZ_BACKUP_DATABASE_URL" -f roles.sql --role-only
+          npx --yes supabase@3.5.0 db dump --db-url "$CZ_BACKUP_DATABASE_URL" -f schema.sql
+          npx --yes supabase@3.5.0 db dump --db-url "$CZ_BACKUP_DATABASE_URL" -f data.sql --use-copy --data-only
+
+          test -s roles.sql
+          test -s schema.sql
+          test -s data.sql
+          cat > manifest.txt <<EOF
+          project_ref=gsybqmxspsuvtypmhtwr
+          repository=lekmask/Cash-zone
+          source_commit=${GITHUB_SHA}
+          created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          backup_type=logical-postgresql
+          encryption=age
+          storage=blomp-s3
+          EOF
+
+          archive="cash-zone-postgres-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA:0:12}.tar.gz"
+          tar -czf "$archive" roles.sql schema.sql data.sql manifest.txt
+          age --recipient "$CZ_BACKUP_AGE_RECIPIENT" --output "$archive.age" "$archive"
+          sha256sum "$archive.age" > "$archive.age.sha256"
+          rm -f "$archive" roles.sql schema.sql data.sql manifest.txt
+
+          # Blomp supports S3-compatible uploads. Use path-style addressing for compatibility.
+          aws configure set default.s3.addressing_style path
+          prefix="cash-zone/postgres/$(date -u +%Y/%m/%d)"
+          aws s3 cp "$archive.age" "s3://$BLOMP_BACKUP_BUCKET/$prefix/$archive.age" --endpoint-url "$BLOMP_S3_ENDPOINT" --no-progress --only-show-errors
+          aws s3 cp "$archive.age.sha256" "s3://$BLOMP_BACKUP_BUCKET/$prefix/$archive.age.sha256" --endpoint-url "$BLOMP_S3_ENDPOINT" --no-progress --only-show-errors
+
+          echo "Encrypted database backup uploaded to Blomp."
+          echo "Object prefix: $prefix/"
