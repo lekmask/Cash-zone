@@ -20,6 +20,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Verify off-site backup encryption and activation safeguards
+        run: npm run test:backup-policy
       - name: Test Cloudflare AI adapter security and free-quota behavior
         run: npm run test:cloudflare-ai
       - name: Test free-only AI provider router and billing guards
