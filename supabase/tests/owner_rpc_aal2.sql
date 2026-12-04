@@ -4,7 +4,25 @@
 -- separate acceptance requirement; these assertions do not replace them.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(7);
+select extensions.plan(11);
+
+-- Runtime JWT-claim fixtures are created only in the disposable local test database.
+-- The auth.users trigger creates the matching profile and wallets.
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values
+  ('00000000-0000-4000-8000-00000000a201','authenticated','authenticated',
+   'cashzone-aal2-owner-fixture@example.invalid','',now(),'{}'::jsonb,'{}'::jsonb,now(),now()),
+  ('00000000-0000-4000-8000-00000000a202','authenticated','authenticated',
+   'cashzone-aal2-user-fixture@example.invalid','',now(),'{}'::jsonb,'{}'::jsonb,now(),now())
+on conflict (id) do nothing;
+
+update public.profiles
+set role='OWNER'
+where id='00000000-0000-4000-8000-00000000a201';
+
+
 
 select extensions.ok(
   to_regprocedure('public.is_owner_aal2()') is not null,
@@ -87,6 +105,45 @@ select extensions.ok(
       and position('OWNER' in pg_get_functiondef(p.oid)) > 0
   ),
   'the AAL2 helper verifies the OWNER role in public.profiles'
+);
+
+-- Runtime behavior: claims are simulated in this isolated disposable database.
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a201',true);
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a201","role":"authenticated","aal":"aal1"}',true);
+select extensions.is(
+  public.is_owner_aal2(),
+  false,
+  'OWNER with AAL1 is denied by the runtime helper'
+);
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a201',true);
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a201","role":"authenticated","aal":"aal2"}',true);
+select extensions.is(
+  public.is_owner_aal2(),
+  true,
+  'OWNER with AAL2 is accepted by the runtime helper'
+);
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a202',true);
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a202","role":"authenticated","aal":"aal2"}',true);
+select extensions.is(
+  public.is_owner_aal2(),
+  false,
+  'non-OWNER with AAL2 is denied by the runtime helper'
+);
+
+select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claims','{}',true);
+select extensions.is(
+  public.is_owner_aal2(),
+  false,
+  'unauthenticated session is denied by the runtime helper'
+);
+
+delete from auth.users
+where id in (
+  '00000000-0000-4000-8000-00000000a201',
+  '00000000-0000-4000-8000-00000000a202'
 );
 
 select * from extensions.finish();
