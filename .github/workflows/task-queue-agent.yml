@@ -1,6 +1,10 @@
 name: CASH ZONE - Serialized Task Queue Agent
 
 on:
+  # Run read-only quality and consistency checks on GitHub-hosted runners.
+  # This keeps the checks running when the OWNER phone is offline.
+  schedule:
+    - cron: "17 2,14 * * *"
   workflow_dispatch:
     inputs:
       tasks:
@@ -38,7 +42,7 @@ jobs:
 
       - name: Validate and execute task queue in order
         env:
-          TASK_LIST: ${{ inputs.tasks }}
+          TASK_LIST: ${{ inputs.tasks || 'all' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -68,9 +72,7 @@ jobs:
               all)
                 npm run audit:dependencies
                 npm run supabase:migrations:verify
-                npm run build
-                node scripts/ux-smoke-check.mjs
-                npm run offerwall:check
+                npm run check:ci
                 ;;
               *)
                 echo "::error::Unknown task '$task'. Allowed: frontend,database,offerwall,dependencies,all."
@@ -82,4 +84,4 @@ jobs:
 
       - name: Queue result
         if: success()
-        run: echo "All queued tasks completed successfully, in the requested order."
+        run: echo "All queued checks completed successfully, in the requested order."
