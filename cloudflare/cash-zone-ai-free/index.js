@@ -59,7 +59,8 @@ function normalizeMessages(input, instructions) {
   } else if (Array.isArray(input)) {
     for (const item of input.slice(-12)) {
       if (!item || typeof item !== "object") continue;
-      const role = ["user", "assistant"].includes(item.role) ? item.role : "user";
+      if (!["user", "assistant"].includes(item.role)) continue;
+      const role = item.role;
       const text = contentText(item.content ?? item.text ?? item);
       if (text) messages.push({ role, content: redactSensitiveText(text) });
     }
