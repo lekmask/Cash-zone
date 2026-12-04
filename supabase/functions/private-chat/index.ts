@@ -86,6 +86,13 @@ Deno.serve(async request => {
       missing: missingConfig
     });
   }
+  const allowedGroqModels = new Set(["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"]);
+  const invalidFreeProvider = !["groq", "openrouter"].includes(aiProvider)
+    || (aiProvider === "openrouter" && !aiModel.endsWith(":free"))
+    || (aiProvider === "groq" && (!allowedGroqModels.has(aiModel) || Deno.env.get("AI_ZERO_SPEND_CONFIRMED") !== "true"));
+  if (invalidFreeProvider) {
+    return jsonResponse(503, { code: "PRIVATE_CHAT_FREE_PROVIDER_BLOCKED", error: "Le fournisseur ou le modèle n’est pas autorisé en mode zéro dépense." });
+  }
 
   const authClient = createClient(supabaseUrl, supabaseKey, {
     auth: { autoRefreshToken: false, persistSession: false }
