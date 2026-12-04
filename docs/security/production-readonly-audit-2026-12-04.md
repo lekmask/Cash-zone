@@ -42,7 +42,7 @@ Diagnostics also report:
 - 17 unused indexes;
 - 16 RLS-enabled tables without policies (including AI permission-related tables).
 
-These are not all vulnerabilities by themselves. Policies must be evaluated as a combined OR set, and tables without policies may intentionally be service-role-only. Do not remove policies or indexes automatically without inspecting each table's intended access pattern and query workload.
+These are not all vulnerabilities by themselves. Policies must be evaluated as a combined OR set. A read-only catalog/grant check of all 16 RLS-enabled tables without policies confirmed that each currently grants table privileges only to `postgres` and `service_role`; no `anon` or `authenticated` table grants were returned. This includes AI permission registries/audits, OWNER agent internals, Telegram account links, and private quota counters. They therefore appear intentionally backend-only, although RLS is not FORCE-enabled and service-role access bypasses RLS by design. Keep service-role credentials strictly server-side. Do not remove policies or indexes automatically without inspecting each table's intended access pattern and query workload.
 
 ### 4. Real-money poker remains blocked for France
 
