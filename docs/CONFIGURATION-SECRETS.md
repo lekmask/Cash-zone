@@ -74,7 +74,10 @@ Ne pas tenter de remplacer les secrets système réservés. Le code des agents a
 - `owner-architecture-inspector` : `AI_PROVIDER`, `AI_MODEL`, puis les secrets spécifiques au fournisseur sélectionné + secrets système Supabase.
 - `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `AI_PROVIDER`, `AI_MODEL`, puis les secrets spécifiques au fournisseur sélectionné,
   `OWNER_AGENT_ALLOWED_ORIGINS` + URL et clé publique Supabase.
-- `memory-cloud` : `AI_BLOMP_ACCESS_KEY_ID`, `AI_BLOMP_SECRET_ACCESS_KEY`, `AI_BLOMP_BUCKET` (optionnel). La fonction vérifie le JWT et le rôle OWNER, puis génère des URL S3 temporaires ; aucune clé Blomp ne quitte le serveur. Ces identifiants sont réservés au compte Blomp IA et ne doivent jamais être réutilisés pour les sauvegardes Supabase.
+- `ai-memory` : `AI_BLOMP_ACCESS_KEY_ID`, `AI_BLOMP_SECRET_ACCESS_KEY`, `AI_BLOMP_BUCKET` (obligatoires pour le stockage Blomp). La fonction vérifie le JWT Supabase, le rôle OWNER, MFA AAL2 et les permissions propres à l’agent. Les écritures restent verrouillées tant que `AI_MEMORY_WRITES_ENABLED` n’est pas exactement `true`.
+- `memory-cloud` : les mêmes trois secrets `AI_BLOMP_*` (obligatoires pour Blomp). La fonction vérifie le JWT Supabase, le rôle OWNER et MFA AAL2, puis génère des URL S3 temporaires. Les uploads restent verrouillés tant que `MEMORY_CLOUD_UPLOADS_ENABLED` n’est pas exactement `true`. Aucune clé Blomp ne quitte le serveur. Ces identifiants sont réservés au compte Blomp IA et ne doivent jamais être réutilisés pour les sauvegardes Supabase.
+
+**Configuration Blomp IA :** endpoint `https://storage.blomp.com`, région S3 `us-east-1`, adressage `path-style`. Ajouter les trois secrets directement dans le Dashboard Supabase, jamais dans le frontend, GitHub ou une conversation. Garder `AI_MEMORY_WRITES_ENABLED` et `MEMORY_CLOUD_UPLOADS_ENABLED` absents ou à `false` pendant les premiers tests. Le statut de configuration ne prouve pas qu’un transfert fonctionne.
 - `integration-control-agent` : `CASH_ZONE_PROJECT_REF`, `CASH_ZONE_SUPABASE_PAT`,
   `INTEGRATION_ADMIN_ALLOWED_ORIGINS` + variables système Supabase.
 
