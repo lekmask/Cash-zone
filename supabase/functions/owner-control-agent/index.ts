@@ -237,18 +237,27 @@ Deno.serve(async request => {
 
   const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return json(401, { error: "Connexion OWNER requise." });
+  const authToken = token;
   const url = Deno.env.get("SUPABASE_URL"), anon = getSupabasePublishableKey();
   const apiKey = Deno.env.get("AI_API_KEY"), model = Deno.env.get("AI_MODEL");
+  const provider = Deno.env.get("AI_PROVIDER");
+  const providerReady = ["groq", "openrouter"].includes(provider || "")
+    ? Boolean(apiKey)
+    : provider === "cloudflare"
+      ? Boolean(Deno.env.get("AI_CLOUDFLARE_URL") && Deno.env.get("AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED") === "true")
+      : provider === "ollama"
+        ? Boolean(Deno.env.get("OLLAMA_BASE_URL") && Deno.env.get("OLLAMA_ALLOWED_HOST") && Deno.env.get("OLLAMA_CF_ACCESS_CLIENT_ID") && Deno.env.get("OLLAMA_CF_ACCESS_CLIENT_SECRET"))
+        : false;
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const missing = [
     !url && "SUPABASE_URL",
     !anon && "SUPABASE_ANON_KEY ou SUPABASE_PUBLISHABLE_KEY",
-    !apiKey && "AI_API_KEY",
+    !provider && "AI_PROVIDER",
+    !providerReady && "configuration sécurisée du fournisseur IA",
     !model && "AI_MODEL",
-    !Deno.env.get("AI_PROVIDER") && "AI_PROVIDER",
     !serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY"
   ].filter(Boolean);
-  if (!url || !anon || !apiKey || !model || !Deno.env.get("AI_PROVIDER") || !serviceRoleKey) {
+  if (!url || !anon || !providerReady || !model || !provider || !serviceRoleKey) {
     return json(503, { code: "OWNER_AGENT_CONFIG_MISSING", error: `Configuration serveur incomplète : ${missing.join(", ")}.` });
   }
 
@@ -377,7 +386,7 @@ Deno.serve(async request => {
           apiKey, model,
           `${FOREMAN_RULES} Tu es un collège d'experts métiers CASH ZONE. Analyse ensemble les domaines listés en un seul appel. Chaque rôle reste consultatif et en lecture seule. Ne prétends pas avoir exécuté des actions.`,
           `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nExperts métiers à couvrir :\n${permittedSpecialists.map(item => `- ${item.name} (${item.slug}, équipe ${item.team_key}) : ${item.instructions}`).join("\n")}\n\nFournis une section distincte par expert, avec preuves, incertitudes et recommandations.`,
-          1000, controller.signal, requestSemaphore
+          1000, controller.signal, requestSemaphore, authToken
         )
       : "Aucun spécialiste métier supplémentaire n'est activé ou autorisé.";
     const teamReports = [{ role: "Responsables consolidés", report: teamReport, agents: [{ role: "Analyse multi-équipe consolidée", ok: true }] }];
@@ -393,7 +402,7 @@ Deno.serve(async request => {
     const finalText = await askModel(
       apiKey, model, FOREMAN_RULES,
       `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapport consolidé des équipes :\n${teamContext}\n\nRapport consolidé des métiers :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
-      1000, controller.signal, requestSemaphore
+      1000, controller.signal, requestSemaphore, authToken
     );
     const successfulAgents = teamReports.reduce((count, team) =>
       count + team.agents.filter(agent => agent.ok).length, 0)
