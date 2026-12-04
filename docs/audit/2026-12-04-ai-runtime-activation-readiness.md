@@ -79,3 +79,11 @@ Le socle existe et plusieurs Edge Functions sont déployées, mais le runtime mu
 - Le tableau de bord ne modifie toujours pas le registre par cette lecture. La synchronisation/permission reste une action séparée, protégée par AAL2 récent.
 - Le dernier HEAD de la branche est `15ffe19b1d424d96cb548ab333960fcc444b60ad`. Aucun workflow GitHub Actions n'est encore associé à ce SHA au moment du contrôle; les corrections SQL et UI restent donc à valider par CI avant fusion. La PR #163 reste ouverte en brouillon.
 - Le projet Supabase distant n'a pas été modifié pendant cette séquence : 56 lignes de registre, 0 spécialiste actif, 49 spécialistes configurés, 0 entrée dans le roster spécialiste actif, helper `is_owner_aal2()` absent et tables de mémoire absentes. Les fonctions Edge déjà déployées sont actives en version, mais leur présence ne prouve pas une exécution réelle.
+
+
+## Précision sur les 49 spécialistes
+
+- L'inspection `owner_architecture_inspect` insère/met à jour chaque profil du manifeste dans `owner_agent_specialists` avec le statut de roster `ACTIVE` (et archive les profils retirés). Ce statut signifie « disponible dans le catalogue consultatif », pas « processus autonome permanent ».
+- `owner-control-agent` charge ensuite ce roster, sélectionne les spécialistes pertinents par mots-clés avec un noyau obligatoire, puis les appelle comme exécutions de modèle distinctes. Le code limite la sélection dynamique à 12 spécialistes par demande et contrôle chaque appel via `requireAgentPermission(..., "models.select")`; les responsables/sous-agents d'équipe sont également exécutés en parallèle.
+- Le registre `ai_agent_registry.runtime_status` est une couche distincte. Il reste à 49 spécialistes `CONFIGURED`; le worker de tâches de fond exige séparément que l'automatisation ait `runtime_status=ACTIVE` et le grant `workflow.run`. Il ne faut donc pas confondre roster métier actif, statut de configuration, worker déployé et processus exécuté.
+- Conséquence : après le succès de l'inspection AAL2, il sera possible de tester la vraie orchestration consultative des spécialistes sans activer 49 workers permanents. L'automatisation de file restera bloquée jusqu'à une activation séparée, testée et approuvée.
