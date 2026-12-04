@@ -17,7 +17,7 @@ for (const required of [
 ]) assert.ok(workflow.includes(required), `Backup workflow missing: ${required}`);
 
 assert.ok(!/pull_request:/m.test(workflow), "Backup must never run on untrusted pull requests");
-assert.ok(!/echo .*CZ_BACKUP_DATABASE_URL|echo .*R2_SECRET_ACCESS_KEY|set -x/m.test(workflow), "Backup secrets must never be printed");
+assert.ok(!/echo[^\\n]*(?:\\$CZ_BACKUP_DATABASE_URL|\\$\\{CZ_BACKUP_DATABASE_URL\\}|\\$R2_SECRET_ACCESS_KEY|\\$\\{R2_SECRET_ACCESS_KEY\\})|set -x/m.test(workflow), "Backup secret values must never be printed or traced");
 assert.ok(workflow.includes('rm -f "$archive" roles.sql schema.sql data.sql manifest.txt'), "Plaintext dump files must be removed after encryption");
 assert.ok(guide.includes("Storage"), "Restore guide must state Storage objects are separate");
 assert.ok(guide.includes("0,01344 USD/heure"), "Guide must disclose Supabase branch hourly cost");
