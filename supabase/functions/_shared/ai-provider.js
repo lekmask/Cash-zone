@@ -5,12 +5,18 @@ const PROVIDERS = {
 export class FreeAIError extends Error {
   constructor(code, message, status = 503) { super(message); this.name = "FreeAIError"; this.code = code; this.status = status; }
 }
+function redactSensitiveText(value) {
+  return value
+    .replace(/\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi, "[email masqué]")
+    .replace(/\\b\\d{8,10}:[A-Za-z0-9_-]{25,}\\b/g, "[jeton Telegram masqué]")
+    .replace(/\\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|Bearer\\s+[A-Za-z0-9._~-]{20,})\\b/gi, "[secret masqué]");
+}
 function normalizeMessages(instructions, input) {
   const messages = [];
-  if (typeof instructions === "string" && instructions.trim()) messages.push({ role: "system", content: instructions.slice(0, 8000) });
-  if (typeof input === "string") messages.push({ role: "user", content: input });
+  if (typeof instructions === "string" && instructions.trim()) messages.push({ role: "system", content: redactSensitiveText(instructions).slice(0, 8000) });
+  if (typeof input === "string") messages.push({ role: "user", content: redactSensitiveText(input) });
   else if (Array.isArray(input)) for (const item of input.slice(-20)) {
-    if (item && ["user", "assistant"].includes(item.role) && typeof item.content === "string" && item.content.trim()) messages.push({ role: item.role, content: item.content.slice(0, 6000) });
+    if (item && ["user", "assistant"].includes(item.role) && typeof item.content === "string" && item.content.trim()) messages.push({ role: item.role, content: redactSensitiveText(item.content).slice(0, 6000) });
   }
   if (!messages.length || messages.reduce((sum, item) => sum + item.content.length, 0) > 16000) throw new FreeAIError("AI_INPUT_INVALID", "Demande IA absente ou trop volumineuse.", 400);
   return messages;
