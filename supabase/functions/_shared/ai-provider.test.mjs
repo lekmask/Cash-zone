@@ -105,3 +105,24 @@ test("Ollama rejects loopback and private IP hosts even over HTTPS", async () =>
     fetchImpl: async () => { throw new Error("must not fetch"); }
   }), error => error.code === "AI_OLLAMA_URL_INVALID");
 });
+
+
+test("Cloudflare adapter redacts sensitive data before sending prompts", async () => {
+  let sent = "";
+  await generateFreeAI({
+    instructions: "Réponds en français.",
+    input: "Contact test@example.com, téléphone 0612345678 et IBAN FR7612345678901234567890123",
+    authToken: "verified-owner-jwt",
+    env: envFor({ AI_PROVIDER: "cloudflare", AI_MODEL: "cloudflare-free", AI_CLOUDFLARE_URL: "https://cash-zone-ai-free.example.workers.dev", AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED: "true" }),
+    fetchImpl: async (_url, options) => {
+      sent = options.body;
+      return Response.json({ output_text: "OK" });
+    }
+  });
+  assert.equal(sent.includes("test@example.com"), false);
+  assert.equal(sent.includes("0612345678"), false);
+  assert.equal(sent.includes("FR7612345678901234567890123"), false);
+  assert.match(sent, /email masqué/);
+  assert.match(sent, /téléphone masqué/);
+  assert.match(sent, /IBAN masqué/);
+});
