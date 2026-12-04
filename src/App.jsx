@@ -8,7 +8,9 @@ import {
   ChevronRight,
   CircleCheck,
   CircleHelp,
+  CircleUserRound,
   Clock3,
+  Dices,
   Copy,
   Crown,
   Cpu,
@@ -35,11 +37,13 @@ import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 
 // Five primary destinations keep navigation predictable on small screens.
 const PAGES = [
-  { label: "Accueil", icon: Home },
-  { label: "Missions", icon: Target },
-  { label: "Portefeuille", icon: Wallet },
-  { label: "Roue", icon: RotateCw },
-  { label: "Plus", icon: Menu }
+  { label: "Accueil", icon: Home, destination: "Accueil" },
+  { label: "Missions", icon: Target, destination: "Missions" },
+  { label: "Vidéos", icon: Play, destination: "Missions" },
+  { label: "Casino", icon: Dices, destination: "Plus" },
+  { label: "Parrainage", icon: Users, destination: "Plus" },
+  { label: "Portefeuille", icon: Wallet, destination: "Portefeuille" },
+  { label: "Profil", icon: CircleUserRound, destination: "Profil" }
 ];
 
 const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 };
@@ -477,7 +481,8 @@ export default function App() {
   const isOwner = profile?.role === "OWNER";
   const canUsePrivateChat = isOwner;
 
-  const navigateToPage = page => {
+  const navigateToPage = requestedPage => {
+    const page = PAGES.find(item => item.label === requestedPage)?.destination || requestedPage;
     if (page !== "Accueil" && !session) {
       setAuthMode("login");
       setAuthMessage("Connecte-toi pour accéder à cet espace.");
@@ -3014,8 +3019,8 @@ export default function App() {
         </button>
         <p className="sidebar-label">ESPACE PERSONNEL</p>
         <nav className="sidebar-nav" aria-label="Navigation principale">
-          {PAGES.filter(page => (page.label !== "Assistant" || canUsePrivateChat) && (page.label !== "Clés & accès" || isOwner)).map(({ label, icon: Icon }) => (
-            <button key={label} className={activePage === label ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={activePage === label ? "page" : undefined}>
+          {PAGES.map(({ label, icon: Icon, destination }) => (
+            <button key={label} className={activePage === destination ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={activePage === destination ? "page" : undefined}>
               <Icon size={19} strokeWidth={1.8} /><span>{label}</span>{activePage === label && <span className="nav-active-mark" />}
             </button>
           ))}
@@ -3056,9 +3061,8 @@ export default function App() {
       </div>
 
       <nav className="bottom-nav" aria-label="Navigation principale">
-        {PAGES.map(({ label, icon: Icon }) => {
-          const isMoreActive = label === "Plus" && !["Accueil", "Missions", "Portefeuille", "Roue", "Plus"].includes(activePage);
-          const isActive = activePage === label || isMoreActive;
+        {PAGES.map(({ label, icon: Icon, destination }) => {
+          const isActive = activePage === destination;
           return (
             <button key={label} className={isActive ? "active" : ""} onClick={() => navigateToPage(label)} aria-current={isActive ? "page" : undefined}>
               <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
