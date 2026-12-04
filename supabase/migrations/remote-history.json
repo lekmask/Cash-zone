@@ -3,7 +3,7 @@
   "project_name": "cash-zone",
   "captured_at": "2026-12-04",
   "source": "Supabase read-only migration history",
-  "note": "Remote migration versions captured read-only on 2026-12-04. Each remote version maps to a local SQL source; aliases are explicit. This is a version/name-to-file mapping, not a cryptographic SQL checksum.",
+  "note": "Read-only snapshot of all 48 live Supabase migration versions captured 2026-12-04. Each remote version maps to a local SQL source; explicit local_file aliases preserve existing historical filenames. This verifies version/name-to-file mapping, not cryptographic SQL checksums. Recovered files represent migrations already applied to production and must never be replayed manually.",
   "migrations": [
     {
       "version": "20261130193623",
@@ -150,6 +150,58 @@
       "version": "20261204035149",
       "name": "owner_telegram_identity_link",
       "local_file": "20261204040000_011_owner_telegram_identity.sql"
+    },
+    {
+      "version": "20261204080230",
+      "name": "revoke_anon_agent_task_access"
+    },
+    {
+      "version": "20261204083919",
+      "name": "owner_foreman_realtime_channel"
+    },
+    {
+      "version": "20261204083957",
+      "name": "sync_foreman_task_realtime_status"
+    },
+    {
+      "version": "20261204112831",
+      "name": "optimize_remaining_auth_rls_policies"
+    },
+    {
+      "version": "20261204150228",
+      "name": "security_least_privilege_api_grants"
+    },
+    {
+      "version": "20261204150539",
+      "name": "cashzone_pre_security_backup_20261204"
+    },
+    {
+      "version": "20261204150853",
+      "name": "revoke_anon_sensitive_table_reads"
+    },
+    {
+      "version": "20261204155419",
+      "name": "restore_aal2_owner_account_resolver"
+    },
+    {
+      "version": "20261204155518",
+      "name": "remove_redundant_owner_select_policies"
+    },
+    {
+      "version": "20261204161514",
+      "name": "shared_owner_account_members"
+    },
+    {
+      "version": "20261204175707",
+      "name": "private_chat_quota_require_aal2"
+    },
+    {
+      "version": "20261204175709",
+      "name": "validate_active_gift_catalog_purchase"
+    },
+    {
+      "version": "20261204180648",
+      "name": "normalize_security_definer_search_paths"
     }
   ]
 }
