@@ -1044,8 +1044,28 @@ export default function App() {
       try {
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
-        sessionRef.current = data.session;
-        setSession(data.session);
+        let activeSession = data.session;
+
+        // Telegram Mini App authentication: initData is verified by the server.
+        // Never trust initDataUnsafe or a Telegram username for account access.
+        const telegramInitData = typeof telegram?.initData === "string" ? telegram.initData : "";
+        if (!activeSession && telegramInitData) {
+          const { data: telegramAuth, error: telegramAuthError } = await supabase.functions.invoke(
+            "telegram-auth",
+            { body: { initData: telegramInitData } }
+          );
+          if (telegramAuthError) throw telegramAuthError;
+          if (!telegramAuth?.token_hash) throw new Error("La connexion Telegram n’a pas fourni de jeton valide.");
+          const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
+            token_hash: telegramAuth.token_hash,
+            type: "magiclink"
+          });
+          if (verifyError) throw verifyError;
+          activeSession = verified.session;
+        }
+
+        sessionRef.current = activeSession;
+        setSession(activeSession);
 
 
       } catch (error) {
