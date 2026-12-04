@@ -1151,7 +1151,6 @@ export default function App() {
     };
   }, [session, isOwner]);
 
-  const handleAuth = async event => {
   const handlePasskeySignIn = async () => {
     if (!supabaseConfigured || passkeyBusy) return;
     if (!window.isSecureContext || !window.PublicKeyCredential) {
@@ -1193,7 +1192,7 @@ export default function App() {
     }
   };
 
-
+  const handleAuth = async event => {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
