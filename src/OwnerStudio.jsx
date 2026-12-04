@@ -471,6 +471,7 @@ export default function OwnerStudio() {
           authState === "mfa-required" ? mfaStatus :
           authState === "forbidden" ? "La session actuelle n’a pas le rôle OWNER. Déconnecte-toi de ce compte Telegram puis utilise les identifiants de ton compte OWNER existant." :
           authError || "La session et le rôle sont vérifiés côté Supabase."}</p>
+        {authState === "mfa-required" && authError && <p role="alert" className="om-error">{authError}</p>}
         {authState === "mfa-required" && <form className="om-owner-login" onSubmit={verifyOwnerMfa}>
           {mfaQrCode && <div style={{ display: "grid", gap: 8, justifyItems: "center" }}>
             <img src={mfaQrCode} alt="QR code d'authentification CASH ZONE OWNER" style={{ width: 190, height: 190, background: "#fff", padding: 8, borderRadius: 10 }} />
