@@ -241,7 +241,11 @@ export default function OwnerStudio() {
         setAuthState("forbidden");
       }
     };
-    verify();
+    verify().catch(error => {
+      if (!alive) return;
+      setAuthError(error?.message || "La vérification de la session OWNER a échoué. Réessaie ou reconnecte-toi.");
+      setAuthState("error");
+    });
     return () => { alive = false; };
   }, []);
 
