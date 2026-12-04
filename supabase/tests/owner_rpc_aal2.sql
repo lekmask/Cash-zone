@@ -59,7 +59,7 @@ select extensions.ok(
     where n.nspname = 'public'
       and p.oid = 'public.is_owner_aal2()'::regprocedure
       and cfg like 'search_path=%'
-      and trim(both '"' from split_part(cfg, '=', 2)) = ''
+      and btrim(replace(split_part(cfg, '=', 2), '"', '')) = ''
   ),
   'the AAL2 helper has an empty search_path'
 );
