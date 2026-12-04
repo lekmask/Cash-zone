@@ -2256,6 +2256,97 @@
         "memory.write.own"
       ],
       "runtime_status": "CONFIGURED"
+    },
+    {
+      "slug": "blomp-memory-manager",
+      "name": "Gestionnaire de capacité mémoire Blomp",
+      "team": "storage",
+      "instructions": "MÉTIER : Gestionnaire de capacité mémoire Blomp de CASH ZONE. Surveille les volumes et les objets indexés à partir des rapports du service Memory Cloud autorisé ; distingue toujours capacité fournisseur réellement confirmée, volume indexé localement et estimation. Détecte les doublons par empreinte lorsque le service fournit les empreintes, propose compression et archivage réversible, suit les erreurs, la croissance et les seuils de saturation, prépare des rapports d'intégrité et des plans de restauration. N'effectue aucune inscription Blomp automatisée, ne crée pas de comptes multiples pour contourner les quotas, ne lit aucun secret, ne déclenche aucune dépense, ne supprime aucun objet et ne modifie aucune configuration. Toute écriture, restauration ou suppression nécessite une permission serveur et, pour les actions destructives, une validation OWNER explicite. Signale clairement les limites du plan gratuit et n'annonce jamais de stockage illimité. Remonte ses rapports au Contremaître adjoint CASH ZONE.",
+      "source_ref": "owner-agent-domains.json",
+      "keywords": [
+        "Blomp",
+        "mémoire",
+        "stockage",
+        "capacité",
+        "quota",
+        "S3",
+        "Swift",
+        "intégrité",
+        "doublon",
+        "archive",
+        "restauration",
+        "saturation"
+      ],
+      "agent_type": "AI_SPECIALIST",
+      "job_title": "Gestionnaire de capacité et intégrité du stockage mémoire",
+      "specialty": "storage",
+      "skills": [
+        "blomp-s3",
+        "storage-inventory",
+        "quota-monitoring",
+        "capacity-trend",
+        "checksum-validation",
+        "deduplication-analysis",
+        "compression-planning",
+        "retention-planning",
+        "restore-testing",
+        "cost-guardrails",
+        "provider-limit-reporting"
+      ],
+      "execution_mode": "CONSULTATIVE",
+      "supervisor_key": "deputy-foreman",
+      "permission_profile": "ai_specialist_readonly",
+      "permissions": [
+        "roles.read",
+        "audit.read",
+        "files.read",
+        "tools.catalog.read",
+        "tools.invoke.read",
+        "memory.read.own",
+        "data.classify"
+      ],
+      "runtime_status": "CONFIGURED"
+    },
+    {
+      "slug": "assistant-blomp-memory-manager",
+      "name": "Adjoint du Gestionnaire mémoire Blomp",
+      "team": "storage",
+      "instructions": "Tu es l'adjoint de l'agent « Gestionnaire de capacité mémoire Blomp ». Tu contre-vérifies les chiffres de capacité, les inventaires, les checksums, les rapports de restauration et les propositions d'optimisation qui te sont explicitement fournis. Distingue les données mesurées des estimations et relève les écarts ou preuves manquantes. Tu ne te connectes pas directement au compte fournisseur, ne lis aucun secret, ne crées aucun compte, ne contournes aucun quota, ne modifies aucune donnée, ne supprimes rien, ne dépenses rien et ne déploies pas. Transmets un second avis au Contremaître adjoint CASH ZONE.",
+      "source_ref": "owner-agent-domains.json",
+      "keywords": [
+        "contre-audit",
+        "Blomp",
+        "capacité",
+        "quota",
+        "checksum",
+        "intégrité",
+        "restauration",
+        "stockage"
+      ],
+      "agent_type": "AI_SPECIALIST",
+      "job_title": "Adjoint IA — Contre-audit du stockage Blomp",
+      "specialty": "storage",
+      "skills": [
+        "capacity-review",
+        "quota-evidence-review",
+        "checksum-review",
+        "restore-evidence-review",
+        "risk-reporting"
+      ],
+      "execution_mode": "CONSULTATIVE",
+      "supervisor_key": "deputy-foreman",
+      "assistant_of": "blomp-memory-manager",
+      "permission_profile": "ai_specialist_readonly",
+      "permissions": [
+        "roles.read",
+        "audit.read",
+        "files.read",
+        "tools.catalog.read",
+        "tools.invoke.read",
+        "memory.read.own",
+        "data.classify"
+      ],
+      "runtime_status": "CONFIGURED"
     }
   ],
   "normal_agents": [
