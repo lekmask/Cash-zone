@@ -6,7 +6,7 @@ const env = {
   SUPABASE_URL: "https://example.supabase.co",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
   AI: { run: async () => ({ response: "Réponse de test." }) },
-  ZERO_SPEND_CONFIRMED: "true"
+  AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED: "true"
 };
 
 function request(path, { method = "POST", headers = {}, body } = {}) {
@@ -119,7 +119,7 @@ test("blocks Cloudflare inference until zero-spend status is confirmed", async (
     const response = await worker.fetch(request("/v1/responses", {
       headers: { Authorization: "Bearer owner-aal2-jwt" },
       body: { instructions: "test", input: "hello" }
-    }), { ...env, ZERO_SPEND_CONFIRMED: "false", AI: { run: async () => { called = true; return { response: "unexpected" }; } } });
+    }), { ...env, AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED: "false", AI: { run: async () => { called = true; return { response: "unexpected" }; } } });
     assert.equal(response.status, 503);
     assert.equal(called, false);
   } finally { globalThis.fetch = originalFetch; }
