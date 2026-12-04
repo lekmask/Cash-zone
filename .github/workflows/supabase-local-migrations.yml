@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: cash-zone-supabase-local-migrations-${{ github.ref }}
-  cancel-in-progress: true
+  group: cash-zone-supabase-local-migrations-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   replay-migrations:
@@ -46,4 +46,6 @@ jobs:
         run: npx --yes supabase@3.5.0 migration list --local
       - name: Stop disposable Supabase stack
         if: always()
+        timeout-minutes: 3
+        continue-on-error: true
         run: npx --yes supabase@3.5.0 stop --no-backup
