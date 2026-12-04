@@ -358,25 +358,38 @@ Deno.serve(async request => {
     ).values()].slice(0, 3);
     const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 12);
 
-    const [teamReports, specialistReports] = await Promise.all([
-      Promise.all(teams.map(team =>
-        runTeam(apiKey, model, team, prompt.trim(), architectureReport, controller.signal, requestSemaphore)
-      )),
-      Promise.all(selectedSpecialists.map(specialist =>
-        runDynamicSpecialist(adminClient, canonicalOwnerId, apiKey, model, specialist, prompt.trim(), architectureReport, controller.signal, requestSemaphore)
-      ))
-    ]);
+    const teamBrief = teams.map(team =>
+      `## ${team.role}\n${team.tasks.map(([role, task]) => `- ${role}: ${task}`).join("\n")}`
+    ).join("\n\n");
+    const teamReport = await askModel(
+      apiKey, model,
+      `${FOREMAN_RULES} Tu es le responsable de synthèse des équipes CASH ZONE. Analyse en un seul passage tous les périmètres fournis, distingue les faits des hypothèses et n'invente aucune vérification.`,
+      `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nPérimètres des équipes :\n${teamBrief}\n\nProduis une synthèse concise avec preuves, risques et actions sûres.`,
+      1000, controller.signal, requestSemaphore
+    );
+    const permittedSpecialists: DynamicSpecialist[] = [];
+    for (const specialist of selectedSpecialists) {
+      await requireAgentPermission(adminClient, canonicalOwnerId, specialist.slug, "models.select");
+      permittedSpecialists.push(specialist);
+    }
+    const specialistText = permittedSpecialists.length
+      ? await askModel(
+          apiKey, model,
+          `${FOREMAN_RULES} Tu es un collège d'experts métiers CASH ZONE. Analyse ensemble les domaines listés en un seul appel. Chaque rôle reste consultatif et en lecture seule. Ne prétends pas avoir exécuté des actions.`,
+          `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nExperts métiers à couvrir :\n${permittedSpecialists.map(item => `- ${item.name} (${item.slug}, équipe ${item.team_key}) : ${item.instructions}`).join("\n")}\n\nFournis une section distincte par expert, avec preuves, incertitudes et recommandations.`,
+          1000, controller.signal, requestSemaphore
+        )
+      : "Aucun spécialiste métier supplémentaire n'est activé ou autorisé.";
+    const teamReports = [{ role: "Responsables consolidés", report: teamReport, agents: [{ role: "Analyse multi-équipe consolidée", ok: true }] }];
+    const specialistReports = permittedSpecialists.length
+      ? [{ role: "Spécialistes métiers consolidés", task: "Analyse groupée des domaines autorisés", text: specialistText, ok: true }]
+      : [];
     const teamContext = teamReports.map(team =>
       `## ${team.role}\n${team.report}`
     ).join("\n\n");
     const specialistContext = specialistReports.map(agent =>
-      `## Métier ${agent.role} — ${agent.ok ? "rapport" : "indisponible"}\n${agent.text}`
+      `## Métier ${agent.role} — rapport\n${agent.text}`
     ).join("\n\n");
-    const finalText = await askModel(
-      apiKey, model, FOREMAN_RULES,
-      `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapports des cinq responsables :\n${teamContext}\n\nAgents métiers activés :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
-      1500, controller.signal, requestSemaphore
-    );
     const successfulAgents = teamReports.reduce((count, team) =>
       count + team.agents.filter(agent => agent.ok).length, 0)
       + specialistReports.filter(agent => agent.ok).length;
@@ -397,7 +410,7 @@ Deno.serve(async request => {
         })),
         métierAgents: specialistReports.map(agent => ({ role: agent.role, ok: agent.ok })),
         completedSubagents: successfulAgents,
-        totalSubagents: 10 + specialistReports.length
+        totalSubagents: 2 + specialistReports.length
       },
       createdAt: new Date().toISOString()
     });
