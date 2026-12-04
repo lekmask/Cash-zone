@@ -135,3 +135,8 @@ ne les consomme pas : ne pas créer ces secrets sans activer un déploiement Clo
 - **Cloudflare** : configurer le Worker dédié séparément avec le binding AI et les secrets système Supabase ; ne pas réutiliser le Worker statique `cash-zone`. Le déploiement est bloqué jusqu'à confirmation du plan gratuit et de l'absence de facturation.
 - **Ollama** : nécessite une machine allumée, Ollama installé, un tunnel Cloudflare Access et un service token. Ne jamais exposer le port 11434 publiquement.
 - Les valeurs des clés doivent être saisies dans le coffre serveur sécurisé. Ne jamais les transmettre dans le chat ni les intégrer au frontend.
+
+
+### Cloisonnement Blomp (décembre 2026)
+
+Le stockage IA utilise les secrets Edge Functions `AI_BLOMP_ACCESS_KEY_ID`, `AI_BLOMP_SECRET_ACCESS_KEY` et `AI_BLOMP_BUCKET`. Les sauvegardes PostgreSQL utilisent des secrets GitHub Actions distincts `BLOMP_BACKUP_ACCESS_KEY_ID`, `BLOMP_BACKUP_SECRET_ACCESS_KEY` et la variable `BLOMP_BACKUP_BUCKET`. Ne jamais réutiliser les clés entre comptes.
