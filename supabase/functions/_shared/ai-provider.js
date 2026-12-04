@@ -1,6 +1,8 @@
 const PROVIDERS = {
   groq: { endpoint: "https://api.groq.com/openai/v1/chat/completions", allowedModels: new Set(["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"]) },
-  openrouter: { endpoint: "https://openrouter.ai/api/v1/chat/completions", allowedModels: null }
+  openrouter: { endpoint: "https://openrouter.ai/api/v1/chat/completions", allowedModels: null },
+  cloudflare: { endpoint: null, allowedModels: null },
+  ollama: { endpoint: null, allowedModels: null }
 };
 export class FreeAIError extends Error {
   constructor(code, message, status = 503) { super(message); this.name = "FreeAIError"; this.code = code; this.status = status; }
@@ -21,18 +23,52 @@ function normalizeMessages(instructions, input) {
   if (!messages.length || messages.reduce((sum, item) => sum + item.content.length, 0) > 16000) throw new FreeAIError("AI_INPUT_INVALID", "Demande IA absente ou trop volumineuse.", 400);
   return messages;
 }
-export async function generateFreeAI({ instructions, input, maxOutputTokens = 700, signal, env = name => Deno.env.get(name), fetchImpl = fetch }) {
+export async function generateFreeAI({ instructions, input, maxOutputTokens = 700, signal, authToken, env = name => Deno.env.get(name), fetchImpl = fetch }) {
   const providerName = env("AI_PROVIDER"), provider = PROVIDERS[providerName], apiKey = env("AI_API_KEY"), model = env("AI_MODEL");
-  if (!provider || !apiKey || !model) throw new FreeAIError("AI_FREE_PROVIDER_NOT_CONFIGURED", "Aucun fournisseur IA gratuit n’est configuré côté serveur.");
+  if (!provider || !model || (["groq", "openrouter"].includes(providerName) && !apiKey)) {
+    throw new FreeAIError("AI_FREE_PROVIDER_NOT_CONFIGURED", "Aucun fournisseur IA gratuit n’est configuré côté serveur.");
+  }
+  if (providerName === "cloudflare" && (!authToken || env("AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED") !== "true" || !env("AI_CLOUDFLARE_URL"))) {
+    throw new FreeAIError("AI_CLOUDFLARE_NOT_READY", "Cloudflare reste bloqué sans URL Worker, session OWNER AAL2 et confirmation zéro dépense.");
+  }
+  if (providerName === "ollama" && (!env("OLLAMA_BASE_URL") || !env("OLLAMA_ALLOWED_HOST") || !env("OLLAMA_CF_ACCESS_CLIENT_ID") || !env("OLLAMA_CF_ACCESS_CLIENT_SECRET"))) {
+    throw new FreeAIError("AI_OLLAMA_NOT_READY", "Ollama nécessite une machine disponible et un tunnel Cloudflare Access configuré.");
+  }
   if (providerName === "openrouter" && !model.endsWith(":free")) throw new FreeAIError("AI_PAID_MODEL_BLOCKED", "Seuls les modèles OpenRouter explicitement gratuits (:free) sont autorisés.");
   if (providerName === "groq" && env("AI_ZERO_SPEND_CONFIRMED") !== "true") throw new FreeAIError("AI_ZERO_SPEND_NOT_CONFIRMED", "Groq reste bloqué tant que son mode sans dépense n’a pas été confirmé côté fournisseur.");
   if (providerName === "groq" && !provider.allowedModels.has(model)) throw new FreeAIError("AI_MODEL_NOT_ALLOWLISTED", "Modèle Groq non autorisé par la politique zéro coût.");
   const tokens = Number.isFinite(Number(maxOutputTokens)) ? Math.max(32, Math.min(1200, Math.floor(Number(maxOutputTokens)))) : 700;
-  const headers = { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" };
-  if (providerName === "openrouter") { headers["HTTP-Referer"] = "https://lekmask.github.io"; headers["X-Title"] = "CASH ZONE"; }
+  let endpoint = provider.endpoint;
+  let headers = { "Content-Type": "application/json" };
+  let requestBody;
+  if (providerName === "groq" || providerName === "openrouter") {
+    headers.Authorization = `Bearer ${apiKey}`;
+    if (providerName === "openrouter") { headers["HTTP-Referer"] = "https://lekmask.github.io"; headers["X-Title"] = "CASH ZONE"; }
+    requestBody = { model, messages: normalizeMessages(instructions, input), max_tokens: tokens, temperature: 0.2 };
+  } else if (providerName === "cloudflare") {
+    let workerUrl;
+    try {
+      workerUrl = new URL(env("AI_CLOUDFLARE_URL"));
+      if (workerUrl.protocol !== "https:" || !workerUrl.hostname.endsWith(".workers.dev") || workerUrl.username || workerUrl.password || workerUrl.search || workerUrl.hash || workerUrl.pathname !== "/") throw new Error("invalid worker URL");
+    } catch { throw new FreeAIError("AI_CLOUDFLARE_URL_INVALID", "L’URL du Worker Cloudflare doit être une origine HTTPS workers.dev exacte."); }
+    endpoint = new URL("/v1/responses", workerUrl).toString();
+    headers.Authorization = `Bearer ${authToken}`;
+    requestBody = { instructions, input, max_output_tokens: tokens };
+  } else {
+    let ollamaUrl;
+    try {
+      ollamaUrl = new URL(env("OLLAMA_BASE_URL"));
+      const allowedHost = env("OLLAMA_ALLOWED_HOST").toLowerCase();
+      if (ollamaUrl.protocol !== "https:" || ollamaUrl.hostname.toLowerCase() !== allowedHost || ollamaUrl.username || ollamaUrl.password || ollamaUrl.search || ollamaUrl.hash || !allowedHost.includes(".")) throw new Error("invalid Ollama tunnel URL");
+    } catch { throw new FreeAIError("AI_OLLAMA_URL_INVALID", "L’URL Ollama doit être HTTPS et correspondre exactement à l’hôte Cloudflare Access autorisé."); }
+    endpoint = new URL("/api/chat", ollamaUrl).toString();
+    headers["CF-Access-Client-Id"] = env("OLLAMA_CF_ACCESS_CLIENT_ID");
+    headers["CF-Access-Client-Secret"] = env("OLLAMA_CF_ACCESS_CLIENT_SECRET");
+    requestBody = { model: env("OLLAMA_MODEL") || model, messages: normalizeMessages(instructions, input), stream: false, options: { num_predict: tokens, temperature: 0.2 } };
+  }
   let response;
   try {
-    response = await fetchImpl(provider.endpoint, { method: "POST", headers, signal, body: JSON.stringify({ model, messages: normalizeMessages(instructions, input), max_tokens: tokens, temperature: 0.2 }) });
+    response = await fetchImpl(endpoint, { method: "POST", headers, signal, body: JSON.stringify(requestBody) });
   } catch { throw new FreeAIError("AI_PROVIDER_UNAVAILABLE", "Fournisseur IA gratuit injoignable. Aucun autre fournisseur n’a été appelé."); }
   if (!response.ok) {
     const status = response.status;
@@ -40,7 +76,11 @@ export async function generateFreeAI({ instructions, input, maxOutputTokens = 70
   }
   let payload;
   try { payload = await response.json(); } catch { throw new FreeAIError("AI_PROVIDER_INVALID_RESPONSE", "Réponse IA invalide."); }
-  const text = payload?.choices?.[0]?.message?.content;
+  const text = providerName === "cloudflare"
+    ? (payload?.output_text || payload?.output?.flatMap(item => item.content || []).find(item => item.type === "output_text")?.text)
+    : providerName === "ollama"
+      ? payload?.message?.content
+      : payload?.choices?.[0]?.message?.content;
   if (typeof text !== "string" || !text.trim()) throw new FreeAIError("AI_EMPTY_RESPONSE", "Le fournisseur IA n’a pas retourné de texte exploitable.");
   return { text: text.trim(), provider: providerName, model };
 }
