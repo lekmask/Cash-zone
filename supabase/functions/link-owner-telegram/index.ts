@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { validateTelegramInitData } from "../_shared/telegram-init-data.ts";
+import { hasAal2 } from "../_shared/owner-mfa.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
@@ -40,6 +41,7 @@ Deno.serve(async request => {
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
   if (profileError || profile?.role !== "OWNER") return respond(403, { error: "Seul le compte OWNER existant peut associer Telegram." });
+  if (!hasAal2(accessToken)) return respond(403, { error: "Une authentification multifacteur AAL2 est requise avant d’associer Telegram." });
 
   let initData: string;
   try {
