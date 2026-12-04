@@ -82,11 +82,11 @@ begin
       cardinality(v_targets), v_count;
   end if;
 end;
-$;
+$$;
 
 -- Enforce AAL2 on every existing RLS policy that grants OWNER/privileged access.
 -- Preserve the rest of each predicate (for example, own-row access) unchanged.
-do $
+do $$
 declare
   r record;
   v_using text;
@@ -131,7 +131,7 @@ begin
     execute v_sql;
   end loop;
 end;
-$;
+$$;
 
 comment on function public.is_owner_aal2() is
   'True only for the authenticated OWNER when the JWT assurance level is aal2.';
