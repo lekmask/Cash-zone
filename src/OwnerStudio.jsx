@@ -58,6 +58,7 @@ function Status({ value }) {
 export default function OwnerStudio() {
   const [section, setSection] = useState("Vue générale");
   const [session, setSession] = useState(null);
+  const [canonicalOwnerId, setCanonicalOwnerId] = useState("");
   const [profile, setProfile] = useState(null);
   const [authState, setAuthState] = useState("checking");
   const [authError, setAuthError] = useState("");
@@ -94,14 +95,14 @@ export default function OwnerStudio() {
   const [mfaSecret, setMfaSecret] = useState("");
 
   const loadTasks = useCallback(async () => {
-    if (!supabase || !session?.user?.id) return;
+    if (!supabase || !canonicalOwnerId) return;
     setTasksLoading(true);
     setTaskError("");
     try {
       const { data, error } = await supabase
         .from("owner_agent_tasks")
         .select("id,title,prompt,category,status,result,created_at,updated_at")
-        .eq("owner_id", session.user.id)
+        .eq("owner_id", canonicalOwnerId)
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
@@ -111,12 +112,25 @@ export default function OwnerStudio() {
     } finally {
       setTasksLoading(false);
     }
-  }, [session?.user?.id]);
+  }, [canonicalOwnerId]);
+
+  const resolveCanonicalOwner = async (fallbackUserId) => {
+    const { data, error } = await supabase.rpc("current_owner_account_id");
+    if (error?.code === "PGRST202" && fallbackUserId) {
+      setCanonicalOwnerId(fallbackUserId);
+      return fallbackUserId;
+    }
+    if (error) throw error;
+    if (typeof data !== "string" || !data) throw new Error("Espace OWNER partagé indisponible : vérifie la MFA AAL2.");
+    setCanonicalOwnerId(data);
+    return data;
+  };
 
   const prepareOwnerSession = async (currentSession, currentProfile) => {
     const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (assuranceError) throw assuranceError;
     if (assurance?.currentLevel === "aal2") {
+      await resolveCanonicalOwner(currentSession.user.id);
       setSession(currentSession);
       setProfile(currentProfile);
       setAuthState("owner");
@@ -180,6 +194,7 @@ export default function OwnerStudio() {
       if (assurance?.currentLevel !== "aal2" || !sessionData?.session) {
         throw new Error("La session n'a pas atteint le niveau AAL2. Vérifie le code MFA puis réessaie.");
       }
+      await resolveCanonicalOwner(sessionData.session.user.id);
       setSession(sessionData.session);
       setMfaCode("");
       setMfaQrCode("");
@@ -305,7 +320,7 @@ export default function OwnerStudio() {
       const inspection = await runArchitectureInspection("task_created");
       if (!inspection) throw new Error("Inspection obligatoire indisponible : la tâche n’a pas été créée.");
       const { error } = await supabase.from("owner_agent_tasks").insert({
-        owner_id: session.user.id,
+        owner_id: canonicalOwnerId,
         title,
         prompt,
         category: taskCategory,
@@ -337,7 +352,7 @@ export default function OwnerStudio() {
       const { error } = await supabase.from("owner_agent_tasks")
         .update({ status: nextStatus, updated_at: new Date().toISOString() })
         .eq("id", task.id)
-        .eq("owner_id", session.user.id)
+        .eq("owner_id", canonicalOwnerId)
         .eq("status", task.status);
       if (error) throw error;
       setNotice(nextStatus === "CANCELLED"

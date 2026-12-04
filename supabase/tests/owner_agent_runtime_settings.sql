@@ -46,20 +46,20 @@ select extensions.ok(
     where schemaname='public'
       and tablename='owner_agent_runtime_settings'
       and policyname='owner_agent_runtime_settings_owner_insert'
-      and with_check ilike '%auth.uid%'
-      and with_check ilike '%aal2%'
-      and with_check ilike '%OWNER%'
+      and with_check ilike '%current_owner_account_id%'
+      and with_check ilike '%is_owner_aal2%'
   )
   and exists (
     select 1 from pg_policies
     where schemaname='public'
       and tablename='owner_agent_runtime_settings'
       and policyname='owner_agent_runtime_settings_owner_update'
-      and qual ilike '%auth.uid%'
-      and qual ilike '%aal2%'
-      and with_check ilike '%aal2%'
+      and qual ilike '%current_owner_account_id%'
+      and qual ilike '%is_owner_aal2%'
+      and with_check ilike '%current_owner_account_id%'
+      and with_check ilike '%is_owner_aal2%'
   ),
-  'writes require the current OWNER identity and AAL2 MFA'
+  'writes require the mapped OWNER identity and AAL2 MFA'
 );
 
 select extensions.ok(

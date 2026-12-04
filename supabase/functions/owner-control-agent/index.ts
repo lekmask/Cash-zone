@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
+import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 
 type Json = Record<string, unknown>;
 type AgentResult = { role: string; task: string; text: string; ok: boolean };
@@ -280,8 +281,10 @@ Deno.serve(async request => {
     code: "OWNER_MFA_REQUIRED",
     error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
   });
+  const canonicalOwnerId = await resolveOwnerAccountId(client);
+  if (!canonicalOwnerId) return json(403, { code: "OWNER_ACCOUNT_UNAVAILABLE", error: "Espace OWNER partagé indisponible ou MFA AAL2 manquante." });
   try {
-    await requireAgentPermission(adminClient, auth.user.id, "owner-control-agent", "models.select");
+    await requireAgentPermission(adminClient, canonicalOwnerId, "owner-control-agent", "models.select");
   } catch (permissionError) {
     const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
     return json(denied ? 403 : 503, {
@@ -332,7 +335,7 @@ Deno.serve(async request => {
     const { data: runtimeSettings, error: runtimeSettingsError } = await client
       .from("owner_agent_runtime_settings")
       .select("max_model_concurrency")
-      .eq("owner_id", auth.user.id)
+      .eq("owner_id", canonicalOwnerId)
       .maybeSingle();
     if (runtimeSettingsError) {
       console.error("Owner AI runtime settings unavailable.", runtimeSettingsError.code);
@@ -373,7 +376,7 @@ Deno.serve(async request => {
         runTeam(apiKey, model, team, prompt.trim(), architectureReport, controller.signal, requestSemaphore)
       )),
       Promise.all(selectedSpecialists.map(specialist =>
-        runDynamicSpecialist(adminClient, auth.user.id, apiKey, model, specialist, prompt.trim(), architectureReport, controller.signal, requestSemaphore)
+        runDynamicSpecialist(adminClient, canonicalOwnerId, apiKey, model, specialist, prompt.trim(), architectureReport, controller.signal, requestSemaphore)
       ))
     ]);
     const teamContext = teamReports.map(team =>

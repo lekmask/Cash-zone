@@ -69,6 +69,18 @@ class AppErrorBoundary extends React.Component {
   }
 }
 
+// Keep Telegram as the Mini App host only. Authentication remains email/password
+// through Supabase; Telegram initData is never exchanged for an app session here.
+const telegramWebApp = window.Telegram?.WebApp;
+if (telegramWebApp) {
+  try {
+    telegramWebApp.ready();
+    telegramWebApp.expand();
+  } catch (error) {
+    console.warn("Telegram Mini App display initialization failed:", error);
+  }
+}
+
 const rootElement = document.getElementById("root");
 if (!rootElement) {
   throw new Error('Élément racine "#root" introuvable dans index.html.');

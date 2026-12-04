@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
+import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 
 type Json = Record<string, unknown>;
 
@@ -76,6 +77,9 @@ Deno.serve(async request => {
     error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
   });
 
+  const canonicalOwnerId = await resolveOwnerAccountId(userClient);
+  if (!canonicalOwnerId) return json(403, { code: "OWNER_ACCOUNT_UNAVAILABLE", error: "Espace OWNER partagé indisponible ou MFA AAL2 manquante." });
+
   // Inspect the live architecture before claiming a task or mutating queue state.
   const inspectionResponse = await fetch(`${supabaseUrl}/functions/v1/owner-architecture-inspector`, {
     method: "POST",
@@ -106,7 +110,7 @@ Deno.serve(async request => {
     auth: { autoRefreshToken: false, persistSession: false }
   });
   try {
-    await requireAgentPermission(adminClient, auth.user.id, "automation", "workflow.run");
+    await requireAgentPermission(adminClient, canonicalOwnerId, "automation", "workflow.run");
   } catch (permissionError) {
     const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
     console.warn("Owner worker blocked by AI agent permission gate.");
@@ -119,7 +123,7 @@ Deno.serve(async request => {
   }
   const workerId = `owner-worker-${crypto.randomUUID()}`;
   const { data: claimed, error: claimError } = await adminClient.rpc("owner_agent_claim_task", {
-    p_owner_id: auth.user.id,
+    p_owner_id: canonicalOwnerId,
     p_worker_id: workerId,
     p_lease_seconds: 180
   });
@@ -133,7 +137,7 @@ Deno.serve(async request => {
 
   const finishTask = async (status: "COMPLETED" | "FAILED", result: string | null, errorCode: string | null, output: Json | null, retry: boolean) => {
     const { data, error } = await adminClient.rpc("owner_agent_finish_task", {
-      p_owner_id: auth.user.id,
+      p_owner_id: canonicalOwnerId,
       p_task_id: task.id,
       p_worker_id: workerId,
       p_status: status,
