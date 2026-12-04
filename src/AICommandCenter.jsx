@@ -58,9 +58,31 @@ const NAV = [
   ["security", "Sécurité OWNER", ShieldCheck], ["settings", "Réglages", Settings2],
   ["logs", "Journaux système", Terminal]
 ];
+const CONFIG_STORAGE_KEY = "cash-zone-ai-console";
 const readConfig = () => {
-  try { return JSON.parse(localStorage.getItem("cash-zone-ai-console") || "null"); }
-  catch { return null; }
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return null;
+    return JSON.parse(window.localStorage.getItem(CONFIG_STORAGE_KEY) || "null");
+  } catch {
+    return null;
+  }
+};
+const writeConfig = value => {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return false;
+    window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+};
+const clearConfig = () => {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) window.localStorage.removeItem(CONFIG_STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 export default function AICommandCenter({ onNotice, supabase, session }) {
@@ -201,7 +223,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   const filteredBots = useMemo(() => bots.filter(bot => (bot.name + " " + bot.role).toLowerCase().includes(filter.toLowerCase())), [bots, filter]);
 
   useEffect(() => {
-    localStorage.setItem("cash-zone-ai-console", JSON.stringify({ bots, settings, workflows, logs: logs.slice(0, 40) }));
+    writeConfig({ bots, settings, workflows, logs: logs.slice(0, 40) });
   }, [bots, settings, workflows, logs]);
 
   const record = message => {
@@ -317,9 +339,11 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     }
   };
   const save = () => {
-    localStorage.setItem("cash-zone-ai-console", JSON.stringify({ bots, settings, workflows, logs }));
-    setSavedAt(new Date().toLocaleTimeString("fr-FR"));
-    record("Configuration de cette console enregistrée sur cet appareil.");
+    const saved = writeConfig({ bots, settings, workflows, logs });
+    setSavedAt(saved ? new Date().toLocaleTimeString("fr-FR") : "");
+    record(saved
+      ? "Configuration locale enregistrée sur cet appareil."
+      : "Stockage local indisponible dans ce navigateur : la configuration n'a pas été sauvegardée.");
   };
   const updateSetting = (key, value) => setSettings(current => ({ ...current, [key]: value }));
   const toggleBot = id => setBots(current => current.map(bot => bot.id === id ? { ...bot, status: bot.status === "active" ? "paused" : "active" } : bot));
@@ -533,7 +557,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
           {tab === "settings" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">PERSONAL CONTROL</span><h2>Réglages avancés</h2><p>Personnalise l'apparence, les limites et l'expérience.</p></div><Settings2/></div>
             <div className="ai-panel ai-settings-grid"><label>Thème<select value={settings.theme} onChange={e=>updateSetting("theme",e.target.value)}><option>Sombre</option><option>Clair</option><option>Automatique</option></select></label><label>Nombre maximum d'agents simultanés<input type="number" min="1" max="2" value={Math.min(2, Math.max(1, Number(settings.maxParallel) || 2))} onChange={e=>updateSetting("maxParallel",Math.min(2, Math.max(1, Number(e.target.value) || 2)))}/></label><label>Budget indicatif par jour (€)<input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label></div>
-            <div className="ai-panel"><div className="ai-panel-title"><h3>Import / export</h3><div><button className="ai-icon-button" onClick={copyConfig}><Copy size={15}/> Copier JSON</button> <button className="ai-save-button" onClick={exportConfig}><Download size={15}/> Exporter JSON</button></div></div><p>Exporte tes bots, workflows et réglages pour les copier ou les sauvegarder.</p><button className="ai-danger-button" onClick={()=>{if(window.confirm("Réinitialiser les paramètres locaux de la console ?")){localStorage.removeItem("cash-zone-ai-console");setBots(DEFAULT_BOTS);setWorkflows([]);record("Configuration locale réinitialisée.")}}}><RefreshCw size={15}/> Réinitialiser la console</button></div>
+            <div className="ai-panel"><div className="ai-panel-title"><h3>Import / export</h3><div><button className="ai-icon-button" onClick={copyConfig}><Copy size={15}/> Copier JSON</button> <button className="ai-save-button" onClick={exportConfig}><Download size={15}/> Exporter JSON</button></div></div><p>Exporte tes bots, workflows et réglages pour les copier ou les sauvegarder.</p><button className="ai-danger-button" onClick={()=>{if(window.confirm("Réinitialiser les paramètres locaux de la console ?")){clearConfig();setBots(DEFAULT_BOTS);setWorkflows([]);record("Configuration locale réinitialisée.")}}}><RefreshCw size={15}/> Réinitialiser la console</button></div>
           </>}
 
           {tab === "logs" && <>

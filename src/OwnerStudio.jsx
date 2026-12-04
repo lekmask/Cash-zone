@@ -64,9 +64,6 @@ export default function OwnerStudio() {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
-  const [telegramLinkBusy, setTelegramLinkBusy] = useState(false);
-  const [telegramLinkMessage, setTelegramLinkMessage] = useState("");
-  const [telegramLinkError, setTelegramLinkError] = useState("");
   const [tasks, setTasks] = useState([]);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [taskError, setTaskError] = useState("");
@@ -241,7 +238,11 @@ export default function OwnerStudio() {
         setAuthState("forbidden");
       }
     };
-    verify();
+    verify().catch(error => {
+      if (!alive) return;
+      setAuthError(error?.message || "La vérification de la session OWNER a échoué. Réessaie ou reconnecte-toi.");
+      setAuthState("error");
+    });
     return () => { alive = false; };
   }, []);
 
@@ -429,31 +430,6 @@ export default function OwnerStudio() {
     }
   };
 
-  const linkTelegramIdentity = async () => {
-    const initData = window.Telegram?.WebApp?.initData;
-    if (!initData) {
-      setTelegramLinkError("Ouvre cet espace depuis le bot CASH ZONE dans Telegram pour associer ce compte.");
-      return;
-    }
-    if (!session?.access_token || telegramLinkBusy) return;
-    setTelegramLinkBusy(true);
-    setTelegramLinkError("");
-    setTelegramLinkMessage("");
-    try {
-      const { data, error } = await supabase.functions.invoke("link-owner-telegram", {
-        body: { initData },
-        headers: { Authorization: `Bearer ${session.access_token}` }
-      });
-      if (error) throw error;
-      if (!data?.linked) throw new Error(data?.error || "Association non confirmée.");
-      setTelegramLinkMessage("Telegram est associé à ce compte OWNER. À la prochaine ouverture du bot, la session utilisera ce même compte.");
-    } catch (error) {
-      setTelegramLinkError(error?.message || "Association Telegram impossible.");
-    } finally {
-      setTelegramLinkBusy(false);
-    }
-  };
-
   const signOut = async () => {
     await supabase?.auth.signOut();
     window.location.assign(APP_HOME);
@@ -498,17 +474,7 @@ export default function OwnerStudio() {
   return <main className="owner-manager">
     <aside className="om-sidebar">
       <a className="om-brand" href={OWNER_STUDIO_URL}>CASH ZONE <i>/</i> MANAGER</a>
-      <div className="om-user"><span>{(profile?.display_name || "OWNER").slice(0,1).toUpperCase()}</span><div><b>{profile?.display_name || "OWNER"}</b><small>Accès propriétaire vérifié</small></div></div><div className="om-identity-link">
-        <b>Identité multi-surfaces</b>
-        <p>Associe Telegram à ce compte OWNER existant. Les autres applications doivent utiliser le même projet Supabase et la même authentification.</p>
-        <button className="om-button secondary" type="button" onClick={linkTelegramIdentity} disabled={telegramLinkBusy || !window.Telegram?.WebApp?.initData}>
-          {telegramLinkBusy ? "Association…" : "Associer Telegram"}
-        </button>
-        {!window.Telegram?.WebApp?.initData && <small>À lancer depuis Telegram pour activer l’association.</small>}
-        {telegramLinkMessage && <small role="status">{telegramLinkMessage}</small>}
-        {telegramLinkError && <small role="alert">{telegramLinkError}</small>}
-      </div>
-      <nav>{NAV.map(([label, Icon]) => <button key={label} className={section === label ? "selected" : ""} onClick={() => setSection(label)}><Icon size={17}/>{label}<ChevronRight size={14}/></button>)}</nav>
+      <div className="om-user"><span>{(profile?.display_name || "OWNER").slice(0,1).toUpperCase()}</span><div><b>{profile?.display_name || "OWNER"}</b><small>Accès propriétaire vérifié</small></div></div>      <nav>{NAV.map(([label, Icon]) => <button key={label} className={section === label ? "selected" : ""} onClick={() => setSection(label)}><Icon size={17}/>{label}<ChevronRight size={14}/></button>)}</nav>
       <div className="om-cross-console-links">
         <b>TOUS LES ESPACES OWNER</b>
         {[

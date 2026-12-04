@@ -568,9 +568,6 @@ export default function App() {
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState("");
-  const telegramAuthStarted = useRef(false);
-  const [telegramLinkBusy, setTelegramLinkBusy] = useState(false);
-  const [telegramLinkStatus, setTelegramLinkStatus] = useState("");
   const sessionRef = useRef(null);
   const [giftOrders, setGiftOrders] = useState([]);
   const [giftCatalogs, setGiftCatalogs] = useState([]);
@@ -579,6 +576,7 @@ export default function App() {
   const [missionFilter, setMissionFilter] = useState("all");
   const [missionBusyId, setMissionBusyId] = useState(null);
   const [notice, setNotice] = useState("");
+  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [ownerBonuses, setOwnerBonuses] = useState([]);
   const [ownerAgentTasks, setOwnerAgentTasks] = useState([]);
   const [ownerUsers, setOwnerUsers] = useState([]);
@@ -611,41 +609,6 @@ export default function App() {
       setActivePage("Espace OWNER");
     }
   }, [session?.user?.id, profile?.role, recoveryMode]);
-
-  const linkTelegramOwner = async () => {
-    const telegram = window.Telegram?.WebApp;
-    if (!session || !isOwner) {
-      setNotice("Connecte-toi avec le compte OWNER existant avant d’associer Telegram.");
-      return;
-    }
-    if (!telegram?.initData) {
-      setNotice("Ouvre CASH ZONE depuis le bot Telegram officiel pour associer ce compte.");
-      return;
-    }
-    if (telegramLinkBusy) return;
-    setTelegramLinkBusy(true);
-    setTelegramLinkStatus("");
-    try {
-      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (assuranceError) throw assuranceError;
-      if (assurance?.currentLevel !== "aal2") {
-        throw new Error("Valide d’abord la MFA AAL2 dans cette session OWNER, puis recommence l’association.");
-      }
-      const { data, error } = await supabase.functions.invoke("link-owner-telegram", {
-        body: { initData: telegram.initData }
-      });
-      if (error) throw error;
-      if (!data?.linked) throw new Error(data?.error || "L’association Telegram n’a pas été confirmée.");
-      setTelegramLinkStatus("Telegram est associé au compte OWNER existant. Garde cette session sécurisée dans Telegram.");
-      setNotice("Association Telegram OWNER confirmée.");
-    } catch (error) {
-      const message = error?.message || "Impossible d’associer Telegram.";
-      setTelegramLinkStatus(message);
-      setNotice(message);
-    } finally {
-      setTelegramLinkBusy(false);
-    }
-  };
 
   const navigateToPage = page => {
     if (!PUBLIC_PAGES.has(page) && !session) {
@@ -760,7 +723,7 @@ export default function App() {
     telegram?.ready?.();
     telegram?.expand?.();
     if (!supabaseConfigured) {
-      if (telegram?.initData) setNotice("Configurez Supabase avant la connexion Telegram.");
+      setNotice("Configure Supabase pour activer la connexion sécurisée par e-mail.");
       setAuthInitializing(false);
       return;
     }
@@ -772,35 +735,7 @@ export default function App() {
         sessionRef.current = data.session;
         setSession(data.session);
 
-        if (!data.session && telegram?.initData && !telegramAuthStarted.current) {
-          telegramAuthStarted.current = true;
-          setAuthBusy(true);
-          try {
-            const { data: telegramAuth, error: telegramError } = await supabase.functions.invoke("telegram-auth", {
-              body: { initData: telegram.initData }
-            });
-            if (telegramError) throw telegramError;
-            if (!telegramAuth?.email || !telegramAuth?.token_hash) {
-              throw new Error("La réponse de connexion Telegram est invalide.");
-            }
 
-            const { data: authData, error: authError } = await supabase.auth.verifyOtp({
-              token_hash: telegramAuth.token_hash,
-              type: "magiclink"
-            });
-            if (authError) throw authError;
-            if (!authData.session) throw new Error("Aucune session n’a été créée.");
-            setNotice("Connexion Telegram réussie.");
-          } catch (error) {
-            const message = formatAuthError(error);
-            setNotice(`Connexion Telegram impossible : ${message}`);
-            setAuthMode("login");
-            setAuthMessage(message);
-            setAuthOpen(true);
-          } finally {
-            setAuthBusy(false);
-          }
-        }
       } catch (error) {
         setNotice(formatAuthError(error));
       } finally {
@@ -1874,8 +1809,8 @@ export default function App() {
             [Play, "Vidéos", "Contenus éducatifs gratuits", "Vidéos"],
             [RotateCw, "La roue", "Récompenses configurées", "Roue"],
             [Gift, "Cartes cadeaux", "Catalogue et avantages", "Plus"],
-            [Cpu, "Casino démo", "Jeux virtuels uniquement", "Plus"],
-            [ArrowDownLeft, "Parrainage", "Ton lien personnel", "Plus"]
+            [Cpu, "Casino démo", "Jeux virtuels uniquement", "Casino"],
+            [ArrowDownLeft, "Parrainage", "Ton lien personnel", "Parrainage"]
           ].map(([Icon, title, subtitle, page]) => (
             <button className="activity-card" key={title} onClick={() => navigateToPage(page)} aria-label={`Ouvrir ${title}`}>
               <span className="activity-icon"><Icon size={20} /></span>
@@ -2618,20 +2553,6 @@ export default function App() {
             <span className="owner-command-mark"><Crown size={25} /></span>
           </div>
         </header>
-
-        <article className="owner-panel">
-          <div className="owner-panel-heading">
-            <div><span className="owner-panel-index">00.0</span><h2>Connexion Telegram OWNER</h2></div>
-            <span className="status">IDENTITÉ + MFA AAL2</span>
-          </div>
-          <p className="owner-panel-description">Associe le compte Telegram ouvert à cette Mini App au compte OWNER déjà connecté. Cette opération exige une session OWNER et une vérification MFA AAL2 récente ; elle ne change aucun rôle, solde ou compte membre.</p>
-          {window.Telegram?.WebApp?.initData
-            ? <button type="button" className="primary-button" onClick={linkTelegramOwner} disabled={telegramLinkBusy}>
-                {telegramLinkBusy ? "Vérification en cours…" : "Associer ce compte Telegram"}
-              </button>
-            : <p className="owner-empty-state">Pour associer Telegram, ouvre cette application depuis le bot officiel @Czfr65bot, connecte-toi avec le compte OWNER et valide la MFA AAL2.</p>}
-          {telegramLinkStatus && <p className="owner-agent-reply" role="status">{telegramLinkStatus}</p>}
-        </article>
 
         <article className="owner-panel owner-manager-launch">
           <div className="owner-panel-heading">
@@ -3397,19 +3318,36 @@ export default function App() {
         <main className="main-content">{renderPage()}</main>
       </div>
 
-      <nav className={isOwner ? "bottom-nav bottom-nav-owner" : "bottom-nav"} aria-label="Navigation principale">
-        {PAGES.map(({ label, icon: Icon, destination }) => {
+      <nav className="bottom-nav bottom-nav-modern" aria-label="Navigation principale">
+        {[
+          ...PAGES.filter(({ destination }) => ["Accueil", "Missions", "Vidéos", "Portefeuille", "Profil"].includes(destination)),
+        ].map(({ label, icon: Icon, destination }) => {
           const isActive = activePage === destination;
           return (
-            <button key={label} className={isActive ? "active" : ""} onClick={() => navigateToPage(destination)} aria-current={isActive ? "page" : undefined}>
+            <button key={destination} type="button" className={isActive ? "active" : ""} onClick={() => { setQuickMenuOpen(false); navigateToPage(destination); }} aria-current={isActive ? "page" : undefined}>
               <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
             </button>
           );
         })}
-        {isOwner && (
-          <button type="button" className={activePage === "AI Command Center" ? "active" : ""} onClick={() => navigateToPage("AI Command Center")} aria-current={activePage === "AI Command Center" ? "page" : undefined} aria-label="Ouvrir le gestionnaire IA">
-            <Cpu size={19} strokeWidth={1.8} /><span>Gestion IA</span>
-          </button>
+        <button type="button" className={quickMenuOpen ? "active nav-more-trigger" : "nav-more-trigger"} onClick={() => setQuickMenuOpen(open => !open)} aria-expanded={quickMenuOpen} aria-label="Ouvrir toutes les fonctions">
+          {quickMenuOpen ? <X size={19} /> : <Menu size={19} />}<span>Plus</span>
+        </button>
+        {quickMenuOpen && (
+          <div className="bottom-nav-more-menu" role="menu" aria-label="Autres fonctions">
+            {[
+              ["Casino", Dices],
+              ["Parrainage", Users],
+              ["Roue", RotateCw],
+              ["Gains", Banknote],
+              ["Pronos", Target],
+              ["Plus", Gift],
+              ...(isOwner ? [["Espace OWNER", Crown], ["AI Command Center", Cpu], ["Clés & accès", LockKeyhole]] : [])
+            ].map(([destination, Icon]) => (
+              <button key={destination} type="button" role="menuitem" className={activePage === destination ? "active" : ""} onClick={() => { setQuickMenuOpen(false); navigateToPage(destination); }}>
+                <Icon size={17} /><span>{destination === "AI Command Center" ? "Gestion IA" : destination}</span><ChevronRight size={15} />
+              </button>
+            ))}
+          </div>
         )}
       </nav>
 
