@@ -22,7 +22,11 @@ assert.deepEqual(
 for (const label of ["Vidéos", "Gains", "Crypto", "Pronos", "Profil", "Clés & accès", "Espace OWNER"]) {
   assert.ok(app.includes(`"${label}"`), `Expected discoverable destination: ${label}`);
 }
-assert.ok(app.includes('destination: "Plus"'), "Casino and referral shortcuts must resolve to the existing Plus feature hub without inventing backend flows");
+assert.ok(app.includes('if (activePage === "Casino") return renderCasino();'), "Casino must open its dedicated safe demo screen");
+assert.ok(app.includes('if (activePage === "Parrainage") return renderReferral();'), "Referral must open its dedicated referral screen");
+assert.ok(app.includes('onClick={copyReferralLink}'), "Referral link copy action must be wired");
+assert.ok(app.includes('onClick={playDemoSlots}'), "Casino demo action must be wired");
+assert.ok(app.includes('ARGENT RÉEL DÉSACTIVÉ'), "Real-money casino features must remain disabled pending legal and provider validation");
 assert.ok(app.includes('activePage === destination'), "Desktop and mobile navigation must highlight their resolved destination");
 assert.ok(app.includes('page === "Espace OWNER" && !isOwner'), "OWNER route must remain guarded");
 assert.ok(app.includes('page === "Clés & accès" && !isOwner'), "Secret manager route must remain guarded");
