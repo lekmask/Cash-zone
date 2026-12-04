@@ -548,7 +548,6 @@ function IntegrationAccessAgent() {
 
 
 function AccountMfaPanel() {
-  const [factors, setFactors] = useState([]);
   const [verifiedFactorId, setVerifiedFactorId] = useState("");
   const [pendingFactorIds, setPendingFactorIds] = useState([]);
   const [enrollmentFactorId, setEnrollmentFactorId] = useState("");
@@ -571,7 +570,6 @@ function AccountMfaPanel() {
     const totpFactors = factorData?.totp || [];
     const verified = totpFactors.find(factor => factor.status === "verified");
     const pending = totpFactors.filter(factor => factor.status === "unverified");
-    setFactors(totpFactors);
     setVerifiedFactorId(verified?.id || "");
     setPendingFactorIds(pending.map(factor => factor.id));
     setAal(assurance?.currentLevel || "aal1");
