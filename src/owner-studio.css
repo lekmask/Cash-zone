@@ -85,3 +85,9 @@
 .om-identity-link .om-button{width:100%;justify-content:center;min-height:38px}
 .om-identity-link [role="alert"]{color:#ff9b9b}
 .om-identity-link [role="status"]{color:var(--om-green)}
+
+.om-cross-console-links{display:grid;gap:6px;padding:14px 12px;margin:12px 0;border:1px solid rgba(245,197,66,.2);border-radius:14px;background:rgba(245,197,66,.045)}
+.om-cross-console-links>b{font-size:10px;letter-spacing:1.1px;color:#d9bd69;margin:0 0 4px}
+.om-cross-console-links>a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:9px;color:#e8edf7;text-decoration:none;font-size:12px;font-weight:650;background:rgba(255,255,255,.035)}
+.om-cross-console-links>a:hover,.om-cross-console-links>a:focus-visible{background:rgba(245,197,66,.12);outline:1px solid rgba(245,197,66,.35)}
+@media(max-width:760px){.om-cross-console-links{grid-template-columns:1fr 1fr}.om-cross-console-links>b{grid-column:1/-1}}
