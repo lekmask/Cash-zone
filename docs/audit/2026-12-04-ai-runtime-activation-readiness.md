@@ -63,3 +63,11 @@ Audit réalisé en lecture seule sur le projet Supabase `gsybqmxspsuvtypmhtwr` e
 ## Conclusion
 
 Le socle existe et plusieurs Edge Functions sont déployées, mais le runtime multi-agents n'est pas opérationnel de bout en bout. Le premier déblocage n'est pas d'activer 49 profils en masse : c'est de faire réussir une inspection OWNER AAL2, de synchroniser le manifeste, puis de valider un spécialiste consultatif et un worker sur une tâche de test. La production reste inchangée tant que ces preuves ne sont pas obtenues.
+
+
+## Compléments de vérification — dernier cycle de travail
+
+- Le contrôle CI du commit précédent a isolé une erreur de syntaxe dans `20261204070000_owner_rpc_require_aal2.sql` : deux blocs PL/pgSQL étaient fermés par `$;` et le second commençait par `do $`, au lieu des délimiteurs `$$` requis. La correction est commitée sur cette branche au commit `97df95c8ec8217a125bc607afdcb4db045cab074`; le fichier relu via GitHub contient désormais les trois fermetures `$$;` et les deux ouvertures `do $$`. Le nouveau replay CI n'est pas encore apparu au moment de ce relevé : la correction n'est donc pas déclarée validée.
+- Le endpoint `ai-permission-control?action=status` retourne explicitement `server_enforced:false`. Le registre et les grants sont stockés côté serveur, mais cela ne prouve pas que chaque outil d'agent est effectivement protégé. Le worker appelle un contrôle `workflow.run`; les autres outils doivent être branchés au même contrôle avant d'être autorisés.
+- La liste serveur `ai-permission-control?action=list` permet au tableau de bord de lire les statuts du registre. Elle ne doit pas être remplacée par les statuts locaux sauvegardés dans `localStorage`. Les actions `sync` exigent une session OWNER AAL2 récente (5 minutes).
+- La console `src/AICommandCenter.jsx` conserve toujours des boutons de statut local. Les intitulés locaux ne doivent pas être interprétés comme une activation serveur; le prochain correctif UI doit afficher les états du registre et séparer explicitement « préférence locale » de « runtime serveur ».
