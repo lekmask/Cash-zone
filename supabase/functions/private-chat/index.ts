@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateFreeAI } from "../_shared/ai-provider.js";
+import { hasAal2 } from "../_shared/owner-mfa.ts";
 
 const getSupabasePublishableKey = () => {
   const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
@@ -71,14 +72,21 @@ Deno.serve(async request => {
   const aiProvider = Deno.env.get("AI_PROVIDER");
   const aiApiKey = Deno.env.get("AI_API_KEY");
   const aiModel = Deno.env.get("AI_MODEL");
+  const providerCredentialsReady = ["groq", "openrouter"].includes(aiProvider || "")
+    ? Boolean(aiApiKey)
+    : aiProvider === "cloudflare"
+      ? Boolean(Deno.env.get("AI_CLOUDFLARE_URL") && Deno.env.get("AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED") === "true")
+      : aiProvider === "ollama"
+        ? Boolean(Deno.env.get("OLLAMA_BASE_URL") && Deno.env.get("OLLAMA_ALLOWED_HOST") && Deno.env.get("OLLAMA_CF_ACCESS_CLIENT_ID") && Deno.env.get("OLLAMA_CF_ACCESS_CLIENT_SECRET"))
+        : false;
   const missingConfig = [
     !supabaseUrl && "SUPABASE_URL",
     !supabaseKey && "SUPABASE_PUBLISHABLE_KEYS (or legacy anon/publishable key)",
     !aiProvider && "AI_PROVIDER",
-    !aiApiKey && "AI_API_KEY",
+    !providerCredentialsReady && "configuration sécurisée du fournisseur IA",
     !aiModel && "AI_MODEL"
   ].filter(Boolean);
-  if (!supabaseUrl || !supabaseKey || !aiProvider || !aiApiKey || !aiModel) {
+  if (!supabaseUrl || !supabaseKey || !aiProvider || !providerCredentialsReady || !aiModel) {
     console.error("Private chat configuration missing.", missingConfig);
     return jsonResponse(503, {
       code: "PRIVATE_CHAT_CONFIG_MISSING",
@@ -87,7 +95,7 @@ Deno.serve(async request => {
     });
   }
   const allowedGroqModels = new Set(["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"]);
-  const invalidFreeProvider = !["groq", "openrouter"].includes(aiProvider)
+  const invalidFreeProvider = !["groq", "openrouter", "cloudflare", "ollama"].includes(aiProvider)
     || (aiProvider === "openrouter" && !aiModel.endsWith(":free"))
     || (aiProvider === "groq" && (!allowedGroqModels.has(aiModel) || Deno.env.get("AI_ZERO_SPEND_CONFIRMED") !== "true"));
   if (invalidFreeProvider) {
@@ -116,6 +124,9 @@ Deno.serve(async request => {
   }
   if (profile?.role !== "OWNER") {
     return jsonResponse(403, { error: "Cet assistant est réservé au compte OWNER." });
+  }
+  if (!hasAal2(token)) {
+    return jsonResponse(403, { code: "OWNER_MFA_REQUIRED", error: "Une session OWNER avec MFA AAL2 est nécessaire." });
   }
 
   let messages: unknown;
@@ -164,6 +175,7 @@ Deno.serve(async request => {
       ].join(" "),
       input: messages.map(message => ({ role: message.role, content: message.content })),
       maxOutputTokens: 900,
+      authToken: token,
       signal: controller.signal
     });
     const text = aiResult.text;
