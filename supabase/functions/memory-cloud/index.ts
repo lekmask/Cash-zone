@@ -9,7 +9,6 @@ import {
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import {
-  getMemoryCloudSpacePrefix,
   isAllowedMemoryCloudOrigin,
   isValidMemoryObjectKey,
   MEMORY_CLOUD_MAX_UPLOAD_BYTES
@@ -123,7 +122,7 @@ Deno.serve(async request => {
       const space = String(body.space || "");
       const size = Number(body.size);
       if (
-        !isValidMemoryObjectKey(key, space)
+        !isValidMemoryObjectKey(key, space, userData.user.id)
         || !Number.isSafeInteger(size)
         || size <= 0
         || size > MEMORY_CLOUD_MAX_UPLOAD_BYTES
@@ -144,7 +143,7 @@ Deno.serve(async request => {
       const space = String(body.space || "");
       const size = Number(body.size);
       if (
-        !isValidMemoryObjectKey(key, space)
+        !isValidMemoryObjectKey(key, space, userData.user.id)
         || !Number.isSafeInteger(size)
         || size <= 0
         || size > MEMORY_CLOUD_MAX_UPLOAD_BYTES
@@ -158,8 +157,6 @@ Deno.serve(async request => {
         return json({ error: "La taille du fichier transféré ne correspond pas à la demande." }, 409);
       }
 
-      const prefix = getMemoryCloudSpacePrefix(space);
-      if (!prefix) return json({ error: "Espace mémoire invalide." }, 400);
       const { error } = await admin.from("memory_storage_objects").upsert({
         owner_id: userData.user.id,
         space,
@@ -184,7 +181,7 @@ Deno.serve(async request => {
 
     if (action === "download") {
       const key = String(body.key || "");
-      if (!isValidMemoryObjectKey(key)) return json({ error: "Chemin de fichier invalide." }, 400);
+      if (!isValidMemoryObjectKey(key, undefined, userData.user.id)) return json({ error: "Chemin de fichier invalide." }, 400);
       const { data: record, error } = await admin.from("memory_storage_objects")
         .select("id").eq("owner_id", userData.user.id).eq("object_key", key).maybeSingle();
       if (error || !record) return json({ error: "Fichier introuvable." }, 404);
@@ -203,7 +200,7 @@ Deno.serve(async request => {
 
     if (action === "delete") {
       const key = String(body.key || "");
-      if (!isValidMemoryObjectKey(key)) return json({ error: "Chemin de fichier invalide." }, 400);
+      if (!isValidMemoryObjectKey(key, undefined, userData.user.id)) return json({ error: "Chemin de fichier invalide." }, 400);
       const { data: record, error: lookupError } = await admin.from("memory_storage_objects")
         .select("id").eq("owner_id", userData.user.id).eq("object_key", key).maybeSingle();
       if (lookupError || !record) return json({ error: "Fichier introuvable." }, 404);

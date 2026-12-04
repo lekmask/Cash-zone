@@ -15,7 +15,7 @@ create table if not exists public.memory_storage_objects (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint memory_storage_objects_key_format_check
-    check (object_key ~ '^(owner|ia_assistant|ia_agent|shared)/[A-Za-z0-9][A-Za-z0-9._-]{0,399}$'),
+    check (object_key ~ '^(owner|ia_assistant|ia_agent|shared)/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}/[A-Za-z0-9][A-Za-z0-9._-]{0,127}(/[A-Za-z0-9][A-Za-z0-9._-]{0,127})*$'),
   constraint memory_storage_objects_key_namespace_check check (
     (space = 'OWNER' and object_key like 'owner/%')
     or (space = 'IA_ASSISTANT' and object_key like 'ia_assistant/%')
@@ -41,7 +41,7 @@ create table if not exists public.memory_storage_audit (
   provider text not null check (provider = 'blomp_s3'),
   object_key text check (
     object_key is null
-    or object_key ~ '^(owner|ia_assistant|ia_agent|shared)/[A-Za-z0-9][A-Za-z0-9._-]{0,399}$'
+    or object_key ~ '^(owner|ia_assistant|ia_agent|shared)/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}/[A-Za-z0-9][A-Za-z0-9._-]{0,127}(/[A-Za-z0-9][A-Za-z0-9._-]{0,127})*$'
   ),
   outcome text not null check (outcome in ('SUCCESS','FAILURE')),
   details jsonb not null default '{}'::jsonb,

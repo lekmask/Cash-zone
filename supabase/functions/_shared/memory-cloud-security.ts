@@ -30,10 +30,19 @@ export function getMemoryCloudSpacePrefix(space: string): string | null {
   return SPACE_PREFIXES[space] || null;
 }
 
-export function isValidMemoryObjectKey(key: string, space?: string): boolean {
-  if (typeof key !== "string" || key.length < 8 || key.length > 512) return false;
-  const match = /^(owner|ia_assistant|ia_agent|shared)\/[A-Za-z0-9][A-Za-z0-9._-]{0,399}$/.exec(key);
+/**
+ * Every object is namespaced beneath the authenticated owner's UUID.
+ * This prevents a signed upload URL from overwriting another owner's object.
+ */
+export function isValidMemoryObjectKey(
+  key: string,
+  space?: string,
+  ownerId?: string
+): boolean {
+  if (typeof key !== "string" || key.length < 45 || key.length > 512) return false;
+  const match = /^(owner|ia_assistant|ia_agent|shared)\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/([A-Za-z0-9][A-Za-z0-9._-]{0,127}(?:\/[A-Za-z0-9][A-Za-z0-9._-]{0,127})*)$/i.exec(key);
   if (!match) return false;
-  if (space === undefined) return true;
-  return getMemoryCloudSpacePrefix(space) === match[1];
+  if (space !== undefined && getMemoryCloudSpacePrefix(space) !== match[1]) return false;
+  if (ownerId !== undefined && match[2].toLowerCase() !== ownerId.toLowerCase()) return false;
+  return true;
 }
