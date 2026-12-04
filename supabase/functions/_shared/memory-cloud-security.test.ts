@@ -19,8 +19,8 @@ Deno.test("Memory Cloud object keys are confined to the requested namespace", ()
   if (getMemoryCloudSpacePrefix("OWNER") !== "owner") throw new Error("OWNER namespace mapping is invalid");
   if (!isValidMemoryObjectKey("owner/123e4567-e89b-12d3-a456-426614174000/agents/assistant/file.pdf", "OWNER", "123e4567-e89b-12d3-a456-426614174000")) throw new Error("Valid OWNER key rejected");
   if (isValidMemoryObjectKey("owner/123e4567-e89b-12d3-a456-426614174000/agents/assistant/file.pdf", "OWNER", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")) throw new Error("Another owner namespace was accepted");
-  if (isValidMemoryObjectKey("owner/123e4567-e89b-12d3-a456-426614174000/../private.txt", "OWNER")) throw new Error("Nested path traversal key accepted");
-  if (isValidMemoryObjectKey("owner/123e4567-e89b-12d3-a456-426614174000/../private.txt", "OWNER")) throw new Error("Path traversal key accepted");
+  if (isValidMemoryObjectKey("owner/123e4567-e89b-12d3-a456-426614174000/../private.txt", "OWNER")) throw new Error("Parent traversal key accepted");
+  if (isValidMemoryObjectKey("owner/123e4567-e89b-12d3-a456-426614174000/./private.txt", "OWNER")) throw new Error("Dot path segment accepted");
   if (isValidMemoryObjectKey("shared/file.pdf", "OWNER")) throw new Error("Cross-space key accepted");
   if (isValidMemoryObjectKey("unknown/file.pdf")) throw new Error("Unknown namespace accepted");
   if (isValidMemoryObjectKey("owner/file name.pdf", "OWNER")) throw new Error("Key with spaces accepted");
