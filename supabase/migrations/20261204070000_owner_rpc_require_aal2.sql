@@ -19,7 +19,7 @@ as $$
      );
 $$;
 
-revoke all on function public.is_owner_aal2() from public;
+revoke all on function public.is_owner_aal2() from public, anon;
 grant execute on function public.is_owner_aal2() to authenticated, service_role;
 
 -- Only privileged RPCs are tightened here. Read-only RLS helpers are left alone
