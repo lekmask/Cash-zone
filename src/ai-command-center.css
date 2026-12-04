@@ -11,3 +11,30 @@
 
 
 .ai-memory-workspace{display:grid;gap:16px}.ai-memory-workspace .ai-panel{min-width:0}.ai-memory-workspace label{display:grid;gap:7px;margin:12px 0;color:var(--ai-muted,#a6b1c2);font-size:13px}.ai-memory-workspace input,.ai-memory-workspace select,.ai-memory-workspace textarea{width:100%;min-width:0;border:1px solid var(--ai-border,#2a3545);border-radius:10px;background:var(--ai-input,#111a27);color:inherit;padding:11px;font:inherit}.ai-memory-workspace textarea{resize:vertical}.ai-memory-status{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.ai-memory-status span{font-size:11px;padding:6px 9px;border:1px solid var(--ai-border,#2a3545);border-radius:20px}.ai-memory-form{border-top:1px solid var(--ai-border,#2a3545);margin-top:16px;padding-top:12px}.ai-memory-form h4{margin:0 0 8px}.ai-memory-form small{display:block;color:var(--ai-muted,#a6b1c2);margin-top:8px}.ai-memory-item{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:13px 0;border-top:1px solid var(--ai-border,#2a3545)}.ai-memory-item>div{min-width:0}.ai-memory-item strong,.ai-memory-item small{display:block}.ai-memory-item small{color:var(--ai-muted,#a6b1c2);font-size:11px;margin:5px 0}.ai-memory-item p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.ai-memory-empty,.ai-memory-error{padding:12px;border-radius:10px;background:rgba(120,140,160,.08)}.ai-memory-error{color:#ff9b9b}
+
+/* Vue hiérarchique réelle de l'écosystème IA */
+.ai-hierarchy-panel{padding:20px}
+.ai-hierarchy-stamp,.ai-hierarchy-tag{display:inline-flex;align-items:center;white-space:nowrap;border:1px solid rgba(147,210,157,.25);border-radius:30px;padding:6px 9px;color:#a8eab1;font-size:9px;font-weight:800;letter-spacing:.5px}
+.ai-hierarchy-root,.ai-hierarchy-foreman{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #547044;border-radius:12px;background:linear-gradient(110deg,#25351d,#142117)}
+.ai-hierarchy-root>svg,.ai-hierarchy-foreman>svg{color:#e4cb83;flex-shrink:0}
+.ai-hierarchy-root>div,.ai-hierarchy-foreman>div,.ai-hierarchy-team>div{display:grid;gap:4px;flex:1;min-width:0}
+.ai-hierarchy-root strong,.ai-hierarchy-foreman strong,.ai-hierarchy-team strong{font-size:12px}
+.ai-hierarchy-root small,.ai-hierarchy-foreman small,.ai-hierarchy-team small{font-size:10px;line-height:1.45;color:#a6b5a7}
+.ai-hierarchy-connector{height:18px;width:2px;background:#668b57;margin:auto}
+.ai-hierarchy-foreman{border-color:#9c8448;background:linear-gradient(110deg,#302b1b,#17231a)}
+.ai-hierarchy-teams{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+.ai-hierarchy-team{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 10px;border:1px solid rgba(146,206,153,.17);border-radius:10px;background:#101a13;min-width:0}
+.ai-hierarchy-team-index{font-size:10px;color:#d9bd76;font-weight:900}
+.ai-hierarchy-team .ai-hierarchy-tag{margin-top:auto}
+.ai-hierarchy-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:14px}
+.ai-hierarchy-counts article{display:grid;gap:5px;padding:13px;border:1px solid rgba(146,206,153,.16);border-radius:10px;background:#0d1710}
+.ai-hierarchy-counts article strong{font-size:25px;color:#d9bd76}
+.ai-hierarchy-counts article span{font-size:11px;font-weight:800}
+.ai-hierarchy-counts article small{font-size:9px;line-height:1.45;color:#94a497}
+.ai-hierarchy-alert{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+.ai-hierarchy-alert>div{padding:12px;border:1px solid #66522d;border-radius:10px;background:#211d12}
+.ai-hierarchy-alert>div strong{display:flex;align-items:center;gap:7px;color:#e3ca83;font-size:11px}
+.ai-hierarchy-alert p{margin:7px 0 0;color:#c3b991;font-size:10px;line-height:1.55}
+.ai-hierarchy-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+@media(max-width:850px){.ai-hierarchy-teams{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.ai-hierarchy-panel{padding:13px}.ai-hierarchy-root,.ai-hierarchy-foreman{align-items:flex-start;flex-wrap:wrap}.ai-hierarchy-root .ai-hierarchy-tag,.ai-hierarchy-foreman .ai-hierarchy-tag{margin-left:30px}.ai-hierarchy-counts{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-hierarchy-alert{grid-template-columns:1fr}.ai-hierarchy-stamp{display:none}.ai-hierarchy-team{padding:10px}}
