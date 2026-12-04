@@ -103,6 +103,7 @@ jobs:
           assert len(all_slugs) == len(slugs) + len(normal_slugs), "AI and classic agent keys must be unique"
           for entry in entries:
               assert entry["agent_type"] == "AI_SPECIALIST" and entry["execution_mode"] == "CONSULTATIVE"
+              assert "models.select" in entry["permissions"], f"Missing model permission for {entry['slug']}"
               assert entry["runtime_status"] in {"ACTIVE","CONFIGURED","PLANNED","DISABLED"}
               assert not (set(entry["permissions"]) & forbidden), f"Forbidden permission for {entry['slug']}"
               assert 1 <= len(entry["skills"]) <= 20
