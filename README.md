@@ -1,5 +1,7 @@
 # Cash-zone
 
+**Accès actuellement pris en charge :** CASH ZONE est accessible uniquement via la Telegram Mini App `@Czfr65bot` ([ouvrir l’application](https://t.me/Czfr65bot?startapp)). Le site web autonome et les applications iOS/Android sont reportés ; les documents d’architecture multiplateforme décrivent une cible future, pas des accès actuellement publiés.
+
 Architecture multiplateforme (Web + Telegram Mini App + iOS/Android) : [docs/MULTIPLATFORM-ARCHITECTURE.md](./docs/MULTIPLATFORM-ARCHITECTURE.md).
 
 Interface React/Vite pour la plateforme de récompenses CASH ZONE.
