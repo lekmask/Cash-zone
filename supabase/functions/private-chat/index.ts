@@ -68,11 +68,17 @@ Deno.serve(async request => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const supabaseKey = getSupabasePublishableKey();
+  const aiProvider = Deno.env.get("AI_PROVIDER");
+  const aiApiKey = Deno.env.get("AI_API_KEY");
+  const aiModel = Deno.env.get("AI_MODEL");
   const missingConfig = [
     !supabaseUrl && "SUPABASE_URL",
-    !supabaseKey && "SUPABASE_PUBLISHABLE_KEYS (or legacy anon/publishable key)"
+    !supabaseKey && "SUPABASE_PUBLISHABLE_KEYS (or legacy anon/publishable key)",
+    !aiProvider && "AI_PROVIDER",
+    !aiApiKey && "AI_API_KEY",
+    !aiModel && "AI_MODEL"
   ].filter(Boolean);
-  if (!supabaseUrl || !supabaseKey) {
+  if (!supabaseUrl || !supabaseKey || !aiProvider || !aiApiKey || !aiModel) {
     console.error("Private chat configuration missing.", missingConfig);
     return jsonResponse(503, {
       code: "PRIVATE_CHAT_CONFIG_MISSING",
