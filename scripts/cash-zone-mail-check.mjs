@@ -5,7 +5,7 @@ const migration = await readFile(new URL("../supabase/migrations/20261203032600_
 const component = await readFile(new URL("../src/CashZoneMail.jsx", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 
-assert.match(migration, /ENABLE ROW LEVEL SECURITY/g, "Both mail tables must enable RLS");
+assert.match(migration, /enable row level security/gi, "Both mail tables must enable RLS");
 assert.match(migration, /auth\.uid\(\) = sender_id or auth\.uid\(\) = recipient_id/, "Only message participants can read");
 assert.match(migration, /using \(auth\.uid\(\) = user_id\)/, "Mailbox handles must not be enumerable by other members");
 assert.match(migration, /pg_advisory_xact_lock/, "Concurrent alias allocation must be serialized");
