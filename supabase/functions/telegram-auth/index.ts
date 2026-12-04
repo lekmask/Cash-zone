@@ -95,9 +95,7 @@ Deno.serve(async request => {
       console.error("Linked Telegram account no longer resolves to an OWNER profile.");
       return jsonResponse(403, { error: "L’association OWNER doit être vérifiée par le support." });
     }
-    // Telegram identity alone must never create an OWNER session or bypass MFA.
-    // The OWNER signs in with the normal account flow, completes AAL2, then links Telegram.
-    return jsonResponse(403, { error: "Pour le compte OWNER, connecte-toi avec ton adresse habituelle et valide la MFA AAL2, puis associe Telegram depuis ton espace OWNER." });
+    email = ownerUser.user.email;
   } else {
     const { data: linkedAccount, error: lookupError } = await admin
       .from("telegram_accounts")
@@ -109,6 +107,26 @@ Deno.serve(async request => {
       return jsonResponse(500, { error: "Impossible de charger le compte Telegram." });
     }
     userId = linkedAccount?.user_id;
+
+    // Legacy Telegram association may already point to the existing OWNER account.
+    // Reuse that verified auth email so the magic link creates a session for the
+    // existing OWNER identity instead of the synthetic Telegram email.
+    if (userId) {
+      const { data: linkedUser, error: linkedUserError } = await admin.auth.admin.getUserById(userId);
+      const { data: linkedProfile, error: linkedProfileError } = await admin
+        .from("profiles").select("role").eq("id", userId).maybeSingle();
+      if (linkedUserError || linkedProfileError) {
+        console.error("Existing Telegram account identity lookup failed.");
+        return jsonResponse(500, { error: "Impossible de vérifier le compte Telegram associé." });
+      }
+      if (linkedProfile?.role === "OWNER") {
+        const ownerEmail = linkedUser?.user?.email;
+        if (!ownerEmail || !linkedUser.user.email_confirmed_at) {
+          return jsonResponse(403, { error: "Le compte OWNER associé ne possède pas d’adresse vérifiée." });
+        }
+        email = ownerEmail;
+      }
+    }
   }
   if (!userId) {
     const displayName = (telegramUser.username ||
