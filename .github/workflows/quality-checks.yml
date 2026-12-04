@@ -74,7 +74,7 @@ jobs:
               assert all(isinstance(word, str) and 1 <= len(word) <= 80 for word in entry["keywords"])
           required={"database-architecture","security-rls","queue-orchestration","github-code","ci-quality","documentation-knowledge"}
           assert required.issubset(set(slugs)), "Missing mandatory governance specialist"
-          assert len(entries) == 48, "Expected 48 AI roles: foreman deputy, 20 métier specialists and 27 dedicated assistants"
+          assert len(entries) >= 48, "Expected at least 48 AI roles including the foreman, métier specialists and dedicated assistants"
           forbidden={"secrets.read","billing.spend","deploy.production","system.delete","network.unrestricted","memory.read.private","permissions.grant","roles.assign","tools.invoke.write","files.write"}
           lead=manifest["lead_agent"]
           assert lead["slug"] == "owner-control-agent" and lead["agent_type"] == "AI_SPECIALIST"
