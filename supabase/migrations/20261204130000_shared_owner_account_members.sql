@@ -85,7 +85,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
   select exists (
     select 1
@@ -102,7 +102,7 @@ returns uuid
 language sql
 stable
 security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
   select m.owner_id
   from public.owner_account_members m
@@ -157,19 +157,19 @@ grant all on public.owner_agent_messages to service_role;
 drop policy if exists "owner manage agent tasks" on public.owner_agent_tasks;
 create policy "owner manage agent tasks" on public.owner_agent_tasks
 for all to authenticated
-using (public.is_owner() and owner_id = public.current_owner_account_id())
-with check (public.is_owner() and owner_id = public.current_owner_account_id());
+using (public.is_owner_aal2() and owner_id = public.current_owner_account_id())
+with check (public.is_owner_aal2() and owner_id = public.current_owner_account_id());
 
 drop policy if exists "owner read foreman messages" on public.owner_agent_messages;
 create policy "owner read foreman messages" on public.owner_agent_messages
 for select to authenticated
-using (public.is_owner() and owner_id = public.current_owner_account_id());
+using (public.is_owner_aal2() and owner_id = public.current_owner_account_id());
 
 drop policy if exists "owner send foreman messages" on public.owner_agent_messages;
 create policy "owner send foreman messages" on public.owner_agent_messages
 for insert to authenticated
 with check (
-  public.is_owner()
+  public.is_owner_aal2()
   and owner_id = public.current_owner_account_id()
   and sender_key = 'owner'
   and recipient_key = 'owner-control-agent'
@@ -178,38 +178,38 @@ with check (
 drop policy if exists "owner update foreman messages" on public.owner_agent_messages;
 create policy "owner update foreman messages" on public.owner_agent_messages
 for update to authenticated
-using (public.is_owner() and owner_id = public.current_owner_account_id())
-with check (public.is_owner() and owner_id = public.current_owner_account_id());
+using (public.is_owner_aal2() and owner_id = public.current_owner_account_id())
+with check (public.is_owner_aal2() and owner_id = public.current_owner_account_id());
 
 drop policy if exists owner_agent_runtime_settings_owner_read on public.owner_agent_runtime_settings;
 create policy owner_agent_runtime_settings_owner_read
 on public.owner_agent_runtime_settings
 for select to authenticated
-using (public.is_owner() and owner_id = public.current_owner_account_id());
+using (public.is_owner_aal2() and owner_id = public.current_owner_account_id());
 
 drop policy if exists owner_agent_runtime_settings_owner_insert on public.owner_agent_runtime_settings;
 create policy owner_agent_runtime_settings_owner_insert
 on public.owner_agent_runtime_settings
 for insert to authenticated
-with check (public.is_owner() and owner_id = public.current_owner_account_id());
+with check (public.is_owner_aal2() and owner_id = public.current_owner_account_id());
 
 drop policy if exists owner_agent_runtime_settings_owner_update on public.owner_agent_runtime_settings;
 create policy owner_agent_runtime_settings_owner_update
 on public.owner_agent_runtime_settings
 for update to authenticated
-using (public.is_owner() and owner_id = public.current_owner_account_id())
-with check (public.is_owner() and owner_id = public.current_owner_account_id());
+using (public.is_owner_aal2() and owner_id = public.current_owner_account_id())
+with check (public.is_owner_aal2() and owner_id = public.current_owner_account_id());
 
 drop policy if exists "owner only bonuses" on public.owner_bonuses;
 create policy "owner only bonuses" on public.owner_bonuses
 for all to authenticated
-using (public.is_owner() and owner_id = public.current_owner_account_id())
-with check (public.is_owner() and owner_id = public.current_owner_account_id());
+using (public.is_owner_aal2() and owner_id = public.current_owner_account_id())
+with check (public.is_owner_aal2() and owner_id = public.current_owner_account_id());
 
 drop policy if exists "owner own bonuses" on public.owner_bonuses;
 create policy "owner own bonuses" on public.owner_bonuses
 for select to authenticated
-using (public.is_owner() and owner_id = public.current_owner_account_id());
+using (public.is_owner_aal2() and owner_id = public.current_owner_account_id());
 
 comment on table public.owner_account_members is
   'Maps distinct authenticated identities to one canonical CASH ZONE OWNER workspace; does not merge wallets or financial histories.';
