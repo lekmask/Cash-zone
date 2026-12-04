@@ -28,6 +28,7 @@ const ALLOWLIST: Record<string, string> = {
   AI_PROVIDER: "ai-free",
   AI_API_KEY: "ai-free",
   AI_MODEL: "ai-free",
+  AI_ZERO_SPEND_CONFIRMED: "ai-free",
   OWNER_AGENT_ENABLED: "owner-agent",
   OWNER_AGENT_ALLOWED_ORIGINS: "owner-agent",
   TELEGRAM_BOT_TOKEN: "telegram",
