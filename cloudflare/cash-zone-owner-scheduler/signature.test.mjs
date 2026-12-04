@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { signSchedulerPayload, verifySchedulerPayload } from "./signature.js";
+import { signSchedulerPayload, verifySchedulerPayload } from "./src/signature.js";
 
 const secret = "a".repeat(64);
 const timestamp = String(Date.now());
