@@ -22,6 +22,13 @@ update public.profiles
 set role='OWNER'
 where id='00000000-0000-4000-8000-00000000a201';
 
+insert into public.owner_account_members(owner_id,member_user_id)
+values (
+  '00000000-0000-4000-8000-00000000a201',
+  '00000000-0000-4000-8000-00000000a201'
+)
+on conflict (member_user_id) do nothing;
+
 
 
 select extensions.ok(
