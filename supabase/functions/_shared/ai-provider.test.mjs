@@ -35,3 +35,19 @@ test("Groq remains blocked until zero-spend status is explicitly confirmed", asy
     error => error.code === "AI_ZERO_SPEND_NOT_CONFIRMED"
   );
 });
+
+test("redacts common email addresses and bearer secrets before sending prompts", async () => {
+  let sent = "";
+  await generateFreeAI({
+    input: "Contact test@example.com with Bearer abcdefghijklmnopqrstuvwxyz0123456789",
+    env: envFor({ AI_PROVIDER: "openrouter", AI_API_KEY: "test", AI_MODEL: "vendor/model:free" }),
+    fetchImpl: async (_url, options) => {
+      sent = options.body;
+      return new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }), { status: 200 });
+    }
+  });
+  assert.equal(sent.includes("test@example.com"), false);
+  assert.equal(sent.includes("abcdefghijklmnopqrstuvwxyz0123456789"), false);
+  assert.match(sent, /email masqué/);
+  assert.match(sent, /secret masqué/);
+});
