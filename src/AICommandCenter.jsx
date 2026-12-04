@@ -209,6 +209,61 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     setNotice(message);
     onNotice?.(message);
   };
+  const startMfaEnrollment = async () => {
+    if (!supabase || !session?.access_token) return;
+    setMfaBusy(true);
+    setMfaMessage("Préparation de l'authentification TOTP…");
+    try {
+      const { data, error } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "CASH ZONE OWNER"
+      });
+      if (error) throw error;
+      setMfaFactorId(data.id);
+      setMfaQrCode(data.totp?.qr_code || "");
+      setMfaSecret(data.totp?.secret || "");
+      setMfaMessage("Ajoute ce facteur dans ton application d'authentification, puis saisis le code à 6 chiffres.");
+    } catch (error) {
+      setMfaMessage("Enrôlement TOTP impossible. Vérifie que TOTP est activé dans Supabase Auth > Multi-factor Authentication. " + (error?.message || ""));
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const verifyMfaEnrollment = async () => {
+    if (!supabase || !mfaFactorId || !/^\\d{6}$/.test(mfaCode.trim())) {
+      setMfaMessage("Saisis le code à 6 chiffres de ton application d'authentification.");
+      return;
+    }
+    setMfaBusy(true);
+    try {
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
+      if (challengeError) throw challengeError;
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: mfaFactorId,
+        challengeId: challenge.id,
+        code: mfaCode.trim()
+      });
+      if (verifyError) throw verifyError;
+      await supabase.auth.refreshSession();
+      const { data: levelData, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (levelError) throw levelError;
+      setMfaCurrentLevel(levelData?.currentLevel || "aal2");
+      setMfaFactors(current => [...current, { id: mfaFactorId, status: "verified", factor_type: "totp" }]);
+      setMfaQrCode("");
+      setMfaSecret("");
+      setMfaFactorId("");
+      setMfaCode("");
+      setMfaMessage("Facteur TOTP vérifié. Reconnecte-toi avec le second facteur si la session actuelle n'est pas encore AAL2.");
+      setServerRegistryRefresh(value => value + 1);
+      record("Authentification TOTP OWNER vérifiée. Les opérations sensibles restent soumises à une session AAL2 récente.");
+    } catch (error) {
+      setMfaMessage(error?.message || "Vérification TOTP refusée. Vérifie le code et réessaie.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
   const syncAgentRegistry = async () => {
     if (!supabase || !session?.access_token) {
       setServerSyncMessage("Connecte-toi avec le compte OWNER et active une session MFA AAL2 récente.");
