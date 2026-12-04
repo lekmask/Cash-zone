@@ -33,8 +33,9 @@ Elles ne sont pas des clés administrateur. Si elles sont externalisées plus ta
 
 | Nom exact | Fonction concernée | Usage |
 |---|---|---|
-| `OPENAI_API_KEY` | `private-chat`, `owner-control-agent`, `prediction-agent` | Clé API OpenAI côté serveur |
-| `OPENAI_MODEL` | mêmes fonctions | Identifiant d'un modèle réellement autorisé sur le compte API |
+| `AI_PROVIDER` | `private-chat`, `owner-control-agent`, `owner-architecture-inspector` | `groq` ou `openrouter`, aucun fournisseur par défaut |
+| `AI_API_KEY` | mêmes fonctions | Clé privée du fournisseur choisi, côté serveur uniquement |
+| `AI_MODEL` | mêmes fonctions | Modèle Groq en liste blanche ou modèle OpenRouter suffixé `:free` |
 | `OWNER_AGENT_ENABLED` | `owner-control-agent` | Valeur texte `true` pour activer l'agent OWNER après vérification |
 | `OWNER_AGENT_ALLOWED_ORIGINS` | `owner-control-agent` | Liste séparée par virgules des origines HTTPS exactes autorisées |
 | `TELEGRAM_BOT_TOKEN` | `telegram-auth` | Jeton privé fourni par BotFather |
@@ -59,9 +60,10 @@ Ne pas tenter de remplacer les secrets système réservés. Le code des agents a
 - `telegram-auth` : `TELEGRAM_BOT_TOKEN` + variables système Supabase.
 - `ayet-rewards` : `AYET_PUBLISHER_API_KEY`, emplacements AYET si activés + variables système Supabase.
 - `offerwall-gg-rewards` : `OFFERWALL_GG_SECRET_KEY` + variables système Supabase. La clé publique `VITE_OFFERWALL_GG_PUBLIC_KEY` est une variable de build, jamais un secret. Le gestionnaire OWNER sait maintenant administrer ce secret, avec MFA AAL2 récent obligatoire.
-- `private-chat` : `OPENAI_API_KEY`, `OPENAI_MODEL` + URL et clé publique Supabase.
-- `prediction-agent` : `OPENAI_API_KEY`, `OPENAI_MODEL` + URL et clé publique Supabase.
-- `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `OPENAI_API_KEY`, `OPENAI_MODEL`,
+- `private-chat` : `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` + URL et clé publique Supabase.
+- `prediction-agent` : désactivé tant qu'une recherche web gratuite avec sources vérifiables n'est pas raccordée ; aucun appel payant.
+- `owner-architecture-inspector` : `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` + secrets système Supabase.
+- `owner-control-agent` : `OWNER_AGENT_ENABLED=true`, `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`,
   `OWNER_AGENT_ALLOWED_ORIGINS` + URL et clé publique Supabase.
 - `memory-cloud` : `BLOMP_ACCESS_KEY_ID`, `BLOMP_SECRET_ACCESS_KEY`, `BLOMP_BUCKET` (optionnel). La fonction vérifie le JWT et le rôle OWNER, puis génère des URL S3 temporaires ; aucune clé Blomp ne quitte le serveur.
 - `integration-control-agent` : `CASH_ZONE_PROJECT_REF`, `CASH_ZONE_SUPABASE_PAT`,
@@ -111,7 +113,7 @@ ne les consomme pas : ne pas créer ces secrets sans activer un déploiement Clo
 
 ## 6. État connu au dernier audit
 
-- `private-chat` répondait `503` car `OPENAI_API_KEY` était absent du runtime.
-- `owner-control-agent` répondait également `503` ; vérifier `OWNER_AGENT_ENABLED=true` et la configuration OpenAI.
+- Les fonctions conversationnelle et OWNER utilisent maintenant un routeur gratuit à sélection explicite ; tant que AI_PROVIDER / AI_API_KEY / AI_MODEL ne sont pas configurés, elles échouent sans appel fournisseur.
+- La fonction de pronostics reste volontairement indisponible jusqu'à l'ajout d'une recherche web gratuite vérifiable ; elle ne doit pas inventer de citations ni utiliser OpenAI.
 - Aucun secret réel n'est ajouté par ce document. Les valeurs doivent être fournies par les fournisseurs et saisies directement dans leur coffre de secrets.
 - Ne pas activer les paiements poker en argent réel : la configuration observée était en mode sandbox / argent réel désactivé, et la conformité/licence doit être validée avant toute activation.
