@@ -5,17 +5,22 @@
 Le routeur commun des Edge Functions n'autorise que des fournisseurs explicitement sélectionnés côté serveur. Il ne contient aucun fallback automatique, ne lit jamais une clé OpenAI et ne choisit jamais un endpoint depuis une entrée utilisateur.
 
 Fournisseurs implémentés :
-- Groq : modèles autorisés par liste blanche : openai/gpt-oss-120b, openai/gpt-oss-20b, llama-3.3-70b-versatile.
+- Groq : modèles autorisés par liste blanche : openai/gpt-oss-120b, openai/gpt-oss-20b, llama-3.3-70b-versatile ; bloqué sans confirmation explicite de zéro dépense.
 - OpenRouter : l'identifiant du modèle doit obligatoirement se terminer par :free.
+- Cloudflare Workers AI : Worker séparé, session OWNER AAL2 obligatoire, URL workers.dev exacte et secret AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED=true obligatoire. Le modèle reste fixé dans le Worker.
+- Ollama : exécution sur une machine contrôlée, via tunnel HTTPS Cloudflare Access avec service token ; pas de serveur public ni de port 11434 exposé directement.
 
 Le routage est déterministe : un seul fournisseur par requête. Erreur réseau, quota 429, modèle refusé ou réponse invalide = arrêt immédiat. Aucun retry vers un autre fournisseur, aucun appel OpenAI, aucune facturation de secours.
 
 ## Configuration serveur
 
 Configurer uniquement dans Supabase Edge Functions > Secrets :
-- AI_PROVIDER = groq ou openrouter
-- AI_API_KEY = clé privée du fournisseur choisi
-- AI_MODEL = modèle autorisé ci-dessus (Groq) ou modèle OpenRouter suffixé :free. Pour Groq, AI_ZERO_SPEND_CONFIRMED=true est également requis après vérification que le compte n'engage aucun coût.
+- AI_PROVIDER = groq, openrouter, cloudflare ou ollama
+- AI_API_KEY = clé privée Groq/OpenRouter seulement (inutile pour Cloudflare/Ollama)
+- AI_MODEL = modèle autorisé Groq, modèle OpenRouter suffixé :free, libellé de configuration Cloudflare ou modèle Ollama.
+- Groq : AI_ZERO_SPEND_CONFIRMED=true seulement après contrôle de la facturation Groq.
+- Cloudflare : AI_CLOUDFLARE_URL = origine HTTPS exacte du Worker dédié ; AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED=true uniquement après vérification du plan Workers Free et des garde-fous de dépenses.
+- Ollama : OLLAMA_BASE_URL, OLLAMA_ALLOWED_HOST, OLLAMA_MODEL, OLLAMA_CF_ACCESS_CLIENT_ID et OLLAMA_CF_ACCESS_CLIENT_SECRET.
 
 Ne jamais placer ces valeurs dans Vite, React, GitHub Pages, Telegram, une variable VITE_ ou le dépôt Git. Ne jamais coller les clés dans une conversation.
 
@@ -31,14 +36,25 @@ Aucune valeur par défaut n'active un fournisseur. Tant que ces trois secrets ne
 
 ## Cloudflare Workers AI et Ollama
 
-L'adaptateur Cloudflare déjà présent est séparé et actuellement réservé à OWNER AAL2 ; il n'est pas activé par ce routeur. Il ne doit pas être utilisé pour les comptes ordinaires tant qu'une voie authentifiée distincte n'a pas été conçue et testée. Ollama reste une option locale nécessitant une machine allumée et entretenue ; ce n'est pas un service hébergé sans coût total.
+Le routeur peut maintenant appeler le Worker Cloudflare séparé avec le JWT de la session ; le Worker revalide lui-même le compte OWNER et AAL2 avant l'inférence. Le Worker possède son propre verrou AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED et son propre binding AI. Le fichier cloudflare/cash-zone-ai-free/wrangler.toml cible un nouveau Worker cash-zone-ai-free ; il ne remplace jamais le Worker statique cash-zone. Déploiement interdit tant que le compte et ses garde-fous de facturation ne sont pas vérifiés.
+
+Ollama peut être appelé depuis les Edge Functions uniquement si une machine reste allumée et accessible derrière un tunnel HTTPS Cloudflare Access. Le routeur exige un hôte exact en liste blanche et les deux secrets de service Cloudflare Access. Ne jamais exposer directement le port Ollama 11434 à Internet. Un iPhone seul ne peut pas héberger ce service en continu ; le coût marginal de l'inférence peut être nul mais le matériel, l'électricité et la connexion ne le sont pas.
 
 ## Validation
 
 Exécuter : node --test supabase/functions/_shared/ai-provider.test.mjs
 
-Les tests vérifient l'absence de configuration, le blocage des modèles payants/non autorisés, le choix d'un endpoint fixe et l'absence de fallback après quota épuisé.
+Les tests vérifient l'absence de configuration, le blocage des modèles payants/non autorisés, les barrières de facturation Cloudflare, le transfert du JWT AAL2, l'hôte Ollama exact, l'authentification Cloudflare Access et l'absence de fallback après quota épuisé.
 
 ## État de déploiement
 
 Cette modification de code n'ajoute ni secret, ni migration SQL, ni déploiement Edge Function. Elle ne modifie aucun portefeuille, solde ou transaction. Après fusion, les secrets serveur doivent être configurés séparément et chaque fonction migrée doit être testée avant déploiement.
+
+
+## Cinq chantiers de finalisation
+
+1. **Fournisseur IA** : le code supporte OpenRouter :free et Groq sous garde-fou. Aucun secret fournisseur n'est disponible dans le dépôt ; l'activation réelle reste bloquée tant que le propriétaire n'a pas saisi les valeurs directement dans le coffre Supabase.
+2. **Cloudflare** : le Worker isolé dispose maintenant d'un verrou de dépense et d'un fichier Wrangler dédié. Le déploiement reste bloqué tant que l'accès Billing Read ne permet pas de confirmer Workers Free et l'absence de risque de facturation.
+3. **Pronostics** : la fonction reste en échec fermé. Open-Meteo Free est explicitement exclu pour CASH ZONE tant qu'une licence commerciale n'est pas accordée ; son offre gratuite est réservée à l'usage non commercial. Aucun fournisseur sportif gratuit commercial avec licence et qualité suffisantes n'est validé dans ce dépôt.
+4. **Ollama** : le routeur accepte une instance privée via Cloudflare Access. L'hôte doit être exact et HTTPS ; une machine toujours disponible est requise. L'intégration ne s'active pas automatiquement.
+5. **Tests et déploiement** : CI teste les fournisseurs et les garde-fous. Aucun déploiement de Worker ou Edge Function n'est lancé depuis cette branche. Fusion et activation restent séparées du code et nécessitent une validation de production.
