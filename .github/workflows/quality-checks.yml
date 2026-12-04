@@ -68,6 +68,7 @@ jobs:
           for entry in entries:
               assert re.fullmatch(r"[a-z0-9][a-z0-9-]{1,59}", entry["slug"])
               assert 2 <= len(entry["name"]) <= 120
+              assert 2 <= len(entry["team"]) <= 80, f"Missing or invalid team for {entry['slug']}"
               assert 10 <= len(entry["instructions"]) <= 4000
               assert entry["source_ref"] == "owner-agent-domains.json"
               assert isinstance(entry.get("keywords"), list) and len(entry["keywords"]) <= 20
@@ -110,7 +111,7 @@ jobs:
               assert entry["runtime_status"] in {"ACTIVE","CONFIGURED","PLANNED","DISABLED"}
               assert not (set(entry["permissions"]) & forbidden), f"Forbidden permission for {entry['slug']}"
               assert 1 <= len(entry["skills"]) <= 20
-          print(f"Validated {len(entries)} AI roles (including 28 dedicated assistants) and {len(normal)} classic agents.")
+          print(f"Validated {len(entries)} AI roles (including 30 dedicated assistants) and {len(normal)} classic agents.")
           PY
       - name: Audit npm dependency vulnerabilities
         run: npm run audit:dependencies
