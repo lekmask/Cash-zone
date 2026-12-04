@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "reviewed_at": "2026-12-04",
+  "policy": "Only enable sources with verified API-specific pricing, commercial reuse rights, stable documentation and attribution requirements.",
+  "sources": [
+    {
+      "id": "meteofrance-vigilance",
+      "domain": "weather",
+      "provider": "Météo-France API Bulletin Vigilance",
+      "base_url": "https://public-api.meteofrance.fr/public/DPVigilance/v1",
+      "endpoint": "/cartevigilance/encours",
+      "access": "Météo-France API account and OAuth bearer token",
+      "published_limit": "60 requests per minute",
+      "dataset_license": "Open Licence Etalab applies to public datasets explicitly marked free",
+      "commercial_api_price_verified": false,
+      "commercial_reuse_verified": false,
+      "status": "candidate_blocked_pending_api_subscription_and_terms_review",
+      "active": false,
+      "source_url": "https://www.data.gouv.fr/dataservices/api-bulletin-vigilance"
+    },
+    {
+      "id": "open-meteo-free",
+      "domain": "weather",
+      "provider": "Open-Meteo Free API",
+      "status": "rejected_for_commercial_cash_zone_use",
+      "active": false,
+      "reason": "Free API is restricted to non-commercial use; CASH ZONE is a commercial/advertising product.",
+      "source_url": "https://open-meteo.com/en/terms"
+    },
+    {
+      "id": "sports-data",
+      "domain": "sport",
+      "provider": null,
+      "status": "no_verified_free_commercial_source",
+      "active": false,
+      "reason": "No sports data provider with sufficiently clear free commercial rights, quotas and source reliability has been approved."
+    }
+  ]
+}

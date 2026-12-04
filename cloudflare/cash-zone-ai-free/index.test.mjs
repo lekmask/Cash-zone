@@ -5,7 +5,8 @@ import worker from "./index.js";
 const env = {
   SUPABASE_URL: "https://example.supabase.co",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
-  AI: { run: async () => ({ response: "Réponse de test." }) }
+  AI: { run: async () => ({ response: "Réponse de test." }) },
+  AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED: "true"
 };
 
 function request(path, { method = "POST", headers = {}, body } = {}) {
@@ -106,4 +107,20 @@ test("fails closed when the free inference quota is exhausted", async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("blocks Cloudflare inference until zero-spend status is confirmed", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => String(url).endsWith("/auth/v1/user")
+    ? Response.json({ id: "owner-user" })
+    : Response.json(true);
+  let called = false;
+  try {
+    const response = await worker.fetch(request("/v1/responses", {
+      headers: { Authorization: "Bearer owner-aal2-jwt" },
+      body: { instructions: "test", input: "hello" }
+    }), { ...env, AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED: "false", AI: { run: async () => { called = true; return { response: "unexpected" }; } } });
+    assert.equal(response.status, 503);
+    assert.equal(called, false);
+  } finally { globalThis.fetch = originalFetch; }
 });

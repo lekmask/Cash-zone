@@ -25,8 +25,17 @@ const ORIGINS = new Set([
   ...(Deno.env.get("INTEGRATION_ADMIN_ALLOWED_ORIGINS") || "").split(",").map(x => x.trim()).filter(Boolean)
 ]);
 const ALLOWLIST: Record<string, string> = {
-  OPENAI_API_KEY: "openai",
-  OPENAI_MODEL: "openai",
+  AI_PROVIDER: "ai-free",
+  AI_API_KEY: "ai-free",
+  AI_MODEL: "ai-free",
+  AI_ZERO_SPEND_CONFIRMED: "ai-free",
+  AI_CLOUDFLARE_URL: "ai-free",
+  AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED: "ai-free",
+  OLLAMA_BASE_URL: "ai-free",
+  OLLAMA_ALLOWED_HOST: "ai-free",
+  OLLAMA_MODEL: "ai-free",
+  OLLAMA_CF_ACCESS_CLIENT_ID: "ai-free",
+  OLLAMA_CF_ACCESS_CLIENT_SECRET: "ai-free",
   OWNER_AGENT_ENABLED: "owner-agent",
   OWNER_AGENT_ALLOWED_ORIGINS: "owner-agent",
   TELEGRAM_BOT_TOKEN: "telegram",

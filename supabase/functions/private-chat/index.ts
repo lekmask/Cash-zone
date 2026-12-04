@@ -1,4 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { generateFreeAI } from "../_shared/ai-provider.js";
+import { hasAal2 } from "../_shared/owner-mfa.ts";
 
 const getSupabasePublishableKey = () => {
   const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
@@ -67,21 +69,37 @@ Deno.serve(async request => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const supabaseKey = getSupabasePublishableKey();
-  const apiKey = Deno.env.get("OPENAI_API_KEY");
-  const model = Deno.env.get("OPENAI_MODEL");
+  const aiProvider = Deno.env.get("AI_PROVIDER");
+  const aiApiKey = Deno.env.get("AI_API_KEY");
+  const aiModel = Deno.env.get("AI_MODEL");
+  const providerCredentialsReady = ["groq", "openrouter"].includes(aiProvider || "")
+    ? Boolean(aiApiKey)
+    : aiProvider === "cloudflare"
+      ? Boolean(Deno.env.get("AI_CLOUDFLARE_URL") && Deno.env.get("AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED") === "true")
+      : aiProvider === "ollama"
+        ? Boolean(Deno.env.get("OLLAMA_BASE_URL") && Deno.env.get("OLLAMA_ALLOWED_HOST") && Deno.env.get("OLLAMA_CF_ACCESS_CLIENT_ID") && Deno.env.get("OLLAMA_CF_ACCESS_CLIENT_SECRET"))
+        : false;
   const missingConfig = [
     !supabaseUrl && "SUPABASE_URL",
     !supabaseKey && "SUPABASE_PUBLISHABLE_KEYS (or legacy anon/publishable key)",
-    !apiKey && "OPENAI_API_KEY",
-    !model && "OPENAI_MODEL"
+    !aiProvider && "AI_PROVIDER",
+    !providerCredentialsReady && "configuration sécurisée du fournisseur IA",
+    !aiModel && "AI_MODEL"
   ].filter(Boolean);
-  if (!supabaseUrl || !supabaseKey || !apiKey || !model) {
+  if (!supabaseUrl || !supabaseKey || !aiProvider || !providerCredentialsReady || !aiModel) {
     console.error("Private chat configuration missing.", missingConfig);
     return jsonResponse(503, {
       code: "PRIVATE_CHAT_CONFIG_MISSING",
       error: "L’assistant privé n’est pas encore configuré côté serveur.",
       missing: missingConfig
     });
+  }
+  const allowedGroqModels = new Set(["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"]);
+  const invalidFreeProvider = !["groq", "openrouter", "cloudflare", "ollama"].includes(aiProvider)
+    || (aiProvider === "openrouter" && !aiModel.endsWith(":free"))
+    || (aiProvider === "groq" && (!allowedGroqModels.has(aiModel) || Deno.env.get("AI_ZERO_SPEND_CONFIRMED") !== "true"));
+  if (invalidFreeProvider) {
+    return jsonResponse(503, { code: "PRIVATE_CHAT_FREE_PROVIDER_BLOCKED", error: "Le fournisseur ou le modèle n’est pas autorisé en mode zéro dépense." });
   }
 
   const authClient = createClient(supabaseUrl, supabaseKey, {
@@ -106,6 +124,9 @@ Deno.serve(async request => {
   }
   if (profile?.role !== "OWNER") {
     return jsonResponse(403, { error: "Cet assistant est réservé au compte OWNER." });
+  }
+  if (!hasAal2(token)) {
+    return jsonResponse(403, { code: "OWNER_MFA_REQUIRED", error: "Une session OWNER avec MFA AAL2 est nécessaire." });
   }
 
   let messages: unknown;
@@ -142,50 +163,22 @@ Deno.serve(async request => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45_000);
   try {
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json"
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model,
-        store: false,
-        max_output_tokens: 900,
-        instructions: [
-          "Tu es l’assistant conversationnel privé de Cash Zone et tu réponds principalement en français.",
-          "Sois chaleureux, clair et concis; réponds à la demande sans prétendre être humain.",
-          "Tu n’as pas accès aux données du compte, aux fichiers de l’application ni aux actions de production.",
-          "Ne prétends jamais avoir modifié, déployé ou vérifié quelque chose que tu n’as pas réellement fait.",
-          "Ne demande jamais de mot de passe, clé API, code de connexion, donnée bancaire ou autre secret.",
-          "Ne promets aucun gain et n’encourage pas les paris ou le jeu d’argent.",
-          "Pour les sujets d’actualité, précise si l’information peut nécessiter une vérification."
-        ].join(" "),
-        input: messages.map(message => ({
-          role: message.role,
-          content: message.content
-        }))
-      })
+    const aiResult = await generateFreeAI({
+      instructions: [
+        "Tu es l’assistant conversationnel privé de Cash Zone et tu réponds principalement en français.",
+        "Sois chaleureux, clair et concis; réponds à la demande sans prétendre être humain.",
+        "Tu n’as pas accès aux données du compte, aux fichiers de l’application ni aux actions de production.",
+        "Ne prétends jamais avoir modifié, déployé ou vérifié quelque chose que tu n’as pas réellement fait.",
+        "Ne demande jamais de mot de passe, clé API, code de connexion, donnée bancaire ou autre secret.",
+        "Ne promets aucun gain et n’encourage pas les paris ou le jeu d’argent.",
+        "Pour les sujets d’actualité, précise si l’information peut nécessiter une vérification."
+      ].join(" "),
+      input: messages.map(message => ({ role: message.role, content: message.content })),
+      maxOutputTokens: 900,
+      authToken: token,
+      signal: controller.signal
     });
-
-    if (!response.ok) {
-      console.error("Private chat OpenAI request failed.", response.status);
-      return jsonResponse(response.status === 429 ? 429 : 502, {
-        error: response.status === 429
-          ? "Le service IA est momentanément limité. Réessaie plus tard."
-          : "Le service IA n’a pas pu générer une réponse."
-      });
-    }
-
-    const result = await response.json();
-    const text = (result.output || [])
-      .filter((item: { type?: string }) => item.type === "message")
-      .flatMap((item: { content?: Array<{ type?: string; text?: string }> }) => item.content || [])
-      .filter((content: { type?: string }) => content.type === "output_text")
-      .map((content: { text?: string }) => content.text || "")
-      .join("\n")
-      .trim();
+    const text = aiResult.text;
 
     if (!text) {
       return jsonResponse(502, { error: "L’assistant n’a pas renvoyé de réponse exploitable." });

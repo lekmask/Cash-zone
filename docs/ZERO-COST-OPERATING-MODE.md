@@ -12,8 +12,8 @@ No service may silently fall back to a billable provider. If a free allowance is
 
 - The public frontend is published through GitHub Pages. The repository's latest verified Pages run for commit `95c3db63b754f3c9bd7e21e1b6fa51451c1b775a` completed successfully.
 - Supabase is the backend recorded by the repository. Its published Free plan currently includes bounded database, storage, egress and Edge Function allowances; free projects can pause after inactivity. The owner must verify the actual project plan and usage in the dashboard.
-- `private-chat`, `prediction-agent`, `owner-control-agent`, `owner-architecture-inspector` and `integration-control-agent` currently reference `OPENAI_API_KEY` / `OPENAI_MODEL`. These functions are not a zero-cost inference stack: OpenAI API usage can be billable. Do not enable paid calls under this policy.
-- `private-chat` currently calls the OpenAI Responses API and enforces a database quota of 30 messages/day. That quota is a product guardrail, not a free-inference entitlement.
+- At the `main` snapshot before PR #198, `private-chat`, `prediction-agent`, `owner-control-agent` and `owner-architecture-inspector` still used OpenAI credentials. The PR branch replaces the chat and OWNER agent inference with the shared free-only router and keeps predictions fail-closed. Do not assume those changes are live until the PR is merged and functions are deployed.
+- `private-chat` retains the database quota of 30 messages/day. That quota is a product guardrail, not a free-inference entitlement.
 - Memory storage is not yet reconciled with the intended SFTP architecture. The worker code and secret documentation still contain Blomp/S3-compatible integration references, while the architecture UI now describes SFTP. Do not represent SFTP as deployed until the runtime is actually migrated and tested.
 - No repository inspection can prove that the user's Supabase, storage, inference or email accounts are on a $0 plan or have unused free quota.
 
@@ -39,7 +39,7 @@ No service may silently fall back to a billable provider. If a free allowance is
 
 ## Current status
 
-**Policy documented; runtime conversion is not complete.** The isolated Cloudflare AI adapter has been merged to `main` and its security tests passed in GitHub Actions. It is not deployed or invoked because Billing Read permission is unavailable, so the Workers plan and spend policies cannot be confirmed. Existing Supabase Edge Functions still contain direct OpenAI call sites and have not yet been rerouted. The memory runtime still has Blomp references. No secrets, Supabase data, balances, transactions or production Edge Functions were changed.
+**The code conversion is prepared in PR #198 but is not yet live.** The branch adds Groq/OpenRouter routing, a gated Cloudflare Worker adapter, a private Ollama tunnel adapter, AAL2 enforcement for the OWNER chat, and a regression check that blocks direct OpenAI call sites. The Cloudflare Worker and Supabase Edge Functions are not deployed; the connected Cloudflare API still lacks Billing Read, so Workers plan and spend policies cannot be confirmed. Predictions remain disabled pending an approved source. The memory runtime still has Blomp references. No secrets, Supabase data, balances, transactions or production Edge Functions were changed.
 
 
 
@@ -57,3 +57,23 @@ No service may silently fall back to a billable provider. If a free allowance is
 - Supabase pricing and Free plan: https://supabase.com/pricing
 - Ollama local model quickstart: https://ollama.readthedocs.io/en/quickstart/
 - Ollama download and local/cloud distinction: https://ollama.com/download
+
+
+## Routeur IA zéro coût — branche feature/zero-cost-ai-router
+
+- Un module commun Edge Functions est ajouté dans supabase/functions/_shared/ai-provider.js.
+- Les seuls endpoints autorisés sont Groq et OpenRouter, codés en dur ; aucune URL de fournisseur fournie par le client.
+- OpenRouter est limité aux modèles dont l'identifiant se termine par :free. Groq exige une liste blanche de modèles et le secret AI_ZERO_SPEND_CONFIRMED=true après contrôle du compte.
+- private-chat et les deux agents OWNER utilisent le routeur ; aucune clé OPENAI_API_KEY n'est lue par ces chemins.
+- prediction-agent est suspendu : l'ancien service combinait inférence payante et recherche web avec citations. Il reste indisponible tant qu'une recherche gratuite et vérifiable n'est pas branchée.
+- Les appels gratuits restent soumis aux quotas et conditions des fournisseurs. Ce changement ne prouve pas le statut de facturation des comptes externes et ne garantit pas une disponibilité illimitée.
+- Aucun secret n'a été ajouté et aucune Edge Function n'a été déployée. Le runtime de production reste inchangé tant que cette branche n'est pas fusionnée puis configurée/testée.
+
+
+## Mise à jour des cinq chantiers IA (2026-12-04)
+
+- Le routeur partagé prend en charge Groq, OpenRouter :free, Cloudflare Workers AI (Worker dédié avec AAL2) et Ollama privé via Cloudflare Access.
+- Les appels Cloudflare exigent une confirmation explicite `AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED=true` côté Edge Function et Worker. Le Worker dédié est défini dans `cloudflare/cash-zone-ai-free/wrangler.toml`, sans toucher au Worker statique existant.
+- Le routeur Ollama exige un hôte HTTPS strictement égal à `OLLAMA_ALLOWED_HOST` et un service token Cloudflare Access. L'instance locale doit être disponible en permanence ; cela n'est pas un hébergement gratuit illimité.
+- La fonction de pronostics reste suspendue. Open-Meteo gratuit est réservé à l'usage non commercial ; ses conditions excluent les applications commerciales et publicitaires. CASH ZONE ne doit pas l'utiliser sans licence commerciale.
+- Aucun secret réel n'a été ajouté. Aucun Worker Cloudflare, tunnel Ollama ou Edge Function Supabase n'a été déployé. Aucun portefeuille, solde ou transaction n'a été modifié.
