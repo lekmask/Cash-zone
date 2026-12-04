@@ -164,7 +164,7 @@ export default function OwnerStudio() {
 
   const verifyOwnerMfa = async event => {
     event.preventDefault();
-    if (!mfaFactorId || !mfaChallengeId || !/^\\d{6}$/.test(mfaCode.trim()) || mfaBusy) return;
+    if (!mfaFactorId || !mfaChallengeId || !/^\d{6}$/.test(mfaCode.trim()) || mfaBusy) return;
     setMfaBusy(true);
     setAuthError("");
     try {
@@ -477,7 +477,7 @@ export default function OwnerStudio() {
             <small>Clé de secours TOTP : {mfaSecret}</small>
           </div>}
           <label htmlFor="owner-mfa-code">Code MFA à 6 chiffres</label>
-          <input id="owner-mfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\\D/g, "").slice(0, 6))} required />
+          <input id="owner-mfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
           <button className="om-button" type="submit" disabled={mfaBusy || mfaCode.length !== 6}>{mfaBusy ? "Vérification…" : "Valider MFA et ouvrir OWNER"}</button>
           <button className="om-button" type="button" onClick={refreshOwnerMfaChallenge} disabled={mfaBusy}>Renvoyer un code</button>
         </form>}
