@@ -69,8 +69,9 @@ class AppErrorBoundary extends React.Component {
   }
 }
 
-// Keep Telegram as the Mini App host only. Authentication remains email/password
-// through Supabase; Telegram initData is never exchanged for an app session here.
+// Initialize Telegram's Mini App shell here. App.jsx sends signed initData to the
+// server-side telegram-auth function and exchanges its one-time magic-link hash for
+// a Supabase session; the bot token and signature verification stay server-side.
 const telegramWebApp = window.Telegram?.WebApp;
 if (telegramWebApp) {
   try {
