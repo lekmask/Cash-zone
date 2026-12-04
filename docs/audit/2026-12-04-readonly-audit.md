@@ -88,3 +88,14 @@ Commit de base: 387500e6804a7c805ad094b5077acf1af4810b92
 - Blocage avant publication avec accès OWNER privilégié: vérifier/renforcer l'exigence AAL2 au niveau base/RPC et exécuter des tests positifs/négatifs.
 - Conserver les RPC service-role/backend-only sans accès client direct.
 - Pas de déploiement production, fusion ou écriture sur les données métier pendant cette revue.
+
+
+### Correction AAL2 préparée sur la branche isolée
+- Migration ajoutée: `20261204070000_owner_rpc_require_aal2.sql`.
+- Nouveau helper `public.is_owner_aal2()`: exige un utilisateur authentifié, un JWT avec `aal=aal2` et le rôle OWNER dans `profiles`.
+- 16 RPC privilégiées sont durcies par remplacement contrôlé de leur garde existante; la migration échoue si une fonction attendue ou sa garde n'est pas trouvée.
+- Les fonctions d'aide RLS générales `is_owner()` et `is_privileged()` restent inchangées pour éviter de bloquer la navigation et les lectures OWNER ordinaires.
+- Le changement est uniquement sur la branche audit; non appliqué au projet Supabase distant.
+- CI qualité du commit `416bc8c5b4f2d76ec12ec330cf9a1211dfcdae55`: succès (dépendances, build, smoke checks, contrôles UX/accessibilité).
+- Le rejeu local de cette nouvelle migration est encore en cours au moment de la rédaction. Aucun résultat de validation SQL ne doit être supposé avant la fin du workflow.
+- MFA réel du compte OWNER et tests positifs/négatifs en session authentifiée AAL1/AAL2 restent à confirmer avant fusion/publication.
