@@ -791,6 +791,8 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [passkeyMessage, setPasskeyMessage] = useState("");
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState("");
@@ -1148,6 +1150,47 @@ export default function App() {
       supabase.removeChannel(channel);
     };
   }, [session, isOwner]);
+
+  const handlePasskeySignIn = async () => {
+    if (!supabaseConfigured || passkeyBusy) return;
+    if (!window.isSecureContext || !window.PublicKeyCredential) {
+      setAuthMessage("La connexion Face ID / passkey nécessite un navigateur compatible et une connexion HTTPS.");
+      return;
+    }
+    setPasskeyBusy(true);
+    setAuthMessage("");
+    try {
+      const { error } = await supabase.auth.signInWithPasskey();
+      if (error) throw error;
+      setAuthOpen(false);
+      setAuthMode("login");
+      setAuthMessage("");
+    } catch (error) {
+      setAuthMessage(error?.message || "Connexion par passkey impossible. Utilise ton mot de passe.");
+    } finally {
+      setPasskeyBusy(false);
+    }
+  };
+
+  const registerPasskey = async () => {
+    if (!session || !supabaseConfigured || passkeyBusy) return;
+    if (!window.isSecureContext || !window.PublicKeyCredential) {
+      setPasskeyMessage("Ce navigateur ne prend pas en charge les passkeys dans ce contexte HTTPS.");
+      return;
+    }
+    setPasskeyBusy(true);
+    setPasskeyMessage("");
+    try {
+      const { error } = await supabase.auth.registerPasskey();
+      if (error) throw error;
+      setPasskeyMessage("Passkey enregistrée sur cet appareil. Tu pourras l’utiliser pour te connecter avec Face ID, Touch ID ou le code de déverrouillage.");
+      setNotice("Passkey enregistrée. Les contrôles OWNER sensibles conservent leur vérification renforcée.");
+    } catch (error) {
+      setPasskeyMessage(error?.message || "Impossible d’enregistrer la passkey.");
+    } finally {
+      setPasskeyBusy(false);
+    }
+  };
 
   const handleAuth = async event => {
     event.preventDefault();
@@ -2422,6 +2465,17 @@ export default function App() {
                 <button className="secondary-button" type="submit"><LockKeyhole size={16} /> Modifier le mot de passe</button>
               </form>
             </article>
+            <article className="profile-panel">
+              <div className="profile-panel-heading">
+                <span className="profile-panel-icon"><ShieldCheck size={18} /></span>
+                <div><h2>Connexion Face ID</h2><p>Ajoute une passkey à cet appareil pour te connecter sans saisir ton mot de passe.</p></div>
+              </div>
+              <button type="button" className="secondary-button" onClick={registerPasskey} disabled={passkeyBusy}>
+                {passkeyBusy ? "Préparation…" : "Activer Face ID / passkey"}
+              </button>
+              {passkeyMessage && <p className="profile-mfa-status" role="status">{passkeyMessage}</p>}
+              <p className="profile-mfa-note">La passkey simplifie la connexion. Elle ne remplace pas à elle seule la vérification AAL2 exigée pour les opérations OWNER sensibles.</p>
+            </article>
             <AccountMfaPanel />
           </div>
 
@@ -3673,6 +3727,11 @@ export default function App() {
             <label>Adresse e-mail<input name="email" type="email" placeholder="nom@exemple.com" autoComplete="email" required /></label>
             {["login", "signup"].includes(authMode) && (
               <label>Mot de passe<input name="password" type="password" placeholder="6 caractères minimum" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength="6" required /></label>
+            )}
+            {authMode === "login" && (
+              <button type="button" className="secondary-button auth-submit" onClick={handlePasskeySignIn} disabled={authBusy || passkeyBusy}>
+                {passkeyBusy ? "Vérification biométrique…" : "Se connecter avec Face ID / passkey"}
+              </button>
             )}
             {authMessage && <p className={`auth-message ${authMessage.startsWith("Si cette adresse") || authMessage.startsWith("Compte créé") ? "auth-message-success" : ""}`} role="status">{authMessage}</p>}
             <button type="submit" className="primary-button auth-submit" disabled={authBusy}>
