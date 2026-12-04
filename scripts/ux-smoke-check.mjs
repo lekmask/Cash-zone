@@ -67,6 +67,10 @@ assert.ok(main.includes('window.location.reload()'), "The error boundary must of
 assert.ok(main.includes("telegramWebApp.ready()") && main.includes("telegramWebApp.expand()"), "Telegram Mini App host must initialize and expand without handling authentication");
 assert.ok(!app.includes('functions.invoke("telegram-auth"'), "Telegram must not create or authenticate CASH ZONE sessions");
 assert.ok(!app.includes('functions.invoke("link-owner-telegram"'), "Telegram identity linking must remain removed from the frontend");
+assert.ok(app.includes("function AccountMfaPanel()") && app.includes("<AccountMfaPanel />"), "Every signed-in account must have a profile MFA enrollment panel");
+assert.ok(app.includes('supabase.auth.mfa.enroll({') && app.includes('supabase.auth.mfa.verify({'), "Profile MFA enrollment must use Supabase TOTP enrollment and verification");
+assert.ok(app.includes("setPendingFactorIds") && app.includes("restartEnrollment"), "Incomplete MFA enrollment must require an explicit restart action");
+
 
 assert.ok(app.includes('callRpc("submit_mission"'), "Mission submissions must be handled by the secured database function");
 assert.ok(app.includes('callRpc("convert_free_to_poker"'), "Wallet conversion must use the database function, not client-side balance writes");
