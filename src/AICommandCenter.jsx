@@ -14,6 +14,7 @@ import AIOperations from "./AIOperations.jsx";
 const MemoryCloud = lazy(() => import("./MemoryCloud"));
 
 const DEFAULT_BOTS = [
+  { id: "system-cartographer", name: "Cartographe du système CASH ZONE", role: "Inventaire transversal du serveur, dépôt main, agents, dépendances, services, PR, CI, intégrations et prestataires · lecture seule", model: "IA raisonnement", status: "paused", memory: "private", autonomy: "supervised", priority: "high", approvalRequired: true, tools: ["Inventaire GitHub", "Cartographie serveur", "Dépendances", "Rapports de dérive"] },
   { id: "owner-control-agent", name: "Contremaître CASH ZONE", role: "Directeur général IA · priorisation, coordination et synthèse des spécialistes · runtime configuré", model: "IA raisonnement", status: "paused", memory: "private", autonomy: "supervised", priority: "critical", approvalRequired: true, tools: ["Coordination", "Analyse", "Rapports"] },
   { id: "automation", name: "Chef d’orchestre des tâches", role: "Orchestration déterministe de la file · runtime planifié, pas encore déployé", model: "Automatisation classique", status: "paused", memory: "private", autonomy: "supervised", priority: "high", approvalRequired: true, tools: ["File de tâches", "Leases", "Retries"] },
   { id: "pr-reviewer", name: "Contrôleur de Pull Requests", role: "Revue déterministe des diffs, sécurité et qualité · sans merge automatique", model: "Règles déterministes", status: "active", memory: "private", autonomy: "assisted", priority: "high", approvalRequired: true, tools: ["GitHub", "Revue", "Commentaires"] },
