@@ -2246,6 +2246,37 @@ export default function App() {
             </article>
           </div>
 
+          {window.Telegram?.WebApp?.initData && !isOwner && (
+            <article className="profile-logout-panel">
+              <div>
+                <h2>Accès au compte OWNER</h2>
+                <p>Cette session Telegram est connectée à un compte membre. Pour ouvrir l’espace propriétaire, déconnecte ce compte puis connecte-toi avec l’adresse e-mail du compte OWNER existant. Aucun rôle ne sera modifié.</p>
+              </div>
+              <button
+                type="button"
+                className="primary-button"
+                onClick={async () => {
+                  privateChatGeneration.current += 1;
+                  setPrivateChatMessages([]);
+                  setPrivateChatInput("");
+                  try {
+                    const { error } = await supabase.auth.signOut();
+                    if (error) throw error;
+                    setSession(null);
+                    setProfile(null);
+                    setAuthMode("login");
+                    setAuthMessage("");
+                    setAuthOpen(true);
+                    setNotice("Compte membre déconnecté. Connecte-toi maintenant avec l’adresse e-mail du compte OWNER existant.");
+                  } catch (error) {
+                    setNotice(formatAuthError(error));
+                  }
+                }}
+              >
+                Se connecter avec le compte OWNER <ArrowRight size={16} />
+              </button>
+            </article>
+          )}
           <article className="profile-logout-panel">
             <div><h2>Session</h2><p>Tu peux te déconnecter de cet appareil à tout moment.</p></div>
             <button type="button" className="logout-button" onClick={signOut}><LogOut size={17} /> Se déconnecter</button>
