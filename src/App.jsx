@@ -546,6 +546,207 @@ function IntegrationAccessAgent() {
   );
 }
 
+
+function AccountMfaPanel() {
+  const [factors, setFactors] = useState([]);
+  const [verifiedFactorId, setVerifiedFactorId] = useState("");
+  const [pendingFactorIds, setPendingFactorIds] = useState([]);
+  const [enrollmentFactorId, setEnrollmentFactorId] = useState("");
+  const [qrCode, setQrCode] = useState("");
+  const [secret, setSecret] = useState("");
+  const [challengeId, setChallengeId] = useState("");
+  const [code, setCode] = useState("");
+  const [aal, setAal] = useState("aal1");
+  const [status, setStatus] = useState("Vérification de la sécurité du compte…");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const refresh = async () => {
+    const [{ data: factorData, error: factorError }, { data: assurance, error: assuranceError }] = await Promise.all([
+      supabase.auth.mfa.listFactors(),
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    ]);
+    if (factorError) throw factorError;
+    if (assuranceError) throw assuranceError;
+    const totpFactors = factorData?.totp || [];
+    const verified = totpFactors.find(factor => factor.status === "verified");
+    const pending = totpFactors.filter(factor => factor.status === "unverified");
+    setFactors(totpFactors);
+    setVerifiedFactorId(verified?.id || "");
+    setPendingFactorIds(pending.map(factor => factor.id));
+    setAal(assurance?.currentLevel || "aal1");
+    setStatus(verified
+      ? assurance?.currentLevel === "aal2"
+        ? "Double authentification active et validée pour cette session."
+        : "Double authentification configurée. Vérifie un code pour renforcer cette session."
+      : pending.length
+        ? "Une inscription MFA précédente est incomplète. Le QR précédent n'est plus récupérable."
+        : "La double authentification n'est pas encore configurée.");
+  };
+
+  useEffect(() => {
+    refresh().catch(err => setError(err?.message || "Impossible de vérifier la MFA."));
+  }, []);
+
+  const beginEnrollment = async () => {
+    if (busy) return;
+    if (pendingFactorIds.length) {
+      setError("Une inscription MFA incomplète existe. Utilise « Recommencer » pour supprimer uniquement les facteurs TOTP non vérifiés et créer un nouveau QR.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error: enrollError } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "CASH ZONE"
+      });
+      if (enrollError) throw enrollError;
+      if (!data?.id || !data?.totp?.qr_code || !data?.totp?.secret) {
+        throw new Error("Supabase n'a pas renvoyé le QR code MFA attendu.");
+      }
+      setEnrollmentFactorId(data.id);
+      setQrCode(data.totp.qr_code);
+      setSecret(data.totp.secret);
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: data.id });
+      if (challengeError) throw challengeError;
+      setChallengeId(challenge.id);
+      setCode("");
+      setStatus("Scanne ce QR code maintenant, puis saisis le code à six chiffres. Ne ferme pas cette page avant validation.");
+    } catch (err) {
+      setError(err?.message || "Impossible de créer le QR code MFA.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restartEnrollment = async () => {
+    if (busy || !pendingFactorIds.length) return;
+    setBusy(true);
+    setError("");
+    try {
+      for (const factorId of pendingFactorIds) {
+        const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId });
+        if (unenrollError) throw unenrollError;
+      }
+      setPendingFactorIds([]);
+      setStatus("Ancienne inscription non vérifiée annulée. Création d'un nouveau QR…");
+      const { data, error: enrollError } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "CASH ZONE"
+      });
+      if (enrollError) throw enrollError;
+      if (!data?.id || !data?.totp?.qr_code || !data?.totp?.secret) {
+        throw new Error("Supabase n'a pas renvoyé le QR code MFA attendu.");
+      }
+      setEnrollmentFactorId(data.id);
+      setQrCode(data.totp.qr_code);
+      setSecret(data.totp.secret);
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: data.id });
+      if (challengeError) throw challengeError;
+      setChallengeId(challenge.id);
+      setCode("");
+      setStatus("Scanne le nouveau QR code immédiatement, puis valide le code à six chiffres.");
+    } catch (err) {
+      setError(err?.message || "Impossible de renouveler l'inscription MFA.");
+      await refresh().catch(() => {});
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const challengeVerifiedFactor = async () => {
+    if (!verifiedFactorId || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactorId });
+      if (challengeError) throw challengeError;
+      setEnrollmentFactorId("");
+      setQrCode("");
+      setSecret("");
+      setChallengeId(data.id);
+      setCode("");
+      setStatus("Saisis le code à six chiffres de ton application d'authentification.");
+    } catch (err) {
+      setError(err?.message || "Impossible de démarrer la vérification MFA.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyCode = async event => {
+    event.preventDefault();
+    if (!verifiedFactorId && !enrollmentFactorId) return;
+    if (!challengeId || !/^\\d{6}$/.test(code.trim()) || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const factorId = enrollmentFactorId || verifiedFactorId;
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId,
+        challengeId,
+        code: code.trim()
+      });
+      if (verifyError) throw verifyError;
+      setEnrollmentFactorId("");
+      setQrCode("");
+      setSecret("");
+      setChallengeId("");
+      setCode("");
+      await refresh();
+    } catch (err) {
+      setError(err?.message || "Code MFA invalide ou expiré.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className="profile-panel">
+      <div className="profile-panel-heading">
+        <span className="profile-panel-icon"><ShieldCheck size={18} /></span>
+        <div><h2>Double authentification</h2><p>Protège ton compte et prépare les accès sensibles OWNER.</p></div>
+      </div>
+      <p className="profile-mfa-status" role="status">{status}</p>
+      {verifiedFactorId && aal !== "aal2" && !challengeId && (
+        <button type="button" className="secondary-button" onClick={challengeVerifiedFactor} disabled={busy}>
+          Vérifier ma session MFA
+        </button>
+      )}
+      {!verifiedFactorId && !enrollmentFactorId && pendingFactorIds.length === 0 && (
+        <button type="button" className="secondary-button" onClick={beginEnrollment} disabled={busy}>
+          {busy ? "Préparation…" : "Activer la double authentification"}
+        </button>
+      )}
+      {pendingFactorIds.length > 0 && !enrollmentFactorId && (
+        <button type="button" className="secondary-button" onClick={restartEnrollment} disabled={busy}>
+          {busy ? "Renouvellement…" : "Recommencer l'inscription MFA"}
+        </button>
+      )}
+      {qrCode && (
+        <div className="profile-mfa-enrollment">
+          <img src={qrCode} alt="QR code de configuration de la double authentification CASH ZONE" width="220" height="220" />
+          <p>Scanne le QR code avec une application d'authentification. Garde la clé manuelle privée.</p>
+          <code>{secret}</code>
+        </div>
+      )}
+      {challengeId && (
+        <form className="profile-form" onSubmit={verifyCode}>
+          <label>Code à six chiffres
+            <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength="6" value={code} onChange={event => setCode(event.target.value.replace(/\\D/g, "").slice(0, 6))} required />
+          </label>
+          <button type="submit" className="primary-button" disabled={busy || !/^\\d{6}$/.test(code.trim())}>
+            {busy ? "Vérification…" : "Valider la MFA"}
+          </button>
+        </form>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <p className="profile-mfa-note">Le QR et la clé ne sont affichés que pendant l'inscription. Aucun solde ni historique n'est modifié.</p>
+    </article>
+  );
+}
+
 export default function App() {
   const [activePage, setActivePage] = useState(() => {
     const requestedOwnerPage = new URLSearchParams(window.location.search).get("ownerPage");
