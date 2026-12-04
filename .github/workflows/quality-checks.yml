@@ -46,8 +46,8 @@ jobs:
           import re
           from pathlib import Path
           text = Path("supabase/config.jsonc").read_text()
-          text = re.sub(r"(?m)^\\s*//.*$", "", text)
-          text = re.sub(r",\\s*([}\\]])", r"\\1", text)
+          text = re.sub(r"(?m)^\s*//.*$", "", text)
+          text = re.sub(r",\s*([}\]])", r"\1", text)
           config = json.loads(text)
           assert config["project_id"] == "cash-zone"
           expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "owner-agent-worker": True, "owner-architecture-inspector": False, "integration-control-agent": True, "memory-cloud": True}
@@ -126,9 +126,9 @@ jobs:
           const html=await readFile(resolve(root,"index.html"),"utf8");
           if(!html.includes('id="root"'))throw new Error("React root missing");
           if(!html.includes("CASH ZONE"))throw new Error("CASH ZONE title missing");
-          const assets=[...html.matchAll(/(?:src|href)="([^"]+\\.(?:js|css))"/g)].map(x=>x[1]).filter(x=>!/^(?:https?:)?\\/\\//.test(x));
+          const assets=[...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(x=>x[1]).filter(x=>!/^(?:https?:)?\/\//.test(x));
           if(!assets.length)throw new Error("No local JS/CSS asset");
-          for(const asset of assets){const file=resolve(root,asset.replace(/^\\.\\//,"").replace(/^\\//,""));const rel=relative(root,file);if(rel.startsWith("..")||isAbsolute(rel))throw new Error("Asset escapes dist");const info=await stat(file);if(!info.isFile()||!info.size)throw new Error("Missing asset: "+asset);}
+          for(const asset of assets){const file=resolve(root,asset.replace(/^\.\//,"").replace(/^\//,""));const rel=relative(root,file);if(rel.startsWith("..")||isAbsolute(rel))throw new Error("Asset escapes dist");const info=await stat(file);if(!info.isFile()||!info.size)throw new Error("Missing asset: "+asset);}
           console.log("Production bundle smoke test passed.");
           NODE
       - name: Notify server-side architecture inspector
@@ -163,8 +163,8 @@ jobs:
           }))
           PY
           )"
-          curl --fail-with-body --silent --show-error --max-time 60 \\
-            -X POST "$OWNER_INSPECTOR_URL" \\
-            -H "x-owner-inspector-key: $OWNER_INSPECTOR_INGEST_KEY" \\
-            -H "Content-Type: application/json" \\
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -X POST "$OWNER_INSPECTOR_URL" \
+            -H "x-owner-inspector-key: $OWNER_INSPECTOR_INGEST_KEY" \
+            -H "Content-Type: application/json" \
             --data "$payload"
