@@ -37,6 +37,9 @@
     "owner-architecture-inspector": {
       "verify_jwt": false
     },
+    "owner-agent-scheduler": {
+      "verify_jwt": false
+    },
     "integration-control-agent": {
       "verify_jwt": true
     },
