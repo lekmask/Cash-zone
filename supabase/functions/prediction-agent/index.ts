@@ -87,21 +87,6 @@ Deno.serve(async request => {
     return jsonResponse(400, { error: "La question doit contenir entre 8 et 600 caractères." });
   }
 
-  const userClient = createClient(supabaseUrl, supabaseKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-    global: { headers: { Authorization: authorization } }
-  });
-  const { data: quotaAvailable, error: quotaError } = await userClient.rpc("consume_prediction_agent_quota");
-  if (quotaError) {
-    console.error("Prediction usage quota check failed.", quotaError);
-    return jsonResponse(503, {
-      error: "La limite quotidienne de l’agent n’est pas prête. Applique les migrations Supabase."
-    });
-  }
-  if (quotaAvailable !== true) {
-    return jsonResponse(429, { error: "Limite atteinte : 10 analyses par jour et par compte." });
-  }
-
   // No trusted free web-search source is connected yet. Do not invent citations
   // and do not call the old paid Responses API.
   return jsonResponse(503, {
