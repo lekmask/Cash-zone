@@ -5,7 +5,7 @@ This is a separate, server-side scheduler. It does not modify the existing publi
 ## What it does
 
 - Cloudflare Cron triggers every 15 minutes (UTC).
-- The Cloudflare Worker signs a short-lived request with HMAC-SHA256.
+- The Cloudflare Worker signs a short-lived request with HMAC-SHA256; a service-only database ledger rejects reused invocation IDs.
 - A dedicated Supabase Edge Function validates the signature, checks the OWNER service gates and AI permissions, runs the existing read-only architecture inspection, and claims at most one queue task.
 - The task is sent to the shared AI adapter as untrusted input. The scheduled agent has no tools and cannot modify code, database records, wallets, permissions, deployments or payments.
 - Results are written only to the existing OWNER task queue through its service-role-only claim/finalize RPCs.
@@ -30,6 +30,10 @@ Scheduled AI currently supports only:
 - Groq with an allowlisted model and `AI_ZERO_SPEND_CONFIRMED=true`.
 
 Cloudflare AI and Ollama remain blocked for scheduled execution because the current shared adapter requires a human AAL2 bearer token for those providers. The scheduler never impersonates an OWNER or bypasses human AAL2.
+
+## Database prerequisite
+
+The new migration `20261204193000_owner_agent_scheduler_run_ledger.sql` must be reviewed and applied to the intended Supabase project before the scheduler function is deployed or enabled. It creates only a service-role-only idempotency ledger. Do not replay the migration or use an unreviewed bulk migration push. Validate it on a disposable staging project first, then use the normal approved migration process.
 
 ## Secret setup (manual approval required)
 
