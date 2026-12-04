@@ -39,7 +39,7 @@ Pendant la migration, GitHub Pages peut rester une solution de secours temporair
 iPhone / Android / Desktop
         |
         +-- Web responsive
-        +-- Telegram Mini App (@Agent_cashbot)
+        +-- Telegram Mini App (@Czfr65bot)
         +-- App native future (Capacitor)
         |
         v
