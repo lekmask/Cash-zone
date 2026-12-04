@@ -1,4 +1,4 @@
-# Relecture ciblée des cinq migrations en attente — 4 décembre 2026
+# Relecture ciblée des migrations en attente — 4 décembre 2026
 
 ## Vérification distante en lecture seule
 
@@ -55,6 +55,15 @@ Interprétation : les quatre premiers ensembles ne sont pas matérialisés dans 
 - Avant replay, comparer les politiques existantes par nom et par définition ; les instructions DROP/CREATE remplacent les politiques de mêmes noms. Vérifier qu'aucune autre politique permissive ne neutralise la restriction.
 - Tester accès boîte aux lettres, lecture des messages par participants, mise à jour du seul indicateur de lecture par destinataire et écriture runtime uniquement par OWNER AAL2.
 
+## OWNER/AAL2 et durcissement SECURITY DEFINER — deux migrations ajoutées
+
+- `20261204070000_owner_rpc_require_aal2.sql` ajoute `public.is_owner_aal2()`, qui exige une identité authentifiée, un claim JWT `aal2` et le rôle OWNER dans `profiles`.
+- La migration remplace le garde de 16 RPC OWNER sensibles par `is_owner_aal2()`.
+- Elle met également à jour les politiques RLS publiques qui utilisaient `is_owner()` ou `is_privileged()`, pour que les accès OWNER concernés ne reposent plus sur un contrôle AAL1. Les prédicats d'accès à ses propres lignes restent inchangés.
+- `20261204080000_harden_security_definer_search_path.sql` épingle le search_path des fonctions SECURITY DEFINER publiques et exclut le helper `is_owner_aal2()`, qui conserve volontairement `search_path = ''`.
+- Le test `security_surface.sql` vérifie maintenant que les politiques RLS publiques n'utilisent plus les anciens helpers OWNER AAL1.
+- Ces deux migrations restent non appliquées à Supabase distant. Le replay local doit réussir avant toute décision.
+
 ## Décision
 
-Aucune des cinq migrations n'a été appliquée. Aucun historique n'a été modifié. Les quatre premières sont à tester sur une base jetable et à faire relire côté Edge Functions ; la cinquième doit être testée comme optimisation d'autorisations sur les objets existants. En l'état, ne pas lancer de migration de production ni activer Offerwall, mémoire distante ou worker de recherche.
+Aucune migration en attente n'a été appliquée au projet Supabase distant. Les migrations locales non appariées doivent être testées sur une base jetable et comparées à l'état distant ; les alias de fichiers ne certifient pas les checksums SQL. Les quatre premières familles fonctionnelles doivent être relues côté Edge Functions avant activation ; l'optimisation RLS doit être vérifiée pour les droits effectifs et les politiques permissives combinées. Les migrations OWNER/AAL2 et SECURITY DEFINER exigent un replay complet et des tests positifs/négatifs. En l'état, ne pas lancer de migration de production ni activer Offerwall, mémoire distante ou worker de recherche.
