@@ -1,6 +1,6 @@
 # CASH ZONE — Arborescence et règles d'organisation
 
-État vérifié : 3 décembre 2026  
+État vérifié : 4 décembre 2026  
 Dépôt canonique : `lekmask/Cash-zone`  
 Branche de référence : `main`
 
@@ -19,6 +19,7 @@ Cash-zone/
 │   └── copilot-instructions.md # règles de contribution et sécurité
 ├── .vscode/                   # tâches et configuration de développement
 ├── docs/                      # cahier des charges, audits, architecture, procédures
+│   └── integrations/README.md # registre unique partenaires et prestataires
 ├── infra/
 │   └── google-cloud/          # Terraform et bootstrap ; aucun provisionnement automatique
 ├── scripts/                   # contrôles CI, migrations, audit, UX
@@ -28,6 +29,10 @@ Cash-zone/
 │   ├── AICommandCenter.jsx    # centre de contrôle IA OWNER
 │   ├── OwnerStudio.jsx        # studio OWNER
 │   ├── MemoryCloud.jsx        # écran de stockage expérimental, désactivé
+│   ├── OfferwallGG.jsx        # interface Offerwall.GG, en attente d'activation
+│   ├── CashZoneMail.jsx       # messagerie interne
+│   ├── pokerProvider.js       # adaptateur poker, fournisseur non configuré
+│   ├── compliance.js          # garde-fous de conformité
 │   ├── supabase.js            # client Supabase navigateur
 │   └── *.css                  # styles par écran et styles globaux
 ├── supabase/
@@ -63,6 +68,13 @@ src/
 │   ├── referrals/
 │   ├── wallet/
 │   ├── gift-cards/
+│   ├── integrations/
+│   │   ├── advertising/       # AYET / Offerwall et partenaires validés
+│   │   ├── payments/          # après choix et validation du prestataire
+│   │   ├── gift-card-providers/
+│   │   ├── poker-providers/
+│   │   ├── ai-providers/
+│   │   └── identity-providers/
 │   ├── owner/
 │   ├── ai-command-center/
 │   ├── memory-cloud/
@@ -116,4 +128,4 @@ src/
 
 Toute extraction ou réorganisation doit passer : format/lint s'il est configuré, TypeScript/Deno check, `npm run build`, smoke UX, tests pgTAP si le backend change, inspection du diff, vérification des imports et comparaison du bundle. Les changements de schéma doivent aussi passer le replay complet sur une stack Supabase jetable.
 
-**État actuel :** arborescence fonctionnelle mais pas encore optimale. Le monolithe `src/App.jsx` et les trois archives racine sont des travaux de rationalisation ; leur nettoyage doit être incrémental et prouvé, jamais destructif.
+**État actuel :** arborescence fonctionnelle mais pas encore optimale. Le registre central des prestataires est dans `docs/integrations/README.md`. Le monolithe `src/App.jsx` et les trois archives racine sont des travaux de rationalisation ; leur nettoyage doit être incrémental et prouvé, jamais destructif.
