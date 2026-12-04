@@ -69,7 +69,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   const [settings, setSettings] = useState(() => readConfig()?.settings || {
     model: "IA principale", creativity: 65, responseSpeed: 60, memoryMode: "Étendue",
     approval: true, multiAgent: true, autoBackup: true, encryption: true,
-    theme: "Sombre", maxParallel: 4, dailyBudget: 10
+    theme: "Sombre", maxParallel: 2, dailyBudget: 10
   });
   const [workflows, setWorkflows] = useState(() => readConfig()?.workflows || [
     { id: "backup", name: "Sauvegarde des mémoires", trigger: "Chaque nuit", enabled: true, approval: false },
@@ -111,7 +111,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
           setServerLimitMessage("Réglage serveur indisponible : applique la migration et vérifie les droits OWNER.");
           return;
         }
-        setServerLimit(Number(data?.max_model_concurrency ?? 3));
+        setServerLimit(Number(data?.max_model_concurrency ?? 2));
         setServerLimitMessage("Plafond lu depuis Supabase. Il est appliqué aux appels de modèle côté serveur.");
       });
     return () => { cancelled = true; };
@@ -147,7 +147,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
     setServerLimitBusy(true);
     setServerLimitMessage("");
     try {
-      const requested = Math.min(3, Math.max(1, Number(settings.maxParallel) || 3));
+      const requested = Math.min(2, Math.max(1, Number(settings.maxParallel) || 2));
       const { data, error } = await supabase.from("owner_agent_runtime_settings")
         .upsert({ owner_id: session.user.id, max_model_concurrency: requested })
         .select("max_model_concurrency")
@@ -375,7 +375,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
               <label>Créativité <b>{settings.creativity}%</b><input type="range" min="0" max="100" value={settings.creativity} onChange={e=>updateSetting("creativity",Number(e.target.value))}/></label>
               <label>Vitesse / concision <b>{settings.responseSpeed}%</b><input type="range" min="0" max="100" value={settings.responseSpeed} onChange={e=>updateSetting("responseSpeed",Number(e.target.value))}/></label>
               <label>Profondeur mémoire<select value={settings.memoryMode} onChange={e=>updateSetting("memoryMode",e.target.value)}><option>Courte</option><option>Normale</option><option>Étendue</option><option>Maximale selon ressources</option></select></label>
-              <label>Plafond serveur par demande <b>{settings.maxParallel}</b><input type="range" min="1" max="3" value={Math.min(3, Math.max(1, Number(settings.maxParallel) || 3))} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label>
+              <label>Plafond serveur par demande <b>{Math.min(2, Math.max(1, Number(settings.maxParallel) || 2))}</b><input type="range" min="1" max="2" value={Math.min(2, Math.max(1, Number(settings.maxParallel) || 2))} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label>
               <label>Budget indicatif journalier (€) <input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label>
             </div>
             <div className="ai-panel">
@@ -432,7 +432,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
 
           {tab === "settings" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">PERSONAL CONTROL</span><h2>Réglages avancés</h2><p>Personnalise l'apparence, les limites et l'expérience.</p></div><Settings2/></div>
-            <div className="ai-panel ai-settings-grid"><label>Thème<select value={settings.theme} onChange={e=>updateSetting("theme",e.target.value)}><option>Sombre</option><option>Clair</option><option>Automatique</option></select></label><label>Nombre maximum d'agents simultanés<input type="number" min="1" max="32" value={settings.maxParallel} onChange={e=>updateSetting("maxParallel",Number(e.target.value))}/></label><label>Budget indicatif par jour (€)<input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label></div>
+            <div className="ai-panel ai-settings-grid"><label>Thème<select value={settings.theme} onChange={e=>updateSetting("theme",e.target.value)}><option>Sombre</option><option>Clair</option><option>Automatique</option></select></label><label>Nombre maximum d'agents simultanés<input type="number" min="1" max="2" value={Math.min(2, Math.max(1, Number(settings.maxParallel) || 2))} onChange={e=>updateSetting("maxParallel",Math.min(2, Math.max(1, Number(e.target.value) || 2)))}/></label><label>Budget indicatif par jour (€)<input type="number" min="0" max="1000" value={settings.dailyBudget} onChange={e=>updateSetting("dailyBudget",Number(e.target.value))}/></label></div>
             <div className="ai-panel"><div className="ai-panel-title"><h3>Import / export</h3><div><button className="ai-icon-button" onClick={copyConfig}><Copy size={15}/> Copier JSON</button> <button className="ai-save-button" onClick={exportConfig}><Download size={15}/> Exporter JSON</button></div></div><p>Exporte tes bots, workflows et réglages pour les copier ou les sauvegarder.</p><button className="ai-danger-button" onClick={()=>{if(window.confirm("Réinitialiser les paramètres locaux de la console ?")){localStorage.removeItem("cash-zone-ai-console");setBots(DEFAULT_BOTS);setWorkflows([]);record("Configuration locale réinitialisée.")}}}><RefreshCw size={15}/> Réinitialiser la console</button></div>
           </>}
 
