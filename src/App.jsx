@@ -3471,7 +3471,7 @@ export default function App() {
             <small>AGENT D’ANALYSE</small>
             <strong>{predictionDomain}</strong>
           </div>
-          <span className="status disabled">API OPENAI · SERVEUR</span>
+          <span className="status disabled">IA GRATUITE · SERVEUR</span>
         </div>
 
         <div className="prediction-main">
