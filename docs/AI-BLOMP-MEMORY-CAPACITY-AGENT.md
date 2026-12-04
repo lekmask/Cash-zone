@@ -68,3 +68,10 @@ La page publique Blomp annonce actuellement 40 Go gratuits à l'inscription et j
 ## État actuel
 
 Cette fiche décrit le comportement attendu. Elle ne signifie pas que l'agent est enregistré dans le manifeste, qu'un runtime tourne, que Blomp est connecté ou que les tests ont réussi.
+
+
+## Cloisonnement des comptes Blomp
+
+Le stockage des agents IA utilise uniquement `AI_BLOMP_BUCKET`, `AI_BLOMP_ACCESS_KEY_ID` et `AI_BLOMP_SECRET_ACCESS_KEY` dans les secrets serveur Supabase Edge Functions. Ces noms sont dédiés au compte Blomp IA.
+
+Le compte Blomp de sauvegarde Supabase est séparé et utilise uniquement les secrets GitHub Actions `BLOMP_BACKUP_ACCESS_KEY_ID` et `BLOMP_BACKUP_SECRET_ACCESS_KEY`, ainsi que les variables `BLOMP_BACKUP_BUCKET`, `BLOMP_S3_ENDPOINT` et `BLOMP_BACKUP_ENABLED`. Ne jamais réutiliser les clés entre les comptes.
