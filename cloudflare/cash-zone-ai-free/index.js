@@ -1,4 +1,5 @@
-// Open-weight Qwen3.8-27B (Apache-2.0 weights); inference is hosted by Cloudflare Workers AI.\nconst MODEL = "@cf/qwen/qwen3.8-27b";
+// Open-weight Qwen3.8-27B (Apache-2.0 weights); inference is hosted by Cloudflare Workers AI.
+const MODEL = "@cf/qwen/qwen3.8-27b";
 const ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
   "https://cash-zone.krs93bangbang.workers.dev"
