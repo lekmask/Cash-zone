@@ -9,7 +9,8 @@ Autorité finale : OWNER ROOT
 
 - Le spécialiste `blomp-memory-manager` et son adjoint `assistant-blomp-memory-manager` sont enregistrés dans `owner-agent-domains.json` avec le statut `CONFIGURED` et une supervision `deputy-foreman`.
 - L’interface `AIArchitecture` présente le gestionnaire dans le graphe et précise ses limites.
-- `supabase/functions/memory-cloud/index.ts` utilise déjà le client AWS S3 compatible avec l’endpoint `https://storage.blomp.com`, le bucket `BLOMP_BUCKET` et les clés serveur `BLOMP_ACCESS_KEY_ID` / `BLOMP_SECRET_ACCESS_KEY`. L’accès est protégé par OWNER et MFA AAL2.
+- `supabase/functions/ai-memory/index.ts` et `supabase/functions/memory-cloud/index.ts` utilisent le client AWS S3 compatible avec l’endpoint `https://storage.blomp.com`, la région `us-east-1`, l’adressage path-style et les secrets serveur `AI_BLOMP_BUCKET`, `AI_BLOMP_ACCESS_KEY_ID` / `AI_BLOMP_SECRET_ACCESS_KEY`. Les deux fonctions exigent une session Supabase valide, le rôle OWNER et MFA AAL2.
+- Au contrôle du 4 décembre 2026, ni `ai-memory` ni `memory-cloud` n’apparaît dans la liste des Edge Functions déployées du projet `gsybqmxspsuvtypmhtwr`. Le code source est dans GitHub, mais le runtime distant n’est donc pas encore actif.
 - Le statut du service peut indiquer si les clés et le bucket sont présents. Les métadonnées des objets sont indexées dans `memory_storage_objects`.
 - Les écritures sont désactivées par défaut tant que `MEMORY_CLOUD_UPLOADS_ENABLED` n’est pas explicitement `true`. Cette variable ne doit pas être activée avant validation OWNER des limites gratuites, de la restauration et des tests.
 - La fonction actuelle ne prouve pas le quota total disponible chez Blomp ni un runtime autonome du gestionnaire. Le gestionnaire reste donc consultatif et n’annonce pas une capacité fournisseur mesurée.
