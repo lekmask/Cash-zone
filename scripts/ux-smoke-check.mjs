@@ -64,6 +64,10 @@ assert.ok(!aiConsole.includes("Blomp"), "The OWNER console must not present Blom
 assert.ok(memoryKnowledge.includes("aucune donnée privée ou secrète"), "Shared project knowledge must explicitly prohibit private data in the public repository");
 assert.ok(main.includes('class AppErrorBoundary extends React.Component'), "A React error boundary must protect the application shell");
 assert.ok(main.includes('window.location.reload()'), "The error boundary must offer a recovery action");
+assert.ok(main.includes("telegramWebApp.ready()") && main.includes("telegramWebApp.expand()"), "Telegram Mini App host must initialize and expand without handling authentication");
+assert.ok(!app.includes('functions.invoke("telegram-auth"'), "Telegram must not create or authenticate CASH ZONE sessions");
+assert.ok(!app.includes('functions.invoke("link-owner-telegram"'), "Telegram identity linking must remain removed from the frontend");
+
 assert.ok(app.includes('callRpc("submit_mission"'), "Mission submissions must be handled by the secured database function");
 assert.ok(app.includes('callRpc("convert_free_to_poker"'), "Wallet conversion must use the database function, not client-side balance writes");
 assert.ok(app.includes('callRpc("simulate_poker_deposit"'), "Demo poker credits must use the database function");
