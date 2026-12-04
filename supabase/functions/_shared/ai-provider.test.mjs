@@ -94,3 +94,11 @@ test("Ollama blocks non-HTTPS and mismatched hosts before network access", async
     fetchImpl: async () => { throw new Error("must not fetch"); }
   }), error => error.code === "AI_OLLAMA_URL_INVALID");
 });
+
+test("Ollama rejects loopback and private IP hosts even over HTTPS", async () => {
+  await assert.rejects(generateFreeAI({
+    input: "hello",
+    env: envFor({ AI_PROVIDER: "ollama", AI_MODEL: "unused", OLLAMA_MODEL: "qwen3:4b", OLLAMA_BASE_URL: "https://127.0.0.1:11434", OLLAMA_ALLOWED_HOST: "127.0.0.1", OLLAMA_CF_ACCESS_CLIENT_ID: "id", OLLAMA_CF_ACCESS_CLIENT_SECRET: "secret" }),
+    fetchImpl: async () => { throw new Error("must not fetch"); }
+  }), error => error.code === "AI_OLLAMA_URL_INVALID");
+});
