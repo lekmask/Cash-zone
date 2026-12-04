@@ -19,6 +19,7 @@ export async function generateFreeAI({ instructions, input, maxOutputTokens = 70
   const providerName = env("AI_PROVIDER"), provider = PROVIDERS[providerName], apiKey = env("AI_API_KEY"), model = env("AI_MODEL");
   if (!provider || !apiKey || !model) throw new FreeAIError("AI_FREE_PROVIDER_NOT_CONFIGURED", "Aucun fournisseur IA gratuit n’est configuré côté serveur.");
   if (providerName === "openrouter" && !model.endsWith(":free")) throw new FreeAIError("AI_PAID_MODEL_BLOCKED", "Seuls les modèles OpenRouter explicitement gratuits (:free) sont autorisés.");
+  if (providerName === "groq" && env("AI_ZERO_SPEND_CONFIRMED") !== "true") throw new FreeAIError("AI_ZERO_SPEND_NOT_CONFIRMED", "Groq reste bloqué tant que son mode sans dépense n’a pas été confirmé côté fournisseur.");
   if (providerName === "groq" && !provider.allowedModels.has(model)) throw new FreeAIError("AI_MODEL_NOT_ALLOWLISTED", "Modèle Groq non autorisé par la politique zéro coût.");
   const tokens = Number.isFinite(Number(maxOutputTokens)) ? Math.max(32, Math.min(1200, Math.floor(Number(maxOutputTokens)))) : 700;
   const headers = { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" };
