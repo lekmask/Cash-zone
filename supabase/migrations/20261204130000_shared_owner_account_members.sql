@@ -78,6 +78,29 @@ begin
 end
 $$;
 
+-- Extend the existing AAL2 guard to the explicit shared-owner membership
+-- allowlist. This keeps all sensitive RPCs restricted to the two mapped accounts.
+create or replace function public.is_owner_aal2()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select auth.uid() is not null
+     and coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
+     and exists (
+       select 1
+       from public.owner_account_members m
+       join public.profiles p on p.id = m.member_user_id
+       where m.member_user_id = auth.uid()
+         and p.role = 'OWNER'
+     );
+$function$;
+
+revoke all on function public.is_owner_aal2() from public, anon;
+grant execute on function public.is_owner_aal2() to authenticated, service_role;
+
 -- is_owner() now requires a verified AAL2 session. This protects existing
 -- SECURITY DEFINER RPCs that already rely on this helper.
 create or replace function public.is_owner()
