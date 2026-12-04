@@ -28,6 +28,7 @@ import {
   Sparkles,
   Target,
   UserRound,
+  Users,
   Wallet,
   X
 } from "lucide-react";
@@ -35,7 +36,7 @@ import { supabase, supabaseConfigured } from "./supabase";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 
-// Five primary destinations keep navigation predictable on small screens.
+// Seven user-facing destinations; existing feature pages remain the source of truth.
 const PAGES = [
   { label: "Accueil", icon: Home, destination: "Accueil" },
   { label: "Missions", icon: Target, destination: "Missions" },
