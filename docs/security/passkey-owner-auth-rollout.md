@@ -33,11 +33,12 @@ La documentation Supabase décrit `signInWithPasskey()` et `registerPasskey()` c
 - Confirmer les origines de la Mini App Telegram et de l'hébergement web; les passkeys exigent un contexte WebAuthn valide (HTTPS et RP ID cohérent).
 - Vérifier la compatibilité dans le navigateur iOS réellement utilisé et dans le navigateur intégré Telegram. Prévoir un repli vers le navigateur système si WebAuthn n'est pas disponible dans la WebView.
 
-### Étape 1 — Passkey en connexion facultative
-- Activer l'option expérimentale `auth.experimental.passkey` uniquement après validation de la configuration du projet.
-- Ajouter « Se connecter avec Face ID / passkey » sans retirer e-mail/mot de passe.
-- Ajouter l'enregistrement d'une passkey après connexion confirmée.
-- Ajouter liste, renommage et révocation des passkeys.
+### Étape 1 — Passkey en connexion facultative (code ajouté dans la branche)
+- `src/supabase.js` active explicitement `auth.experimental.passkey`.
+- Le formulaire de connexion propose « Se connecter avec Face ID / passkey »; e-mail/mot de passe et lien e-mail restent disponibles.
+- Le profil permet d'enregistrer, lister et révoquer les passkeys du compte connecté.
+- Le code ne configure pas le Dashboard Supabase et ne change aucun paramètre de production. Les passkeys ne fonctionneront qu'après activation et configuration du RP ID/origines sur le projet.
+- Le SDK indique que cette API est expérimentale; la compatibilité iOS Safari et Telegram WebView doit encore être validée sur appareils réels.
 - Gérer annulation, appareil incompatible, challenge expiré, passkey absente et récupération.
 - Aucun changement des contrôles AAL2 OWNER à cette étape.
 
@@ -60,7 +61,7 @@ Un appareil reconnu peut mémoriser une préférence d'interface ou éviter des 
 
 ## Critères d'acceptation
 
-- Connexion passkey facultative et fonctionnelle sans casser la connexion e-mail/mot de passe.
+- Connexion passkey facultative intégrée dans le code; fonctionnement réel à confirmer après configuration Supabase et tests sur appareils.
 - Aucun secret, clé privée ou jeton d'accès dans le code source, logs ou stockage applicatif non sécurisé.
 - Les comptes Lek et Jenny restent deux identités Auth distinctes; aucun portefeuille, solde ou historique n'est fusionné.
 - Les contrôles OWNER restent refusés aux utilisateurs non OWNER et aux sessions ne remplissant pas le niveau d'assurance requis.
