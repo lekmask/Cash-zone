@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const migration = await readFile(new URL("../supabase/migrations/20261203032600_031_cash_zone_mail.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../supabase/migrations/20261203024013_cash_zone_mail.sql", import.meta.url), "utf8");
 const component = await readFile(new URL("../src/CashZoneMail.jsx", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 
