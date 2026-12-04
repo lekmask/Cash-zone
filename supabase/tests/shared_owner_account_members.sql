@@ -67,18 +67,25 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  (select count(*)=3 from pg_policies
-   where schemaname='public'
-     and tablename='owner_agent_runtime_settings'
-     and policyname in (
-       'owner_agent_runtime_settings_owner_read',
-       'owner_agent_runtime_settings_owner_insert',
-       'owner_agent_runtime_settings_owner_update'
-     )
-     and coalesce(qual,'') ilike '%current_owner_account_id%'
-     or tablename='owner_agent_runtime_settings'
-       and policyname='owner_agent_runtime_settings_owner_insert'
-       and coalesce(with_check,'') ilike '%current_owner_account_id%'),
+  exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='owner_agent_runtime_settings'
+      and policyname='owner_agent_runtime_settings_owner_read'
+      and qual ilike '%current_owner_account_id%'
+  )
+  and exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='owner_agent_runtime_settings'
+      and policyname='owner_agent_runtime_settings_owner_insert'
+      and with_check ilike '%current_owner_account_id%'
+  )
+  and exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='owner_agent_runtime_settings'
+      and policyname='owner_agent_runtime_settings_owner_update'
+      and qual ilike '%current_owner_account_id%'
+      and with_check ilike '%current_owner_account_id%'
+  ),
   'runtime settings policies resolve the same canonical owner'
 );
 
