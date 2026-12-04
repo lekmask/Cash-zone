@@ -143,7 +143,7 @@ Le workflow de test local est la solution de branchement retenue tant qu'aucun b
 
 ## Séparation stricte des deux comptes Blomp
 
-Les fonctions IA utilisent exclusivement les variables et secrets serveur préfixés `AI_BLOMP_ ` (sans espace final dans les noms réels) :
+Les fonctions IA utilisent exclusivement les variables et secrets serveur préfixés `AI_BLOMP_` :
 - Secrets Edge Functions : `AI_BLOMP_ACCESS_KEY_ID`, `AI_BLOMP_SECRET_ACCESS_KEY`.
 - Secret/bucket Edge Functions : `AI_BLOMP_BUCKET`.
 
