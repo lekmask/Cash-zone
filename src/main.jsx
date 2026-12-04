@@ -74,10 +74,14 @@ if (!rootElement) {
 }
 
 const normalizedPath = window.location.pathname.replace(/\/+$/, "");
+const routeParams = new URLSearchParams(window.location.search);
 const telegramStartParam = window.Telegram?.WebApp?.initDataUnsafe?.start_param;
-const isOwnerStudio = normalizedPath.endsWith("/owner-studio")
-  || new URLSearchParams(window.location.search).get("owner") === "1"
-  || (Boolean(window.Telegram?.WebApp?.initData) && telegramStartParam === "owner");
+const hasOwnerPageRoute = routeParams.has("ownerPage");
+const isOwnerStudio = !hasOwnerPageRoute && (
+  normalizedPath.endsWith("/owner-studio")
+  || routeParams.get("owner") === "1"
+  || (Boolean(window.Telegram?.WebApp?.initData) && telegramStartParam === "owner")
+);
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
