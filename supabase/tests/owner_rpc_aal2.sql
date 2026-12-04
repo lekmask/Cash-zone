@@ -108,24 +108,24 @@ select extensions.ok(
 );
 
 -- Runtime behavior: claims are simulated in this isolated disposable database.
-select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a201',true);
-select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a201","role":"authenticated","aal":"aal1"}',true);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a201',false);
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a201","role":"authenticated","aal":"aal1"}',false);
 select extensions.is(
   public.is_owner_aal2(),
   false,
   'OWNER with AAL1 is denied by the runtime helper'
 );
 
-select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a201',true);
-select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a201","role":"authenticated","aal":"aal2"}',true);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a201',false);
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a201","role":"authenticated","aal":"aal2"}',false);
 select extensions.is(
   public.is_owner_aal2(),
   true,
   'OWNER with AAL2 is accepted by the runtime helper'
 );
 
-select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a202',true);
-select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a202","role":"authenticated","aal":"aal2"}',true);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a202',false);
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a202","role":"authenticated","aal":"aal2"}',false);
 select extensions.is(
   public.is_owner_aal2(),
   false,
@@ -139,15 +139,15 @@ select extensions.throws_ok(
   'OWNER AAL1 is denied by a sensitive OWNER RPC'
 );
 
-select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a201',true);
-select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a201","role":"authenticated","aal":"aal2"}',true);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a201',false);
+select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000a201","role":"authenticated","aal":"aal2"}',false);
 select extensions.lives_ok(
   $select * from public.owner_list_users('')$,
   'OWNER AAL2 can invoke a sensitive read-only OWNER RPC'
 );
 
-select set_config('request.jwt.claim.sub','',true);
-select set_config('request.jwt.claims','{}',true);
+select set_config('request.jwt.claim.sub','',false);
+select set_config('request.jwt.claims','{}',false);
 select extensions.is(
   public.is_owner_aal2(),
   false,
