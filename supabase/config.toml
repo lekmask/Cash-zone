@@ -1,9 +1,0 @@
-project_id = "gsybqmxspsuvtypmhtwr"
-
-# These two endpoints authenticate their own server-to-server shared secrets.
-# All user-facing functions retain Supabase's default JWT verification.
-[functions.owner-architecture-inspector]
-verify_jwt = false
-
-[functions.owner-agent-scheduler]
-verify_jwt = false
