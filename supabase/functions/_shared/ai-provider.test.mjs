@@ -51,3 +51,46 @@ test("redacts common email addresses and bearer secrets before sending prompts",
   assert.match(sent, /email masqué/);
   assert.match(sent, /secret masqué/);
 });
+
+test("Cloudflare adapter requires AAL2 token and explicit zero-spend confirmation", async () => {
+  await assert.rejects(generateFreeAI({
+    input: "hello",
+    env: envFor({ AI_PROVIDER: "cloudflare", AI_MODEL: "cloudflare-free", AI_CLOUDFLARE_URL: "https://cash-zone-ai-free.example.workers.dev", AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED: "true" }),
+    fetchImpl: async () => { throw new Error("must not fetch"); }
+  }), error => error.code === "AI_CLOUDFLARE_NOT_READY");
+});
+test("Cloudflare adapter calls only the configured workers.dev URL with the verified caller token", async () => {
+  let sentUrl = "", sentAuth = "";
+  const result = await generateFreeAI({
+    input: "hello", authToken: "verified-owner-jwt",
+    env: envFor({ AI_PROVIDER: "cloudflare", AI_MODEL: "cloudflare-free", AI_CLOUDFLARE_URL: "https://cash-zone-ai-free.example.workers.dev", AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED: "true" }),
+    fetchImpl: async (url, options) => {
+      sentUrl = url; sentAuth = options.headers.Authorization;
+      return Response.json({ output_text: "Cloudflare OK" });
+    }
+  });
+  assert.equal(sentUrl, "https://cash-zone-ai-free.example.workers.dev/v1/responses");
+  assert.equal(sentAuth, "Bearer verified-owner-jwt");
+  assert.equal(result.text, "Cloudflare OK");
+});
+test("Ollama requires a strict HTTPS host allowlist and Cloudflare Access service token", async () => {
+  let sentUrl = "", accessId = "";
+  const result = await generateFreeAI({
+    input: "hello",
+    env: envFor({ AI_PROVIDER: "ollama", AI_MODEL: "unused", OLLAMA_MODEL: "qwen3:4b", OLLAMA_BASE_URL: "https://ollama.example.com", OLLAMA_ALLOWED_HOST: "ollama.example.com", OLLAMA_CF_ACCESS_CLIENT_ID: "id", OLLAMA_CF_ACCESS_CLIENT_SECRET: "secret" }),
+    fetchImpl: async (url, options) => {
+      sentUrl = url; accessId = options.headers["CF-Access-Client-Id"];
+      return Response.json({ message: { content: "Local OK" } });
+    }
+  });
+  assert.equal(sentUrl, "https://ollama.example.com/api/chat");
+  assert.equal(accessId, "id");
+  assert.equal(result.text, "Local OK");
+});
+test("Ollama blocks non-HTTPS and mismatched hosts before network access", async () => {
+  await assert.rejects(generateFreeAI({
+    input: "hello",
+    env: envFor({ AI_PROVIDER: "ollama", AI_MODEL: "unused", OLLAMA_MODEL: "qwen3:4b", OLLAMA_BASE_URL: "http://127.0.0.1:11434", OLLAMA_ALLOWED_HOST: "127.0.0.1", OLLAMA_CF_ACCESS_CLIENT_ID: "id", OLLAMA_CF_ACCESS_CLIENT_SECRET: "secret" }),
+    fetchImpl: async () => { throw new Error("must not fetch"); }
+  }), error => error.code === "AI_OLLAMA_URL_INVALID");
+});
