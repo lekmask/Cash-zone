@@ -65,6 +65,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   const [serverAgents, setServerAgents] = useState(null);
   const [serverRegistryBusy, setServerRegistryBusy] = useState(false);
   const [serverRegistryMessage, setServerRegistryMessage] = useState("Lecture du registre serveur…");
+  const [serverRegistryRefresh, setServerRegistryRefresh] = useState(0);
   const [cartographerBusy, setCartographerBusy] = useState(false);
   const [cartographerReport, setCartographerReport] = useState(null);
   const [cartographerError, setCartographerError] = useState("");
@@ -112,7 +113,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
       })
       .finally(() => { if (!cancelled) setServerRegistryBusy(false); });
     return () => { cancelled = true; };
-  }, [supabase, session?.access_token]);
+  }, [supabase, session?.access_token, serverRegistryRefresh]);
 
   const saveServerLimit = async () => {
     if (!supabase || !session?.user?.id) return;
@@ -267,7 +268,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
                 <article><strong>{serverAgents === null ? "—" : serverAgents.filter(agent => agent.agent_type === "AUTOMATION" && agent.runtime_status === "PLANNED").length}</strong><span>automatisations planifiées</span><small>Non exécutées</small></article>
               </div>
               <div className="ai-panel ai-registry-status" role="status">
-                <div className="ai-panel-title"><strong>Registre Supabase</strong><button className="ai-icon-button" onClick={() => { setServerAgents(null); setServerRegistryMessage("Actualisation du registre…"); }} disabled={serverRegistryBusy}><RefreshCw size={15}/>{serverRegistryBusy ? "Lecture…" : "Actualiser"}</button></div>
+                <div className="ai-panel-title"><strong>Registre Supabase</strong><button className="ai-icon-button" onClick={() => { setServerRegistryMessage("Actualisation du registre…"); setServerRegistryRefresh(value => value + 1); }} disabled={serverRegistryBusy}><RefreshCw size={15}/>{serverRegistryBusy ? "Lecture…" : "Actualiser"}</button></div>
                 <p>{serverRegistryMessage}</p>
               </div>
               <div className="ai-hierarchy-alert">
