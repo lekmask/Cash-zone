@@ -1,6 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
-import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 import specialistManifest from "../_shared/owner-agent-domains.json" with { type: "json" };
 
 type Json = Record<string, unknown>;
@@ -179,8 +178,7 @@ Deno.serve(async request => {
       code: "OWNER_MFA_REQUIRED",
       error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
     });
-    ownerId = await resolveOwnerAccountId(userClient);
-    if (!ownerId) return json(403, { code: "OWNER_ACCOUNT_UNAVAILABLE", error: "Espace OWNER partagé indisponible ou MFA AAL2 manquante." });
+    ownerId = auth.user.id;
   } else {
     const expected = Deno.env.get("OWNER_INSPECTOR_INGEST_KEY");
     const supplied = request.headers.get("x-owner-inspector-key");
@@ -188,13 +186,12 @@ Deno.serve(async request => {
       return json(401, { error: "Authentification OWNER ou clé CI dédiée requise." });
     }
     isCi = true;
-    const { data: owners, error } = await admin.from("owner_account_members")
-      .select("owner_id").limit(2);
-    const canonicalIds = [...new Set((owners || []).map((row: { owner_id: string }) => row.owner_id))];
-    if (error || canonicalIds.length !== 1) {
-      return json(503, { error: "L’espace OWNER canonique ne peut pas être déterminé pour l’inspection CI." });
+    const { data: owners, error } = await admin.from("profiles")
+      .select("id").eq("role", "OWNER").limit(2);
+    if (error || !owners || owners.length !== 1) {
+      return json(503, { error: "Le compte OWNER unique ne peut pas être déterminé pour l’inspection CI." });
     }
-    ownerId = canonicalIds[0];
+    ownerId = owners[0].id;
   }
   if (!ownerId) return json(403, { error: "Propriétaire de l’inspection introuvable." });
 

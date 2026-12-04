@@ -681,6 +681,23 @@ function AccountMfaPanel() {
     setBusy(true);
     setError("");
     try {
+      // Refresh MFA factors before enrolling so stale UI state cannot create
+      // a duplicate friendly name when a verified factor already exists.
+      const { data: factorData, error: factorListError } = await supabase.auth.mfa.listFactors();
+      if (factorListError) throw factorListError;
+      const verified = (factorData?.totp || []).find(factor => factor.status === "verified");
+      if (verified) {
+        setVerifiedFactorId(verified.id);
+        setPendingFactorIds((factorData?.totp || []).filter(factor => factor.status === "unverified").map(factor => factor.id));
+        setStatus("Un facteur TOTP est déjà configuré. Utilise « Vérifier ce facteur » au lieu d'en créer un autre.");
+        return;
+      }
+      const pending = (factorData?.totp || []).filter(factor => factor.status === "unverified");
+      if (pending.length) {
+        setPendingFactorIds(pending.map(factor => factor.id));
+        setStatus("Une inscription TOTP incomplète existe déjà. Reprends-la ou recommence-la avant tout nouvel enrôlement.");
+        return;
+      }
       const { data, error: enrollError } = await supabase.auth.mfa.enroll({
         factorType: "totp",
         friendlyName: "CASH ZONE"
@@ -714,8 +731,18 @@ function AccountMfaPanel() {
     setBusy(true);
     setError("");
     try {
-      for (const factorId of pendingFactorIds) {
-        const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId });
+      const { data: factorData, error: factorListError } = await supabase.auth.mfa.listFactors();
+      if (factorListError) throw factorListError;
+      const verified = (factorData?.totp || []).find(factor => factor.status === "verified");
+      if (verified) {
+        setVerifiedFactorId(verified.id);
+        setPendingFactorIds((factorData?.totp || []).filter(factor => factor.status === "unverified").map(factor => factor.id));
+        setStatus("Un facteur TOTP vérifié existe déjà. Il est conservé ; aucun second facteur n'a été créé.");
+        return;
+      }
+      const pending = (factorData?.totp || []).filter(factor => factor.status === "unverified");
+      for (const factor of pending) {
+        const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
         if (unenrollError) throw unenrollError;
       }
       setPendingFactorIds([]);
