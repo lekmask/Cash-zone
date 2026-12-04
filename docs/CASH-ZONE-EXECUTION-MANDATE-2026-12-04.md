@@ -70,8 +70,10 @@ Les statuts `CONFIGURED`, `PLANNED`, `QUEUED` ou `ACTIVE` pris isolément ne con
 - La mission d'audit `f76b445e-53e9-46dc-b3f0-492ef7f3a98d` est toujours `REQUESTED`, avec `attempt_count=0`, sans `started_at` ni résultat. Les deux messages associés sont `QUEUED`.
 - Le code déployé du Contremaître effectue une orchestration de rapports IA consultatifs ; ses consignes indiquent explicitement que les agents sont en lecture seule et ne disposent pas d'outils d'exécution. Il ne faut donc pas confondre consultation de spécialistes par modèle et exécution de missions par des agents outillés.
 - Le Worker OWNER vérifie OWNER + AAL2, le drapeau serveur `OWNER_AGENT_ENABLED`, la permission `automation.workflow.run`, l'inspection d'architecture et la file de tâches. Le profil `automation` est encore `PLANNED` dans le registre observé : le Worker ne doit pas être considéré comme pleinement opérationnel tant que ces prérequis et un cycle réel de tâche ne sont pas prouvés.
-- Le code du Worker appelle encore `/functions/v1/ai-memory` et mentionne Blomp. Cette référence doit être réconciliée avec le choix OWNER FTP/SFTP avant tout déploiement mémoire.
+- La table `auth.mfa_factors` ne contient aucun facteur pour l'OWNER concerné lors du contrôle du 4 décembre. L'authentification AAL2 reste donc un prérequis utilisateur à configurer ; aucun contournement n'est autorisé.
+- Le code du Worker appelle encore `/functions/v1/ai-memory`, alors que cette fonction ne figure pas dans l'inventaire runtime. Le code source de `memory-cloud` configure directement le fournisseur Blomp (endpoint S3 compatible, variables `BLOMP_*`). Cela contredit le choix OWNER FTP/SFTP et doit être corrigé avant tout déploiement mémoire. Ne pas déployer cette implémentation Blomp en l'état.
 - Le dernier contrôle qualité et le déploiement GitHub Pages réussis prouvent la publication du frontend, pas le déploiement ni l'exécution de tous les agents et Workers.
+- Le workflow CI contient un hook d'inspection serveur qui a été ignoré lorsque ses secrets dédiés n'étaient pas configurés. La réussite du job ne prouve donc pas que cet inspecteur a reçu le rapport CI.
 
 ## Garde-fous non négociables
 
