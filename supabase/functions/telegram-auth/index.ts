@@ -68,18 +68,46 @@ Deno.serve(async request => {
     auth: { autoRefreshToken: false, persistSession: false }
   });
   const telegramId = String(telegramUser.id);
-  const email = `telegram-${telegramId}@telegram.cash-zone.invalid`;
-  const { data: linkedAccount, error: lookupError } = await admin
-    .from("telegram_accounts")
-    .select("user_id")
+  let email = `telegram-${telegramId}@telegram.cash-zone.invalid`;
+
+  // A verified OWNER link takes precedence over the legacy Telegram-only identity.
+  // This reuses the existing OWNER auth user; it never changes roles or moves wallet data.
+  const { data: ownerLink, error: ownerLinkError } = await admin
+    .from("owner_telegram_links")
+    .select("owner_user_id")
     .eq("telegram_id", telegramId)
     .maybeSingle();
-  if (lookupError) {
-    console.error("Telegram account lookup failed.", lookupError);
-    return jsonResponse(500, { error: "Impossible de charger le compte Telegram." });
+  if (ownerLinkError) {
+    console.error("OWNER Telegram link lookup failed.", ownerLinkError);
+    return jsonResponse(500, { error: "Impossible de vérifier l’association OWNER." });
   }
 
-  let userId = linkedAccount?.user_id;
+  let userId = ownerLink?.owner_user_id || null;
+  if (userId) {
+    const { data: ownerUser, error: ownerUserError } = await admin.auth.admin.getUserById(userId);
+    if (ownerUserError || !ownerUser?.user?.email) {
+      console.error("Linked OWNER auth user lookup failed.", ownerUserError);
+      return jsonResponse(500, { error: "Le compte OWNER associé est indisponible." });
+    }
+    const { data: ownerProfile, error: ownerProfileError } = await admin
+      .from("profiles").select("role").eq("id", userId).maybeSingle();
+    if (ownerProfileError || ownerProfile?.role !== "OWNER") {
+      console.error("Linked Telegram account no longer resolves to an OWNER profile.");
+      return jsonResponse(403, { error: "L’association OWNER doit être vérifiée par le support." });
+    }
+    email = ownerUser.user.email;
+  } else {
+    const { data: linkedAccount, error: lookupError } = await admin
+      .from("telegram_accounts")
+      .select("user_id")
+      .eq("telegram_id", telegramId)
+      .maybeSingle();
+    if (lookupError) {
+      console.error("Telegram account lookup failed.", lookupError);
+      return jsonResponse(500, { error: "Impossible de charger le compte Telegram." });
+    }
+    userId = linkedAccount?.user_id;
+  }
   if (!userId) {
     const displayName = (telegramUser.username ||
       [telegramUser.first_name, telegramUser.last_name].filter(Boolean).join(" ") ||
