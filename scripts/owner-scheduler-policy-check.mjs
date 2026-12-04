@@ -9,6 +9,8 @@ assert.match(source, /OWNER_AGENT_SCHEDULER_ENABLED/);
 assert.match(source, /requireAgentPermission\(admin, ownerId, "automation", "workflow\.run"\)/);
 assert.match(source, /owner_agent_claim_task/);
 assert.match(source, /owner_agent_finish_task/);
+assert.match(source, /owner_agent_scheduler_runs/);
+assert.match(source, /SCHEDULER_REPLAY_REJECTED/);
 assert.match(source, /ALLOWED_CATEGORIES/);
 assert.match(source, /AAL2 bearer token/);
 assert.doesNotMatch(source, /hasAal2|Authorization:\s*`Bearer/);
