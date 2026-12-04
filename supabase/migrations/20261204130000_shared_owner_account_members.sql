@@ -89,8 +89,9 @@ set search_path = pg_catalog, public, auth
 as $function$
   select exists (
     select 1
-    from public.profiles p
-    where p.id = (select auth.uid())
+    from public.owner_account_members m
+    join public.profiles p on p.id = m.member_user_id
+    where m.member_user_id = (select auth.uid())
       and p.role = 'OWNER'
       and coalesce((select auth.jwt()) ->> 'aal', '') = 'aal2'
   );
