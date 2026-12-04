@@ -82,7 +82,51 @@ begin
       cardinality(v_targets), v_count;
   end if;
 end;
-$$;
+$;
+
+-- Enforce AAL2 on every existing RLS policy that grants OWNER/privileged access.
+-- Preserve the rest of each predicate (for example, own-row access) unchanged.
+do $
+declare
+  r record;
+  v_using text;
+  v_check text;
+  v_sql text;
+begin
+  for r in
+    select pol.polname,
+           n.nspname as schema_name,
+           c.relname as table_name,
+           pol.polcmd,
+           pg_get_expr(pol.polqual, pol.polrelid) as using_expr,
+           pg_get_expr(pol.polwithcheck, pol.polrelid) as check_expr
+    from pg_policy pol
+    join pg_class c on c.oid = pol.polrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and (
+        coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') like '%is_owner()%'
+        or coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') like '%is_privileged()%'
+        or coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), '') like '%is_owner()%'
+        or coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), '') like '%is_privileged()%'
+      )
+  loop
+    v_using := replace(replace(r.using_expr, 'is_owner()', 'public.is_owner_aal2()'),
+                       'is_privileged()', 'public.is_owner_aal2()');
+    v_check := replace(replace(r.check_expr, 'is_owner()', 'public.is_owner_aal2()'),
+                       'is_privileged()', 'public.is_owner_aal2()');
+
+    v_sql := format('ALTER POLICY %I ON %I.%I', r.polname, r.schema_name, r.table_name);
+    if r.polcmd in ('*', 'r', 'w', 'd') then
+      v_sql := v_sql || format(' USING (%s)', v_using);
+    end if;
+    if r.polcmd in ('*', 'a', 'w') then
+      v_sql := v_sql || format(' WITH CHECK (%s)', v_check);
+    end if;
+    execute v_sql;
+  end loop;
+end;
+$;
 
 comment on function public.is_owner_aal2() is
   'True only for the authenticated OWNER when the JWT assurance level is aal2.';
