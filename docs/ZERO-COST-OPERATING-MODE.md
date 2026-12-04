@@ -41,6 +41,17 @@ No service may silently fall back to a billable provider. If a free allowance is
 
 **Policy documented; runtime conversion is not complete.** The app's latest frontend deployment is successful, but the backend still has paid-OpenAI integration points and the memory runtime still has Blomp references. No secrets were changed, no paid service was activated, no Supabase migration or Edge Function deployment was performed, and no account plan was changed by this commit.
 
+
+
+## Cloudflare AI evaluation (2026-12-04)
+
+- The connected Cloudflare account contains an existing `cash-zone` Worker serving static assets. Its current settings show no AI binding and no script secrets. Do not overwrite or repurpose it.
+- A separate isolated Worker source is prepared at `cloudflare/cash-zone-ai-free/`. It uses the Workers AI model `@cf/zai-org/glm-4.7-flash`, validates the Supabase session and the `is_owner_aal2()` RPC, and returns a Responses-compatible payload.
+- Cloudflare's published free allocation is 10,000 Neurons per day. The `glm-4.7-flash` model is listed among models available on Workers Free. The allocation resets daily; usage beyond it can be billed on Workers Paid.
+- The Cloudflare API connection does not currently have Billing Read permission. Account subscription, payment profile and spend policies returned 403. Therefore the actual Workers plan and any spending guardrail cannot be confirmed from this connection.
+- **No Worker has been deployed and no AI inference has been invoked.** Do not activate the adapter until the account is confirmed to be on Workers Free (or a strict zero-spend guardrail is confirmed). The existing OpenAI integrations remain a separate conversion task; they must not be enabled under the €0 policy.
+- Tests: `npm run test:cloudflare-ai`.
+
 ## Official references
 
 - Supabase pricing and Free plan: https://supabase.com/pricing
