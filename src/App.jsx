@@ -245,8 +245,9 @@ const getReferralUrl = referralCode => {
 
 function IntegrationAccessAgent() {
   const SECRET_OPTIONS = [
-    { name: "OPENAI_API_KEY", label: "Clé API OpenAI" },
-    { name: "OPENAI_MODEL", label: "Modèle OpenAI" },
+    { name: "AI_PROVIDER", label: "Fournisseur IA gratuit (groq / openrouter)" },
+    { name: "AI_API_KEY", label: "Clé privée du fournisseur IA gratuit" },
+    { name: "AI_MODEL", label: "Identifiant du modèle gratuit autorisé" },
     { name: "OWNER_AGENT_ENABLED", label: "Activation agent OWNER" },
     { name: "OWNER_AGENT_ALLOWED_ORIGINS", label: "Origines autorisées agent OWNER" },
     { name: "TELEGRAM_BOT_TOKEN", label: "Jeton Telegram" },
@@ -255,7 +256,7 @@ function IntegrationAccessAgent() {
   ];
   const [configuredNames, setConfiguredNames] = useState([]);
   const [auditEvents, setAuditEvents] = useState([]);
-  const [secretName, setSecretName] = useState("OPENAI_API_KEY");
+  const [secretName, setSecretName] = useState("AI_PROVIDER");
   const [operation, setOperation] = useState("set");
   const [secretValue, setSecretValue] = useState("");
   const [pending, setPending] = useState(null);
