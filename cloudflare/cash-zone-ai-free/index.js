@@ -108,6 +108,9 @@ export default {
     if (request.method !== "POST" || new URL(request.url).pathname !== "/v1/responses") {
       return json({ error: "Route non disponible." }, 404, headers);
     }
+    if (env.ZERO_SPEND_CONFIRMED !== "true") {
+      return json({ error: "Activation bloquée : le statut Workers Free / zéro dépense doit être vérifié." }, 503, headers);
+    }
     if (!env.AI || !env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
       return json({ error: "Configuration gratuite indisponible." }, 503, headers);
     }
