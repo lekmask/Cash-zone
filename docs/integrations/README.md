@@ -29,8 +29,8 @@ Cloudflare n'a actuellement aucun domaine personnalisé attaché au Worker. Le r
 
 | Partenaire | Usage envisagé | Présence vérifiée | État et blocage |
 |---|---|---|---|
-| AYET Studios | Offerwall / vidéos récompensées | Edge Function `ayet-rewards` v11 active ; table `ayet_reward_events` présente | Compte éditeur, clé, adslots et test callback non confirmés ; zéro événement observé |
-| Offerwall.GG | Missions externes et récompenses FREE | `src/OfferwallGG.jsx`, migration locale `20261203120000_offerwall_gg_rewards.sql`, vérification CI présentes | Fonction distante `offerwall-gg-rewards` absente des 10 fonctions actives ; migration non enregistrée à distance ; clé de placement et approbation du domaine non confirmées. **Désactivé / non opérationnel** |
+| AYET Studios | Offerwall / vidéos récompensées | Edge Function `ayet-rewards` v11 active ; table `ayet_reward_events` présente ; callback HMAC et garde-fous statiques vérifiés | Compte éditeur, clé, adslots et test callback non confirmés ; zéro événement observé. Attention : les chargebacks AYET sont plafonnés au solde FREE disponible ; le reliquat n'est pas encore reporté sur les récompenses futures. Ne pas activer les reversal callbacks avant correction comptable et test. |
+| Offerwall.GG | Missions externes et récompenses FREE | `src/OfferwallGG.jsx`, `supabase/functions/offerwall-gg-rewards/index.ts`, migration locale `20261203120000_offerwall_gg_rewards.sql`, vérification CI présentes | Fonction distante `offerwall-gg-rewards` absente des 10 fonctions actives ; migration non enregistrée à distance ; clé de placement et approbation du domaine non confirmées. **Désactivé / non opérationnel** |
 | Monetag | Publicité / monétisation | Mentionné comme candidat dans le cahier des charges | Aucun compte, placement ou callback confirmé |
 | AdsGram | Publicité Telegram | Mentionné comme candidat dans le cahier des charges | Aucun compte, placement ou callback confirmé |
 | Telegram Ads | Acquisition / publicité | Mentionné comme candidat | Aucun compte de campagne ni intégration de revenu confirmé |

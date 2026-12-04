@@ -1,7 +1,7 @@
 # Offerwall.GG — intégration CASH ZONE
 
 ## État
-Le code est préparé sur une branche dédiée. Aucun identifiant partenaire ni secret n'est inclus. Le mur reste en attente tant que l'emplacement éditeur n'est pas approuvé et configuré. Ne pas appliquer la migration en production avant réconciliation de l'historique, sauvegarde restaurée en staging et tests.
+Le code frontend, l'Edge Function et la migration sont présents dans `main`. Aucun identifiant partenaire ni secret n'est inclus. Le mur reste en attente : l'Edge Function n'est pas déployée, la migration n'est pas enregistrée en production et l'emplacement éditeur n'est pas approuvé/configuré. Ne pas appliquer la migration en production avant réconciliation de l'historique, sauvegarde restaurée en staging et tests.
 
 ## Configuration fournisseur
 1. Créer un compte éditeur et un placement CASH ZONE.
@@ -30,6 +30,8 @@ Le code est préparé sur une branche dédiée. Aucun identifiant partenaire ni 
 - Garder poker réel, retraits en espèces et conversion vers une valeur monétaire désactivés tant que leur conformité spécifique n'est pas validée.
 
 ## Alternative déjà préparée dans CASH ZONE : ayeT-Studios
+
+**Point de vigilance comptable AYET :** la fonction actuelle accepte les identifiants de reversal préfixés `r-` documentés par AYET et débite le solde FREE disponible, sans rendre le solde négatif. En revanche, si le solde est insuffisant, le reliquat du chargeback n'est pas enregistré pour récupération ultérieure. Garder les reversal callbacks désactivés jusqu'à une migration corrective et des tests de bout en bout.
 Le dépôt contient déjà l'Edge Function `ayet-rewards`, son HMAC et son traitement SQL. ayeT-Studios propose un Web Offerwall pour les placements Website et une documentation de callbacks signés. C'est une solution de repli à comparer si Offerwall.GG refuse le domaine gratuit actuel.
 
 Limites à connaître avant de basculer :
