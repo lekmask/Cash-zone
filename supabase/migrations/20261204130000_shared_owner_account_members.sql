@@ -207,10 +207,6 @@ begin
     raise exception 'owner account membership required' using errcode = '42501';
   end if;
 
-  select coalesce(max(id), 0) into previous_audit_id
-  from public.ai_permission_audit
-  where owner_id = p_owner_id;
-
   -- Serialize synchronizations per canonical owner so the audit actor update
   -- below can target exactly the row written by this invocation.
   perform pg_advisory_xact_lock(hashtextextended(p_owner_id::text, 0));
@@ -237,6 +233,16 @@ begin
   base_result := public.owner_sync_ai_agent_permissions_base(
     p_owner_id, p_owner_id, p_agents, p_grants
   );
+
+  update public.ai_agent_permission_grants g
+  set granted_by = p_actor_user_id
+  from public.ai_agent_registry a
+  where g.agent_id = a.id
+    and g.owner_id = p_owner_id
+    and a.owner_id = p_owner_id
+    and a.agent_key in (
+      select agent_key from jsonb_to_recordset(p_agents) as x(agent_key text)
+    );
 
   update public.ai_permission_audit
   set actor_user_id = p_actor_user_id
