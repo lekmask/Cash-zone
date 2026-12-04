@@ -41,16 +41,17 @@ select extensions.ok(
       and pg_get_functiondef(p.oid) ilike '%profiles%'
       and pg_get_functiondef(p.oid) ilike '%role = ''OWNER''%'
       and pg_get_functiondef(p.oid) ilike '%aal2%'
-      and pg_get_functiondef(p.oid) not ilike '%owner_account_members%'
+      and pg_get_functiondef(p.oid) ilike '%owner_account_members%'
   ),
   'canonical owner resolver is stable, security-definer, single-profile and AAL2-gated'
 );
 
 select extensions.ok(
-  pg_get_functiondef('public.is_owner()'::regprocedure) ilike '%is_owner_aal2%'
+  pg_get_functiondef('public.is_owner()'::regprocedure) ilike '%owner_account_members%'
+  and pg_get_functiondef('public.is_owner()'::regprocedure) ilike '%aal2%'
+  and pg_get_functiondef('public.is_owner()'::regprocedure) ilike '%profiles%'
   and pg_get_functiondef('public.is_owner_aal2()'::regprocedure) ilike '%aal2%'
-  and pg_get_functiondef('public.is_owner_aal2()'::regprocedure) ilike '%profiles%'
-  and pg_get_functiondef('public.is_owner_aal2()'::regprocedure) not ilike '%owner_account_members%',
+  and pg_get_functiondef('public.is_owner_aal2()'::regprocedure) ilike '%owner_account_members%',
   'legacy is_owner-based RPC and policy guards require AAL2 on the single OWNER profile'
 );
 
