@@ -4,11 +4,11 @@ import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
-const bucket = env("BLOMP_BUCKET");
-const s3Ready = Boolean(env("BLOMP_ACCESS_KEY_ID") && env("BLOMP_SECRET_ACCESS_KEY") && bucket);
+const bucket = env("AI_BLOMP_BUCKET");
+const s3Ready = Boolean(env("AI_BLOMP_ACCESS_KEY_ID") && env("AI_BLOMP_SECRET_ACCESS_KEY") && bucket);
 const s3 = s3Ready ? new S3Client({
   region: "us-east-1", endpoint: "https://storage.blomp.com", forcePathStyle: true,
-  credentials: { accessKeyId: env("BLOMP_ACCESS_KEY_ID"), secretAccessKey: env("BLOMP_SECRET_ACCESS_KEY") }
+  credentials: { accessKeyId: env("AI_BLOMP_ACCESS_KEY_ID"), secretAccessKey: env("AI_BLOMP_SECRET_ACCESS_KEY") }
 }) : null;
 const origins = new Set(["https://lekmask.github.io","https://cash-zone.krs93bangbang.workers.dev",
   ...env("AI_MEMORY_ALLOWED_ORIGINS").split(",").map(x=>x.trim()).filter(Boolean)]);
