@@ -62,7 +62,11 @@ async function provider(path: string, method: string, body?: unknown): Promise<R
 
 Deno.serve(async req => {
   const origin = req.headers.get("Origin");
-  if (!origin || !ORIGINS.has(origin)) return reply(403, { error: "Origine absente ou non autorisée." }, origin);
+  // Origin is a browser CORS signal, not an authentication mechanism. Allow
+  // native/embedded clients that omit it; any supplied origin must still match
+  // the exact allowlist. Bearer JWT, fresh AAL2, OWNER role and operation gates
+  // below remain mandatory for every POST.
+  if (origin && !ORIGINS.has(origin)) return reply(403, { error: "Origine non autorisée." }, origin);
   if (req.method === "OPTIONS") return new Response("ok", {
     headers: { ...headers(origin), "Cache-Control": "no-store" },
   });
