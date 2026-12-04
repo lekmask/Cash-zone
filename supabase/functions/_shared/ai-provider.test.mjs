@@ -21,7 +21,7 @@ test("uses only the selected free provider and returns text", async () => {
 });
 test("never retries or falls back after provider quota exhaustion", async () => {
   let calls = 0;
-  await assert.rejects(generateFreeAI({ input: "bonjour", env: envFor({ AI_PROVIDER: "groq", AI_API_KEY: "test", AI_MODEL: "openai/gpt-oss-120b" }), fetchImpl: async () => { calls++; return new Response("{}", { status: 429 }); }}), error => error.code === "AI_FREE_QUOTA_EXHAUSTED" && error.status === 429);
+  await assert.rejects(generateFreeAI({ input: "bonjour", env: envFor({ AI_PROVIDER: "groq", AI_API_KEY: "test", AI_MODEL: "openai/gpt-oss-120b", AI_ZERO_SPEND_CONFIRMED: "true" }), fetchImpl: async () => { calls++; return new Response("{}", { status: 429 }); }}), error => error.code === "AI_FREE_QUOTA_EXHAUSTED" && error.status === 429);
   assert.equal(calls, 1);
 });
 
