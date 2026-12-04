@@ -344,7 +344,7 @@ Deno.serve(async request => {
       && (specialist.keywords?.length ? specialist.keywords : (specialistKeywords[specialist.slug] || []))
         .some(keyword => normalizedPrompt.includes(keyword))
     );
-    const selectedPrimary = [...mandatoryRoster, ...topicRoster].slice(0, 9);
+    const selectedPrimary = [...mandatoryRoster, ...topicRoster].slice(0, 3);
     const assistantParents = [...topicRoster, ...mandatoryRoster].slice(0, 3);
     const pairedAssistants = assistantParents
       .map(parent => roster.find(specialist => specialist.assistant_of === parent.slug))
@@ -355,8 +355,8 @@ Deno.serve(async request => {
     );
     const assistantReports = [...new Map(
       [...pairedAssistants, ...topicAssistants].map(specialist => [specialist.slug, specialist])
-    ).values()].slice(0, 3);
-    const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 12);
+    ).values()].slice(0, 1);
+    const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 4);
 
     const teamBrief = teams.map(team =>
       `## ${team.role}\n${team.tasks.map(([role, task]) => `- ${role}: ${task}`).join("\n")}`
@@ -390,6 +390,11 @@ Deno.serve(async request => {
     const specialistContext = specialistReports.map(agent =>
       `## Métier ${agent.role} — rapport\n${agent.text}`
     ).join("\n\n");
+    const finalText = await askModel(
+      apiKey, model, FOREMAN_RULES,
+      `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapport consolidé des équipes :\n${teamContext}\n\nRapport consolidé des métiers :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
+      1000, controller.signal, requestSemaphore
+    );
     const successfulAgents = teamReports.reduce((count, team) =>
       count + team.agents.filter(agent => agent.ok).length, 0)
       + specialistReports.filter(agent => agent.ok).length;
