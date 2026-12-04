@@ -138,6 +138,9 @@ const formatAuthError = error => {
   if (error?.code === "provider_disabled" || authErrorMessage.includes("provider is not enabled") || authErrorMessage.includes("unsupported provider")) {
     return "Cette connexion externe n’est pas activée dans Supabase. Utilise l’e-mail et le mot de passe ou le lien de connexion par e-mail.";
   }
+  if (error?.code === "otp_disabled") {
+    return "La connexion par lien ou code e-mail est désactivée sur le service d’authentification. Utilise le mot de passe ou demande l’activation du fournisseur e-mail.";
+  }
   if (["otp_expired", "token_expired"].includes(error?.code)) {
     return "Ce lien de connexion a expiré ou a déjà été utilisé. Demande-en un nouveau.";
   }
