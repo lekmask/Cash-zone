@@ -121,7 +121,7 @@ const extractText = (payload: any): string => (payload.output || [])
   .join("\n").trim();
 
 async function askModel(
-  apiKey: string,
+  apiKey: string | undefined,
   model: string,
   instructions: string,
   input: string,
