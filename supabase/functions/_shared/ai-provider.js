@@ -56,7 +56,12 @@ export async function generateFreeAI({ instructions, input, maxOutputTokens = 70
     } catch { throw new FreeAIError("AI_CLOUDFLARE_URL_INVALID", "L’URL du Worker Cloudflare doit être une origine HTTPS workers.dev exacte."); }
     endpoint = new URL("/v1/responses", workerUrl).toString();
     headers.Authorization = `Bearer ${authToken}`;
-    requestBody = { instructions, input, max_output_tokens: tokens };
+    const safeMessages = normalizeMessages(instructions, input);
+    requestBody = {
+      instructions: safeMessages.find(message => message.role === "system")?.content || "",
+      input: safeMessages.filter(message => message.role !== "system"),
+      max_output_tokens: tokens
+    };
   } else {
     let ollamaUrl;
     try {

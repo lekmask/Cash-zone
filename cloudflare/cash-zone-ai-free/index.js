@@ -23,6 +23,16 @@ function corsHeaders(origin) {
   };
 }
 
+function redactSensitiveText(value) {
+  return value
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[email masqué]")
+    .replace(/\b\d{8,10}:[A-Za-z0-9_-]{25,}\b/g, "[jeton Telegram masqué]")
+    .replace(/\bFR\d{2}(?:[ ]?[A-Z0-9]){11,27}\b/gi, "[IBAN masqué]")
+    .replace(/\b(?:\+33|0)[1-9](?:[ .-]?\d{2}){4}\b/g, "[téléphone masqué]")
+    .replace(/\b(?:\d[ -]*?){13,19}\b/g, "[numéro sensible masqué]")
+    .replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._~-]{20,})\b/gi, "[secret masqué]");
+}
+
 function contentText(content) {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
@@ -42,20 +52,21 @@ function contentText(content) {
 function normalizeMessages(input, instructions) {
   const messages = [];
   if (typeof instructions === "string" && instructions.trim()) {
-    messages.push({ role: "system", content: instructions.slice(0, 5_000) });
+    messages.push({ role: "system", content: redactSensitiveText(instructions).slice(0, 5_000) });
   }
   if (typeof input === "string") {
-    messages.push({ role: "user", content: input });
+    messages.push({ role: "user", content: redactSensitiveText(input) });
   } else if (Array.isArray(input)) {
     for (const item of input.slice(-12)) {
       if (!item || typeof item !== "object") continue;
-      const role = ["user", "assistant", "system"].includes(item.role) ? item.role : "user";
+      if (!["user", "assistant"].includes(item.role)) continue;
+      const role = item.role;
       const text = contentText(item.content ?? item.text ?? item);
-      if (text) messages.push({ role, content: text });
+      if (text) messages.push({ role, content: redactSensitiveText(text) });
     }
   } else if (input && typeof input === "object") {
     const text = contentText(input.content ?? input.text ?? input);
-    if (text) messages.push({ role: "user", content: text });
+    if (text) messages.push({ role: "user", content: redactSensitiveText(text) });
   }
   const total = messages.reduce((sum, item) => sum + item.content.length, 0);
   if (!messages.length || total > MAX_INPUT_CHARS) return null;
