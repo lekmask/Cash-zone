@@ -117,6 +117,40 @@ grant execute on function public.current_owner_account_id() to authenticated, se
 revoke all on function public.is_owner() from public, anon;
 grant execute on function public.is_owner() to authenticated, service_role;
 
+-- Reconcile the foreman message table that exists in production but was
+-- missing from the checked-in migration history. IF NOT EXISTS preserves every
+-- existing production row and its existing table definition.
+create table if not exists public.owner_agent_messages (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  channel_key text not null default 'foreman',
+  sender_key text not null,
+  recipient_key text not null default 'owner-control-agent',
+  message_type text not null default 'MESSAGE'
+    check (message_type in ('MESSAGE','TASK','ACK','STATUS','RESULT','ERROR')),
+  body text not null
+    check (length(btrim(body)) between 1 and 12000),
+  status text not null default 'SENT'
+    check (status in ('SENT','QUEUED','DELIVERED','PROCESSING','COMPLETED','FAILED')),
+  task_id uuid references public.owner_agent_tasks(id) on delete set null,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  result text,
+  error_code text,
+  processed_at timestamptz
+);
+
+create index if not exists owner_agent_messages_owner_channel_created_idx
+  on public.owner_agent_messages(owner_id, channel_key, created_at desc);
+create index if not exists owner_agent_messages_task_id_idx
+  on public.owner_agent_messages(task_id) where task_id is not null;
+
+alter table public.owner_agent_messages enable row level security;
+revoke all on public.owner_agent_messages from public, anon;
+grant select, insert, update on public.owner_agent_messages to authenticated;
+grant all on public.owner_agent_messages to service_role;
+
 -- All OWNER-owned records stay under the canonical Lek UUID. Both authenticated
 -- accounts see/manage that same owner workspace only after AAL2.
 drop policy if exists "owner manage agent tasks" on public.owner_agent_tasks;
