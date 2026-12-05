@@ -130,13 +130,20 @@ Deno.serve(async request => {
   }
 
   let messages: unknown;
+  let body: Record<string, unknown>;
   try {
-    const body = await request.json();
-    messages = body?.messages;
+    body = await request.json();
+    messages = body.messages;
   } catch {
     return jsonResponse(400, { error: "Requête JSON invalide." });
   }
 
+  const conversationId = typeof body.conversation_id === "string" ? body.conversation_id : "";
+  const requestId = typeof body.request_id === "string" ? body.request_id : "";
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(conversationId) || !uuidPattern.test(requestId)) {
+    return jsonResponse(400, { error: "Identifiant de conversation invalide." });
+  }
   if (!Array.isArray(messages) || messages.length < 1 || messages.length > 12) {
     return jsonResponse(400, { error: "La conversation est invalide ou trop longue." });
   }
@@ -147,9 +154,31 @@ Deno.serve(async request => {
     }
     totalCharacters += message.content.length;
   }
-  if (totalCharacters > 7000 || messages[messages.length - 1].role !== "user") {
+  const latestUserMessage = messages[messages.length - 1];
+  if (totalCharacters > 7000 || latestUserMessage.role !== "user") {
     return jsonResponse(400, { error: "La conversation dépasse la limite ou ne contient pas de nouvelle question." });
   }
+
+  const { data: conversationRecord, error: conversationError } = await userClient
+    .from("assistant_conversations")
+    .select("id, assistant_scope")
+    .eq("id", conversationId)
+    .eq("user_id", authData.user.id)
+    .maybeSingle();
+  if (conversationError || conversationRecord?.assistant_scope !== "owner") {
+    return jsonResponse(403, { error: "Cette conversation OWNER n’est pas accessible." });
+  }
+  const { data: storedHistory, error: historyError } = await userClient
+    .from("assistant_messages")
+    .select("role, content")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .limit(10);
+  if (historyError) return jsonResponse(503, { error: "Impossible de charger l’historique de la conversation." });
+  const conversationForAI = [
+    ...(storedHistory || []).reverse().map(message => ({ role: message.role, content: message.content })),
+    { role: "user", content: latestUserMessage.content }
+  ];
 
   const { data: quotaAvailable, error: quotaError } = await userClient.rpc("consume_private_chat_quota");
   if (quotaError) {
@@ -173,7 +202,7 @@ Deno.serve(async request => {
         "Ne promets aucun gain et n’encourage pas les paris ou le jeu d’argent.",
         "Pour les sujets d’actualité, précise si l’information peut nécessiter une vérification."
       ].join(" "),
-      input: messages.map(message => ({ role: message.role, content: message.content })),
+      input: conversationForAI,
       maxOutputTokens: 900,
       authToken: token,
       signal: controller.signal
@@ -184,7 +213,18 @@ Deno.serve(async request => {
       return jsonResponse(502, { error: "L’assistant n’a pas renvoyé de réponse exploitable." });
     }
 
-    return jsonResponse(200, { text });
+    const { error: persistError } = await userClient.rpc("append_assistant_messages", {
+      p_conversation_id: conversationId,
+      p_request_id: requestId,
+      p_user_content: latestUserMessage.content,
+      p_assistant_content: text
+    });
+    if (persistError) {
+      console.error("Private chat history persistence failed.", persistError);
+      return jsonResponse(503, { error: "La réponse est prête, mais son enregistrement sécurisé a échoué. Réessaie." });
+    }
+
+    return jsonResponse(200, { text, conversation_id: conversationId, request_id: requestId });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
       return jsonResponse(504, { error: "La réponse a dépassé le délai autorisé. Réessaie." });
