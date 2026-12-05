@@ -30,13 +30,24 @@ import {
   UserRound,
   Users,
   Wallet,
-  X
+  X,
+  Activity,
+  BrainCircuit,
+  Cloud,
+  Database,
+  Gauge,
+  GitBranch,
+  LayoutDashboard,
+  Network,
+  Terminal,
+  Workflow
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
+const OWNER_APP_PAGES = new Set(["Espace OWNER", "AI Command Center", "Clés & accès", "Cash Zone Mail", "Pronos", "Memory Cloud", "Assistant"]);
 
 function PasskeyPanel() {
   const [passkeys, setPasskeys] = useState([]);
@@ -928,8 +939,7 @@ function AccountMfaPanel() {
 export default function App() {
   const [activePage, setActivePage] = useState(() => {
     const requestedOwnerPage = new URLSearchParams(window.location.search).get("ownerPage");
-    const ownerPages = ["Espace OWNER", "AI Command Center", "Clés & accès", "Cash Zone Mail", "Pronos"];
-    return ownerPages.includes(requestedOwnerPage) ? requestedOwnerPage : "Accueil";
+    return OWNER_APP_PAGES.has(requestedOwnerPage) ? requestedOwnerPage : "Accueil";
   });
   const [session, setSession] = useState(null);
   const [authInitializing, setAuthInitializing] = useState(true);
@@ -980,10 +990,11 @@ export default function App() {
   const canUsePrivateChat = isOwner;
   const canUseUserAssistant = Boolean(session?.user?.id);
 
-  // OWNER lands directly in the OWNER workspace after their authenticated profile loads.
+  // OWNER lands in the workspace by default, while preserving an explicit dashboard deep link.
   useEffect(() => {
     if (session?.user?.id && profile?.role === "OWNER" && !recoveryMode) {
-      setActivePage("Espace OWNER");
+      const requestedOwnerPage = new URLSearchParams(window.location.search).get("ownerPage");
+      setActivePage(OWNER_APP_PAGES.has(requestedOwnerPage) ? requestedOwnerPage : "Espace OWNER");
     }
   }, [session?.user?.id, profile?.role, recoveryMode]);
 
@@ -1002,7 +1013,7 @@ export default function App() {
       setNotice("Cet espace est réservé au compte OWNER.");
       return;
     }
-    if (page === "Clés & accès" && !isOwner) {
+    if (["Espace OWNER", "AI Command Center", "Clés & accès", "Memory Cloud"].includes(page) && !isOwner) {
       setNotice("Cet espace est réservé au compte OWNER.");
       return;
     }
@@ -3463,10 +3474,8 @@ export default function App() {
       return <section className="page-section" aria-live="polite"><p>Vérification de ta session sécurisée…</p></section>;
     }
     if (!PUBLIC_PAGES.has(activePage) && !session) return renderHome();
-    if (activePage === "Espace OWNER" && !isOwner) return renderHome();
+    if (["Espace OWNER", "AI Command Center", "Clés & accès", "Memory Cloud"].includes(activePage) && !isOwner) return renderHome();
     if (activePage === "Assistant" && !canUseUserAssistant) return renderHome();
-    if (activePage === "Clés & accès" && !isOwner) return renderHome();
-    if (activePage === "Memory Cloud" && !isOwner) return renderHome();
     if (activePage === "Accueil") return renderHome();
     if (activePage === "Portefeuille") return renderWallet();
     if (activePage === "Gains") return renderEarnings();
@@ -3487,7 +3496,10 @@ export default function App() {
         <MemoryCloud onNotice={setNotice} />
       </Suspense>
     );
-    if (activePage === "AI Command Center") return isOwner ? <AICommandCenter onNotice={setNotice} supabase={supabase} session={session} /> : renderHome();
+    if (activePage === "AI Command Center") {
+      const initialTab = new URLSearchParams(window.location.search).get("ownerTab") || "overview";
+      return isOwner ? <AICommandCenter onNotice={setNotice} supabase={supabase} session={session} initialTab={initialTab} /> : renderHome();
+    }
     if (activePage === "Profil") return renderProfile();
     return renderPlus();
   };
