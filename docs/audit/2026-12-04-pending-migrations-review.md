@@ -82,3 +82,18 @@ Les deux sources locales ont été archivées intégralement hors de `supabase/m
 ## Mise à jour du 5 décembre 2026 — ordre OWNER/AAL2
 
 La migration locale OWNER/AAL2 a été renommée en `20261204170000_owner_rpc_require_aal2.sql` pour la placer après `20261204161514_shared_owner_account_members.sql`, qui crée la table requise par le contrôle OWNER partagé. La définition conserve la jointure `owner_account_members`, le rôle OWNER et le claim AAL2. Le nom précédent `20261204070000_owner_rpc_require_aal2.sql` est retiré du dossier des migrations afin qu'aucun rejeu ne tente d'utiliser la table avant sa création.
+
+
+## Réconciliation actuelle du 5 décembre 2026 — contrôle avant rejeu
+
+Lecture SQL Supabase effectuée en lecture seule après la fusion #285 :
+
+- Historique distant : dernière version `20261205165504`.
+- Les versions `20261203080000`, `20261205200000` et `20261205210000` ne figurent pas dans l'historique distant.
+- `public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)` est absente.
+- La contrainte distante `owner_agent_tasks_category_check` n'autorise encore que `CONTENU`, `APPARENCE`, `ERREUR`, `FONCTIONNALITE` et `GENERAL`.
+- Les deux RPC de lease/heartbeat existent ; leurs définitions distantes doivent encore être comparées aux définitions locales complètes, en particulier le rejet de `p_lease_seconds IS NULL`.
+
+Les trois fichiers locaux concernés ont été relus. La migration de recherche crée des tables privées OWNER, des RPC limitées à `service_role`, des leases et un rapport append-only idempotent. Les deux autres migrations étendent la contrainte des catégories et remplacent les deux RPC de lease/heartbeat en conservant les contrôles de propriétaire et de worker.
+
+**Aucune de ces migrations n'a été appliquée à la production.** Ne pas marquer manuellement les versions comme appliquées. Le prochain contrôle doit être un rejeu complet de toutes les migrations sur une base Supabase locale jetable, suivi des tests DB et d'une comparaison des définitions SQL. La création d'une branche Supabase distante n'est pas nécessaire pour ce workflow local et ne doit pas être engagée sans confirmation de coût.
