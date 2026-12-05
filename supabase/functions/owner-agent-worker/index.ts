@@ -221,17 +221,20 @@ Retourne un rapport actionnable, les risques, les critères d’acceptation et l
 
     // Persist a concise private task memory when the server-side write gate is enabled.
     try {
-      await fetch(`${supabaseUrl}/functions/v1/ai-memory`, {
+      const memoryWriteResponse = await fetch(`${supabaseUrl}/functions/v1/ai-memory`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, apikey: publishableKey, "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "remember", agent_key: "automation", memory_type: "task_summary", scope: "PRIVATE",
           title: `Mission terminée : ${String(task.title || "Tâche").slice(0, 130)}`,
-          summary: String(agentData.text).slice(0, 500),
+          summary: "",
           content: `Mission : ${String(task.title || "")}\nCatégorie : ${String(task.category || "")}\nRésultat :\n${String(agentData.text).slice(0, 5000)}`
         }),
         signal: AbortSignal.timeout(12000)
       });
+      if (!memoryWriteResponse.ok) {
+        console.warn("AI memory write skipped because storage is not enabled or permission is missing.", memoryWriteResponse.status);
+      }
     } catch {
       console.warn("AI memory persistence failed; task result remains saved in the queue.");
     }
