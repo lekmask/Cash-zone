@@ -25,6 +25,8 @@ assert.doesNotMatch(edge, /memory_storage_objects"\)\.upsert/, "existing archive
 assert.match(edge, /checksum_sha256: checksumSha256/, "server must index plaintext SHA-256");
 assert.match(edge, /crypto\.subtle\.digest\("SHA-256"/, "server must hash uploaded and restored plaintext");
 assert.match(edge, /record\.checksum_sha256 && checksumSha256 !== record\.checksum_sha256/, "restore must compare SHA-256 against the stored index");
+assert.match(edge, /checksum_sha256,version_number/, "inventory must expose the stored checksum for restore verification");
+assert.match(edge, /Access-Control-Expose-Headers.*X-Content-SHA256/, "browser restore flow must be able to read the verified checksum header");
 assert.match(archive, /expectedChecksum/, "browser must independently verify the archive checksum acknowledgement");
 assert.match(docs, /round-trip|roundtrip|upload/i, "documentation must retain the real Blomp round-trip gate");
 assert.match(owner, /append_assistant_messages/, "ChatGPT import must use the idempotent server RPC");
