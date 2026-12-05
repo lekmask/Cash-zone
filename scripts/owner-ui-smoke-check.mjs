@@ -25,6 +25,8 @@ assert.match(app, /<AICommandCenter[^>]*initialTab=\{initialTab\}/, "App routes 
 assert.match(main, /routeParams\.get\("owner"\) === "1"/, "The OWNER Studio route must remain available");
 
 assert.match(ai, /import OwnerGovernorDashboard from "\.\/OwnerGovernorDashboard\.jsx"/, "AI console must mount the OWNER governor dashboard");
+assert.match(ai, /VITE_OWNER_GOVERNOR_ENABLED === "true"/, "Governor dashboard must remain hidden until backend deployment and validation");
+assert.match(ai, /ownerGovernorEnabled && <OwnerGovernorDashboard/, "Governor dashboard must be feature-gated");
 assert.match(ai, /<OwnerGovernorDashboard supabase=\{supabase\} session=\{session\}/, "Governor dashboard must receive the authenticated OWNER session");
 assert.match(governor, /functions\.invoke\("owner-agent-command"/, "Governor commands must pass through the server command gateway");
 assert.match(governor, /action: "submit"/, "Governor must use the authenticated task submission contract");
