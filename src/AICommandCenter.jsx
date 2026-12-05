@@ -85,7 +85,7 @@ const clearConfig = () => {
   }
 };
 
-export default function AICommandCenter({ onNotice, supabase, session }) {
+export default function AICommandCenter({ onNotice, supabase, session, initialTab = "overview" }) {
   const [tab, setTab] = useState(() => NAV.some(([id]) => id === initialTab) ? initialTab : "overview");
   const [bots, setBots] = useState(() => readConfig()?.bots || DEFAULT_BOTS);
   const [settings, setSettings] = useState(() => readConfig()?.settings || {
@@ -126,6 +126,10 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
   const [mfaFactorId, setMfaFactorId] = useState("");
   const [mfaCode, setMfaCode] = useState("");
   const [mfaMessage, setMfaMessage] = useState("");
+
+  useEffect(() => {
+    setTab(NAV.some(([id]) => id === initialTab) ? initialTab : "overview");
+  }, [initialTab]);
 
   useEffect(() => {
     if (!supabase || !session?.user?.id) return undefined;
@@ -412,14 +416,20 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
         <article><span>Profils locaux</span><strong>{bots.length.toString().padStart(2,"0")}</strong><small><Bot size={13}/> Configurations de cet appareil</small></article>
         <article><span>Workflows</span><strong>{workflows.length.toString().padStart(2,"0")}</strong><small><Workflow size={13}/> {workflows.filter(item=>item.enabled).length} activés</small></article>
         <article><span>Orchestration</span><strong>{settings.multiAgent ? "ON" : "OFF"}</strong><small><Network size={13}/> Multi-agents</small></article>
-        <article><span>Mémoire</span><strong>GitHub Docs</strong><small><Database size={13}/> Mémoire projet versionnée · non sensible</small></article>
+        <article><span>Mémoire</span><strong>Blomp</strong><small><Database size={13}/> Stockage cible des fichiers mémoire · configuration à vérifier</small></article>
       </section>
 
       <div className="ai-console-layout">
         <nav className="ai-console-nav" aria-label="Navigation du centre IA">
-          {NAV.map(([id, label, Icon]) => <button key={id} className={tab===id?"active":""} onClick={()=>setTab(id)}><Icon size={17}/><span>{label}</span><ChevronRight size={14}/></button>)}
+          {NAV.map(([id, label, Icon]) => <button type="button" key={id} className={tab===id?"active":""} aria-current={tab===id?"page":undefined} onClick={()=>setTab(id)}><Icon size={17}/><span>{label}</span><ChevronRight size={14}/></button>)}
           <div className="ai-nav-foot"><ShieldCheck size={16}/> Espace privé OWNER</div>
         </nav>
+        <label className="ai-mobile-nav">
+          <span>Rubrique du centre OWNER</span>
+          <select value={tab} onChange={event=>setTab(event.target.value)}>
+            {NAV.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
 
         <section className="ai-console-content">
           {tab === "operations" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">SERVICE HEALTH</span><h2>Diagnostic live</h2><p>État vérifié depuis cette session, sans action destructive.</p></div><Gauge/></div><AIOperations/></>}
@@ -429,7 +439,7 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
             <div className="ai-overview-grid">
               <article className="ai-feature-card ai-feature-main"><div className="ai-feature-icon"><BrainCircuit size={25}/></div><span className="ai-eyebrow">ORCHESTRATEUR CENTRAL</span><h3>Un cerveau. Tous tes agents.</h3><p>Le coordinateur est configuré pour découper les missions et les distribuer aux agents autorisés. L'exécution réelle dépend des outils et services serveur connectés.</p><button onClick={()=>setTab("bots")}>Gérer les agents <ChevronRight size={15}/></button></article>
               <article className="ai-info-card"><Cpu/><span>Modèle par défaut</span><strong>{settings.model}</strong><small>Modèle logique sélectionné</small></article>
-              <article className="ai-info-card"><Database/><span>Stockage mémoire</span><strong>GitHub Docs</strong><small>Base documentaire versionnée · aucune donnée privée</small></article>
+              <article className="ai-info-card"><Database/><span>Stockage mémoire</span><strong>Blomp</strong><small>Stockage Blomp des fichiers mémoire · Supabase conserve comptes et métadonnées</small></article>
               <article className="ai-info-card"><LockKeyhole/><span>Validation OWNER</span><strong>{settings.approval ? "Obligatoire" : "Désactivée"}</strong><small>Pour les actions sensibles</small></article>
             </div>
             <section className="ai-panel ai-hierarchy-panel" aria-labelledby="ai-hierarchy-title">

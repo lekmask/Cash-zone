@@ -608,7 +608,8 @@ export default function OwnerStudio() {
   return <main className="owner-manager">
     <aside className="om-sidebar">
       <a className="om-brand" href={OWNER_STUDIO_URL}>CASH ZONE <i>/</i> MANAGER</a>
-      <div className="om-user"><span>{(profile?.display_name || "OWNER").slice(0,1).toUpperCase()}</span><div><b>{profile?.display_name || "OWNER"}</b><small>Accès propriétaire vérifié</small></div></div>      <nav>{NAV.map(([label, Icon]) => <button key={label} className={section === label ? "selected" : ""} onClick={() => setSection(label)}><Icon size={17}/>{label}<ChevronRight size={14}/></button>)}</nav>
+      <div className="om-user"><span>{(profile?.display_name || "OWNER").slice(0,1).toUpperCase()}</span><div><b>{profile?.display_name || "OWNER"}</b><small>Accès propriétaire vérifié</small></div></div>      <nav aria-label="Navigation OWNER">{NAV.map(([label, Icon]) => <button type="button" key={label} className={section === label ? "selected" : ""} aria-current={section === label ? "page" : undefined} onClick={() => setSection(label)}><Icon size={17}/><span>{label}</span><ChevronRight size={14}/></button>)}</nav>
+      <label className="om-mobile-section-picker"><span>Ouvrir une rubrique OWNER</span><select value={section} onChange={event => setSection(event.target.value)}>{NAV.map(([label])=><option key={label} value={label}>{label}</option>)}</select></label>
       <div className="om-sidebar-bottom"><span className="om-live-dot"/> Session sécurisée <button onClick={signOut}><LogOut size={14}/> Déconnexion</button></div>
     </aside>
 
@@ -620,13 +621,10 @@ export default function OwnerStudio() {
 
       {notice && <div className="om-notice"><CheckCircle2 size={16}/>{notice}<button onClick={() => setNotice("")}><X size={15}/></button></div>}
 
-      <section className="om-panel" aria-label="Comptes du propriétaire">
-        <header><div><small>IDENTITÉ DU PROPRIÉTAIRE</small><h3>Comptes reconnus comme les tiens</h3></div><ShieldCheck size={18}/></header>
-        <div className="om-team-grid">
-          <article className="om-team"><header><b>Lek</b><span className="om-pill">Compte associé</span></header><p className="om-muted">Connexion e-mail</p></article>
-          <article className="om-team"><header><b>Jenny Wap</b><span className="om-pill">Compte associé</span></header><p className="om-muted">Compte OWNER</p></article>
-        </div>
-        <p className="om-muted">Ces deux profils sont présentés comme appartenant au même propriétaire. Leurs connexions, rôles techniques, soldes et historiques restent distincts ; cette mention ne modifie aucun droit d’accès.</p>
+      <section className="om-identity-strip" aria-label="Session propriétaire active">
+        <span className="om-identity-icon"><ShieldCheck size={18}/></span>
+        <span><small>SESSION OWNER AUTHENTIFIÉE</small><strong>{profile?.display_name || "Propriétaire"}</strong><em>{session?.user?.email || "Identité confirmée par Supabase"}</em></span>
+        <span className="om-identity-level">AAL2 · VÉRIFIÉ</span>
       </section>
 
       {section === "Tableaux de bord" && <div className="om-page">
@@ -802,14 +800,14 @@ export default function OwnerStudio() {
       </div>}
 
       {section === "Sécurité" && <div className="om-page">
-        <div className="om-section-intro"><div><span className="om-eyebrow">SECURITY & GOVERNANCE</span><h2>Contrôles de sécurité</h2><p>Constats vérifiés lors de l'audit en lecture seule du 2 décembre 2026.</p></div></div>
+        <div className="om-section-intro"><div><span className="om-eyebrow">SECURITY & GOVERNANCE</span><h2>Contrôles de sécurité</h2><p>Dernier audit Supabase en lecture seule : 5 décembre 2026. Les valeurs sont des constats datés, pas un monitoring temps réel.</p></div></div>
         <div className="om-security-grid">
-          <article><span className="om-alert-icon"><CircleAlert/></span><b>27 RPC SECURITY DEFINER</b><strong>À examiner</strong><small>Exécutables par authenticated ; vérification individuelle requise, aucune révocation globale.</small></article>
-          <article><span className="om-alert-icon"><CircleAlert/></span><b>6 tables RLS sans politique</b><strong>À confirmer</strong><small>Accès probablement réservé au serveur ; confirmer les usages avant d'ajouter des politiques.</small></article>
-          <article><span className="om-alert-icon"><CircleAlert/></span><b>Protection mots de passe compromis</b><strong>Désactivée</strong><small>À activer dans Supabase Auth après recette des parcours de connexion.</small></article>
-          <article><span className="om-alert-icon"><Activity/></span><b>24 index FK manquants</b><strong>À optimiser</strong><small>Proposition SQL séparée ; aucune migration appliquée.</small></article>
+          <article><span className="om-alert-icon"><ShieldCheck/></span><b>61 tables publiques</b><strong>RLS activé sur 61</strong><small>Aucune table publique contrôlée sans RLS lors du dernier relevé.</small></article>
+          <article><span className="om-alert-icon"><CircleAlert/></span><b>55 fonctions SECURITY DEFINER</b><strong>35 à revoir</strong><small>L’advisor signale 35 fonctions exécutables par authenticated. Revue fonction par fonction avant toute révocation.</small></article>
+          <article><span className="om-alert-icon"><Activity/></span><b>Advisors Supabase</b><strong>Aucun CRITICAL signalé</strong><small>Ce résultat ne remplace pas un audit complet des permissions, des secrets et des chemins d’exécution.</small></article>
+          <article><span className="om-alert-icon"><LockKeyhole/></span><b>Actions sensibles</b><strong>AAL2 et approbation OWNER</strong><small>Aucune activation d’agent, migration distante, opération financière ou publication automatique n’est autorisée par cet écran.</small></article>
         </div>
-        <div className="om-note"><LockKeyhole size={16}/> Les secrets ne sont jamais affichés. Les opérations IAM, migrations, rôles, paiements et déploiements exigent un diff précis et une approbation OWNER explicite.</div>
+        <div className="om-note"><LockKeyhole size={16}/> Les secrets ne sont jamais affichés. Les permissions SQL doivent être vérifiées individuellement ; aucune révocation globale n’est effectuée depuis cette console.</div>
       </div>}
 
       {section === "Assistant OWNER" && <div className="om-page">
