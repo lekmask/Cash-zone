@@ -146,3 +146,30 @@ Ces écarts confirment que les trois migrations ci-dessus ne sont pas simplement
 - PR #284 : toujours ouverte en brouillon ; sa base est le commit #280. Elle doit être relue et actualisée avant toute fusion.
 - PR #285 : fusionnée ; ne plus la traiter comme une PR en attente.
 - PR #281 : branche historique obsolète ; ne pas la fusionner.
+
+
+## Addendum — contrôle après fusion de la PR #285 (2026-12-05 21:30 CET)
+
+### PR #285 — correctif mémoire intégré
+
+- La PR #285 a été fusionnée le 2026-12-05 à 20:29:11 UTC dans le commit `cd808b262224b0f0fcb5e2ab6c3c810176a90bcb`.
+- Le workflow `CASH ZONE - Quality checks` du commit candidat a terminé avec succès. Les étapes dédiées au type-check Deno, aux tests des permissions mémoire, à la validation du manifeste, à l'audit npm et au build sont vertes.
+- Le correctif protège les lectures privées et partagées par des contrôles distincts et ferme l'accès partagé en cas de permission absente. Les écritures PRIVATE exigent `memory.write.own`; les écritures SHARED exigent aussi `memory.write.shared`; la suppression reste soumise au droit critique et à l'approbation OWNER.
+- La fusion GitHub ne déploie pas à elle seule la fonction Edge `ai-memory`. La version de production observée reste v3 au dernier relevé. Ne pas annoncer le correctif comme actif en production avant comparaison de l'empreinte distante et déploiement explicitement approuvé.
+- La PR #281 demeure une ancienne branche divergente et ne doit pas être fusionnée.
+
+### CI de l'audit documentaire
+
+La PR #284 reste ouverte et en brouillon. Son workflow qualité le plus récent consulté a terminé avec succès, y compris les contrôles de migration baseline, manifeste, permissions mémoire, build et UX. Le workflow Pages a construit/préparé un artefact, mais l'étape de publication a été ignorée : ce run ne prouve pas une nouvelle publication du site.
+
+### Vérification des incidents 503
+
+Une nouvelle requête en lecture seule sur les journaux Edge des dernières 24 heures (fenêtre 2026-12-04 20:30 UTC à 2026-12-05 20:30 UTC) n'a retourné aucun événement de statut 503. Cela ne démontre pas une résolution : la fenêtre est limitée, et les fonctions Inspector/Contremaître distantes restent aux versions v10/v26, antérieures au nouveau diagnostic structuré du dépôt.
+
+### Contrats de file et migrations
+
+Les fonctions SQL distantes observées comprennent `owner_agent_claim_task`, `owner_agent_finish_task`, `owner_agent_acquire_resource_lock` et `owner_agent_heartbeat_task`. Les fonctions spécialisées de recherche `owner_agent_claim_research_task` et `owner_agent_record_research_report` ne figurent pas dans l'inventaire distant observé. Les trois migrations listées plus haut restent absentes de l'historique de migrations de production au dernier relevé. Aucun appel de fonction métier ni aucune mutation SQL n'a été exécuté.
+
+### Décision opérationnelle
+
+Le correctif mémoire est intégré au dépôt, mais son activation en production reste non vérifiée. Le prochain lot sûr est un replay complet des migrations sur une base jetable, puis une comparaison des définitions SQL et des contrats worker/queue. Ne pas activer le scheduler, ne pas synchroniser les grants et ne pas déployer les Edge Functions avant ces validations et une approbation OWNER explicite.
