@@ -11,7 +11,8 @@ begin
     'public.ai_agent_assistant_links',
     'public.ai_permission_catalog',
     'public.owner_architecture_configs',
-    'public.owner_architecture_config_revisions'
+    'public.owner_architecture_config_revisions',
+    'public.owner_agent_specialists'
   ] loop
     if not has_table_privilege('service_role', table_name, 'SELECT') then
       raise exception 'service_role lost read access to %', table_name;
@@ -35,7 +36,8 @@ begin
   foreach function_signature in array array[
     'public.owner_save_architecture_config(uuid,uuid,bigint,jsonb)',
     'public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)',
-    'public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)'
+    'public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)',
+    'public.owner_architecture_inspect(uuid,text,text,jsonb,jsonb)'
   ] loop
     if has_function_privilege('service_role', function_signature, 'EXECUTE') then
       raise exception 'service_role can still execute %', function_signature;
