@@ -54,7 +54,7 @@ const NAV = [
   ["overview", "Vue générale", Activity], ["operations", "Diagnostic live", Gauge], ["bots", "Agents & métiers", Bot],
   ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
   ["architecture", "Architecture IA", Network], ["ai-memory", "Mémoire IA", BrainCircuit],
-  ...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : []), ["integrations", "Connexions", Cable],
+  ["memory", "Mémoire Cloud", Cloud], ["integrations", "Connexions", Cable],
   ["security", "Sécurité OWNER", ShieldCheck], ["settings", "Réglages", Settings2],
   ["logs", "Journaux système", Terminal]
 ];

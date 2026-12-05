@@ -74,7 +74,8 @@ assert.ok(app.includes('error?.code === "otp_disabled"') && app.includes("La con
 assert.ok(app.includes('disabled={authBusy}'), "Auth submit controls must prevent duplicate submissions while busy");
 assert.ok(app.includes('["Memory Cloud", "Gestionnaire multi-comptes Blomp, mémoire et sauvegardes", "Memory Cloud"]'), "The OWNER dashboard must expose the Memory Cloud manager");
 assert.ok(app.includes('if (activePage === "Memory Cloud" && !isOwner) return renderHome();'), "Memory Cloud must remain OWNER-only");
-assert.ok(aiConsole.includes('...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : [])'), "The nested AI-console storage tab must remain explicitly opt-in");
+assert.ok(aiConsole.includes('["memory", "Mémoire Cloud", Cloud]'), "The nested AI-console Memory Cloud dashboard must remain visible");
+assert.ok(aiConsole.includes('disabled={!memoryCloudEnabled}'), "External storage assignment must remain explicitly opt-in");
 assert.ok(aiConsole.includes('lazy(() => import("./MemoryCloud"))'), "Memory Cloud must remain lazy-loaded");
 assert.ok(memoryCloud.includes("aucune limite logicielle fixe"), "The Blomp account manager must not impose an arbitrary software account cap");
 assert.ok(aiConsole.includes('import AIArchitecture from "./AIArchitecture.jsx"'), "AI console must load the architecture module");

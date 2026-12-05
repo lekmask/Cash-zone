@@ -27,7 +27,6 @@ const NAV = [
   ["Assistant OWNER", MessageSquare]
 ];
 
-const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
 const OWNER_DASHBOARDS = [
   { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
@@ -45,7 +44,7 @@ const OWNER_DASHBOARDS = [
   { id: "ai-workflows", label: "Automatisations", description: "Workflows et règles de validation", page: "Automatisations IA", tab: "workflows", icon: Workflow },
   { id: "ai-architecture", label: "Architecture IA", description: "Cartographie des agents, systèmes et permissions", page: "Architecture IA", tab: "architecture", icon: GitBranch },
   { id: "ai-memory", label: "Mémoire IA", description: "Mémoire des agents et espaces de travail", page: "Mémoire IA", tab: "ai-memory", icon: Database },
-  ...(memoryCloudEnabled ? [{ id: "memory-cloud", label: "Mémoire Cloud", description: "Gestionnaire de stockage et d'archives", page: "Memory Cloud", icon: Cloud }] : []),
+  { id: "memory-cloud", label: "Mémoire Cloud", description: "Gestionnaire de stockage et d'archives · état et configuration", page: "Memory Cloud", icon: Cloud },
   { id: "ai-integrations", label: "Connexions IA", description: "Fournisseurs, API et intégrations", page: "Connexions IA", tab: "integrations", icon: Cable },
   { id: "ai-security", label: "Sécurité IA", description: "Permissions et authentification OWNER", page: "Sécurité IA", tab: "security", icon: ShieldCheck },
   { id: "ai-settings", label: "Réglages IA", description: "Paramètres généraux du centre IA", page: "Réglages IA", tab: "settings", icon: LockKeyhole },
