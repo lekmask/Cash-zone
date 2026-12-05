@@ -21,8 +21,7 @@ Fichiers locaux absents du manifeste de correspondance :
 
 1. `20261203080000_owner_research_worker.sql`
 2. `20261203120000_offerwall_gg_rewards.sql`
-3. `20261204070000_owner_rpc_require_aal2.sql`
-4. `20261204193000_owner_agent_scheduler_run_ledger.sql`
+3. `20261204193000_owner_agent_scheduler_run_ledger.sql`
 
 Ces fichiers ne doivent pas être poussés automatiquement en production. Étapes sûres :
 - examiner le SQL, les dépendances et l'idempotence de chaque fichier ;
