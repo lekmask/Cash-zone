@@ -24,31 +24,24 @@ create table if not exists public.memory_storage_objects (
   ),
   unique(owner_id, provider, object_key)
 );
-create index if not exists memory_storage_objects_owner_created_idx
-  on public.memory_storage_objects(owner_id, created_at desc);
-create index if not exists memory_storage_objects_space_idx
-  on public.memory_storage_objects(owner_id, space, created_at desc);
+create index if not exists memory_storage_objects_owner_created_idx on public.memory_storage_objects(owner_id, created_at desc);
+create index if not exists memory_storage_objects_space_idx on public.memory_storage_objects(owner_id, space, created_at desc);
 alter table public.memory_storage_objects enable row level security;
 drop policy if exists memory_storage_objects_owner_select on public.memory_storage_objects;
 drop policy if exists memory_storage_objects_no_client_write on public.memory_storage_objects;
 revoke all on table public.memory_storage_objects from public, anon, authenticated;
 grant all on table public.memory_storage_objects to service_role;
-
 create table if not exists public.memory_storage_audit (
   id bigint generated always as identity primary key,
   owner_id uuid not null references auth.users(id) on delete cascade,
   action text not null check (action in ('UPLOAD','DOWNLOAD','DELETE','BACKUP','RESTORE','SYNC')),
   provider text not null check (provider = 'blomp_s3'),
-  object_key text check (
-    object_key is null
-    or object_key ~ '^(owner|ia_assistant|ia_agent|shared)/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}/[A-Za-z0-9][A-Za-z0-9._-]{0,127}(/[A-Za-z0-9][A-Za-z0-9._-]{0,127})*$'
-  ),
+  object_key text check (object_key is null or object_key ~ '^(owner|ia_assistant|ia_agent|shared)/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}/[A-Za-z0-9][A-Za-z0-9._-]{0,127}(/[A-Za-z0-9][A-Za-z0-9._-]{0,127})*$'),
   outcome text not null check (outcome in ('SUCCESS','FAILURE')),
   details jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
-create index if not exists memory_storage_audit_owner_created_idx
-  on public.memory_storage_audit(owner_id, created_at desc);
+create index if not exists memory_storage_audit_owner_created_idx on public.memory_storage_audit(owner_id, created_at desc);
 alter table public.memory_storage_audit enable row level security;
 drop policy if exists memory_storage_audit_owner_select on public.memory_storage_audit;
 drop policy if exists memory_storage_audit_no_client_write on public.memory_storage_audit;

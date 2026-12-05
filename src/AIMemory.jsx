@@ -53,7 +53,7 @@ export default function AIMemory({ onNotice }) {
   const remove=async item=>{
     if(!window.confirm(`Supprimer définitivement « ${item.title} » de la mémoire de cet agent ?`))return;
     setBusy(true);setError("");
-    try{await invoke("delete",{id:item.id});await refresh();onNotice?.("Souvenir supprimé de Blomp.");}
+    try{await invoke("delete",{id:item.id,owner_approved:true});await refresh();onNotice?.("Souvenir supprimé de Blomp.");}
     catch(err){setError(err?.message||"Suppression impossible.");}
     finally{setBusy(false);}
   };
