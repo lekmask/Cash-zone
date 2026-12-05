@@ -97,12 +97,13 @@ Deno.serve(async request => {
     if (existingError) return response(503, { error: "La file OWNER est indisponible." }, headers);
     if (existing) {
       task = existing;
-      await admin.from("owner_agent_task_events").insert({
+      const { error: eventError } = await admin.from("owner_agent_task_events").insert({
         owner_id: ownerId, task_id: task.id, request_id: requestId,
         event_type: "ORDER_DEDUPLICATED", actor_type: "OWNER",
         actor_key: auth.user.id, source_device: device,
         details: { title, duplicate_request: true }
       });
+      if (eventError) return response(503, { error: "Journal d’ordres indisponible; réessaie avec le même identifiant de requête.", task_id: task.id }, headers);
     } else {
       const { data: inserted, error: insertError } = await admin.from("owner_agent_tasks").insert({
         owner_id: ownerId, task_key: requestId, title, prompt, category,
@@ -118,12 +119,13 @@ Deno.serve(async request => {
           else return response(503, { error: "L'ordre n'a pas pu être enregistré." }, headers);
         } else return response(503, { error: "L'ordre n'a pas pu être enregistré." }, headers);
       } else task = inserted;
-      await admin.from("owner_agent_task_events").insert({
+      const { error: eventError } = await admin.from("owner_agent_task_events").insert({
         owner_id: ownerId, task_id: task.id, request_id: requestId,
         event_type: "ORDER_RECEIVED", actor_type: "OWNER",
         actor_key: auth.user.id, source_device: device,
         details: { title, category, agent_key: agentKey, prompt_length: prompt.length }
       });
+      if (eventError) return response(503, { error: "Ordre enregistré mais journal indisponible; réessaie avec le même identifiant.", task_id: task.id }, headers);
     }
     return response(202, { accepted: true, task, request_id: requestId, source_device: device }, headers);
   }
