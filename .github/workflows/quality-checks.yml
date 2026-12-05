@@ -43,6 +43,8 @@ jobs:
         run: deno check --node-modules-dir=auto supabase/functions/owner-control-agent/index.ts supabase/functions/owner-agent-worker/index.ts supabase/functions/ai-permission-control/index.ts supabase/functions/owner-research-worker/index.ts supabase/functions/owner-architecture-inspector/index.ts supabase/functions/owner-architecture-config/index.ts supabase/functions/owner-agent-scheduler/index.ts supabase/functions/integration-control-agent/index.ts supabase/functions/telegram-auth/index.ts supabase/functions/ayet-rewards/index.ts supabase/functions/prediction-agent/index.ts supabase/functions/private-chat/index.ts supabase/functions/memory-cloud/index.ts supabase/functions/ai-memory/index.ts supabase/functions/blomp-account-manager/index.ts supabase/functions/offerwall-gg-rewards/index.ts
       - name: Test OWNER AAL2 claim guard and Telegram authentication
         run: deno test supabase/functions/_shared/owner-mfa.test.ts supabase/functions/_shared/memory-cloud-security.test.ts supabase/functions/_shared/research-safety_test.ts supabase/functions/_shared/telegram-init-data.test.ts supabase/functions/_shared/blomp-account-security.test.ts supabase/functions/_shared/blomp-storage-runtime.test.ts
+      - name: Test AI memory scope permission gates
+        run: deno test supabase/functions/_shared/ai-memory-permissions.test.ts
       - name: Verify partner callback safeguards (no real wallet writes)
         run: npm run offerwall:check && npm run ayet:check
       - name: Validate Supabase CLI v3, JSONC config and migration baseline
