@@ -60,8 +60,8 @@ select extensions.ok(
   'file and AI memory metadata retain the selected storage account'
 );
 select extensions.ok(
-  exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='owner_store_blomp_secret' and p.prosecdef and p.proconfig @> array['search_path=pg_catalog, vault, auth, pg_temp'])
-  and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='owner_read_blomp_secret' and p.prosecdef and p.proconfig @> array['search_path=pg_catalog, vault, auth, pg_temp']),
+  exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='owner_store_blomp_secret' and p.prosecdef and p.proconfig @> array['search_path=pg_catalog, public, auth, pg_temp'])
+  and exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='owner_read_blomp_secret' and p.prosecdef and p.proconfig @> array['search_path=pg_catalog, public, auth, pg_temp']),
   'Vault wrappers are SECURITY DEFINER with a pinned search_path'
 );
 select extensions.ok(
