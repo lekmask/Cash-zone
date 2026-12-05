@@ -8,23 +8,21 @@ Les opérations OWNER protégées restent soumises à une session humaine OWNER 
 
 ## Avancement confirmé
 
-- Deux exécutions récentes du workflow `CASH ZONE - Quality checks` ont réussi : installation, vérification Deno/TypeScript des Edge Functions listées, tests de garde MFA/Telegram, vérifications callbacks AYET/Offerwall, audit dépendances, build Vite, contrôles UX/accessibilité et assets.
-- Le workflow de replay Supabase existe et rejoue les migrations dans une base locale jetable, puis exécute les tests DB. Il n'a pas été exécuté dans les deux exécutions qualité consultées.
-- Le dépôt possède 40 fichiers SQL locaux et l'historique distant Supabase contient 35 versions.
-- Le manifeste de migration mappe explicitement 35 fichiers locaux à 35 versions distantes. Cinq migrations locales ne sont pas présentes dans ce manifeste.
-- Le dépôt expose 27 demandes de fusion ouvertes au moment du contrôle. Elles doivent être classées par dépendances, base, conflits et couverture de tests ; aucune fusion globale n'est sûre.
-- Le linter Supabase remonte 30 fonctions `SECURITY DEFINER` exécutables par `authenticated`. L'avertissement est un signal d'audit, pas à lui seul une preuve de vulnérabilité : certaines fonctions vérifient explicitement `auth.uid()` ou `is_owner()`. Les droits et corps doivent être évalués fonction par fonction.
-- Le linter remonte également des politiques RLS permissives multiples sur 19 tables, principalement des avertissements de performance. Ne pas supprimer/resserrer ces politiques en bloc : cela pourrait casser les parcours utilisateur ou l'accès OWNER.
+- Au 5 décembre, le workflow `CASH ZONE - Quality checks` a réussi sur `main` après la réconciliation documentaire et l'archivage des doublons.
+- Le workflow `Supabase local migration test` a réussi sur une base jetable : rejeu complet, assertions de sécurité/schéma et vérification de l'historique.
+- Le dépôt contient 63 fichiers SQL ; l'historique Supabase distant contient 59 versions ; quatre fichiers locaux restent non appariés et bloqués pour revue.
+- La PR #266 a été fusionnée après réussite des tests ; la PR #269 prépare l'archivage de quatre copies exactes et de deux révisions supersédées, sans changement de production.
+- Le linter Supabase remonte 35 fonctions `SECURITY DEFINER` exécutables par `authenticated`. C'est un signal d'audit, pas à lui seul une preuve de vulnérabilité : plusieurs fonctions vérifient explicitement `auth.uid()`, `is_owner()` ou les droits propres à l'utilisateur. Les droits et corps doivent être évalués fonction par fonction.
+- Le linter remonte également des politiques RLS permissives multiples sur 17 tables. Ne pas supprimer/resserrer ces politiques en bloc : cela pourrait casser les parcours utilisateur ou l'accès OWNER.
 
 ## Blocage 1 — migrations non réconciliées
 
 Fichiers locaux absents du manifeste de correspondance :
 
-1. `20261203030000_memory_cloud_storage.sql`
-2. `20261203070000_ai_memory_blomp.sql`
-3. `20261203080000_owner_research_worker.sql`
-4. `20261203120000_offerwall_gg_rewards.sql`
-5. `20261204112831_optimize_remaining_auth_rls_policies.sql`
+1. `20261203080000_owner_research_worker.sql`
+2. `20261203120000_offerwall_gg_rewards.sql`
+3. `20261204070000_owner_rpc_require_aal2.sql`
+4. `20261204193000_owner_agent_scheduler_run_ledger.sql`
 
 Ces fichiers ne doivent pas être poussés automatiquement en production. Étapes sûres :
 - examiner le SQL, les dépendances et l'idempotence de chaque fichier ;
