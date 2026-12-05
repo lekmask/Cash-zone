@@ -31,3 +31,10 @@ This archives the CASH ZONE OWNER/foreman conversation. It does not automaticall
 - No task lease, worker dispatch, scheduler, agent registry, or memory operation may depend on a phone session, browser tab, local filesystem, or device-specific routing.
 - `source_device` is optional audit metadata only; it is never authentication, authorization, routing, or worker selection.
 - The shared conversation is server-persisted in Supabase; Blomp stores immutable encrypted snapshots. No local transcript persistence is required.
+
+## Read-only production audit — 2026-12-06
+- Supabase project `cash-zone` is ACTIVE_HEALTHY; the deployed `memory-cloud` Edge Function is ACTIVE (version 2) with JWT verification enabled.
+- The deployed Blomp account manager is ACTIVE and exposes a separate `verify-roundtrip` action. That action writes and deletes a temporary object and updates verification metadata; it was deliberately NOT called during this read-only audit.
+- Read-only metadata counts: 0 Blomp accounts, 0 active accounts, 0 namespace routes, 0 indexed objects, 0 audit events, 0 settings rows, 0 write-enabled rows, and 0 verified round-trips. No credential or encryption-key values were queried.
+- The remote `memory_storage_objects.checksum_sha256` column exists. The branch now reserves object metadata with INSERT (not UPSERT), stores the plaintext SHA-256, and checks it after server-side decryption. This branch code is not deployed.
+- Because no Blomp account or route is configured, a real read-only bucket inventory and the round-trip/restore test cannot be performed yet. Do not call `verify-roundtrip`, add credentials, create routes, or enable writes without an explicit next-step authorization.
