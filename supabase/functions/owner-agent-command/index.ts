@@ -1,0 +1,167 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
+import { requireAgentPermission } from "../_shared/ai-permissions.ts";
+
+type Json = Record<string, unknown>;
+const CATEGORIES = new Set(["CONTENU", "APPARENCE", "ERREUR", "FONCTIONNALITE", "GENERAL"]);
+const DEVICES = new Set(["iphone-se", "iphone-13", "unknown"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const publishableKey = () => {
+  const raw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (raw) {
+    try {
+      const keys = JSON.parse(raw);
+      if (typeof keys.default === "string") return keys.default;
+    } catch { console.error("Publishable key map is invalid."); }
+  }
+  return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+};
+const allowedOrigins = new Set([
+  "https://lekmask.github.io",
+  "https://cash-zone.krs93bangbang.workers.dev",
+  ...(Deno.env.get("OWNER_AGENT_ALLOWED_ORIGINS") || "").split(",").map(x => x.trim()).filter(Boolean)
+]);
+const cors = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin"
+});
+const response = (status: number, body: Json, headers: HeadersInit = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
+
+Deno.serve(async request => {
+  const origin = request.headers.get("Origin");
+  const headers = cors(origin);
+  if (origin && !allowedOrigins.has(origin)) return response(403, { error: "Origine non autorisée." }, headers);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (request.method !== "POST") return response(405, { error: "Méthode non autorisée." }, headers);
+
+  const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = publishableKey();
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!token || !url || !anon || !serviceKey) return response(503, { error: "Passerelle OWNER indisponible." }, headers);
+
+  let body: any;
+  try {
+    const raw = await request.text();
+    if (raw.length > 12000) return response(413, { error: "Ordre trop volumineux." }, headers);
+    body = JSON.parse(raw);
+  } catch { return response(400, { error: "JSON invalide." }, headers); }
+
+  const user = createClient(url, anon, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: { Authorization: `Bearer ${token}` } }
+  });
+  const { data: auth, error: authError } = await user.auth.getUser(token);
+  if (authError || !auth.user) return response(401, { error: "Session invalide." }, headers);
+  const { data: profile, error: profileError } = await user.from("profiles")
+    .select("role").eq("id", auth.user.id).maybeSingle();
+  if (profileError) return response(503, { error: "Contrôle OWNER indisponible." }, headers);
+  if (profile?.role !== "OWNER") return response(403, { error: "Accès réservé à OWNER." }, headers);
+  if (!hasAal2(token)) return response(403, {
+    code: "OWNER_MFA_REQUIRED", error: "Une session OWNER AAL2 récente est requise."
+  }, headers);
+
+  const ownerId = await resolveOwnerAccountId(user);
+  if (!ownerId) return response(403, { error: "Compte OWNER partagé indisponible." }, headers);
+  const admin = createClient(url, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+
+  if (body?.action === "submit") {
+    const requestId = typeof body.request_id === "string" ? body.request_id : "";
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+    const category = typeof body.category === "string" ? body.category.toUpperCase() : "";
+    const device = DEVICES.has(body.source_device) ? body.source_device : "unknown";
+    const agentKey = typeof body.agent_key === "string" ? body.agent_key : "owner-control-agent";
+    if (!UUID.test(requestId) || title.length < 2 || title.length > 160
+      || prompt.length < 5 || prompt.length > 5000 || !CATEGORIES.has(category)
+      || agentKey !== "owner-control-agent") {
+      return response(400, { error: "Ordre invalide ou champs hors limites." }, headers);
+    }
+    try {
+      await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select");
+    } catch (permissionError) {
+      const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
+      return response(denied ? 403 : 503, {
+        error: denied
+          ? "Le Contremaître n'a pas la permission requise."
+          : "Le contrôle des permissions du Contremaître est indisponible."
+      }, headers);
+    }
+
+    const { data, error } = await admin.rpc("owner_agent_owner_submit_task", {
+      p_owner_id: ownerId,
+      p_actor_user_id: auth.user.id,
+      p_request_id: requestId,
+      p_title: title,
+      p_prompt: prompt,
+      p_category: category,
+      p_agent_key: agentKey,
+      p_source_device: device
+    });
+    if (error) {
+      if (error.code === "22023") return response(400, { error: "Ordre invalide ou transition non autorisée." }, headers);
+      if (error.code === "42501") return response(403, { error: "Ordre non autorisé." }, headers);
+      console.error("OWNER task submission failed.", error.code || "unknown");
+      return response(503, { error: "La tâche et son journal n'ont pas pu être enregistrés." }, headers);
+    }
+    const task = Array.isArray(data) ? data[0] : data;
+    if (!task?.id) return response(503, { error: "La passerelle n'a pas confirmé l'enregistrement de la tâche." }, headers);
+    return response(202, {
+      accepted: true,
+      task,
+      request_id: requestId,
+      source_device: device,
+      deduplicated: task.deduplicated === true
+    }, headers);
+  }
+
+  if (body?.action === "status" || body?.action === "events") {
+    const limit = Math.min(100, Math.max(1, Number(body.limit) || 30));
+    const query = admin.from(body.action === "events" ? "owner_agent_task_events" : "owner_agent_tasks")
+      .select(body.action === "events"
+        ? "id,task_id,request_id,event_type,actor_type,actor_key,source_device,details,created_at"
+        : "id,title,prompt,category,status,result,error_code,agent_id,source_device,created_at,updated_at,started_at,completed_at,attempt_count")
+      .eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(limit);
+    const { data, error } = await query;
+    if (error) return response(503, { error: "Le journal OWNER est indisponible." }, headers);
+    return response(200, { ok: true, items: data || [], owner_id: ownerId }, headers);
+  }
+  if (body?.action === "transition") {
+    const taskId = typeof body.task_id === "string" ? body.task_id : "";
+    const expectedStatus = typeof body.expected_status === "string" ? body.expected_status : "";
+    const nextStatus = typeof body.next_status === "string" ? body.next_status : "";
+    const device = DEVICES.has(body.source_device) ? body.source_device : "unknown";
+    if (!UUID.test(taskId)
+      || !((expectedStatus === "REQUESTED" && nextStatus === "CANCELLED")
+        || (expectedStatus === "FAILED" && nextStatus === "REQUESTED"))) {
+      return response(400, { error: "Transition de tâche invalide." }, headers);
+    }
+    const { data, error } = await admin.rpc("owner_agent_owner_transition_task", {
+      p_owner_id: ownerId,
+      p_actor_user_id: auth.user.id,
+      p_task_id: taskId,
+      p_expected_status: expectedStatus,
+      p_next_status: nextStatus,
+      p_source_device: device
+    });
+    if (error) {
+      if (error.code === "P0002") return response(404, { error: "Tâche introuvable dans l'espace OWNER." }, headers);
+      if (error.code === "40001") return response(409, { error: "Le statut de cette tâche a changé. Actualise la file avant de réessayer." }, headers);
+      if (error.code === "42501") return response(403, { error: "Transition non autorisée." }, headers);
+      console.error("OWNER task transition failed.", error.code || "unknown");
+      return response(503, { error: "La transition n'a pas pu être enregistrée dans le journal sécurisé." }, headers);
+    }
+    const task = Array.isArray(data) ? data[0] : data;
+    if (!task?.id) return response(409, { error: "Aucune transition n'a été effectuée." }, headers);
+    return response(200, { ok: true, task }, headers);
+  }
+
+  return response(400, { error: "Action inconnue." }, headers);
+});

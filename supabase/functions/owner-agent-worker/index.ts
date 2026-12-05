@@ -84,17 +84,36 @@ Deno.serve(async request => {
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
-  // Fail closed on the automation permission before calling the inspector.
-  // The inspector's current RPC synchronizes its specialist registry as a side effect.
+  // Fail closed unless both the queue automation and its Contremaître are explicitly ACTIVE.
+  // Permission grants alone never activate a configured or planned agent.
+  const { data: automationAgent, error: automationRegistryError } = await adminClient
+    .from("ai_agent_registry").select("enabled,runtime_status")
+    .eq("owner_id", canonicalOwnerId).eq("agent_key", "automation").maybeSingle();
+  if (automationRegistryError || !automationAgent) {
+    return json(503, { code: "AUTOMATION_REGISTRY_UNAVAILABLE", error: "Registre Automation indisponible : aucune tâche n’a été réservée." });
+  }
+  if (!automationAgent.enabled || automationAgent.runtime_status !== "ACTIVE") {
+    return json(423, { code: "AUTOMATION_NOT_ACTIVE", error: "Agent Automatisation non activé dans le registre : file inchangée." });
+  }
+  const { data: foremanAgent, error: foremanRegistryError } = await adminClient
+    .from("ai_agent_registry").select("enabled,runtime_status")
+    .eq("owner_id", canonicalOwnerId).eq("agent_key", "owner-control-agent").maybeSingle();
+  if (foremanRegistryError || !foremanAgent) {
+    return json(503, { code: "FOREMAN_REGISTRY_UNAVAILABLE", error: "Registre du Contremaître indisponible : aucune tâche n’a été réservée." });
+  }
+  if (!foremanAgent.enabled || foremanAgent.runtime_status !== "ACTIVE") {
+    return json(423, { code: "FOREMAN_NOT_ACTIVE", error: "Contremaître non activé dans le registre : file inchangée." });
+  }
   try {
     await requireAgentPermission(adminClient, canonicalOwnerId, "automation", "workflow.run");
+    await requireAgentPermission(adminClient, canonicalOwnerId, "owner-control-agent", "models.select");
   } catch (permissionError) {
     const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
     console.warn("Owner worker blocked by AI agent permission gate.");
     return json(denied ? 403 : 503, {
       code: denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_UNAVAILABLE",
       error: denied
-        ? "Le profil Agent Automatisation ne possède pas le droit workflow.run."
+        ? "Les permissions Automation/Contremaître sont insuffisantes."
         : "Le contrôle de permission serveur est indisponible : aucune tâche n’a été réservée."
     });
   }
