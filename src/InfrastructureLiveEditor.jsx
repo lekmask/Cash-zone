@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, Archive, ArrowDown, ArrowRight, Bot, Cable, Check, Cloud, Database, Download, FileCode2, GitBranch, Globe, KeyRound, Layers3, LockKeyhole, Plus, Save, Search, Server, ShieldCheck, Smartphone, Trash2, Upload, Wallet, X } from "lucide-react";
 import "./infrastructure-live-editor.css";
+import { supabase, supabaseConfigured } from "./supabase";
 
 const STORAGE_KEY = "cash-zone-owner-infrastructure-v1";
 const STATUS = [
@@ -34,12 +35,17 @@ const SEED = [
     ["telegram-bot","Bot Telegram","Point d'entrée et configuration Mini App.","Accès Telegram","Vérifier le token et l'URL BotFather sans exposer le token.","to_verify",["Telegram Mini App","Cloudflare"],"Ne jamais afficher le jeton."],
     ["api","API & Edge Functions","Contrats d'échange et traitements serveur.","Backend","Vérifier authentification, autorisation et idempotence.","configured",["Supabase","Cloudflare"],"État fonction par fonction à auditer."]
   ]},
-  { id:"storage", name:"Données, mémoire & secrets", icon:"Database", description:"Blomp est le stockage choisi pour les fichiers mémoire et les secrets chiffrés.", items:[
+  { id:"storage", name:"Données & mémoire Blomp", icon:"Database", description:"Blomp est le stockage externe des fichiers mémoire CASH ZONE ; CENTRAL BLUMP reste un système séparé.", items:[
     ["postgres","PostgreSQL","Données métier, comptes, index et métadonnées.","Supabase","RLS, sauvegardes et migrations réconciliées.","configured",["Supabase"],"Données structurées et références."],
-    ["blomp-memory","Blomp Memory Cloud","Fichiers mémoire IA, archives et espaces de travail.","Blomp","Tester lecture/écriture/restauration avant activation.","to_verify",["Supabase Vault","Memory Cloud"],"Choix de stockage conservé : Blomp."],
-    ["blomp-secrets","Coffre de secrets Blomp","Stockage de secrets chiffrés et références de secrets.","Blomp + chiffrement applicatif","Définir enveloppe de chiffrement, rotation et accès serveur.","to_verify",["Gestionnaire de clés","Services serveur"],"Ne jamais stocker ni afficher les valeurs en clair dans l'interface."],
-    ["vault","Gestion des clés de chiffrement","Clés maîtresses / enveloppes et rotation.","Service de clés à définir","Séparer les clés de chiffrement des objets chiffrés.","to_verify",["Blomp","Backend"],"Blomp conserve les objets chiffrés ; les clés de déchiffrement ne doivent pas être placées à côté en clair."],
+    ["blomp-memory","Blomp Memory Cloud","Fichiers mémoire IA, archives et espaces de travail.","Blomp FTP/S3","Tester lecture/écriture/restauration avant activation.","to_verify",["Supabase","Memory Cloud"],"Blomp est le stockage FTP/S3 des fichiers mémoire, distinct de CENTRAL BLUMP."],
+    ["blomp-bootstrap","Identifiants techniques Blomp","Accès serveur aux comptes de stockage Blomp.","Supabase Vault (bootstrap actuel)","Conserver l'accès serveur, la rotation et l'audit sans exposer les clés.","to_verify",["Blomp FTP/S3","Edge Functions"],"L'intégration actuelle protège les identifiants Blomp dans Supabase Vault pour amorcer l'accès au stockage ; ce n'est pas le coffre de secrets CENTRAL BLUMP."],
+    ["vault","Clés de chiffrement Blomp","Clé d'enveloppe utilisée pour chiffrer les objets stockés sur Blomp.","Backend CASH ZONE","Séparer les clés racines des objets chiffrés et préparer leur rotation.","to_verify",["Blomp FTP/S3","Gestion bootstrap"],"Les clés ne doivent jamais être exposées au navigateur ou incluses dans les exports."],
     ["backup","Sauvegardes & restauration","Copies de secours et procédures de reprise.","Blomp + base de données","Tester la restauration complète et les versions.","to_verify",["Blomp","Supabase"],"Workflow conditionné par les secrets et paramètres de sauvegarde."]
+  ]},
+  { id:"central-blump", name:"CENTRAL BLUMP · coffre de secrets", icon:"LockKeyhole", description:"Système distinct de CASH ZONE et de Blomp FTP ; les échanges éventuels passent par une passerelle autorisée.", items:[
+    ["central-blump","CENTRAL BLUMP","Backend indépendant de gestion et d'orchestration propre à BLUMP.","Supabase CENTRAL BLUMP","Vérifier l'API, l'identité, les permissions et l'isolation du projet.","to_verify",["Passerelle autorisée","OWNER AAL2"],"Ne pas fusionner les bases, les agents, les comptes ou les secrets des deux projets."],
+    ["central-blump-secrets","Gestionnaire des secrets","Coffre de secrets géré dans CENTRAL BLUMP selon les consignes OWNER.","CENTRAL BLUMP","Valider chiffrement, rotation, journalisation et délégation avant toute liaison CASH ZONE.","to_verify",["CENTRAL BLUMP","Passerelle autorisée"],"Aucune valeur secrète ne transite vers le navigateur. Les secrets CASH ZONE restent cloisonnés jusqu'à validation explicite de la passerelle."],
+    ["central-blump-gateway","Passerelle CASH ZONE ↔ CENTRAL BLUMP","Échanges strictement autorisés entre les deux systèmes.","API serveur","Authentifier chaque appel, limiter la portée, auditer et exiger AAL2 pour les actions sensibles.","to_verify",["CASH ZONE OWNER","CENTRAL BLUMP"],"Pas d'accès direct d'un téléphone ou d'un agent aux secrets de l'autre système."]
   ]},
   { id:"ai", name:"Intelligence artificielle", icon:"Bot", description:"Hiérarchie, métiers, agents, workers et orchestration.", items:[
     ["foreman","Contremaître IA","Coordination, priorisation et synthèse des spécialistes.","Runtime IA","Vérifier runtime, tâches et remontées de statut.","to_verify",["Supabase Edge Functions","Registre agents"],"Rôle de coordination ; ne pas prétendre qu'un agent a travaillé sans preuve."],
@@ -99,6 +105,58 @@ export default function InfrastructureLiveEditor({onNotice}) {
   const [newCategory,setNewCategory]=useState("");
   const [showNewCategory,setShowNewCategory]=useState(false);
   const [message,setMessage]=useState("Brouillon local · aucune modification serveur publiée.");
+  const [revision,setRevision]=useState(0);
+  const [cloudRevision,setCloudRevision]=useState(0);
+  const [cloudSnapshot,setCloudSnapshot]=useState(null);
+  const [syncState,setSyncState]=useState("loading");
+  const loadCloud=useCallback(async()=>{
+    if(!supabaseConfigured||!supabase){setSyncState("local");setMessage("Supabase non configuré : sauvegarde locale uniquement.");return;}
+    setSyncState("loading");
+    const {data,error}=await supabase.functions.invoke("owner-architecture-config",{body:{action:"load"}});
+    if(error||!data?.ok){
+      setSyncState("local");
+      setMessage(data?.error||error?.message||"Cloud inaccessible : le brouillon local reste disponible.");
+      return;
+    }
+    const remoteCategories=data.config?.categories;
+    const remoteRevision=Number(data.revision||0);
+    setRevision(remoteRevision);
+    setCloudRevision(remoteRevision);
+    if(Array.isArray(remoteCategories)){
+      let localCategories=null;
+      try{const local=JSON.parse(window.localStorage.getItem(STORAGE_KEY)||"null");if(Array.isArray(local?.categories))localCategories=local.categories;}catch{}
+      if(localCategories&&JSON.stringify(localCategories)!==JSON.stringify(remoteCategories)){
+        setCloudSnapshot(data.config);
+        setSyncState("conflict");
+        setMessage("Deux versions existent : choisis le cloud ou conserve ton brouillon avant de synchroniser.");
+        return;
+      }
+      setCategories(remoteCategories);
+      setCloudSnapshot(null);
+      setSyncState("synced");
+      setMessage("Architecture chargée depuis le cloud · révision "+remoteRevision+".");
+    }else{
+      setCloudSnapshot(null);
+      setSyncState("ready");
+      setMessage("Cloud prêt · aucune architecture sauvegardée pour le moment.");
+    }
+  },[]);
+  useEffect(()=>{loadCloud();},[loadCloud]);
+  const chooseCloud=()=>{
+    if(!Array.isArray(cloudSnapshot?.categories))return;
+    setCategories(cloudSnapshot.categories);
+    setRevision(cloudRevision);
+    setCloudSnapshot(null);
+    setSyncState("synced");
+    try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify({categories:cloudSnapshot.categories,revision:cloudRevision}));}catch{}
+    setMessage("Version cloud chargée sur cet appareil.");
+  };
+  const keepLocal=()=>{
+    setRevision(cloudRevision);
+    setCloudSnapshot(null);
+    setSyncState("ready");
+    setMessage("Brouillon local conservé. Synchronise pour le publier dans le cloud.");
+  };
   const currentCategory=categories.find(c=>c.id===selectedCategory)||categories[0];
   const currentItem=currentCategory?.items.find(i=>i.id===selectedId)||currentCategory?.items[0];
   const filteredCategories=useMemo(()=>categories.map(c=>({...c,items:c.items.filter(i=>(c.name+" "+i.label+" "+i.role+" "+i.owner+" "+i.detail).toLowerCase().includes(search.toLowerCase()))})).filter(c=>!search||c.items.length),[categories,search]);
@@ -128,20 +186,41 @@ export default function InfrastructureLiveEditor({onNotice}) {
     setCategories(current=>[...current,{id,name,icon:"Layers3",description:"Nouvelle catégorie à organiser.",items:[]}]);
     setSelectedCategory(id);setSelectedId("");setNewCategory("");setShowNewCategory(false);setMessage("Catégorie ajoutée au brouillon.");
   };
-  const save=()=>{
-    try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify({categories}));setMessage("Architecture enregistrée localement sur cet appareil.");onNotice?.("Brouillon Architecture Live enregistré localement.");}
-    catch{setMessage("Enregistrement local impossible. Exporte le JSON pour conserver tes changements.");}
+  const save=async()=>{
+    try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify({categories}));}
+    catch{setMessage("Enregistrement local impossible. Exporte le JSON pour conserver tes changements.");return;}
+    if(!supabaseConfigured||!supabase){
+      setSyncState("local");setMessage("Architecture enregistrée localement sur cet appareil. Supabase n'est pas configuré.");
+      onNotice?.("Brouillon Architecture Live enregistré localement.");return;
+    }
+    if(syncState==="conflict"){setMessage("Résous d'abord le conflit entre le cloud et le brouillon local.");return;}
+    setSyncState("saving");
+    const {data,error}=await supabase.functions.invoke("owner-architecture-config",{
+      body:{action:"save",expected_revision:revision,config:{schema_version:1,categories}}
+    });
+    if(error){
+      if(error.context?.status===409){await loadCloud();setMessage("Conflit de révision détecté. Choisis la version à conserver.");return;}
+      setSyncState("local");
+      setMessage(data?.error||error?.message||"Synchronisation impossible. Le brouillon local est conservé.");
+      return;
+    }
+    if(data?.conflict){await loadCloud();setMessage(data.error||"La version cloud a changé. Recharge-la avant de réessayer.");return;}
+    if(!data?.ok){setSyncState("local");setMessage(data?.error||"La sauvegarde cloud n'a pas été confirmée.");return;}
+    setRevision(data.revision);setCloudRevision(data.revision);setCloudSnapshot(null);setSyncState("synced");
+    try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify({categories,revision:data.revision,savedAt:data.saved_at}));}catch{}
+    setMessage("Architecture synchronisée avec Supabase · révision "+data.revision+".");
+    onNotice?.("Architecture Live synchronisée dans le cloud.");
   };
   const exportJson=()=>{
-    const blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),categories},null,2)],{type:"application/json"});
+    const blob=new Blob([JSON.stringify({schema_version:1,version:1,exportedAt:new Date().toISOString(),categories},null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="cash-zone-architecture-live.json";a.click();URL.revokeObjectURL(url);
     setMessage("Export JSON préparé.");
   };
   const importJson=async event=>{
     const file=event.target.files?.[0];if(!file)return;
-    try{const parsed=JSON.parse(await file.text());if(!Array.isArray(parsed?.categories))throw new Error("Format invalide : catégories absentes.");
+    try{const parsed=JSON.parse(await file.text());const importedCategories=parsed?.categories||parsed?.config?.categories;if(!Array.isArray(importedCategories))throw new Error("Format invalide : catégories absentes.");
       if(!window.confirm("Remplacer le brouillon local actuel par les données de ce fichier ?"))return;
-      setCategories(parsed.categories);setMessage("Import chargé en brouillon. Enregistre pour le conserver.");
+      setCategories(importedCategories);setSyncState("ready");setMessage("Import chargé en brouillon. Synchronise pour le partager entre appareils.");
     }catch(error){setMessage(error?.message||"Import JSON impossible.");}
     finally{event.target.value="";}
   };
@@ -155,7 +234,8 @@ export default function InfrastructureLiveEditor({onNotice}) {
     <div className="il-toolbar">
       <div><span className="il-kicker">OWNER · ARCHITECTURE LIVE</span><h3>Éditeur graphique de l'infrastructure</h3><p>Modifie l'inventaire, les responsabilités, les statuts, les dépendances et les notes. Les données de cette édition restent un brouillon local jusqu'à une future synchronisation serveur.</p></div>
       <div className="il-toolbar-actions">
-        <button type="button" onClick={save}><Save size={15}/> Enregistrer</button>
+        <button type="button" onClick={save} disabled={syncState==="loading"||syncState==="saving"||syncState==="conflict"}><Save size={15}/> {syncState==="saving"?"Synchronisation…":supabaseConfigured?"Synchroniser":"Enregistrer localement"}</button>
+        <button type="button" onClick={loadCloud} disabled={syncState==="loading"||syncState==="saving"}><Cloud size={15}/> Recharger cloud</button>
         <button type="button" onClick={exportJson}><Download size={15}/> Exporter</button>
         <label className="il-file-button"><Upload size={15}/> Importer<input type="file" accept="application/json,.json" onChange={importJson}/></label>
       </div>
@@ -166,6 +246,8 @@ export default function InfrastructureLiveEditor({onNotice}) {
       <div><strong>{verifiedCount}</strong><span>Vérifiés</span></div>
       <div><strong>{allCount-verifiedCount}</strong><span>À suivre</span></div>
     </div>
+    <div className="il-sync-status"><span className={"il-sync-dot "+syncState}/><strong>{({loading:"Connexion au cloud…",saving:"Synchronisation…",synced:"Synchronisé",ready:"Cloud prêt",conflict:"Conflit à résoudre",local:"Mode local"})[syncState]||"État cloud"}</strong><span>{revision>0?"Révision cloud "+revision:"Aucune révision cloud"}</span></div>
+    {syncState==="conflict"&&<div className="il-conflict"><span>Le brouillon local et la version cloud diffèrent. Aucune version n'a été écrasée.</span><button type="button" onClick={chooseCloud}>Charger le cloud</button><button type="button" onClick={keepLocal}>Garder mon brouillon</button></div>}
     <div className="il-search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher un service, agent, accès, secret…" /></div>
     <div className="il-workspace">
       <aside className="il-sidebar">
@@ -202,7 +284,7 @@ export default function InfrastructureLiveEditor({onNotice}) {
         </>}
       </div>
     </div>
-    <div className="il-footer"><span>{message}</span><span>Édition locale · les permissions et secrets serveur restent protégés.</span></div>
+    <div className="il-footer"><span>{message}</span><span>{syncState==="synced"?"Cloud Supabase · synchronisation entre appareils":syncState==="local"?"Mode local · cloud non disponible":"Les secrets restent hors de l’éditeur."}</span></div>
   </section>;
 }
 function CrownMark(){return <span className="il-crown">OWNER ROOT</span>}

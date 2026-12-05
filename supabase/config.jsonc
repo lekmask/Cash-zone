@@ -40,6 +40,9 @@
     "owner-architecture-inspector": {
       "verify_jwt": false
     },
+    "owner-architecture-config": {
+      "verify_jwt": true
+    },
     "owner-agent-scheduler": {
       "verify_jwt": false
     },
