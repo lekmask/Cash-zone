@@ -12,6 +12,16 @@ alter table public.ayet_reward_events
   add column if not exists recovery_due numeric(18,4) not null default 0 check (recovery_due >= 0),
   add column if not exists recovered_amount numeric(18,4) not null default 0 check (recovered_amount >= 0);
 
+-- Recover any shortfall already recorded by the historical clamping implementation.
+-- Chargebacks that collided with the old transaction_id-only key were never stored;
+-- those require provider-report reconciliation and are deliberately not guessed here.
+update public.ayet_reward_events
+set recovery_due = greatest(0, abs(amount) - abs(wallet_delta)),
+    recovered_amount = 0
+where callback_type = 'chargeback'
+  and amount < 0
+  and recovery_due = 0;
+
 create or replace function public.apply_ayet_reward(
   p_transaction_id text,
   p_user_id uuid,
