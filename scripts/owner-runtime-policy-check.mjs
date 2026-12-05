@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [command, runtime, gateway, migration, config, worker, ownerStudio, transitions] = await Promise.all([
+const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions] = await Promise.all([
   readFile("supabase/functions/owner-agent-command/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
+  readFile("supabase/functions/owner-agent-worker/index.ts", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/src/index.js", "utf8"),
   readFile("supabase/migrations/20261205221000_owner_agent_orchestration_runtime.sql", "utf8"),
   readFile("supabase/config.jsonc", "utf8"),
@@ -36,6 +37,11 @@ assert.match(runtime, /runForeman/);
 assert.match(runtime, /\.eq\("agent_key", agentKey\)\.maybeSingle\(\)/);
 assert.match(runtime, /if \(!agent\.enabled \|\| agent\.runtime_status !== "ACTIVE"\)/);
 assert.match(runtime, /await requireAgentPermission\(admin, ownerId, agentKey, permission\)/);
+assert.match(taskWorker, /agent_key", "automation"/);
+assert.match(taskWorker, /agent_key", "owner-control-agent"/);
+assert.match(taskWorker, /automationAgent\.runtime_status !== "ACTIVE"/);
+assert.match(taskWorker, /foremanAgent\.runtime_status !== "ACTIVE"/);
+assert.match(taskWorker, /requireAgentPermission\(adminClient, canonicalOwnerId, "owner-control-agent", "models.select"\)/);
 assert.doesNotMatch(runtime, /const agent = foremanMode \?/);
 assert.match(runtime, /tools\.invoke\.read/);
 assert.match(runtime, /models\.select/);
