@@ -14,6 +14,12 @@ import {
 import { isBlompNamespace } from "../_shared/blomp-account-security.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const stableBuffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(stableBuffer).set(bytes);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", stableBuffer));
+  return Array.from(digest).map(value => value.toString(16).padStart(2, "0")).join("");
+}
 const additionalOrigins = env("MEMORY_CLOUD_ALLOWED_ORIGINS")
   .split(",").map(value => value.trim()).filter(Boolean);
 
@@ -145,8 +151,7 @@ Deno.serve(async request => {
       const account = await resolveBlompStorageAccount(admin, ownerId, namespace);
       try {
         const bytes = new Uint8Array(await uploadedFile.arrayBuffer());
-        const checksumSha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))
-          .map(value => value.toString(16).padStart(2, "0")).join("");
+        const checksumSha256 = await sha256Hex(bytes);
         // Reserve the immutable object key first. The database unique constraint prevents
         // concurrent requests from claiming the same key; never upsert an existing archive.
         const { data: reservation, error: reserveError } = await admin.from("memory_storage_objects")
@@ -210,8 +215,7 @@ Deno.serve(async request => {
         if (!storedBytes) return json({ error: "Fichier distant vide ou illisible." }, 502);
         const plaintext = await decryptBlompPayload(account, new Uint8Array(storedBytes), key);
         if (plaintext.byteLength !== Number(record.size_bytes)) return json({ error: "La taille du fichier déchiffré ne correspond pas à son index." }, 409);
-        const checksumSha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", plaintext)))
-          .map(value => value.toString(16).padStart(2, "0")).join("");
+        const checksumSha256 = await sha256Hex(plaintext);
         if (record.checksum_sha256 && checksumSha256 !== record.checksum_sha256) {
           return json({ error: "L'empreinte SHA-256 de l'archive restaurée ne correspond pas à son index." }, 409);
         }
