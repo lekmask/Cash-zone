@@ -64,10 +64,9 @@ begin
      'ayet-test-b-' || v_user_b::text || '@example.invalid', '', now(),
      '{"provider":"email","providers":["email"]}'::jsonb, '{"display_name":"AYET disposable B"}'::jsonb, now(), now());
   insert into ayet_chargeback_test_users(label,id) values ('user-a',v_user_a),('user-b',v_user_b);
-  update public.wallets set balance=5, updated_at=now()
-    where user_id=v_user_a and wallet_type='FREE';
-  update public.wallets set balance=0, updated_at=now()
-    where user_id=v_user_b and wallet_type='FREE';
+  insert into public.wallets(user_id,wallet_type,balance)
+    values (v_user_a,'FREE',5),(v_user_b,'FREE',0)
+    on conflict (user_id,wallet_type) do update set balance=excluded.balance,updated_at=now();
 end;
 $fixture$;
 
