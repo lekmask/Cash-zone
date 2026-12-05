@@ -227,7 +227,7 @@ Retourne un rapport actionnable, les risques, les critères d’acceptation et l
         body: JSON.stringify({
           action: "remember", agent_key: "automation", memory_type: "task_summary", scope: "PRIVATE",
           title: `Mission terminée : ${String(task.title || "Tâche").slice(0, 130)}`,
-          summary: String(agentData.text).slice(0, 500),
+          summary: "",
           content: `Mission : ${String(task.title || "")}\nCatégorie : ${String(task.category || "")}\nRésultat :\n${String(agentData.text).slice(0, 5000)}`
         }),
         signal: AbortSignal.timeout(12000)
