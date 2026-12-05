@@ -2,7 +2,7 @@
 -- Executed only by the disposable local Supabase migration workflow.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(15);
 
 select extensions.ok(
   exists (select 1 from pg_class where oid='public.owner_agent_resource_locks'::regclass and relrowsecurity),
@@ -113,6 +113,30 @@ select extensions.ok(
   exists (select 1 from pg_indexes
     where schemaname='public' and indexname='owner_agent_resource_locks_owner_resource_uidx'),
   'unique owner/resource lease index exists'
+);
+
+select extensions.ok(
+  position('p_lease_seconds is null' in lower(pg_get_functiondef(
+    'public.owner_agent_heartbeat_task(uuid,uuid,text,integer)'::regprocedure
+  ))) > 0,
+  'heartbeat rejects NULL lease duration'
+);
+
+select extensions.ok(
+  position('p_lease_seconds is null' in lower(pg_get_functiondef(
+    'public.owner_agent_acquire_resource_lock(uuid,uuid,text,text,integer)'::regprocedure
+  ))) > 0,
+  'resource lock acquisition rejects NULL lease duration'
+);
+
+select extensions.ok(
+  position('if v_report_id is null' in lower(pg_get_functiondef(
+    'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
+  ))) > 0
+  and position('select id into v_report_id' in lower(pg_get_functiondef(
+    'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
+  ))) > 0,
+  'research report retry returns the existing report identifier'
 );
 
 select * from extensions.finish();
