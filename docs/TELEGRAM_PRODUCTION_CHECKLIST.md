@@ -34,7 +34,7 @@ Ce document décrit le déploiement contrôlé de la PR #23. Il ne lance aucun d
 - Première connexion : la requête `telegram-auth` reçoit un `initData` valide, crée une session Supabase, puis le profil et les trois portefeuilles sont présents.
 - Relancer la Mini App : la session existante est réutilisée sans créer un second compte.
 - Bouton Retour : ferme d'abord le formulaire de connexion, puis revient à l'accueil depuis une page secondaire.
-- Lien de parrainage : ouvrir un lien `https://t.me/Agent_cashbot?startapp=ref_CODE` avec un code de test valide et vérifier uniquement sur un compte de test que `profiles.referred_by` est renseigné.
+- Lien de parrainage : ouvrir un lien `https://t.me/Czfr65bot?startapp=ref_CODE` avec un code de test valide et vérifier uniquement sur un compte de test que `profiles.referred_by` est renseigné.
 - Sécurité : un `initData` falsifié ou expiré doit être refusé (401) ; une requête sans configuration serveur doit échouer sans exposer de secret.
 - Vérifier les logs Edge Function sans afficher de token, d'initData complet, de données personnelles ou de session.
 
