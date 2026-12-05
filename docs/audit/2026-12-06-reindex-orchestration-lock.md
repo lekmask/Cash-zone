@@ -21,6 +21,10 @@ Mode : inventaire GitHub + Supabase, contrôles PostgreSQL en lecture seule, pui
 
 La PR #13 BLOMP est fusionnée : https://github.com/lekmask/CENTRAL-BLUMP/pull/13
 
+Livrables de suivi en brouillon :
+- PR CASH ZONE #331 — migration de verrouillage, rapport de réindexation et test SQL : https://github.com/lekmask/Cash-zone/pull/331
+- PR BLOMP #14 — validateur Ed25519 du protocole passerelle et 11 tests locaux : https://github.com/lekmask/CENTRAL-BLUMP/pull/14
+
 PR BLOMP toujours ouvertes en brouillon lors du contrôle :
 - #12 — exigence AAL2 pour l'assistant central
 - #11 — audit stockage fail-closed et écritures de métadonnées
@@ -119,6 +123,16 @@ Les tables `memory_storage_accounts`, `memory_storage_routes`, `memory_storage_o
 
 L'endpoint `ai-permission-control` expose encore `server_enforced=false` dans son état : les grants sont un registre de gouvernance, mais cela ne prouve pas qu'un moteur d'exécution général applique ces permissions avant chaque outil. Les agents du contremaître actuellement décrits dans le code sont consultatifs/lecture seule.
 
+### Vérification du fournisseur Blomp
+
+Le site officiel Blomp confirme la prise en charge des protocoles S3 et OpenStack Swift et indique que les clés S3 se créent depuis la page de clés du tableau de bord. Il ne confirme pas, dans les pages publiques consultées, que l'endpoint `https://storage.blomp.com` utilisé par le code est l'endpoint exact à employer pour ce compte. La compatibilité protocolaire est donc confirmée, mais pas la configuration actuelle de l'adaptateur.
+
+Références :
+- Site officiel Blomp : https://www.blomp.com/
+- Documentation communautaire rclone (non officielle) : https://github.com/blompuser/blomp-cloud-storage-docs
+
+La documentation communautaire décrit également un accès Swift v2 via `https://authenticate.blomp.com` et le tenant `storage`, mais cette piste doit être validée sur les paramètres affichés dans le compte Blomp réel avant tout choix d'adaptateur. Aucun identifiant de démonstration ou mot de passe publié dans une documentation tierce ne doit être réutilisé.
+
 ## 4. Verrouillage serveur appliqué à CASH ZONE
 
 Migration appliquée : `20261205234948_freeze_ai_orchestration_structure`.
@@ -149,11 +163,11 @@ Cette protection s'applique aux chemins applicatifs/API et aux Edge Functions ut
 ## 5. Sept étapes de progression — état
 
 1. **Réexaminer les PR sécurité/runtime :** fait. #11 et #12 restent en brouillon ; #12 est nécessaire avant de déclarer l'accès assistant BLOMP protégé par AAL2.
-2. **Préparer la passerelle isolée :** spécification fusionnée via PR #13 ; l'Edge Function de passerelle n'existe pas encore.
-3. **Préparer les tests de communication :** contrats et scénarios définis dans la spécification ; les tests automatisés bout-en-bout ne sont pas encore exécutables sans implémentation de la passerelle.
+2. **Préparer la passerelle isolée :** spécification fusionnée via PR #13 ; validateur Ed25519 et contrat v1 ajoutés en PR #14 ; l'Edge Function de passerelle n'existe pas encore.
+3. **Préparer les tests de communication :** 11 tests unitaires locaux passent sur le validateur Ed25519 ; les tests automatisés bout-en-bout ne sont pas encore exécutables sans persistance des nonces, Edge Function et adaptateur CASH ZONE.
 4. **Préparer le runtime d'agents et les audits croisés :** le socle est dans PR #8 et les garde-fous dans PR #10 ; les deux restent en brouillon. Les 7 agents BLOMP sont encore `planned`, aucune tâche n'est enregistrée.
 5. **Vérifier les comptes Blomp existants :** inventaire terminé ; aucun compte fournisseur n'est enregistré dans BLOMP ou CASH ZONE. Les libellés historiques « Blomp IA » et « Blomp Sauvegardes » sont des destinations prévues, pas des connexions réelles.
-6. **Préparer les tests réels Blomp :** protocole S3/AES-GCM/SHA-256/restauration défini ; test réel bloqué par l'absence de comptes et de secrets fournisseur configurés.
+6. **Préparer les tests réels Blomp :** protocole S3/AES-GCM/SHA-256/restauration défini ; Blomp annonce officiellement S3 et Swift, mais l'endpoint S3 présent dans le code reste à confirmer dans le compte. Test réel bloqué par l'absence de comptes et de secrets fournisseur configurés.
 7. **Recette bout-en-bout :** non passée ; elle dépend de la passerelle, du runtime, de l'activation OWNER et des comptes Blomp testés.
 
 ## 6. Risques et suites
