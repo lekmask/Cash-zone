@@ -58,6 +58,10 @@ The existing GCP project configuration is read-only audit automation, not an inf
 
 Cloud hosting and open-source software do not imply zero infrastructure cost. GPU hours, persistent disks, egress and monitoring may incur charges.
 
+## Shared online-only memory drive for iPhone SE and iPhone 13
+
+`src/MemoryCloud.jsx` now presents the Blomp archive as one shared cloud drive. Both phones must sign in to the same CASH ZONE OWNER account and satisfy the existing AAL2 requirement. The default upload space is `SHARED`; the existing server-side owner filter ensures that both sessions see the same owner inventory. The UI refreshes the inventory every 20 seconds while the browser reports an online connection, refreshes immediately after reconnect, and disables cloud operations when offline or when the cloud API cannot be reached. No offline mirror or independent local cache is created: files remain in Blomp and are fetched only while connected. This is a shared file drive, not yet a complete cross-device synchronization layer for assistant conversation memory or the local Architecture Live graph. Uploads remain disabled until Blomp credentials, provider limits, backup/restore and the explicit server feature flag are validated.
+
 ## Real-time Architecture Live persistence
 
 The existing graph editor is local-only. The target server-backed design is additive:
