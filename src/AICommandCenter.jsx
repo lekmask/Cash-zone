@@ -85,8 +85,8 @@ const clearConfig = () => {
   }
 };
 
-export default function AICommandCenter({ onNotice, supabase, session }) {
-  const [tab, setTab] = useState("overview");
+export default function AICommandCenter({ onNotice, supabase, session, initialTab = "overview" }) {
+  const [tab, setTab] = useState(() => NAV.some(([id]) => id === initialTab) ? initialTab : "overview");
   const [bots, setBots] = useState(() => readConfig()?.bots || DEFAULT_BOTS);
   const [settings, setSettings] = useState(() => readConfig()?.settings || {
     model: "IA principale", creativity: 65, responseSpeed: 60, memoryMode: "Étendue",
