@@ -84,6 +84,8 @@ export default function AIArchitecture({ bots = [], onNotice }) {
   const [serverState,setServerState] = useState({status:"checking",agents:0,grants:0,message:"Vérification du service serveur…"});
   const [serverAudit,setServerAudit] = useState([]);
   const [serverBusy,setServerBusy] = useState(false);
+  const [liveMessages,setLiveMessages] = useState([]);
+  const [realtimeState,setRealtimeState] = useState("checking");
   const allNodes = useMemo(()=>[...nodes,...(serverAgents.length?serverAgents:bots).map((b,i)=>({id:"agent-"+(b.agent_key||b.id),label:b.display_name||b.name,kind:"agent",detail:b.job_title||b.role,x:35+(i%3)*260,y:720+Math.floor(i/3)*110}))], [nodes,bots,serverAgents]);
   const selectedBot = serverAgents.find(b=>b.agent_key===selectedAgent);
   const activeGrants = grants[selectedAgent] || [];
@@ -141,6 +143,44 @@ export default function AIArchitecture({ bots = [], onNotice }) {
     } finally {setServerBusy(false);}
   };
   useEffect(()=>{refreshServerPolicy(true);},[]);
+
+  useEffect(() => {
+    if (!supabase) { setRealtimeState("unconfigured"); return; }
+    let active = true;
+    const loadRecentActivity = async () => {
+      const { data, error } = await supabase
+        .from("owner_agent_messages")
+        .select("id,sender_key,recipient_key,message_type,status,task_id,created_at,updated_at,processed_at")
+        .order("updated_at", { ascending: false })
+        .limit(12);
+      if (!active) return;
+      if (error) { setRealtimeState("blocked"); return; }
+      setLiveMessages(data || []);
+    };
+    const channel = supabase
+      .channel("owner-architecture-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "owner_agent_messages" }, payload => {
+        if (!active) return;
+        const row = payload.new || payload.old;
+        if (!row?.id) return;
+        setLiveMessages(current => {
+          if (payload.eventType === "DELETE") return current.filter(item => item.id !== row.id);
+          return [row, ...current.filter(item => item.id !== row.id)]
+            .sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at))
+            .slice(0, 12);
+        });
+      })
+      .subscribe(status => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") setRealtimeState("live");
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setRealtimeState("blocked");
+      });
+    loadRecentActivity();
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   const save = () => {
     try { window.localStorage.setItem("cash-zone-ai-architecture",JSON.stringify({nodes,links})); setMessage("Configuration enregistrée localement sur cet appareil."); onNotice?.("Architecture et matrice des permissions enregistrées localement."); }
@@ -204,6 +244,11 @@ export default function AIArchitecture({ bots = [], onNotice }) {
       <div className="cz-arch-panel"><h4><Cable size={16}/> Créer une liaison organisationnelle</h4><label>Depuis<select value={from} onChange={e=>setFrom(e.target.value)}>{allNodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label><label>Vers<select value={to} onChange={e=>setTo(e.target.value)}>{allNodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label><label>Nature de la liaison<input value={linkLabel} onChange={e=>setLinkLabel(e.target.value)} maxLength={50}/></label><button onClick={addLink}><Plus size={14}/> Ajouter</button><button className="secondary" onClick={checks}><Check size={14}/> Vérifier</button></div>
       <div className="cz-arch-panel cz-arch-link-list"><h4><GitBranch size={16}/> Liaisons configurées</h4>{links.map(link=><div key={link.id}><span>{allNodes.find(n=>n.id===link.from)?.label||link.from} → {allNodes.find(n=>n.id===link.to)?.label||link.to}</span><small>{link.label}</small><button aria-label="Supprimer la liaison" onClick={()=>setLinks(v=>v.filter(x=>x.id!==link.id))}><X size={14}/></button></div>)}</div>
     </>}
+    <div className="cz-arch-panel">
+      <h4><Activity size={16}/> Flux temps réel du Contremaître <span className={"cz-live-indicator "+(realtimeState==="live"?"is-live":"")}>{realtimeState==="live"?"CONNECTÉ":realtimeState==="checking"?"CONNEXION…":realtimeState==="blocked"?"INDISPONIBLE":"NON CONFIGURÉ"}</span></h4>
+      <p>Événements de tâches et messages OWNER synchronisés par le canal Supabase existant. Les contenus des messages ne sont pas affichés ici.</p>
+      {liveMessages.length ? liveMessages.slice(0,8).map(event=><div className="cz-audit-row" key={event.id}><span>{event.sender_key} → {event.recipient_key} · {event.message_type} · {event.status}</span><small>{new Date(event.updated_at||event.created_at).toLocaleString("fr-FR")}</small></div>) : <small>Aucune activité récente accessible dans cette session.</small>}
+    </div>
     {message&&<p className="cz-arch-message" role="status">{message}</p>}
     {serverAudit.length>0&&<div className="cz-arch-panel"><h4><Activity size={16}/> Journal serveur récent</h4>{serverAudit.slice(0,8).map((event,i)=><div className="cz-audit-row" key={i}><span>{event.event_type} · {event.outcome}</span><small>{new Date(event.created_at).toLocaleString("fr-FR")}</small></div>)}</div>}<p className="cz-arch-footnote">Le serveur conserve la liste des agents, les droits et un journal de synchronisation. Les appels d'outils ne sont pas encore reliés à ce registre : chaque runtime devra vérifier le droit côté serveur avant toute exécution. Aucun secret n'est stocké dans le navigateur.</p>
   </section>;
