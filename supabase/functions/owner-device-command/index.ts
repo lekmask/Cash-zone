@@ -4,6 +4,22 @@ import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 
 type Json = Record<string, unknown>;
 const DEVICE_LABELS = new Set(["iPhone SE", "iPhone 13"]);
+const getPublishableKey = () => {
+  const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (keysJson) {
+    try {
+      const keys = JSON.parse(keysJson) as Record<string, unknown>;
+      if (typeof keys.default === "string" && keys.default.trim()) return keys.default;
+      const first = Object.values(keys).find((value): value is string =>
+        typeof value === "string" && Boolean(value.trim())
+      );
+      if (first) return first;
+    } catch {
+      console.error("Publishable key map is invalid JSON.");
+    }
+  }
+  return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+};
 const ORIGINS = new Set([
   "https://lekmask.github.io",
   "https://cash-zone.krs93bangbang.workers.dev",
@@ -40,7 +56,7 @@ Deno.serve(async request => {
   if (!token) return json(401, { error: "Connexion OWNER requise." }, headers);
 
   const url = Deno.env.get("SUPABASE_URL");
-  const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const publishableKey = getPublishableKey();
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !publishableKey || !serviceRoleKey) {
     return json(503, { error: "Passerelle de commandes non configurée côté serveur." }, headers);
