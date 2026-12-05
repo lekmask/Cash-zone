@@ -290,16 +290,52 @@ Deno.serve(async request => {
     });
   }
 
-  let prompt: unknown;
+  let rawPrompt: unknown;
   let triggerSource = "owner_action";
+  let conversationId = "";
+  let requestId = "";
+  let conversationContext = "";
   try {
     const body = await request.json();
-    prompt = body?.message;
+    rawPrompt = body?.message;
     if (body?.trigger_source === "queue_worker") triggerSource = "queue_worker";
+    if (triggerSource === "owner_action") {
+      conversationId = typeof body?.conversation_id === "string" ? body.conversation_id : "";
+      requestId = typeof body?.request_id === "string" ? body.request_id : "";
+    }
   } catch { return json(400, { error: "Requête JSON invalide." }); }
-  if (typeof prompt !== "string" || prompt.trim().length < 2 || prompt.length > 5000) {
+  if (typeof rawPrompt !== "string" || rawPrompt.trim().length < 2 || rawPrompt.length > 5000) {
     return json(400, { error: "La demande doit contenir entre 2 et 5000 caractères." });
   }
+  const userPrompt = rawPrompt.trim();
+  if (triggerSource === "owner_action") {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidPattern.test(conversationId) || !uuidPattern.test(requestId)) {
+      return json(400, { error: "Identifiant de conversation invalide." });
+    }
+    const { data: conversation, error: conversationError } = await client
+      .from("assistant_conversations")
+      .select("id, assistant_scope")
+      .eq("id", conversationId)
+      .eq("user_id", auth.user.id)
+      .maybeSingle();
+    if (conversationError || conversation?.assistant_scope !== "foreman") {
+      return json(403, { error: "Cette discussion du contremaître n’est pas accessible." });
+    }
+    const { data: history, error: historyError } = await client
+      .from("assistant_messages")
+      .select("role, content")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (historyError) return json(503, { error: "Impossible de charger l’historique du contremaître." });
+    conversationContext = (history || []).reverse()
+      .map(item => `${item.role === "user" ? "OWNER" : "CONTREMAÎTRE"} : ${item.content}`)
+      .join("\n");
+  }
+  const prompt = triggerSource === "owner_action" && conversationContext
+    ? `Historique récent de la discussion :\n${conversationContext}\n\nNouvelle demande OWNER :\n${userPrompt}`
+    : userPrompt;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 105000);
@@ -404,11 +440,26 @@ Deno.serve(async request => {
       `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapport consolidé des équipes :\n${teamContext}\n\nRapport consolidé des métiers :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
       1000, controller.signal, requestSemaphore, authToken
     );
+    if (triggerSource === "owner_action") {
+      const { error: persistError } = await client.rpc("append_assistant_messages", {
+        p_conversation_id: conversationId,
+        p_request_id: requestId,
+        p_user_content: userPrompt,
+        p_assistant_content: finalText
+      });
+      if (persistError) {
+        console.error("Foreman chat history persistence failed.", persistError);
+        return json(503, { error: "La réponse est prête, mais son enregistrement sécurisé a échoué." });
+      }
+    }
+
     const successfulAgents = teamReports.reduce((count, team) =>
       count + team.agents.filter(agent => agent.ok).length, 0)
       + specialistReports.filter(agent => agent.ok).length;
     return json(200, {
       text: finalText,
+      conversation_id: triggerSource === "owner_action" ? conversationId : null,
+      request_id: triggerSource === "owner_action" ? requestId : null,
       mode: "server_inspected_dynamic_specialist_hierarchy",
       inspection: {
         snapshot_id: inspection.snapshot_id,
