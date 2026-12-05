@@ -153,6 +153,7 @@ export default function MemoryCloud({ onNotice }) {
 
   const uploadFile = async event => {
     event.preventDefault();
+    const form = event.currentTarget;
     if (!file || busy) return;
     if (file.size > 4 * 1024 * 1024) {
       setError("Le fichier dépasse la limite provisoire de 4 Mio.");
@@ -164,19 +165,18 @@ export default function MemoryCloud({ onNotice }) {
       if (userError || !user?.id) throw new Error("Session OWNER introuvable. Reconnecte-toi.");
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "archive";
       const key = `${space.toLowerCase()}/${user.id}/${crypto.randomUUID()}-${safeName}`;
-      const contentType = file.type || "application/octet-stream";
-      const signed = await invoke("create-upload", { key, contentType, size: file.size, label: file.name, space, namespace });
-      const response = await fetch(signed.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": contentType, "x-amz-server-side-encryption": "AES256" },
-        body: file
-      });
-      if (!response.ok) throw new Error(`Échec du transfert Blomp (HTTP ${response.status}).`);
-      await invoke("complete-upload", {
-        key, label: file.name, contentType, size: file.size, space, namespace, accountId: signed.accountId
-      });
+      const formData = new FormData();
+      formData.append("action", "upload");
+      formData.append("key", key);
+      formData.append("space", space);
+      formData.append("namespace", namespace);
+      formData.append("label", file.name);
+      formData.append("file", file, file.name);
+      const { data, error: uploadError } = await supabase.functions.invoke("memory-cloud", { body: formData });
+      if (uploadError) throw uploadError;
+      if (data?.error) throw new Error(data.error);
       setFile(null);
-      event.currentTarget.reset();
+      form.reset();
       onNotice?.("Fichier transféré vers le compte Blomp affecté à cet espace.");
       await refresh();
     } catch (err) { setError(err?.message || "Le transfert a échoué."); }
