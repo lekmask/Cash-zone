@@ -27,7 +27,6 @@ const NAV = [
   ["Assistant OWNER", MessageSquare]
 ];
 
-const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
 const OWNER_DASHBOARDS = [
   { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
