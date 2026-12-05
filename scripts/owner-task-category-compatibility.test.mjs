@@ -9,7 +9,7 @@ const alignmentMigration = await readFile("supabase/migrations/20261205090000_al
 function quotedValues(source, expression) {
   const match = source.match(expression);
   assert.ok(match, "expected category constraint/allowlist to exist");
-  return [...match[1].matchAll(/'([A-Z_]+)'/g)].map(item => item[1]).sort();
+  return [...match[1].matchAll(/["']([A-Z_]+)["']/g)].map(item => item[1]).sort();
 }
 
 test("scheduler categories are all accepted by the post-migration task constraint", () => {
