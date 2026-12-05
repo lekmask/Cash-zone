@@ -2700,9 +2700,13 @@ export default function App() {
       ...(canUseUserAssistant ? [["Assistant IA", "Aide et réponses pour utiliser CASH ZONE", "Assistant"]] : []),
       ...(isOwner ? [
         ["Gestionnaire IA", "Centre de contrôle complet : bots, modèles, mémoire, automatisations et sécurité", "AI Command Center"],
+        ...Object.entries(AI_DASHBOARD_ROUTES).map(([label]) => [
+          `Tableau OWNER · ${label}`,
+          "Accès direct à cette page de pilotage, réservé au compte OWNER",
+          label
+        ]),
         ...(memoryCloudEnabled ? [["Memory Cloud", "Stockage expérimental des archives OWNER", "Memory Cloud"]] : []),
         ["Clés et accès", "État des intégrations et configuration sécurisée", "Clés & accès"],
-        ["Tableaux de bord OWNER", "Ouvrir directement le hub avec tous les tableaux de bord et leurs liens", "OWNER Dashboard Hub"],
         ["Espace OWNER", "Gestion et suivi de la plateforme", "Espace OWNER"]
       ] : []),
       ["Support", "Assistance et notifications", "Assistant"]
@@ -2724,14 +2728,6 @@ export default function App() {
                   type="button"
                   className="secondary-button plus-card-open"
                   onClick={() => {
-                    if (destination === "OWNER Dashboard Hub" && isOwner) {
-                      const url = new URL(window.location.href);
-                      url.search = "";
-                      url.hash = "";
-                      url.searchParams.set("owner", "1");
-                      window.location.assign(url.toString());
-                      return;
-                    }
                     navigateToPage(destination);
                   }}
                   aria-label={`Ouvrir ${title}`}
