@@ -1396,7 +1396,7 @@ body {
 
 
 /* Compte et profil — identifiant, pseudo et avatar privé */
-.profile-large-avatar-image { object-fit: cover; overflow: hidden; }
+.profile-large-avatar-image { display: block; object-fit: cover; overflow: hidden; }
 .profile-identity-copy .profile-username { margin-top: 4px; color: #b7ff89; font-weight: 800; }
 .profile-identity-copy .profile-telegram-state { margin-top: 3px; color: #9ce8ad; font-size: 10px; }
 .profile-member-id { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; margin-top: 7px; }
