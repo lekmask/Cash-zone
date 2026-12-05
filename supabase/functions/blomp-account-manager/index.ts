@@ -1,6 +1,13 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { HeadBucketCommand, S3Client } from "npm:@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client
+} from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 import {
   BLOMP_NAMESPACES,
   BLOMP_S3_ENDPOINT,
@@ -53,16 +60,12 @@ async function audit(
   admin: ReturnType<typeof createClient>,
   ownerId: string,
   accountId: string | null,
-  action: "ACCOUNT_ADD" | "ACCOUNT_TEST" | "ACCOUNT_DISABLE" | "ROUTE_SET",
+  action: "ACCOUNT_ADD" | "ACCOUNT_TEST" | "ACCOUNT_DISABLE" | "ROUTE_SET" | "WRITE_POLICY",
   outcome: "SUCCESS" | "FAILURE",
   details: Record<string, string | number | boolean | null> = {}
 ) {
   const { error } = await admin.from("memory_storage_accounts_audit").insert({
-    owner_id: ownerId,
-    storage_account_id: accountId,
-    action,
-    outcome,
-    details
+    owner_id: ownerId, storage_account_id: accountId, action, outcome, details
   });
   if (error) console.error("Blomp account audit insert failed.");
 }
@@ -74,7 +77,7 @@ Deno.serve(async request => {
   if (request.method === "OPTIONS") return new Response("ok", { headers });
   if (request.method !== "POST") return json({ error: "Méthode non autorisée." }, 405, headers);
 
-  const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const token = request.headers.get("Authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
   if (!token) return json({ error: "Session requise." }, 401, headers);
 
   const url = env("SUPABASE_URL");
@@ -106,7 +109,7 @@ Deno.serve(async request => {
       const pageSize = 500;
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await admin.from("memory_storage_accounts")
-          .select("id,label,bucket,endpoint,region,status,last_verified_at,created_at,updated_at")
+          .select("id,label,bucket,endpoint,region,status,last_verified_at,restore_verified_at,created_at,updated_at")
           .eq("owner_id", ownerId).order("created_at", { ascending: false })
           .range(offset, offset + pageSize - 1);
         if (error) throw new Error("STORAGE_ACCOUNT_LIST_FAILED");
@@ -123,7 +126,14 @@ Deno.serve(async request => {
         routes.push(...(data || []));
         if (!data || data.length < pageSize) break;
       }
-      return json({ accounts, routes, namespaces: BLOMP_NAMESPACES, software_account_limit: null }, 200, headers);
+      const { data: settings } = await admin.from("memory_storage_settings")
+        .select("writes_enabled,ai_memory_writes_enabled,restore_verified_at")
+        .eq("owner_id", ownerId).maybeSingle();
+      return json({
+        accounts, routes, namespaces: BLOMP_NAMESPACES,
+        software_account_limit: null,
+        settings: settings || { writes_enabled: false, ai_memory_writes_enabled: false, restore_verified_at: null }
+      }, 200, headers);
     }
 
     if (action === "add") {
@@ -136,11 +146,8 @@ Deno.serve(async request => {
       }
 
       const probe = makeS3(accessKeyId, secretAccessKey);
-      try {
-        await probe.send(new HeadBucketCommand({ Bucket: bucket }));
-      } finally {
-        probe.destroy();
-      }
+      try { await probe.send(new HeadBucketCommand({ Bucket: bucket })); }
+      finally { probe.destroy(); }
 
       const { data: pending, error: insertError } = await admin.from("memory_storage_accounts")
         .insert({ owner_id: ownerId, label, bucket, endpoint: BLOMP_S3_ENDPOINT, region: BLOMP_S3_REGION, status: "PENDING" })
@@ -164,7 +171,7 @@ Deno.serve(async request => {
       const { data: account, error: activateError } = await admin.from("memory_storage_accounts")
         .update({ vault_secret_id: secretId, status: "ACTIVE", last_verified_at: new Date().toISOString() })
         .eq("id", pending.id).eq("owner_id", ownerId)
-        .select("id,label,bucket,endpoint,region,status,last_verified_at,created_at").single();
+        .select("id,label,bucket,endpoint,region,status,last_verified_at,restore_verified_at,created_at").single();
       if (activateError || !account) {
         await admin.from("memory_storage_accounts").update({ status: "ERROR" }).eq("id", pending.id).eq("owner_id", ownerId);
         await audit(admin, ownerId, pending.id, "ACCOUNT_ADD", "FAILURE", { reason: "metadata_activation_failed" });
@@ -174,7 +181,7 @@ Deno.serve(async request => {
       return json({ account, message: "Compte Blomp vérifié et enregistré dans le coffre chiffré." }, 201, headers);
     }
 
-    if (action === "test" || action === "disable") {
+    if (action === "test" || action === "verify-restore" || action === "disable") {
       const accountId = typeof body?.accountId === "string" ? body.accountId : "";
       if (!/^[0-9a-f-]{36}$/i.test(accountId)) return json({ error: "Identifiant de compte invalide." }, 400, headers);
       const { data: account, error: accountError } = await admin.from("memory_storage_accounts")
@@ -195,9 +202,36 @@ Deno.serve(async request => {
       const probe = makeS3(credentials.accessKeyId, credentials.secretAccessKey);
       try {
         await probe.send(new HeadBucketCommand({ Bucket: account.bucket }));
-      } finally {
-        probe.destroy();
-      }
+        if (action === "verify-restore") {
+          const key = `owner/${ownerId}/health-checks/${crypto.randomUUID()}.txt`;
+          const expected = `CASH ZONE Blomp restore verification ${crypto.randomUUID()}`;
+          let uploaded = false;
+          try {
+            await probe.send(new PutObjectCommand({
+              Bucket: account.bucket, Key: key, Body: expected,
+              ContentType: "text/plain", ServerSideEncryption: "AES256"
+            }));
+            uploaded = true;
+            const downloaded = await probe.send(new GetObjectCommand({ Bucket: account.bucket, Key: key }));
+            const actual = await downloaded.Body?.transformToString();
+            if (actual !== expected) throw new Error("BLOMP_RESTORE_CHECK_MISMATCH");
+          } finally {
+            if (uploaded) await probe.send(new DeleteObjectCommand({ Bucket: account.bucket, Key: key }));
+          }
+          const verifiedAt = new Date().toISOString();
+          const { error: accountUpdateError } = await admin.from("memory_storage_accounts")
+            .update({ status: "ACTIVE", last_verified_at: verifiedAt, restore_verified_at: verifiedAt })
+            .eq("id", accountId).eq("owner_id", ownerId);
+          if (accountUpdateError) throw new Error("BLOMP_RESTORE_METADATA_FAILED");
+          const { error: settingsError } = await admin.from("memory_storage_settings").upsert({
+            owner_id: ownerId, restore_verified_at: verifiedAt
+          }, { onConflict: "owner_id" });
+          if (settingsError) throw new Error("BLOMP_RESTORE_SETTINGS_FAILED");
+          await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "SUCCESS", { restore_check: true });
+          return json({ ok: true, restore_verified_at: verifiedAt, message: "Écriture, lecture, comparaison et suppression du fichier de test vérifiées." }, 200, headers);
+        }
+      } finally { probe.destroy(); }
+
       const { error: updateError } = await admin.from("memory_storage_accounts")
         .update({ status: "ACTIVE", last_verified_at: new Date().toISOString() })
         .eq("id", accountId).eq("owner_id", ownerId);
@@ -213,13 +247,41 @@ Deno.serve(async request => {
         return json({ error: "Compte ou espace de stockage invalide." }, 400, headers);
       }
       const { error } = await admin.rpc("owner_set_blomp_storage_route", {
-        p_owner_id: ownerId,
-        p_namespace: namespace,
-        p_storage_account_id: accountId
+        p_owner_id: ownerId, p_namespace: namespace, p_storage_account_id: accountId
       });
       if (error) return json({ error: "Impossible d'affecter ce compte à cet espace. Vérifie qu'il est actif." }, 409, headers);
       await audit(admin, ownerId, accountId, "ROUTE_SET", "SUCCESS", { namespace });
       return json({ ok: true, namespace, storage_account_id: accountId }, 200, headers);
+    }
+
+    if (action === "set-writes") {
+      const writesEnabled = body?.writesEnabled === true;
+      const aiMemoryWritesEnabled = body?.aiMemoryWritesEnabled === true;
+      if (aiMemoryWritesEnabled && !writesEnabled) return json({ error: "Les écritures mémoire IA exigent les écritures de stockage." }, 400, headers);
+      if (writesEnabled) {
+        const { data: routes, error: routesError } = await admin.from("memory_storage_routes")
+          .select("namespace,storage_account_id").eq("owner_id", ownerId).eq("is_primary", true);
+        if (routesError) throw new Error("STORAGE_ROUTE_CHECK_FAILED");
+        const routeMap = new Map((routes || []).map((route: { namespace: string; storage_account_id: string }) => [route.namespace, route.storage_account_id]));
+        const missing = BLOMP_NAMESPACES.filter(namespace => !routeMap.has(namespace));
+        if (missing.length) return json({ error: "Affecte un compte vérifié à chaque espace avant activation.", missing_namespaces: missing }, 409, headers);
+        const accountIds = [...new Set((routes || []).map((route: { storage_account_id: string }) => route.storage_account_id))];
+        const { data: accounts, error: accountsError } = await admin.from("memory_storage_accounts")
+          .select("id,status,restore_verified_at").eq("owner_id", ownerId).in("id", accountIds);
+        if (accountsError) throw new Error("STORAGE_ACCOUNT_CHECK_FAILED");
+        if ((accounts || []).length !== accountIds.length || (accounts || []).some((account: { status: string; restore_verified_at: string | null }) => account.status !== "ACTIVE" || !account.restore_verified_at)) {
+          return json({ error: "Chaque compte affecté doit être actif et avoir réussi le test d'écriture/lecture/restauration." }, 409, headers);
+        }
+        if (aiMemoryWritesEnabled && !routeMap.has("IA_MEMORY")) return json({ error: "Aucun compte n'est affecté à la mémoire IA." }, 409, headers);
+      }
+      const { error } = await admin.from("memory_storage_settings").upsert({
+        owner_id: ownerId,
+        writes_enabled: writesEnabled,
+        ai_memory_writes_enabled: aiMemoryWritesEnabled
+      }, { onConflict: "owner_id" });
+      if (error) throw new Error("STORAGE_SETTINGS_UPDATE_FAILED");
+      await audit(admin, ownerId, null, "WRITE_POLICY", "SUCCESS", { writes_enabled: writesEnabled, ai_memory_writes_enabled: aiMemoryWritesEnabled });
+      return json({ ok: true, writes_enabled: writesEnabled, ai_memory_writes_enabled: aiMemoryWritesEnabled }, 200, headers);
     }
 
     return json({ error: "Action inconnue." }, 400, headers);
