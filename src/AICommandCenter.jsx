@@ -13,6 +13,7 @@ import AIMemory from "./AIMemory.jsx";
 import AIOperations from "./AIOperations.jsx";
 
 const MemoryCloud = lazy(() => import("./MemoryCloud"));
+const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 
 const DEFAULT_BOTS = [
   { id: "system-cartographer", name: "Cartographe du système CASH ZONE", role: "Inventaire transversal du serveur, dépôt main, agents, dépendances, services, PR, CI, intégrations et prestataires · lecture seule", model: "IA raisonnement", status: "paused", memory: "private", autonomy: "supervised", priority: "high", approvalRequired: true, tools: ["Inventaire GitHub", "Cartographie serveur", "Dépendances", "Rapports de dérive"] },
@@ -53,7 +54,7 @@ const NAV = [
   ["overview", "Vue générale", Activity], ["operations", "Diagnostic live", Gauge], ["bots", "Agents & métiers", Bot],
   ["studio", "Laboratoire IA", BrainCircuit], ["workflows", "Automatisations", Workflow],
   ["architecture", "Architecture IA", Network], ["ai-memory", "Mémoire IA", BrainCircuit],
-  ["memory", "Mémoire Cloud", Cloud], ["integrations", "Connexions", Cable],
+  ...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : []), ["integrations", "Connexions", Cable],
   ["security", "Sécurité OWNER", ShieldCheck], ["settings", "Réglages", Settings2],
   ["logs", "Journaux système", Terminal]
 ];
