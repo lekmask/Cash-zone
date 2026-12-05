@@ -127,7 +127,11 @@ async function loadGitEvidence(commitSha: string | null) {
 }
 
 Deno.serve(async request => {
+  const diagnosticRequestId = request.headers.get("x-request-id") || crypto.randomUUID();
+  let diagnosticStage = "request_entry";
   const origin = request.headers.get("Origin"), headers = cors(origin);
+  try {
+  diagnosticStage = "request_validation";
   const json = (status: number, body: Json) => new Response(JSON.stringify(body), {
     status, headers: { ...headers, "Content-Type": "application/json" }
   });
@@ -138,6 +142,7 @@ Deno.serve(async request => {
     return json(503, { code: "OWNER_AGENT_DISABLED", error: "L’inspecteur OWNER est désactivé côté serveur." });
   }
 
+  diagnosticStage = "server_configuration";
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const publishableKey = getPublishableKey();
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -167,6 +172,7 @@ Deno.serve(async request => {
     return json(400, { error: "SHA de commit invalide." });
   }
 
+  diagnosticStage = "owner_authentication";
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
@@ -205,6 +211,7 @@ Deno.serve(async request => {
   }
   if (!ownerId) return json(403, { error: "Propriétaire de l’inspection introuvable." });
 
+  diagnosticStage = "inspection_rpc";
   const metadata = safeMetadata(body?.source_metadata);
   const { data: inspection, error: inspectError } = await admin.rpc("owner_architecture_inspect", {
     p_owner_id: ownerId,
@@ -218,6 +225,7 @@ Deno.serve(async request => {
     return json(503, { code: "INSPECTOR_DATABASE_NOT_READY", error: "La migration de l’inspecteur n’est pas appliquée ou l’inspection de schéma a échoué." });
   }
 
+  diagnosticStage = "specialist_registry_read";
   const [{ data: roster, error: rosterError }, { data: agentRoles, error: rolesError }] = await Promise.all([
     admin.from("owner_agent_specialists")
       .select("slug,name,team_key,instructions,keywords,version")
@@ -236,6 +244,7 @@ Deno.serve(async request => {
       && specialist.hierarchy_match
   );
 
+  diagnosticStage = "git_evidence_and_ai_analysis";
   const snapshot = inspection.snapshot;
   const gitEvidence = await loadGitEvidence(commitSha || snapshot?.source?.commit_sha || null);
   const compact = {
@@ -295,5 +304,21 @@ Deno.serve(async request => {
     });
   } finally {
     clearTimeout(timeout);
+  }
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "owner_edge_unhandled_exception",
+      function: "owner-architecture-inspector",
+      request_id: diagnosticRequestId,
+      stage: diagnosticStage,
+      error_name: error instanceof Error ? error.name : "UnknownError"
+    }));
+    return new Response(JSON.stringify({
+      code: "OWNER_EDGE_UNHANDLED",
+      request_id: diagnosticRequestId
+    }), {
+      status: 500,
+      headers: { ...headers, "Content-Type": "application/json" }
+    });
   }
 });
