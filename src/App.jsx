@@ -1707,9 +1707,9 @@ export default function App() {
     setNotice("Ton mot de passe a été modifié.");
   };
 
-  const sendPrivateChatMessage = async event => {
-    event.preventDefault();
-    const text = privateChatInput.trim();
+  const sendPrivateChatMessage = async (event, suggestedText = null) => {
+    event?.preventDefault?.();
+    const text = String(suggestedText ?? privateChatInput).trim();
     if (!text || privateChatBusy) return;
     if (!canUseUserAssistant) {
       setNotice("Connecte-toi pour utiliser l’assistant IA.");
@@ -3367,6 +3367,13 @@ export default function App() {
             <article className={`private-chat-bubble ${message.role}`} key={`${index}-${message.role}`}>
               <small>{message.role === "user" ? "TOI" : "ASSISTANT"}</small>
               <p>{message.content}</p>
+              {message.role === "assistant" && index === privateChatMessages.length - 1 && !privateChatBusy && (
+                <div className="assistant-quick-actions" aria-label="Actions pour continuer la discussion">
+                  <button type="button" onClick={() => sendPrivateChatMessage(null, "Continuons sur le sujet actuel. Développe la suite de ta réponse.")} disabled={privateChatBusy}>Continuer</button>
+                  <button type="button" onClick={() => sendPrivateChatMessage(null, "Prépare l’application de la solution que tu viens de proposer. Explique les étapes et demande-moi une validation explicite avant toute action sensible ou irréversible.")} disabled={privateChatBusy}>Appliquer la solution</button>
+                  <button type="button" onClick={() => sendPrivateChatMessage(null, "Propose-moi une autre solution, avec ses avantages et ses limites.")} disabled={privateChatBusy}>Autre solution</button>
+                </div>
+              )}
             </article>
           ))}
           {privateChatBusy && (
