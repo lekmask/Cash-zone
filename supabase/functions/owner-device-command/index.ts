@@ -174,7 +174,7 @@ Deno.serve(async request => {
       owner_id: ownerId,
       title,
       prompt: command_text.trim(),
-      category: "GENERAL",
+      category: "FONCTIONNALITE",
       status: "REQUESTED",
       task_key: `device-command:${request_id}`,
       resource_keys: ["owner-command-center"],
