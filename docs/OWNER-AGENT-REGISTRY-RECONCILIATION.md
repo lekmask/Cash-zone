@@ -36,7 +36,8 @@ The lead agent `owner-control-agent` is currently `CONFIGURED`. The `automation`
 
 ## Activation prerequisites
 
-- Deploy the reviewed runtime and command Edge Functions to a dedicated staging project.
+- No separate staging Supabase project was found in the connected account; the OWNER must provide one before activation.
+- Deploy the reviewed runtime and command Edge Functions to that dedicated staging project.
 - Configure HMAC and Supabase secrets through the secret manager; never store values in Git.
 - Activate `owner-control-agent` and the selected read-only agents only after explicit OWNER approval.
 - Run a no-op task, verify event ordering, replay protection, lease recovery, and independent review.
