@@ -27,7 +27,6 @@ jobs:
     name: Build and publish Telegram Mini App Worker
     runs-on: ubuntu-latest
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: c8f1edb621d45e779131b41e105d663a
       WORKER_URL: https://cash-zone.krs93bangbang.workers.dev/
     steps:
@@ -54,6 +53,8 @@ jobs:
       - name: Check Cloudflare deployment credential
         id: token
         shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
