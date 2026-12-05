@@ -113,14 +113,14 @@ Consulter le [registre détaillé des partenaires et prestataires](./integration
 
 ## 6. Alertes de sécurité Supabase à traiter
 
-Le contrôle du 4 décembre ne remonte aucune alerte critique, mais conserve les avertissements suivants :
+Le contrôle du 5 décembre ne remonte pas d'alerte critique dans l'avis sécurité, mais conserve les avertissements suivants :
 
 - protection contre les mots de passe compromis désactivée ;
-- 30 fonctions `SECURITY DEFINER` exécutables par des utilisateurs authentifiés, à examiner individuellement ;
-- 19 cas de politiques RLS permissives multiples ;
-- 5 alertes de performance liées à l'initialisation des politiques RLS.
+- 33 fonctions `SECURITY DEFINER` exécutables par des utilisateurs authentifiés, à examiner individuellement ;
+- 25 tables avec RLS activé et sans politique explicite (accès potentiellement réservé aux fonctions de service ; vérifier chaque table) ;
+- 5 alertes de performance RLS à revalider dans l'avis performance.
 
-RLS est activé sur les 45 tables publiques. Cela ne remplace pas l'audit des fonctions privilégiées et des politiques. Ne pas révoquer en bloc les droits : vérifier chaque fonction et chaque parcours avant correction.
+RLS est activé sur les 57 tables publiques observées. Cela ne remplace pas l'audit des fonctions privilégiées et des politiques. Ne pas révoquer en bloc les droits : vérifier chaque fonction et chaque parcours avant correction.
 
 ## 7. Branches et demandes de fusion
 
