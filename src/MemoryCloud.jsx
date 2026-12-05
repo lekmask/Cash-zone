@@ -117,10 +117,8 @@ export default function MemoryCloud({ onNotice }) {
 
   const downloadObject = async object => {
     if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour lire la clé USB cloud."); return; }
-    try {
-      const result = await invoke("download", { key: object.object_key });
-      window.open(result.downloadUrl, "_blank", "noopener,noreferrer");
-    } catch (err) { setError(err?.message || "Téléchargement impossible."); }
+    try { const result = await invoke("download", { key: object.object_key }); window.open(result.downloadUrl, "_blank", "noopener,noreferrer"); }
+    catch (err) { setError(err?.message || "Téléchargement impossible."); }
   };
 
   const deleteObject = async object => {
