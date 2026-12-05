@@ -948,9 +948,6 @@ export default function App() {
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState("");
   const sessionRef = useRef(null);
-  const [giftOrders, setGiftOrders] = useState([]);
-  const [giftCatalogs, setGiftCatalogs] = useState([]);
-  const [giftCards, setGiftCards] = useState([]);
   const [missionCompletions, setMissionCompletions] = useState([]);
   const [missionFilter, setMissionFilter] = useState("all");
   const [missionBusyId, setMissionBusyId] = useState(null);
@@ -981,6 +978,7 @@ export default function App() {
   const privateChatGeneration = useRef(0);
   const isOwner = profile?.role === "OWNER";
   const canUsePrivateChat = isOwner;
+  const canUseUserAssistant = Boolean(session?.user?.id);
 
   // OWNER lands directly in the OWNER workspace after their authenticated profile loads.
   useEffect(() => {
@@ -1008,8 +1006,8 @@ export default function App() {
       setNotice("Cet espace est réservé au compte OWNER.");
       return;
     }
-    if (page === "Assistant" && !canUsePrivateChat) {
-      setNotice("Cet assistant est réservé au compte autorisé.");
+    if (page === "Assistant" && !canUseUserAssistant) {
+      setNotice("Connecte-toi pour utiliser l’assistant IA.");
       return;
     }
     setActivePage(page);
@@ -1030,9 +1028,6 @@ export default function App() {
     setOwnerMissionCompletions([]);
     setOwnerWallets([]);
     setMissionCompletions([]);
-    setGiftCatalogs([]);
-    setGiftCards([]);
-    setGiftOrders([]);
   };
 
   const runSupabase = async request => {
@@ -1217,11 +1212,8 @@ export default function App() {
       runSupabase(supabase.from("withdrawals").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false })),
       runSupabase(supabase.from("owner_bonuses").select("*").eq("owner_id", session.user.id).order("created_at", { ascending: false })),
       runSupabase(supabase.from("owner_agent_tasks").select("*").eq("owner_id", session.user.id).order("created_at", { ascending: false }).limit(30)),
-      runSupabase(supabase.from("mission_completions").select("mission_id,status,created_at").eq("user_id", session.user.id)),
-      runSupabase(supabase.from("gift_catalogs").select("id,name,catalog_type,active")),
-      runSupabase(supabase.from("gift_cards").select("*")),
-      runSupabase(supabase.from("gift_orders").select("id,status,created_at,gift_cards(name,value)").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20))
-    ]).then(([profileResult, walletResult, transactionResult, missionResult, wheelResult, wheelRewardResult, withdrawalResult, ownerBonusResult, ownerTaskResult, missionCompletionResult, catalogResult, giftCardResult, giftOrderResult]) => {
+      runSupabase(supabase.from("mission_completions").select("mission_id,status,created_at").eq("user_id", session.user.id))
+    ]).then(([profileResult, walletResult, transactionResult, missionResult, wheelResult, wheelRewardResult, withdrawalResult, ownerBonusResult, ownerTaskResult, missionCompletionResult]) => {
       if (cancelled) return;
       setProfile(profileResult.data);
       const nextWallets = { ...emptyWallets };
@@ -1235,13 +1227,9 @@ export default function App() {
       setOwnerBonuses(ownerBonusResult.data || []);
       setOwnerAgentTasks(ownerTaskResult.data || []);
       setMissionCompletions(missionCompletionResult.data || []);
-      setGiftCatalogs(catalogResult.data || []);
-      setGiftCards(giftCardResult.data || []);
-      setGiftOrders(giftOrderResult.data || []);
       const failedResult = [
         profileResult, walletResult, transactionResult, missionResult, wheelResult, wheelRewardResult,
-        withdrawalResult, ownerBonusResult, ownerTaskResult, missionCompletionResult,
-        catalogResult, giftCardResult, giftOrderResult
+        withdrawalResult, ownerBonusResult, ownerTaskResult, missionCompletionResult
       ].find(result => result.error);
       if (failedResult) setNotice(formatBackendError(failedResult.error));
       else if (!profileResult.data) {
@@ -1583,8 +1571,8 @@ export default function App() {
     event.preventDefault();
     const text = privateChatInput.trim();
     if (!text || privateChatBusy) return;
-    if (!canUsePrivateChat) {
-      setNotice("Cet assistant est réservé au compte autorisé.");
+    if (!canUseUserAssistant) {
+      setNotice("Connecte-toi pour utiliser l’assistant IA.");
       return;
     }
     if (!supabaseConfigured) {
@@ -1607,7 +1595,8 @@ export default function App() {
     setPrivateChatBusy(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke("private-chat", {
+      const assistantFunction = isOwner ? "private-chat" : "user-assistant";
+      const { data, error } = await supabase.functions.invoke(assistantFunction, {
         body: { messages: conversation }
       });
       if (error) {
@@ -1786,31 +1775,6 @@ export default function App() {
     else setWithdrawals(data || []);
   };
 
-  const purchaseGiftCard = async giftCard => {
-    if (!session) {
-      setAuthOpen(true);
-      return;
-    }
-    const { data, error } = await callRpc("purchase_gift_card", {
-      p_gift_card: giftCard.id
-    });
-    if (error) {
-      setNotice(formatBackendError(error));
-      return;
-    }
-    setNotice("Commande de carte cadeau enregistrée.");
-    await refreshBalances(session.user.id);
-    const { data: orders, error: ordersError } = await runSupabase(supabase
-      .from("gift_orders")
-      .select("id,status,created_at,gift_cards(name,value)")
-      .eq("user_id", session.user.id)
-      .order("created_at", { ascending: false })
-      .limit(20));
-    if (ordersError) setNotice(formatBackendError(ordersError));
-    else setGiftOrders(orders || []);
-    return data;
-  };
-
   const copyReferralLink = async () => {
     if (!profile?.referral_code) {
       setNotice("Aucun code de parrainage n’est disponible.");
@@ -1941,96 +1905,6 @@ export default function App() {
     }
     setMissions(items => items.filter(item => item.id !== mission.id));
     setNotice("Mission supprimée.");
-  };
-
-  const saveOwnerGiftCard = async event => {
-    event.preventDefault();
-    if (!isOwner || !supabaseConfigured) {
-      setNotice("Cette action est réservée au propriétaire.");
-      return;
-    }
-
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    const cardId = String(form.get("cardId") || "") || null;
-    const catalogType = String(form.get("catalogType"));
-    const catalogName = String(form.get("catalogName") || "").trim();
-    const name = String(form.get("cardName") || "").trim();
-    const value = Number(form.get("value"));
-    const cost = Number(form.get("cost"));
-    const stockText = String(form.get("stock") || "").trim();
-    const stock = stockText === "" ? null : Number(stockText);
-    if (!catalogName || !name || !Number.isFinite(value) || value <= 0 ||
-      !Number.isFinite(cost) || cost <= 0 ||
-      (stock !== null && (!Number.isInteger(stock) || stock < 0))) {
-      setNotice("Vérifiez le catalogue, le nom, les valeurs et le stock de la carte.");
-      return;
-    }
-
-    const activeInput = formElement.querySelector('[name="active"]');
-    const { data: savedCardId, error } = await callRpc("owner_save_gift_card", {
-      p_card: cardId,
-      p_catalog_type: catalogType,
-      p_catalog_name: catalogName,
-      p_name: name,
-      p_value: value,
-      p_cost: cost,
-      p_stock: stock,
-      p_active: activeInput ? form.has("active") : true
-    });
-    if (error) {
-      setNotice(formatBackendError(error));
-      return;
-    }
-
-    const [{ data, error: cardError }, { data: catalogs, error: catalogError }] = await Promise.all([
-      runSupabase(supabase.from("gift_cards").select("*").eq("id", savedCardId).single()),
-      runSupabase(supabase.from("gift_catalogs").select("id,name,catalog_type,active"))
-    ]);
-    if (cardError || catalogError) {
-      setNotice(`Carte enregistrée, mais impossible de rafraîchir le catalogue : ${formatBackendError(cardError || catalogError)}`);
-      return;
-    }
-    setGiftCards(cards => [data, ...cards.filter(card => card.id !== data.id)]);
-    setGiftCatalogs(catalogs || []);
-    if (!cardId) formElement.reset();
-    setNotice(cardId ? "Carte cadeau modifiée." : "Carte cadeau publiée.");
-  };
-
-  const deleteOwnerGiftCard = async card => {
-    if (!isOwner || !supabaseConfigured) {
-      setNotice("Cette action est réservée au propriétaire.");
-      return;
-    }
-    if (!window.confirm(`Supprimer la carte « ${card.name} » ?`)) return;
-    const { error } = await callRpc("owner_delete_gift_card", { p_card: card.id });
-    if (error) {
-      setNotice(formatBackendError(error));
-      return;
-    }
-    setGiftCards(cards => cards.filter(item => item.id !== card.id));
-    setNotice("Carte cadeau supprimée.");
-  };
-
-  const setOwnerCatalogActive = async catalog => {
-    if (!isOwner || !supabaseConfigured) {
-      setNotice("Cette action est réservée au propriétaire.");
-      return;
-    }
-    const nextActive = !catalog.active;
-    const { error } = await callRpc("owner_set_catalog_active", {
-      p_catalog: catalog.id,
-      p_active: nextActive
-    });
-    if (error) {
-      setNotice(formatBackendError(error));
-      return;
-    }
-    setGiftCatalogs(items => items.map(item => item.id === catalog.id ? { ...item, active: nextActive } : item));
-    if (!nextActive) {
-      setGiftCards(cards => cards.map(card => card.catalog_id === catalog.id ? { ...card, active: false } : card));
-    }
-    setNotice(nextActive ? "Catalogue réactivé." : "Catalogue et cartes archivés.");
   };
 
   const setOwnerUserRole = async event => {
@@ -2233,7 +2107,6 @@ export default function App() {
             [Target, "Missions", "Actions et récompenses", "Missions"],
             [Play, "Vidéos", "Contenus éducatifs gratuits", "Vidéos"],
             [RotateCw, "La roue", "Récompenses configurées", "Roue"],
-            [Gift, "Cartes cadeaux", "Catalogue et avantages", "Plus"],
             [Cpu, "Casino démo", "Jeux virtuels uniquement", "Casino"],
             [ArrowDownLeft, "Parrainage", "Ton lien personnel", "Parrainage"]
           ].map(([Icon, title, subtitle, page]) => (
@@ -2270,7 +2143,7 @@ export default function App() {
         {[
           ["FREE", "Points gratuits", "Missions, publicités et parrainage", Sparkles],
           ["POKER", "Points virtuels", "Jeux gratuits uniquement", RotateCw],
-          ["REWARD", "Récompenses", "Retraits et cartes cadeaux", Gift]
+          ["REWARD", "Récompenses", "Retraits et avantages", Gift]
         ].map(([type, title, description, Icon]) => (
           <article className={`wallet-card balance-${type.toLowerCase()}`} key={type}>
             <div className="wallet-card-top">
@@ -2707,14 +2580,13 @@ export default function App() {
       ["Poker gratuit", "Texas Hold’em avec points POKER — prestataire whitelabel à sélectionner", null],
       ["Poker réel", "WhiteCasino à valider — jeu et paiements réels désactivés", null],
       ["Retraits", "Demandes en euros", null],
-      ["Cartes cadeaux", "Catalogues FREE et RÉCOMPENSES", null],
       ["Historique", "Toutes les transactions", null],
       ["CASH ZONE MAIL", "Messagerie interne et passerelle e-mail externe", "Cash Zone Mail"],
       ["Pronostics IA", "Analyses indicatives et sources vérifiables", "Pronos"],
       ["Laboratoire crypto", "Simulations éducatives sans valeur monétaire", "Crypto"],
       ["Mes gains", "Activité et récompenses", "Gains"],
       ["Mon profil", "Compte, sécurité et préférences", "Profil"],
-      ...(canUsePrivateChat ? [["Assistant privé", "Conversation réservée au compte autorisé", "Assistant"]] : []),
+      ...(canUseUserAssistant ? [["Assistant IA", "Aide et réponses pour utiliser CASH ZONE", "Assistant"]] : []),
       ...(isOwner ? [
         ["Gestionnaire IA", "Centre de contrôle complet : bots, modèles, mémoire, automatisations et sécurité", "AI Command Center"],
         ...(memoryCloudEnabled ? [["Memory Cloud", "Stockage expérimental des archives OWNER", "Memory Cloud"]] : []),
@@ -2838,37 +2710,7 @@ export default function App() {
                   {transactions.length === 0 && <small>Aucune transaction.</small>}
                 </div>
               )}
-              {title === "Cartes cadeaux" && (
-                <div className="catalog-status">
-                  {giftCards.map(card => {
-                    const catalog = giftCatalogs.find(item => item.id === card.catalog_id);
-                    const walletType = catalog?.catalog_type === "FREE" ? "FREE" : "REWARD";
-                    return (
-                      <article className="list-card" key={card.id}>
-                        <div>
-                          <h4>{card.name}</h4>
-                          <small>{catalog?.name || catalog?.catalog_type || "Catalogue"} · Valeur {Number(card.value).toLocaleString("fr-FR")} · Coût {Number(card.cost).toLocaleString("fr-FR")} {walletType}</small>
-                          {card.stock !== null && <small>Stock : {card.stock}</small>}
-                        </div>
-                        <button
-                          disabled={!session || (card.stock !== null && card.stock < 1) || wallets[walletType] < Number(card.cost)}
-                          onClick={() => purchaseGiftCard(card)}
-                        >
-                          Commander
-                        </button>
-                      </article>
-                    );
-                  })}
-                  {giftCards.length === 0 && <span>Catalogue en attente de configuration par l’administration.</span>}
-                  <h4>Mes commandes</h4>
-                  {giftOrders.map(order => (
-                    <div key={order.id}>
-                      <span>{order.gift_cards?.name || "Carte cadeau"} · {order.status}</span>
-                      <strong>{new Date(order.created_at).toLocaleDateString("fr-FR")}</strong>
-                    </div>
-                  ))}
-                  {giftOrders.length === 0 && <small>Aucune commande.</small>}
-                </div>
+
               )}
             </article>
           ))}
@@ -3237,66 +3079,6 @@ export default function App() {
         </div>
 
         <div className="owner-section-heading">
-          <span>04 / ACTIFS NUMÉRIQUES</span>
-          <p>Catalogue avec archivage de l’historique des commandes.</p>
-        </div>
-        <article className="owner-panel" id="owner-gifts">
-          <div className="owner-panel-heading"><div><span className="owner-panel-index">04.1</span><h2>Cartes cadeaux &amp; catalogues</h2></div><span className="owner-panel-count">{giftCards.length} CARTES</span></div>
-          <form className="owner-management-form owner-create-form" onSubmit={saveOwnerGiftCard}>
-            <div className="owner-form-title"><span>NOUVEL ACTIF</span><small>Catalogue de récompenses</small></div>
-            <select name="catalogType" aria-label="Type de catalogue">
-              <option value="FREE">Catalogue FREE</option>
-              <option value="REWARD">Catalogue RÉCOMPENSES</option>
-            </select>
-            <input name="catalogName" placeholder="Nom du catalogue" defaultValue="Récompenses CASH ZONE" maxLength="120" required />
-            <input name="cardName" placeholder="Nom de la carte cadeau" maxLength="120" required />
-            <div className="owner-form-row">
-              <input name="value" type="number" min="0.000001" step="0.000001" placeholder="Valeur" required />
-              <input name="cost" type="number" min="0.000001" step="0.000001" placeholder="Coût en points" required />
-            </div>
-            <input name="stock" type="number" min="0" step="1" placeholder="Stock (vide = illimité)" />
-            <button type="submit" className="primary-button">Publier la carte</button>
-          </form>
-          <div className="owner-catalog-list">
-            {giftCatalogs.map(catalog => (
-              <article className="owner-catalog-card" key={catalog.id}>
-                <div><strong>{catalog.name}</strong><small>{catalog.catalog_type} · {catalog.active ? "ACTIF" : "ARCHIVÉ"}</small></div>
-                <button type="button" className="secondary-button" onClick={() => setOwnerCatalogActive(catalog)}>{catalog.active ? "Archiver" : "Réactiver"}</button>
-              </article>
-            ))}
-          </div>
-          <div className="owner-record-list">
-            {giftCards.map(card => {
-              const catalog = giftCatalogs.find(item => item.id === card.catalog_id);
-              return (
-                <form className={`owner-record-card ${card.active ? "" : "is-inactive"}`} key={card.id} onSubmit={saveOwnerGiftCard}>
-                  <input type="hidden" name="cardId" value={card.id} />
-                  <div className="owner-record-topline"><span>{card.active ? "EN VENTE" : "ARCHIVÉE"}</span><small>{catalog?.name || "Catalogue"}</small></div>
-                  <select name="catalogType" defaultValue={catalog?.catalog_type || "REWARD"} aria-label="Type de catalogue">
-                    <option value="FREE">Catalogue FREE</option>
-                    <option value="REWARD">Catalogue RÉCOMPENSES</option>
-                  </select>
-                  <input name="catalogName" aria-label="Nom de catalogue" defaultValue={catalog?.name || ""} required />
-                  <input name="cardName" aria-label="Nom de carte cadeau" defaultValue={card.name} required />
-                  <div className="owner-form-row">
-                    <input name="value" aria-label="Valeur" type="number" min="0.000001" step="0.000001" defaultValue={card.value} required />
-                    <input name="cost" aria-label="Coût en points" type="number" min="0.000001" step="0.000001" defaultValue={card.cost} required />
-                  </div>
-                  <div className="owner-form-row">
-                    <input name="stock" aria-label="Stock" type="number" min="0" step="1" defaultValue={card.stock ?? ""} placeholder="Illimité" />
-                    <label className="owner-switch"><input type="checkbox" name="active" defaultChecked={card.active} /><span>Disponible</span></label>
-                  </div>
-                  <div className="owner-record-actions">
-                    <button type="submit" className="secondary-button"><Save size={14} /> Enregistrer</button>
-                    <button type="button" className="owner-danger-button" onClick={() => deleteOwnerGiftCard(card)}>Supprimer</button>
-                  </div>
-                </form>
-              );
-            })}
-          </div>
-        </article>
-
-        <div className="owner-section-heading">
           <span>05 / STUDIO IA</span>
           <p>Workflow de développement sur branche, tests puis revue humaine.</p>
         </div>
@@ -3389,7 +3171,7 @@ export default function App() {
   const renderPrivateChat = () => (
     <section className="page-section private-chat-page">
       <div className="page-heading">
-        <p className="eyebrow"><LockKeyhole size={13} /> ASSISTANT PRIVÉ</p>
+        <p className="eyebrow"><LockKeyhole size={13} /> {isOwner ? "ASSISTANT OWNER" : "ASSISTANT UTILISATEUR"}</p>
         <h1>Parle avec moi</h1>
         <p>Un espace de conversation personnel. Les messages ne sont pas conservés dans la base Cash Zone.</p>
       </div>
@@ -3397,7 +3179,7 @@ export default function App() {
       <div className="private-chat-panel">
         <div className="private-chat-header">
           <span className="private-chat-avatar"><Sparkles size={19} /></span>
-          <div><strong>Assistant Cash Zone</strong><small>Accès limité à ton compte</small></div>
+          <div><strong>Assistant IA CASH ZONE</strong><small>{isOwner ? "Espace privé OWNER" : "Aide personnalisée pour ton compte"}</small></div>
           <span className="private-chat-lock"><LockKeyhole size={14} /> PRIVÉ</span>
         </div>
 
@@ -3439,7 +3221,7 @@ export default function App() {
             {privateChatBusy ? "Envoi…" : "Envoyer"} <ArrowRight size={16} />
           </button>
         </form>
-        <p className="private-chat-disclaimer">Les messages sont transmis à l’API OpenAI pour générer les réponses. Ne partage pas de mot de passe, clé secrète ou donnée bancaire.</p>
+        <p className="private-chat-disclaimer">Tes messages sont traités par le fournisseur IA gratuit configuré côté serveur et ne sont pas enregistrés dans l’historique CASH ZONE. Ne partage aucun mot de passe, code de connexion, clé secrète ou donnée bancaire.</p>
       </div>
     </section>
   );
@@ -3662,7 +3444,7 @@ export default function App() {
     }
     if (!PUBLIC_PAGES.has(activePage) && !session) return renderHome();
     if (activePage === "Espace OWNER" && !isOwner) return renderHome();
-    if (activePage === "Assistant" && !canUsePrivateChat) return renderHome();
+    if (activePage === "Assistant" && !canUseUserAssistant) return renderHome();
     if (activePage === "Clés & accès" && !isOwner) return renderHome();
     if (activePage === "Memory Cloud" && !isOwner) return renderHome();
     if (activePage === "Accueil") return renderHome();
@@ -3670,7 +3452,7 @@ export default function App() {
     if (activePage === "Gains") return renderEarnings();
     if (activePage === "Crypto") return renderCrypto();
     if (activePage === "Pronos") return renderPredictions();
-    if (activePage === "Assistant") return canUsePrivateChat ? renderPrivateChat() : renderHome();
+    if (activePage === "Assistant") return canUseUserAssistant ? renderPrivateChat() : renderHome();
     if (activePage === "Cash Zone Mail") return <CashZoneMail supabase={supabase} session={session} />;
     if (activePage === "Roue") return renderWheel();
     if (activePage === "Missions") return renderMissions();
