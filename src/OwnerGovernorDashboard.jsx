@@ -12,16 +12,22 @@ const statusLabel = value => ({
   QUEUED: "EN FILE", DELIVERED: "LIVRÉ"
 }[value] || value || "NON RENSEIGNÉ");
 
-const sourceDevice = () => {
-  const agent = typeof navigator === "undefined" ? "" : navigator.userAgent;
-  if (/iPhone/.test(agent) && /iPhone OS 1[0-9]_[0-9]/.test(agent)) return "unknown";
-  return "unknown";
+const DEVICE_STORAGE_KEY = "cash-zone-owner-device-label";
+const DEVICE_LABELS = new Set(["iphone-se", "iphone-13", "unknown"]);
+const readSourceDevice = () => {
+  try {
+    const saved = window.localStorage.getItem(DEVICE_STORAGE_KEY);
+    return DEVICE_LABELS.has(saved) ? saved : "unknown";
+  } catch {
+    return "unknown";
+  }
 };
 
 export default function OwnerGovernorDashboard({ supabase, session, serverAgents, onNavigate }) {
   const [tasks, setTasks] = useState([]);
   const [events, setEvents] = useState([]);
   const [draft, setDraft] = useState("");
+  const [sourceDeviceLabel, setSourceDeviceLabel] = useState(readSourceDevice);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [bridging, setBridging] = useState(false);
@@ -106,7 +112,7 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
         prompt,
         category: "GENERAL",
         agent_key: "owner-control-agent",
-        source_device: sourceDevice()
+        source_device: sourceDeviceLabel
       });
       if (result?.accepted !== true || !result?.task?.id) {
         throw new Error("La passerelle n'a pas confirmé la mise en file.");
@@ -174,6 +180,16 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
           </div>
           <p className="owner-governor-muted">Soumission via <code>owner-agent-command</code>. Le serveur vérifie l'identité OWNER, AAL2, les permissions et l'idempotence. L'exécution reste asynchrone.</p>
           <form onSubmit={sendCommand}>
+            <label htmlFor="owner-governor-device">Appareil source</label>
+            <select id="owner-governor-device" value={sourceDeviceLabel} onChange={event => {
+              const next = DEVICE_LABELS.has(event.target.value) ? event.target.value : "unknown";
+              setSourceDeviceLabel(next);
+              try { window.localStorage.setItem(DEVICE_STORAGE_KEY, next); } catch { /* Device label is optional metadata. */ }
+            }}>
+              <option value="iphone-se">iPhone SE</option>
+              <option value="iphone-13">iPhone 13</option>
+              <option value="unknown">Non identifié</option>
+            </select>
             <label htmlFor="owner-governor-prompt">Instruction ou mission</label>
             <textarea id="owner-governor-prompt" value={draft} onChange={event => setDraft(event.target.value)} maxLength={5000} minLength={5} rows={5} placeholder="Ex. : audite les boutons et remonte les anomalies, sans modifier la production."/>
             <div className="owner-governor-form-foot"><small>{draft.length}/5000</small><button type="submit" disabled={draft.trim().length < 5 || sending}><Send size={15}/>{sending ? "Transmission…" : "Mettre en file"}</button></div>
