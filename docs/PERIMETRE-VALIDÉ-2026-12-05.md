@@ -113,3 +113,20 @@ Le contrôle ci-dessous est un relevé ponctuel du dépôt et du projet Supabase
 ## 6. État de cette mise à jour
 
 Cette version formalise les décisions et les dépendances identifiées. Elle ne prétend pas que tous les modules sont déjà opérationnels et ne déclenche aucun déploiement, paiement, migration Supabase ou suppression de données.
+
+
+## 7. Résultat complémentaire du traçage des cartes cadeaux — 5 décembre 2026
+
+Le traçage du code a confirmé des dépendances concrètes qui interdisent une suppression rapide :
+
+- `src/App.jsx` maintient les états `giftOrders`, `giftCatalogs` et `giftCards`.
+- Au chargement, le frontend lit `gift_catalogs`, `gift_cards` et `gift_orders`.
+- Le parcours utilisateur affiche les cartes, l'historique des commandes et appelle `purchaseGiftCard`.
+- Le panneau OWNER comprend le formulaire de gestion des cartes et catalogues, l'activation/désactivation et la suppression de cartes.
+- La migration initiale crée les trois tables et la fonction SQL `public.purchase_gift_card(p_gift_card uuid)`. Cette fonction verrouille la carte, vérifie le catalogue et le portefeuille, diminue le stock, crée une commande et écrit une transaction de portefeuille.
+- La clé étrangère `gift_cards.catalog_id` référence `gift_catalogs.id` avec `ON DELETE CASCADE`. Supprimer un catalogue pourrait donc supprimer ses cartes liées ; les commandes référencent les cartes.
+- Plusieurs migrations ultérieures renforcent les contrôles d'accès et d'achat : `20261202075627_require_auth_for_missions_and_gifts.sql`, `20261204175709_validate_active_gift_catalog_purchase.sql` et `20261204183000_validate_active_gift_catalog_purchase.sql`.
+
+**Conclusion technique :** le retrait des catalogues est un retrait de fonctionnalité, pas une suppression de tables. Il faut d'abord neutraliser les points d'entrée UI de façon réversible, vérifier les appels RPC et les droits OWNER, puis tester les autres parcours. La fonction de crédit/débit du portefeuille et la table `transactions` ne doivent pas être touchées par cette opération.
+
+Au relevé de base effectué pendant cet audit, les trois tables cadeaux comptaient zéro ligne ; les tables `profiles`, `wallets` et `transactions` contenaient respectivement 2, 3 et 4 lignes. Ces chiffres sont un instantané, pas une garantie future. Ils justifient le maintien d'un contrôle avant toute migration ultérieure.
