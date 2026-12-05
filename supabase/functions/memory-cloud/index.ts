@@ -81,7 +81,7 @@ Deno.serve(async request => {
       const [{ count: accountsCount, error: accountsError }, { count: routesCount, error: routesError }, { data: settings, error: settingsError }] = await Promise.all([
         admin.from("memory_storage_accounts").select("id", { count: "exact", head: true }).eq("owner_id", ownerId).eq("status", "ACTIVE"),
         admin.from("memory_storage_routes").select("storage_account_id", { count: "exact", head: true }).eq("owner_id", ownerId).eq("is_primary", true),
-        admin.from("memory_storage_settings").select("writes_enabled,ai_memory_writes_enabled,restore_verified_at").eq("owner_id", ownerId).maybeSingle()
+        admin.from("memory_storage_settings").select("writes_enabled,ai_memory_writes_enabled,roundtrip_verified_at").eq("owner_id", ownerId).maybeSingle()
       ]);
       if (accountsError || routesError || settingsError) return json({ error: "État du stockage indisponible." }, 503);
       return json({
@@ -91,7 +91,8 @@ Deno.serve(async request => {
         routes_count: routesCount || 0,
         upload_limit_bytes: MEMORY_CLOUD_MAX_UPLOAD_BYTES,
         uploads_enabled: settings?.writes_enabled === true,
-        restore_verified_at: settings?.restore_verified_at || null
+        ai_memory_writes_enabled: settings?.ai_memory_writes_enabled === true,
+        roundtrip_verified_at: settings?.roundtrip_verified_at || null
       });
     }
 
