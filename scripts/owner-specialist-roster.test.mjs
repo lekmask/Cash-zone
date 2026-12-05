@@ -98,3 +98,20 @@ test("inspector and foreman wire the registration and hierarchy eligibility gate
   assert.match(foreman, /import \{ eligibleSpecialists \} from ["']\.\.\/_shared\/owner-specialist-roster\.js["']/);
   assert.match(foreman, /const eligibleRoster = eligibleSpecialists\(roster\)/);
 });
+
+
+test("OWNER Edge handlers emit sanitized structured diagnostics for uncaught failures", async () => {
+  const files = [
+    ["owner-architecture-inspector", "../supabase/functions/owner-architecture-inspector/index.ts"],
+    ["owner-control-agent", "../supabase/functions/owner-control-agent/index.ts"]
+  ];
+  for (const [name, path] of files) {
+    const source = await readFile(new URL(path, import.meta.url), "utf8");
+    assert.match(source, /event: "owner_edge_unhandled_exception"/, name);
+    assert.match(source, /request_id: diagnosticRequestId/, name);
+    assert.match(source, /stage: diagnosticStage/, name);
+    assert.match(source, /error_name: error instanceof Error \? error\.name : "UnknownError"/, name);
+    assert.match(source, /code: "OWNER_EDGE_UNHANDLED"/, name);
+    assert.doesNotMatch(source, /error\.message\s*\}\s*\)\s*;?\s*\/\/.*log/i, name);
+  }
+});
