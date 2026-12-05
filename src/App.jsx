@@ -1541,7 +1541,7 @@ export default function App() {
 
     const { data, error } = await runSupabase(supabase
       .from("profiles")
-      .update({ display_name: displayName, username, updated_at: new Date().toISOString() })
+      .update({ display_name: displayName, username })
       .eq("id", session.user.id)
       .select("*")
       .single());
@@ -1597,7 +1597,7 @@ export default function App() {
 
       const { data, error } = await runSupabase(supabase
         .from("profiles")
-        .update({ avatar_path: filePath, updated_at: new Date().toISOString() })
+        .update({ avatar_path: filePath })
         .eq("id", session.user.id)
         .select("*")
         .single());
