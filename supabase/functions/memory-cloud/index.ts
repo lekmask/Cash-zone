@@ -144,35 +144,53 @@ Deno.serve(async request => {
       const account = await resolveBlompStorageAccount(admin, ownerId, namespace);
       try {
         const bytes = new Uint8Array(await uploadedFile.arrayBuffer());
-        const encrypted = await encryptBlompPayload(account, bytes, key);
-        await account.client.send(new PutObjectCommand({
-          Bucket: account.bucket,
-          Key: key,
-          Body: encrypted,
-          ContentType: "application/octet-stream",
-          ContentLength: encrypted.byteLength
-        }));
-        const { error } = await admin.from("memory_storage_objects").upsert({
-          owner_id: ownerId,
-          space,
-          namespace,
-          provider: "blomp_s3",
-          object_key: key,
-          label: String(body.label || uploadedFile.name || key.split("/").pop()).slice(0, 255),
-          content_type: String(uploadedFile.type || "application/octet-stream").slice(0, 255),
-          size_bytes: bytes.byteLength,
-          storage_account_id: account.id
-        }, { onConflict: "owner_id,provider,object_key" });
-        if (error) {
-          await account.client.send(new DeleteObjectCommand({ Bucket: account.bucket, Key: key }));
-          throw error;
+        const checksumSha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))
+          .map(value => value.toString(16).padStart(2, "0")).join("");
+        // Reserve the immutable object key first. The database unique constraint prevents
+        // concurrent requests from claiming the same key; never upsert an existing archive.
+        const { data: reservation, error: reserveError } = await admin.from("memory_storage_objects")
+          .insert({
+            owner_id: ownerId,
+            space,
+            namespace,
+            provider: "blomp_s3",
+            object_key: key,
+            label: String(body.label || uploadedFile.name || key.split("/").pop()).slice(0, 255),
+            content_type: String(uploadedFile.type || "application/octet-stream").slice(0, 255),
+            size_bytes: bytes.byteLength,
+            checksum_sha256: checksumSha256,
+            storage_account_id: account.id
+          })
+          .select("id").single();
+        if (reserveError || !reservation?.id) {
+          return json({ error: "Cette clé d'archive existe déjà ou ne peut pas être réservée. Choisis une nouvelle clé." }, 409);
+        }
+        try {
+          const encrypted = await encryptBlompPayload(account, bytes, key);
+          await account.client.send(new PutObjectCommand({
+            Bucket: account.bucket,
+            Key: key,
+            Body: encrypted,
+            ContentType: "application/octet-stream",
+            ContentLength: encrypted.byteLength
+          }));
+        } catch (uploadError) {
+          await admin.from("memory_storage_objects").delete()
+            .eq("id", reservation.id).eq("owner_id", ownerId);
+          throw uploadError;
         }
         const { error: auditError } = await admin.from("memory_storage_audit").insert({
           owner_id: ownerId, action: "UPLOAD", provider: "blomp_s3",
           object_key: key, outcome: "SUCCESS", storage_account_id: account.id
         });
         if (auditError) throw auditError;
-        return json({ ok: true, size_bytes: bytes.byteLength, storage_account_id: account.id });
+        return json({
+          ok: true,
+          size_bytes: bytes.byteLength,
+          checksum_sha256: checksumSha256,
+          object_key: key,
+          storage_account_id: account.id
+        });
       } finally { account.client.destroy(); }
     }
 
@@ -180,7 +198,7 @@ Deno.serve(async request => {
       const key = String(body.key || "");
       if (!isValidMemoryObjectKey(key, undefined, ownerId)) return json({ error: "Chemin de fichier invalide." }, 400);
       const { data: record, error } = await admin.from("memory_storage_objects")
-        .select("id,storage_account_id,namespace,content_type,label,size_bytes")
+        .select("id,storage_account_id,namespace,content_type,label,size_bytes,checksum_sha256")
         .eq("owner_id", ownerId).eq("object_key", key).maybeSingle();
       if (error || !record) return json({ error: "Fichier introuvable." }, 404);
       if (!record.storage_account_id || !isBlompNamespace(record.namespace)) return json({ error: "Ce fichier n'est pas rattaché à un compte Blomp actif." }, 409);
@@ -191,6 +209,11 @@ Deno.serve(async request => {
         if (!storedBytes) return json({ error: "Fichier distant vide ou illisible." }, 502);
         const plaintext = await decryptBlompPayload(account, new Uint8Array(storedBytes), key);
         if (plaintext.byteLength !== Number(record.size_bytes)) return json({ error: "La taille du fichier déchiffré ne correspond pas à son index." }, 409);
+        const checksumSha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", plaintext)))
+          .map(value => value.toString(16).padStart(2, "0")).join("");
+        if (record.checksum_sha256 && checksumSha256 !== record.checksum_sha256) {
+          return json({ error: "L'empreinte SHA-256 de l'archive restaurée ne correspond pas à son index." }, 409);
+        }
         const { error: auditError } = await admin.from("memory_storage_audit").insert({
           owner_id: ownerId, action: "DOWNLOAD", provider: "blomp_s3",
           object_key: key, outcome: "SUCCESS", storage_account_id: account.id
@@ -206,7 +229,8 @@ Deno.serve(async request => {
             "Content-Type": String(record.content_type || "application/octet-stream"),
             "Content-Disposition": `attachment; filename="${safeFilename}"`,
             "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff"
+            "X-Content-Type-Options": "nosniff",
+            "X-Content-SHA256": checksumSha256
           }
         });
       } finally { account.client.destroy(); }
