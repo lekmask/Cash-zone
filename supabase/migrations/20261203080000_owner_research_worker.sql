@@ -216,6 +216,18 @@ begin
   values (p_owner_id, p_task_id, 'revenue-web-researcher-v1', 'SHARED', p_idea_id, p_input_snapshot, p_report)
   on conflict (task_id) do nothing
   returning id into v_report_id;
+
+  -- A retry under the same valid lease returns the original append-only report.
+  if v_report_id is null then
+    select id into v_report_id
+    from public.owner_agent_research_reports
+    where task_id = p_task_id
+      and owner_id = p_owner_id
+      and idea_id = p_idea_id;
+    if v_report_id is null then
+      raise exception 'Research report idempotency conflict' using errcode = '23505';
+    end if;
+  end if;
   return v_report_id;
 end
 $function$;
