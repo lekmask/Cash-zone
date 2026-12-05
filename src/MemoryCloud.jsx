@@ -121,7 +121,7 @@ export default function MemoryCloud({ onNotice }) {
   const downloadObject = async object => {
     if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour lire la clé USB cloud."); return; }
     try {
-      const { data, error: downloadError } = await supabase.functions.invoke("memory-cloud-multi", { body: { action: "download", key: object.object_key } });
+      const { data, error: downloadError } = await supabase.functions.invoke("memory-cloud-multi", { body: { action: "download", key: object.object_key }, responseType: "blob" });
       if (downloadError) throw downloadError;
       if (!(data instanceof Blob)) throw new Error("Le serveur n’a pas renvoyé un fichier lisible.");
       const url = URL.createObjectURL(data); const anchor = document.createElement("a");
