@@ -120,6 +120,21 @@ create index if not exists memory_storage_objects_account_created_idx
 create index if not exists ai_memory_records_account_agent_idx
   on public.ai_memory_records(owner_id, storage_account_id, agent_key, updated_at desc);
 
+
+create table if not exists public.memory_storage_settings (
+  owner_id uuid primary key references auth.users(id) on delete cascade,
+  writes_enabled boolean not null default false,
+  ai_memory_writes_enabled boolean not null default false,
+  restore_verified_at timestamptz,
+  restore_verified_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  constraint memory_storage_ai_requires_file_writes_check
+    check (not ai_memory_writes_enabled or writes_enabled)
+);
+alter table public.memory_storage_settings enable row level security;
+revoke all on table public.memory_storage_settings from public, anon, authenticated;
+grant all on table public.memory_storage_settings to service_role;
+
 create or replace function public.owner_store_blomp_secret(
   p_secret text,
   p_name text,
