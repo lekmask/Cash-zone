@@ -1,6 +1,6 @@
 -- Require a verified AAL2 session for sensitive OWNER RPCs.
--- This migration is prepared on an isolated audit branch; do not apply to production
--- until the owner has enrolled MFA and the positive/negative tests have passed.
+-- This migration must pass disposable local replay and positive/negative OWNER tests
+-- before any production application.
 
 create or replace function public.is_owner_aal2()
 returns boolean
