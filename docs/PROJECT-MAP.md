@@ -44,36 +44,38 @@ Les anciennes URL Bolt, les branches Git et les archives ZIP ne sont pas des env
 
 Le snapshot `supabase/migrations/remote-history.json` est actualisé avec l'historique distant observé le 5 décembre, y compris Blomp multi-comptes et les deux migrations de cette livraison. Il décrit les versions et leurs fichiers source ; il ne constitue pas une comparaison cryptographique du SQL.
 
-Les cinq fichiers présents dans le dépôt mais absents de l'historique distant observé sont :
+Les quatre fichiers présents dans le dépôt mais absents de l'historique distant observé restent volontairement en attente :
 
-1. `20261203030000_memory_cloud_storage.sql`
-2. `20261203070000_ai_memory_blomp.sql`
-3. `20261203080000_owner_research_worker.sql`
-4. `20261203120000_offerwall_gg_rewards.sql`
-5. `20261203130000_optimize_remaining_auth_rls_policies.sql`
+1. `20261203080000_owner_research_worker.sql`
+2. `20261203120000_offerwall_gg_rewards.sql`
+3. `20261204070000_owner_rpc_require_aal2.sql`
+4. `20261204193000_owner_agent_scheduler_run_ledger.sql`
+
+Les migrations de stockage mémoire Blomp et Realtime sont déjà reliées à leurs versions distantes dans `remote-history.json`. Les révisions RLS, search_path, quota privé et validation de catalogue remplacées ou dupliquées ont été archivées hors de `supabase/migrations`.
 
 La migration distante `20261204035149_owner_telegram_identity_link` est reliée au fichier local `20261204040000_011_owner_telegram_identity.sql` par un alias explicite. Ce décalage de nommage n'autorise pas à renommer ou rejouer une migration déjà appliquée.
 
-**Interdiction de livraison automatique :** ne pas exécuter `supabase db push`, `npm run supabase:push` ou `npm run supabase:deploy` tant que les cinq sources en attente n'ont pas été examinées, testées sur une base isolée, rapprochées du schéma distant et couvertes par une sauvegarde restaurable. Ne pas supprimer ni marquer manuellement des versions pour faire disparaître l'écart.
+**Interdiction de livraison automatique :** ne pas exécuter `supabase db push`, `npm run supabase:push` ou `npm run supabase:deploy` tant que les quatre sources en attente n'ont pas été examinées, testées sur une base isolée, rapprochées du schéma distant et couvertes par une sauvegarde restaurable. Ne pas supprimer ni marquer manuellement des versions pour faire disparaître l'écart.
 
 ### Fonctions serveur actives
 
-Les quatorze fonctions observées actives au 5 décembre sont :
+Les quinze fonctions observées actives au 5 décembre sont :
 
-- `ayet-rewards` v15
-- `integration-control-agent` v17
+- `owner-control-agent` v26
+- `blomp-account-manager` v2
 - `prediction-agent` v20
 - `owner-agent-worker` v7
-- `owner-architecture-inspector` v10
-- `owner-control-agent` v25
-- `private-chat` v21
-- `user-assistant` v1
-- `telegram-auth` v19
+- `telegram-auth` v20
+- `private-chat` v23
+- `ayet-rewards` v15
+- `integration-control-agent` v17
 - `link-owner-telegram` v6
-- `ai-permission-control` v6
 - `ai-memory` v3
+- `ai-permission-control` v6
+- `user-assistant` v3
+- `owner-architecture-config` v1
+- `owner-architecture-inspector` v10
 - `memory-cloud` v2
-- `blomp-account-manager` v2
 
 Une fonction active n'est pas la preuve que ses secrets, comptes fournisseur, quotas et scénarios de bout en bout sont configurés.
 
@@ -223,7 +225,7 @@ Cette section supersède les anciens nombres de tables, migrations et fonctions 
 
 - Supabase `cash-zone` : `ACTIVE_HEALTHY`, PostgreSQL 17.
 - Schéma `public` : **61 tables**, RLS activé sur **61/61**.
-- Historique distant : **59 migrations**. Dépôt : **69 fichiers SQL** après archivage d'un doublon strictement identique de la migration OWNER partagée. Le snapshot `supabase/migrations/remote-history.json` correspond aux 59 versions observées et conserve l'alias de la migration Realtime distante `20261205165504` vers `20261205190000_enable_rls_scoped_realtime_sync.sql`. Dix fichiers SQL locaux restent sans correspondance distante ou alias explicite ; ils doivent être revus individuellement et ne doivent pas être poussés automatiquement. La copie du doublon est conservée dans `docs/audit/` hors du dossier des migrations.
+- Historique distant : **59 migrations**. Dépôt : **63 fichiers SQL** après archivage de cinq doublons strictement identiques et de deux révisions locales supersédées par des migrations canoniques distantes. Le snapshot `supabase/migrations/remote-history.json` correspond aux 59 versions observées et conserve l'alias de la migration Realtime distante `20261205165504` vers `20261205190000_enable_rls_scoped_realtime_sync.sql`. Quatre fichiers SQL locaux restent sans correspondance distante ou alias explicite ; ils doivent être revus individuellement et ne doivent pas être poussés automatiquement. Les sources archivées sont conservées intégralement dans `docs/audit/`, hors du dossier des migrations.
 - Edge Functions : **15 actives** au relevé.
 - Contrôles Supabase : avertissements sur la protection des mots de passe compromis désactivée, 35 fonctions `SECURITY DEFINER` appelables par `authenticated` et 17 tables avec plusieurs politiques permissives. Les contrôles sécurité, performance et santé ont répondu. Les fonctions OWNER échantillonnées vérifient `is_owner()`, qui impose l'identité OWNER et le niveau AAL2 ; les fonctions non OWNER doivent rester examinées individuellement. Aucun changement de privilèges n'est autorisé sur la seule base de l'avertissement agrégé.
 - Le schéma de sauvegarde `cashzone_backup_20261204_01` contient 50 tables avec RLS désactivé, mais les contrôles SQL confirment l'absence de privilège USAGE du schéma pour `anon` et `authenticated` et zéro privilège de table pour ces rôles. Ces tables ne sont donc pas accessibles via ces rôles dans l'état vérifié. Ne pas appliquer automatiquement le SQL de remédiation générique : cela pourrait verrouiller l'accès des outils de restauration.

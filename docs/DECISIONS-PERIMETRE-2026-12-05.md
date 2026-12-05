@@ -59,7 +59,7 @@ Décision technique :
 - `gift_catalogs` : 0 ligne ;
 - `gift_cards` : 0 ligne ;
 - `gift_orders` : 0 ligne.
-Les trois tables sont présentes et protégées par RLS. Le dépôt contient des migrations liées aux achats et à la validation de catalogue, notamment `20261202075627_require_auth_for_missions_and_gifts.sql`, `20261204175709_validate_active_gift_catalog_purchase.sql` et `20261204183000_validate_active_gift_catalog_purchase.sql`. Le cahier des charges, le registre d'intégrations et l'interface contiennent également des références au domaine cadeaux.
+Les trois tables sont présentes et protégées par RLS. Le dépôt contient des migrations liées aux achats et à la validation de catalogue, notamment `20261202075627_require_auth_for_missions_and_gifts.sql` et la migration canonique `20261204175709_validate_active_gift_catalog_purchase.sql` (le doublon local strictement identique a été archivé hors du dossier des migrations). Le cahier des charges, le registre d'intégrations et l'interface contiennent également des références au domaine cadeaux.
 
 Décision technique :
 - masquer / désactiver le parcours utilisateur et les commandes cadeaux dans une modification ciblée, après vérification de toutes les références frontend, routes, imports, composants OWNER, RPC, Edge Functions, tests et notifications ;
