@@ -311,3 +311,12 @@ Comparaison du manifeste GitHub `owner-agent-domains.json` avec les lignes SQL d
 - Les 8 entrées supplémentaires du registre sont les agents classiques et le contrôleur OWNER ; elles ne sont pas des doublons des 54 rôles du manifeste IA.
 
 Le correctif n'est pas d'ajouter manuellement des agents dans la base. Il faut d'abord rétablir l'inspecteur, comparer le manifeste versionné, puis exécuter son processus d'enrichissement avec l'OWNER AAL2 autorisé.
+
+## Addendum — effets de bord des synchronisations OWNER
+
+Deux RPC distinctes doivent être traitées différemment :
+
+1. `public.owner_architecture_inspect(...)` n'est pas strictement en lecture seule. La définition distante fait un UPSERT des spécialistes reçus dans `owner_agent_specialists`, réactive les entrées présentes, archive les entrées absentes du manifeste et insère un snapshot. L'inspecteur et le Contremaître l'appellent dans leur parcours normal. Cette écriture n'a pas été déclenchée pendant l'audit.
+2. `public.owner_sync_ai_agent_permissions(...)` est la synchronisation sensible du registre d'agents et de leurs permissions. Elle appelle une fonction de base qui UPSERT les rôles, supprime les grants existants des agents fournis puis recrée les grants et les liens assistants. L'Edge Function `ai-permission-control` expose cette action `sync` uniquement avec un AAL2 récent. Elle n'a pas été appelée.
+
+La première synchronisation touche le roster descriptif et les snapshots ; la seconde peut modifier les capacités effectives des 56 agents. Ne pas les confondre. Avant toute synchronisation de permissions, comparer intégralement les 54 rôles du manifeste et les 2 000 grants maximum attendus, puis faire approuver explicitement le payload OWNER. Aucune de ces deux RPC n'a été exécutée par cet audit.
