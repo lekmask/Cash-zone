@@ -4,7 +4,9 @@
 
 ## Sources canoniques
 
-- [Cahier des charges](../CAHIER-DES-CHARGES.md) — fonctionnalités et règles métier.
+- [Cahier des charges historique](../CAHIER-DES-CHARGES.md) — version initiale et décisions métier.
+- [Cahier des charges CLOUD V2](../CAHIER-DES-CHARGES-CLOUD-V2.md) — spécification cible consolidée du produit et de l'architecture.
+- [Audit technique initial](../AUDIT-TECHNIQUE-INITIAL-2026-12-05.md) — constats vérifiés, risques et plan de correction au 5 décembre 2026.
 - [Carte du projet](../PROJECT-MAP.md) — architecture, domaines et état du dépôt.
 - [Arborescence](../ARBORESCENCE-REPOSITORY.md) — organisation et conventions.
 - [Politique coût zéro](../POLITIQUE-COUT-ZERO.md) — interdiction des nouveaux coûts.
