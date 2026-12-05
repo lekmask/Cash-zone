@@ -88,3 +88,8 @@ Deno.test("rejects a missing authentication date", async () => {
   const result = await validateTelegramInitData(initData, BOT_TOKEN, NOW);
   if (result !== null) throw new Error("Missing auth_date must be rejected");
 });
+Deno.test("rejects malformed user JSON even when the payload is correctly signed", async () => {
+  const initData = await signedInitData({ ...baseFields(), user: "{not-json" });
+  const result = await validateTelegramInitData(initData, BOT_TOKEN, NOW);
+  if (result !== null) throw new Error("Malformed signed user JSON must be rejected");
+});
