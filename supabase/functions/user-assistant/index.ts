@@ -104,10 +104,19 @@ Deno.serve(async request => {
   if (profile?.role !== "USER") return respond(403, { error: "Cette route est réservée aux comptes utilisateur." });
 
   let messages: unknown;
+  let body: Record<string, unknown>;
   try {
-    messages = (await request.json())?.messages;
+    body = await request.json();
+    messages = body.messages;
   } catch {
     return respond(400, { error: "Requête JSON invalide." });
+  }
+
+  const conversationId = typeof body.conversation_id === "string" ? body.conversation_id : "";
+  const requestId = typeof body.request_id === "string" ? body.request_id : "";
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(conversationId) || !uuidPattern.test(requestId)) {
+    return respond(400, { error: "Identifiant de conversation invalide." });
   }
   if (!Array.isArray(messages) || messages.length < 1 || messages.length > 12 ||
       !messages.every(isChatMessage) ||
@@ -115,6 +124,27 @@ Deno.serve(async request => {
       messages[messages.length - 1]?.role !== "user") {
     return respond(400, { error: "Conversation invalide ou trop volumineuse." });
   }
+  const latestUserMessage = messages[messages.length - 1];
+  const { data: conversationRecord, error: conversationError } = await userClient
+    .from("assistant_conversations")
+    .select("id, assistant_scope")
+    .eq("id", conversationId)
+    .eq("user_id", authData.user.id)
+    .maybeSingle();
+  if (conversationError || conversationRecord?.assistant_scope !== "user") {
+    return respond(403, { error: "Cette conversation utilisateur n’est pas accessible." });
+  }
+  const { data: storedHistory, error: historyError } = await userClient
+    .from("assistant_messages")
+    .select("role, content")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .limit(10);
+  if (historyError) return respond(503, { error: "Impossible de charger l’historique de la conversation." });
+  const conversationForAI = [
+    ...(storedHistory || []).reverse().map(message => ({ role: message.role, content: message.content })),
+    { role: "user", content: latestUserMessage.content }
+  ];
 
   const { data: quotaAvailable, error: quotaError } = await userClient.rpc("consume_user_assistant_quota");
   if (quotaError) return respond(503, { error: "Le quota de l’assistant n’est pas disponible." });
@@ -133,12 +163,23 @@ Deno.serve(async request => {
         "N’invente pas les partenaires, les délais de paiement, les taux ou les règles qui ne sont pas fournis.",
         "Ne demande jamais de mot de passe, code Telegram, clé API, donnée bancaire ou autre secret."
       ].join(" "),
-      input: messages.map(message => ({ role: message.role, content: message.content })),
+      input: conversationForAI,
       maxOutputTokens: 700,
       signal: controller.signal,
       authToken: token
     });
-    return respond(200, { text: result.text });
+    const { error: persistError } = await userClient.rpc("append_assistant_messages", {
+      p_conversation_id: conversationId,
+      p_request_id: requestId,
+      p_user_content: latestUserMessage.content,
+      p_assistant_content: result.text
+    });
+    if (persistError) {
+      console.error("User assistant history persistence failed.", persistError);
+      return respond(503, { error: "La réponse est prête, mais son enregistrement sécurisé a échoué. Réessaie." });
+    }
+
+    return respond(200, { text: result.text, conversation_id: conversationId, request_id: requestId });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
       return respond(504, { error: "La réponse a dépassé le délai autorisé. Réessaie." });

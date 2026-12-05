@@ -1002,6 +1002,8 @@ export default function App() {
   const [predictionResult, setPredictionResult] = useState(null);
   const [predictionBusy, setPredictionBusy] = useState(false);
   const [privateChatMessages, setPrivateChatMessages] = useState([]);
+  const [privateChatConversationId, setPrivateChatConversationId] = useState(null);
+  const [privateChatLoading, setPrivateChatLoading] = useState(false);
   const [privateChatInput, setPrivateChatInput] = useState("");
   const [privateChatBusy, setPrivateChatBusy] = useState(false);
   const privateChatEndRef = useRef(null);
@@ -1140,11 +1142,75 @@ export default function App() {
   const callRpc = (name, parameters) => runSupabase(supabase.rpc(name, parameters));
 
   useEffect(() => {
+    let cancelled = false;
+    let channel = null;
     privateChatGeneration.current += 1;
     setPrivateChatMessages([]);
+    setPrivateChatConversationId(null);
     setPrivateChatInput("");
     setPrivateChatBusy(false);
-  }, [session?.user?.id]);
+
+    if (!session?.user?.id || !profile?.role || !supabaseConfigured) {
+      setPrivateChatLoading(false);
+      return undefined;
+    }
+
+    const scope = profile.role === "OWNER" ? "owner" : "user";
+    const loadMessages = async conversationId => {
+      const { data, error } = await supabase
+        .from("assistant_messages")
+        .select("id, role, content, created_at")
+        .eq("conversation_id", conversationId)
+        .order("created_at", { ascending: true })
+        .limit(100);
+      if (error) throw error;
+      if (!cancelled) setPrivateChatMessages(data || []);
+    };
+
+    const initializeAssistantConversation = async () => {
+      setPrivateChatLoading(true);
+      try {
+        const { data: conversationId, error: conversationError } = await supabase.rpc(
+          "get_or_create_assistant_conversation",
+          { p_scope: scope }
+        );
+        if (conversationError) throw conversationError;
+        if (!conversationId || cancelled) return;
+        setPrivateChatConversationId(conversationId);
+        await loadMessages(conversationId);
+        if (cancelled) return;
+        channel = supabase
+          .channel(`assistant-messages-${conversationId}`)
+          .on("postgres_changes", {
+            event: "INSERT",
+            schema: "public",
+            table: "assistant_messages",
+            filter: `conversation_id=eq.${conversationId}`
+          }, payload => {
+            const row = payload.new;
+            if (!row?.id || !["user", "assistant"].includes(row.role)) return;
+            setPrivateChatMessages(current => current.some(item => item.id === row.id)
+              ? current
+              : [...current, row].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()));
+          })
+          .subscribe(status => {
+            if (status === "SUBSCRIBED") loadMessages(conversationId).catch(error => {
+              if (!cancelled) setNotice(formatBackendError(error));
+            });
+          });
+      } catch (error) {
+        if (!cancelled) setNotice(error?.message || "Impossible de charger l’historique sécurisé de l’assistant.");
+      } finally {
+        if (!cancelled) setPrivateChatLoading(false);
+      }
+    };
+
+    initializeAssistantConversation();
+    return () => {
+      cancelled = true;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id, profile?.role]);
 
   useEffect(() => {
     privateChatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -1710,19 +1776,24 @@ export default function App() {
   const sendPrivateChatMessage = async (event, suggestedText = null) => {
     event?.preventDefault?.();
     const text = String(suggestedText ?? privateChatInput).trim();
-    if (!text || privateChatBusy) return;
+    if (!text || privateChatBusy || privateChatLoading) return;
     if (!canUseUserAssistant) {
       setNotice("Connecte-toi pour utiliser l’assistant IA.");
       return;
     }
-    if (!supabaseConfigured) {
-      setNotice("Configure Supabase avant d’utiliser l’assistant.");
+    if (!supabaseConfigured || !privateChatConversationId) {
+      setNotice("La conversation sécurisée n’est pas encore prête. Réessaie dans un instant.");
       return;
     }
 
     const previousMessages = privateChatMessages;
-    const conversation = [
-      ...privateChatMessages.slice(-4).map(message => ({
+    const requestId = window.crypto?.randomUUID?.();
+    if (!requestId) {
+      setNotice("Ce navigateur ne permet pas de sécuriser la demande. Mets ton navigateur à jour.");
+      return;
+    }
+    const contextMessages = [
+      ...privateChatMessages.slice(-10).map(message => ({
         role: message.role,
         content: message.content.slice(0, 1300)
       })),
@@ -1730,14 +1801,18 @@ export default function App() {
     ];
     const generation = privateChatGeneration.current;
     const userId = session.user.id;
-    setPrivateChatMessages(conversation);
+    setPrivateChatMessages([...previousMessages, { role: "user", content: text, pending: true }]);
     setPrivateChatInput("");
     setPrivateChatBusy(true);
 
     try {
       const assistantFunction = isOwner ? "private-chat" : "user-assistant";
       const { data, error } = await supabase.functions.invoke(assistantFunction, {
-        body: { messages: conversation }
+        body: {
+          messages: contextMessages,
+          conversation_id: privateChatConversationId,
+          request_id: requestId
+        }
       });
       if (error) {
         let message = error.message || "La réponse de l’assistant est indisponible.";
@@ -1751,7 +1826,18 @@ export default function App() {
         throw new Error("L’assistant n’a pas renvoyé de réponse.");
       }
       if (privateChatGeneration.current === generation && session?.user.id === userId) {
-        setPrivateChatMessages([...conversation, { role: "assistant", content: data.text }]);
+        const { data: storedMessages, error: historyError } = await supabase
+          .from("assistant_messages")
+          .select("id, role, content, created_at")
+          .eq("conversation_id", privateChatConversationId)
+          .order("created_at", { ascending: true })
+          .limit(100);
+        if (historyError) throw historyError;
+        setPrivateChatMessages(storedMessages || [
+          ...previousMessages,
+          { role: "user", content: text },
+          { role: "assistant", content: data.text }
+        ]);
       }
     } catch (error) {
       if (privateChatGeneration.current === generation && session?.user.id === userId) {
@@ -3346,7 +3432,7 @@ export default function App() {
       <div className="page-heading">
         <p className="eyebrow"><LockKeyhole size={13} /> {isOwner ? "ASSISTANT OWNER" : "ASSISTANT UTILISATEUR"}</p>
         <h1>Parle avec moi</h1>
-        <p>Un espace de conversation personnel. Les messages ne sont pas conservés dans la base Cash Zone.</p>
+        <p>Un espace de conversation personnel. Historique privé enregistré dans ton compte et synchronisé entre tes appareils.</p>
       </div>
 
       <div className="private-chat-panel">
@@ -3357,10 +3443,16 @@ export default function App() {
         </div>
 
         <div className="private-chat-messages" aria-live="polite" aria-relevant="additions text">
-          {privateChatMessages.length === 0 && (
+          {privateChatLoading && <p className="private-chat-loading" role="status">Chargement de ta conversation sécurisée…</p>}
+          {privateChatMessages.length === 0 && !privateChatLoading && (
             <article className="private-chat-bubble assistant">
               <small>ASSISTANT</small>
               <p>Salut ! Je suis là pour discuter, répondre à tes questions et t’aider à utiliser Cash Zone. Que veux-tu faire ?</p>
+              <div className="assistant-quick-actions" aria-label="Actions pour continuer la discussion">
+                <button type="button" onClick={() => sendPrivateChatMessage(null, "Continuons sur le sujet actuel. Développe la suite de ta réponse.")} disabled={privateChatBusy || !privateChatConversationId}>Continuer</button>
+                <button type="button" onClick={() => sendPrivateChatMessage(null, "Prépare l’application de la solution que tu viens de proposer. Explique les étapes et demande-moi une validation explicite avant toute action sensible ou irréversible.")} disabled={privateChatBusy || !privateChatConversationId}>Appliquer la solution</button>
+                <button type="button" onClick={() => sendPrivateChatMessage(null, "Propose-moi une autre solution, avec ses avantages et ses limites.")} disabled={privateChatBusy || !privateChatConversationId}>Autre solution</button>
+              </div>
             </article>
           )}
           {privateChatMessages.map((message, index) => (
@@ -3394,7 +3486,7 @@ export default function App() {
             maxLength={1500}
             rows={2}
             placeholder="Écris ton message…"
-            disabled={privateChatBusy}
+            disabled={privateChatBusy || privateChatLoading || !privateChatConversationId}
             required
           />
           <button type="submit" className="primary-button" disabled={privateChatBusy || !privateChatInput.trim()}>
