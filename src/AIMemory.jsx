@@ -75,7 +75,7 @@ export default function AIMemory({ onNotice }) {
     try {
       await invoke("remember", {
         title, content, memory_type: type,
-        summary: content.slice(0, 240), scope: "PRIVATE"
+        summary: "", scope: "PRIVATE"
       });
       setTitle(""); setContent("");
       await refresh();
