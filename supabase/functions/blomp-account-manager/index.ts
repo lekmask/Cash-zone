@@ -198,7 +198,7 @@ Deno.serve(async request => {
           const expected = new TextEncoder().encode(`CASH ZONE Blomp encrypted round-trip verification ${crypto.randomUUID()}`);
           let uploaded = false;
           try {
-            const encrypted = await encryptBlompPayload(storageAccount, expected);
+            const encrypted = await encryptBlompPayload(storageAccount, expected, key);
             await storageAccount.client.send(new PutObjectCommand({
               Bucket: storageAccount.bucket, Key: key, Body: encrypted,
               ContentType: "application/octet-stream", ContentLength: encrypted.byteLength
@@ -209,7 +209,7 @@ Deno.serve(async request => {
             }));
             const stored = await downloaded.Body?.transformToByteArray();
             if (!stored) throw new Error("BLOMP_ROUNDTRIP_READ_FAILED");
-            const decrypted = await decryptBlompPayload(storageAccount, new Uint8Array(stored));
+            const decrypted = await decryptBlompPayload(storageAccount, new Uint8Array(stored), key);
             if (new TextDecoder().decode(decrypted) !== new TextDecoder().decode(expected)) {
               throw new Error("BLOMP_ROUNDTRIP_CHECK_MISMATCH");
             }
