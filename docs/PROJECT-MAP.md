@@ -228,6 +228,9 @@ Cette section supersède les anciens nombres de tables, migrations et fonctions 
 - Contrôles Supabase : avertissements sur la protection des mots de passe compromis désactivée, 35 fonctions `SECURITY DEFINER` appelables par `authenticated` et 17 tables avec plusieurs politiques permissives. Les contrôles sécurité, performance et santé ont répondu. Les fonctions OWNER échantillonnées vérifient `is_owner()`, qui impose l'identité OWNER et le niveau AAL2 ; les fonctions non OWNER doivent rester examinées individuellement. Aucun changement de privilèges n'est autorisé sur la seule base de l'avertissement agrégé.
 - Le schéma de sauvegarde `cashzone_backup_20261204_01` contient 50 tables avec RLS désactivé, mais les contrôles SQL confirment l'absence de privilège USAGE du schéma pour `anon` et `authenticated` et zéro privilège de table pour ces rôles. Ces tables ne sont donc pas accessibles via ces rôles dans l'état vérifié. Ne pas appliquer automatiquement le SQL de remédiation générique : cela pourrait verrouiller l'accès des outils de restauration.
 
+
+- Identité OWNER CASH ZONE : 1 profil OWNER, 1 espace OWNER, 1 liaison Telegram et 1 compte Telegram sont enregistrés ; les contrôles de jointure confirment qu'ils pointent vers la même identité Auth. Cela confirme le lien en base, mais ne valide pas encore la configuration BotFather ni le lancement réel de la Mini App.
+
 ### Synchronisation multi-appareils
 
 - PR [#263](https://github.com/lekmask/Cash-zone/pull/263) : publication Realtime des tables ciblées fusionnée.
