@@ -36,5 +36,8 @@ assert.match(governor, /Relier les anciens messages en attente/, "Legacy message
 assert.doesNotMatch(governor, /\.from\(["']owner_agent_(?:tasks|messages|task_events)["']\)/, "Governor UI must not access private orchestration tables directly");
 assert.doesNotMatch(governor, /status:\s*["']COMPLETED["']|\.update\(/, "Governor UI must never mark tasks complete or update server state directly");
 assert.match(governor, /session OWNER AAL2|session AAL2|AAL2/i, "Governor UI must communicate the AAL2 security requirement");
+assert.match(governor, /owner-governor-device/, "Governor UI must let each phone identify its source device");
+assert.match(governor, /source_device: sourceDeviceLabel/, "the selected phone label must be sent to the server event log");
+assert.match(governor, /cash-zone-owner-device-label/, "the phone label may persist locally without storing credentials");
 
 console.log("OWNER UI smoke checks passed: route initialization, all AI sections, mobile navigation, identity and dashboard layout.");
