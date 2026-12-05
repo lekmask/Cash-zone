@@ -1452,6 +1452,62 @@ export default function App() {
     };
   }, [session, isOwner]);
 
+  // Keep the signed-in account snapshot synchronized across devices.
+  // Every subscription is scoped to the current user's row; RLS remains authoritative.
+  useEffect(() => {
+    if (!session || !supabaseConfigured) return undefined;
+    let cancelled = false;
+    const userId = session.user.id;
+
+    const refreshAccountSnapshot = async () => {
+      const results = await Promise.all([
+        runSupabase(supabase.from("profiles").select("*").eq("id", userId).maybeSingle()),
+        runSupabase(supabase.from("wallets").select("*").eq("user_id", userId)),
+        runSupabase(supabase.from("transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(50)),
+        runSupabase(supabase.from("withdrawals").select("*").eq("user_id", userId).order("created_at", { ascending: false })),
+        runSupabase(supabase.from("mission_completions").select("mission_id,status,created_at").eq("user_id", userId))
+      ]);
+      if (cancelled || sessionRef.current?.user?.id !== userId) return;
+      const failed = results.find(result => result.error);
+      if (failed) {
+        setNotice(formatBackendError(failed.error));
+        return;
+      }
+      const [profileResult, walletResult, transactionResult, withdrawalResult, completionResult] = results;
+      if (profileResult.data) setProfile(profileResult.data);
+      const nextWallets = { ...emptyWallets };
+      for (const wallet of walletResult.data || []) nextWallets[wallet.wallet_type] = Number(wallet.balance);
+      setWallets(nextWallets);
+      setTransactions(transactionResult.data || []);
+      setWithdrawals(withdrawalResult.data || []);
+      setMissionCompletions(completionResult.data || []);
+    };
+
+    const channel = supabase
+      .channel(`account-sync-${userId}`)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "profiles", filter: `id=eq.${userId}`
+      }, refreshAccountSnapshot)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "wallets", filter: `user_id=eq.${userId}`
+      }, refreshAccountSnapshot)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "transactions", filter: `user_id=eq.${userId}`
+      }, refreshAccountSnapshot)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "withdrawals", filter: `user_id=eq.${userId}`
+      }, refreshAccountSnapshot)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "mission_completions", filter: `user_id=eq.${userId}`
+      }, refreshAccountSnapshot)
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id]);
+
   useEffect(() => {
     if (!session || !supabaseConfigured || !isOwner) return;
 
