@@ -224,6 +224,16 @@
       "version": "20261205020930",
       "name": "prediction_runs_history_20261205",
       "local_file": "20261205030100_prediction_runs_history.sql"
+    },
+    {
+      "version": "20261205151628",
+      "name": "complete_user_profiles_022",
+      "local_file": "20261205090000_022_complete_user_profiles.sql"
+    },
+    {
+      "version": "20261205160854",
+      "name": "owner_architecture_live_config",
+      "local_file": "20261205170000_owner_architecture_live_config.sql"
     }
   ]
 }
