@@ -444,7 +444,11 @@ export default function OwnerStudio() {
         p_user_content: message, p_assistant_content: assistantText.slice(0, 12000)
       });
       if (persistError) throw persistError;
-      setChat(current => [...current, { role: "assistant", text: assistantText, hierarchy: data?.hierarchy }]);
+      const { data: refreshedRows, error: refreshError } = await supabase.from("assistant_messages")
+        .select("id,role,content,created_at").eq("conversation_id", chatConversationId)
+        .order("created_at", { ascending: true }).limit(2000);
+      if (refreshError) throw refreshError;
+      setChat((refreshedRows || []).map(row => ({ id: row.id, role: row.role, text: row.content, created_at: row.created_at })));
     } catch (error) {
       setChatError(error?.message || "Agent OWNER indisponible ou enregistrement partagé impossible.");
     } finally { setChatBusy(false); }
