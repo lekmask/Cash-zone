@@ -196,3 +196,21 @@ Le projet comprend deux backends Supabase distincts : CASH ZONE (`gsybqmxspsuvty
 Les deux téléphones utilisent le même compte CASH ZONE, avec une session propre à chaque appareil. Les données métier résident côté serveur. La synchronisation instantanée de chaque écran n'est pas déclarée opérationnelle avant une recette réelle A→B et B→A. La procédure complète est documentée dans [ARCHITECTURE-CASH-ZONE-CENTRAL-BLUMP.md](./ARCHITECTURE-CASH-ZONE-CENTRAL-BLUMP.md).
 
 Au relevé du 5 décembre 2026, les deux projets Supabase sont `ACTIVE_HEALTHY`, la publication GitHub Pages de CASH ZONE est réussie, et la configuration BotFather ainsi que les tests Telegram et multi-appareils restent à confirmer. Le Worker Cloudflare existant demeure préservé.
+
+
+## 10. Architecture Live OWNER — éditeur cloud (5 décembre 2026)
+
+**PR #249** a publié le premier éditeur graphique de l'inventaire OWNER ; **PR #252** ajoute sa synchronisation cloud et la séparation explicite entre Blomp et CENTRAL BLUMP.
+
+- Commit de production : `a92149046b28fb94f77ae22a97793c1fd40cba10`.
+- [Contrôles qualité main](https://github.com/lekmask/Cash-zone/actions/runs/47540274539) : succès.
+- [Publication GitHub Pages](https://github.com/lekmask/Cash-zone/actions/runs/47540274544) : succès, build et vérification des assets publiés.
+- Supabase CASH ZONE : migration distante `20261205160854_owner_architecture_live_config` appliquée.
+- Tables `owner_architecture_configs` et `owner_architecture_config_revisions` : RLS activée ; aucun droit SELECT pour `anon` ou `authenticated` ; accès réservé au rôle serveur.
+- Fonction `owner-architecture-config` v1 : active avec JWT obligatoire ; vérifie la session, le rôle OWNER, l'appartenance à l'espace OWNER et le niveau AAL2. Les sauvegardes sont versionnées avec contrôle de concurrence et historique borné à 50 révisions.
+- L'éditeur charge et enregistre les métadonnées de l'architecture dans Supabase, détecte les conflits entre appareils et laisse OWNER choisir quelle version conserver. Les valeurs de secrets sont exclues des champs et des exports.
+- Telegram est un **accès** à l'application, pas un service de stockage. Le client Telegram utilise la même application publiée ; la configuration BotFather reste à confirmer.
+- Blomp FTP/S3 est réservé aux fichiers et mémoires. CENTRAL BLUMP est un projet distinct et le système désigné par OWNER pour la gestion des secrets ; aucune fusion de bases ni accès direct entre les deux projets.
+- Écart à traiter : le gestionnaire de comptes Blomp de CASH ZONE conserve encore ses identifiants techniques et sa clé de chiffrement dans Supabase Vault pour amorcer l'accès Blomp. La passerelle de gestion des secrets CENTRAL BLUMP n'est pas encore implémentée ni testée de bout en bout.
+
+**Recette restante avant de déclarer l'éditeur totalement opérationnel :** ouvrir l'espace OWNER avec une session AAL2 sur les deux appareils, enregistrer une modification depuis l'iPhone SE, la relire sur l'iPhone 13, puis effectuer le test inverse et vérifier le traitement d'un conflit. Le pipeline et le backend cloud sont déployés ; ce test physique n'a pas été réalisé depuis GitHub/Supabase.
