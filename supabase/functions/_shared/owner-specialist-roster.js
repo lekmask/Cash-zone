@@ -1,7 +1,34 @@
 /**
- * Reconcile the deployed specialist manifest with the OWNER permission registry.
- * A profile is eligible only when its registry row exists, is enabled, and its
- * persisted assistant relationship matches the reviewed manifest.
+ * @typedef {Object} SpecialistManifestEntry
+ * @property {string} slug
+ * @property {string|null} [assistant_of]
+ *
+ * @typedef {Object} SpecialistRegistryRole
+ * @property {string} agent_key
+ * @property {string|null} [assistant_of]
+ * @property {boolean} enabled
+ * @property {string} runtime_status
+ *
+ * @typedef {Object} SpecialistRosterEntry
+ * @property {string} slug
+ * @property {string} [name]
+ * @property {string} [team_key]
+ * @property {string} [instructions]
+ * @property {string[]} [keywords]
+ * @property {number} [version]
+ * @property {boolean} registered
+ * @property {boolean} enabled
+ * @property {string|null} runtime_status
+ * @property {string|null} assistant_of
+ * @property {string|null} registry_assistant_of
+ * @property {boolean} hierarchy_match
+ */
+
+/**
+ * @param {Array<{slug:string,name?:string,team_key?:string,instructions?:string,keywords?:string[],version?:number}>} roster
+ * @param {SpecialistRegistryRole[]} agentRoles
+ * @param {SpecialistManifestEntry[]} manifestSpecialists
+ * @returns {SpecialistRosterEntry[]}
  */
 export function enrichSpecialistRoster(roster, agentRoles, manifestSpecialists) {
   const roleBySlug = new Map((agentRoles || []).map(role => [role.agent_key, role]));
@@ -23,6 +50,10 @@ export function enrichSpecialistRoster(roster, agentRoles, manifestSpecialists) 
   });
 }
 
+/**
+ * @param {SpecialistRosterEntry[]} roster
+ * @returns {SpecialistRosterEntry[]}
+ */
 export function eligibleSpecialists(roster) {
   return (roster || []).filter(specialist =>
     specialist.registered === true
