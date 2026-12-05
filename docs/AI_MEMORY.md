@@ -135,3 +135,13 @@ Le compte Blomp n'est pas encore ajouté. Le compte et les identifiants doivent 
 - Activation de la protection des mots de passe compromis dans Supabase Auth.
 - Validation légale et contractuelle des paiements, retraits, publicités rémunérées et jeux ; aucun flux financier réel ne doit être utilisé pour les tests.
 
+
+
+## Contrôle de cohérence et sécurité complémentaire — 2026-12-05
+
+- Historique Supabase : 58 migrations distantes et 58 entrées dans `supabase/migrations/remote-history.json` ; comparaison version/nom exacte 58/58, sans écart. Les checksums SQL ne sont pas comparés.
+- Parmi les 35 fonctions `SECURITY DEFINER` exécutables par `authenticated` signalées par Advisor : 35/35 présentent au moins un contrôle d'identité/rôle direct ou délégué (`auth.uid()`, `is_owner()`, `is_owner_aal2()` ou `is_privileged()`) ; 35/35 ont un `search_path` explicitement fixé ; aucune n'est exécutable par `anon` ni par `PUBLIC` selon les privilèges SQL interrogés.
+- Ce résultat ne remplace pas une revue logique exhaustive de chaque fonction, des chemins indirects et des scénarios de test. Les fonctions de wallet, retraits, rôle OWNER et opérations sensibles doivent encore être couvertes par des tests de non-régression. Ne pas supprimer l'avertissement Advisor en révoquant en bloc.
+- Les 27 tables RLS sans policy sont toujours signalées en INFO. RLS sans policy bloque les rôles API directs ; cela ne prouve pas à lui seul que chaque table est correctement utilisée. Confirmer les grants et l'accès attendu table par table avant toute évolution. Pour les tables de mémoire et de stockage, l'accès attendu passe par les Edge Functions protégées, pas par une policy client permissive.
+- La protection des mots de passe compromis est toujours désactivée. Elle n'a pas été modifiée par les outils disponibles pendant cet audit.
+- Déploiement déclenché par le commit documentaire `dbea74a0e88514911df5f3f44c723488c8172a21` : qualité (run `47542927424`), file de tâches (run `47542927418`) et publication GitHub Pages (run `47542927403`) terminés avec succès. Ce déploiement ne constitue pas une recette Telegram/Cloudflare ni un test fonctionnel authentifié.
