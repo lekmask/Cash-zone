@@ -31,6 +31,7 @@ export default function MemoryCloud({ onNotice }) {
   const [routeAccountId, setRouteAccountId] = useState("");
   const [writesEnabled, setWritesEnabled] = useState(false);
   const [aiMemoryWritesEnabled, setAiMemoryWritesEnabled] = useState(false);
+  const [conversationArchiveBusy, setConversationArchiveBusy] = useState(false);
   const [blompRoutes, setBlompRoutes] = useState([]);
   const [blompNamespaces, setBlompNamespaces] = useState([]);
   const [blompSettings, setBlompSettings] = useState({ writes_enabled: false, ai_memory_writes_enabled: false });
@@ -256,6 +257,12 @@ export default function MemoryCloud({ onNotice }) {
       <label><input type="checkbox" checked={aiMemoryWritesEnabled} onChange={event=>setAiMemoryWritesEnabled(event.target.checked)}/> Autoriser les archives mémoire IA</label>
       <button type="button" className="primary-button" disabled={busy||!online} onClick={async()=>{if(!window.confirm("Enregistrer cette politique ? Le serveur vérifiera tous les routages et tests chiffrés obligatoires."))return;setBusy(true);setError("");try{await manageBlomp("set-writes",{writesEnabled,aiMemoryWritesEnabled});onNotice?.("Politique de stockage enregistrée.");await refresh();}catch(err){setError(err?.message||"Politique refusée par les contrôles de sécurité.");await refresh();}finally{setBusy(false);}}}>Enregistrer la politique</button>
       <small>Le serveur refuse l’activation si un espace obligatoire n’a pas de compte actif avec test chiffré aller-retour réussi. Désactiver un compte supprime ses routages et coupe les écritures sans supprimer ses fichiers.</small>
+    </article>
+    <article className="mc-panel">
+      <div className="mc-panel-heading"><div><span className="eyebrow">02 · JOURNAL PARTAGÉ</span><h2>Conversation du contremaître</h2></div><Archive size={20}/></div>
+      <p>L’historique actif reste dans Supabase et se synchronise entre les appareils connectés au même compte OWNER. Une copie chiffrée peut être archivée dans Blomp via l’espace DATA_ARCHIVES.</p>
+      <button type="button" className="primary-button" disabled={conversationArchiveBusy||!online||!cloudReachable} onClick={async()=>{setConversationArchiveBusy(true);setError("");try{const {data:conversationId,error:conversationError}=await supabase.rpc("get_or_create_assistant_conversation",{p_scope:"foreman"});if(conversationError||!conversationId)throw conversationError||new Error("Conversation OWNER indisponible.");const {data,error:archiveError}=await supabase.functions.invoke("conversation-archive",{body:{conversation_id:conversationId}});if(archiveError)throw archiveError;if(data?.error)throw new Error(data.error);onNotice?.("Conversation archivée et chiffrée sur Blomp ("+data.message_count+" messages).");await refresh();}catch(err){setError(err?.message||"Archivage impossible. Vérifie le routage DATA_ARCHIVES et la session OWNER AAL2.");}finally{setConversationArchiveBusy(false);}}}>{conversationArchiveBusy?"Archivage en cours…":"Archiver la conversation OWNER sur Blomp"}</button>
+      <small>Cette action crée une copie chiffrée append-only. Elle ne supprime ni ne remplace l’historique Supabase.</small>
     </article>
     <article className="mc-panel">
       <div className="mc-panel-heading"><div><span className="eyebrow">02 · ARCHIVES</span><h2>Transférer un fichier</h2></div><Upload size={20}/></div>
