@@ -126,7 +126,8 @@ export async function decryptBlompPayload(
   const ciphertextStart = ivStart + OBJECT_IV_BYTES;
   const iv = encrypted.slice(ivStart, ciphertextStart);
   const ciphertext = encrypted.slice(ciphertextStart);
-  const additionalData = new TextEncoder().encode(`CASH_ZONE:${account.id}`);
+  if (!objectKey || objectKey.length > 1024) throw new Error("BLOMP_OBJECT_KEY_INVALID");
+  const additionalData = new TextEncoder().encode(`CASH_ZONE:${account.id}:${objectKey}`);
   try {
     return new Uint8Array(await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: toArrayBuffer(iv), additionalData: toArrayBuffer(additionalData), tagLength: 128 },
