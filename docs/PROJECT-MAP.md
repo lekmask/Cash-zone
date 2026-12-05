@@ -214,3 +214,39 @@ Au relevé du 5 décembre 2026, les deux projets Supabase sont `ACTIVE_HEALTHY`,
 - Écart à traiter : le gestionnaire de comptes Blomp de CASH ZONE conserve encore ses identifiants techniques et sa clé de chiffrement dans Supabase Vault pour amorcer l'accès Blomp. La passerelle de gestion des secrets CENTRAL BLUMP n'est pas encore implémentée ni testée de bout en bout.
 
 **Recette restante avant de déclarer l'éditeur totalement opérationnel :** ouvrir l'espace OWNER avec une session AAL2 sur les deux appareils, enregistrer une modification depuis l'iPhone SE, la relire sur l'iPhone 13, puis effectuer le test inverse et vérifier le traitement d'un conflit. Le pipeline et le backend cloud sont déployés ; ce test physique n'a pas été réalisé depuis GitHub/Supabase.
+
+## 11. Relevé actualisé après les livraisons Realtime — 5 décembre 2026
+
+Cette section supersède les anciens nombres de tables, migrations et fonctions indiqués plus haut. Relevé effectué en lecture seule après fusion des PR #263 et #264.
+
+### CASH ZONE — état observé
+
+- Supabase `cash-zone` : `ACTIVE_HEALTHY`, PostgreSQL 17.
+- Schéma `public` : **61 tables**, RLS activé sur **61/61**.
+- Historique distant : **59 migrations**. Dépôt : **69 fichiers SQL** après archivage d'un doublon strictement identique de la migration OWNER partagée. Le snapshot `supabase/migrations/remote-history.json` correspond aux 59 versions observées et conserve l'alias de la migration Realtime distante `20261205165504` vers `20261205190000_enable_rls_scoped_realtime_sync.sql`. Dix fichiers SQL locaux restent sans correspondance distante ou alias explicite ; ils doivent être revus individuellement et ne doivent pas être poussés automatiquement. La copie du doublon est conservée dans `docs/audit/` hors du dossier des migrations.
+- Edge Functions : **15 actives** au relevé.
+- Contrôles Supabase : avertissements sur la protection des mots de passe compromis désactivée, 35 fonctions `SECURITY DEFINER` appelables par `authenticated` et 17 tables avec plusieurs politiques permissives. Les contrôles sécurité, performance et santé ont répondu. Les fonctions OWNER échantillonnées vérifient `is_owner()`, qui impose l'identité OWNER et le niveau AAL2 ; les fonctions non OWNER doivent rester examinées individuellement. Aucun changement de privilèges n'est autorisé sur la seule base de l'avertissement agrégé.
+- Le schéma de sauvegarde `cashzone_backup_20261204_01` contient 50 tables avec RLS désactivé, mais les contrôles SQL confirment l'absence de privilège USAGE du schéma pour `anon` et `authenticated` et zéro privilège de table pour ces rôles. Ces tables ne sont donc pas accessibles via ces rôles dans l'état vérifié. Ne pas appliquer automatiquement le SQL de remédiation générique : cela pourrait verrouiller l'accès des outils de restauration.
+
+
+- Identité OWNER CASH ZONE : 1 profil OWNER, 1 espace OWNER, 1 liaison Telegram et 1 compte Telegram sont enregistrés ; les contrôles de jointure confirment qu'ils pointent vers la même identité Auth. Cela confirme le lien en base, mais ne valide pas encore la configuration BotFather ni le lancement réel de la Mini App.
+
+### Synchronisation multi-appareils
+
+- PR [#263](https://github.com/lekmask/Cash-zone/pull/263) : publication Realtime des tables ciblées fusionnée.
+- PR [#264](https://github.com/lekmask/Cash-zone/pull/264) : abonnements client filtrés par l'identifiant du compte connecté fusionnés.
+- La migration distante `20261205165504` est présente dans l'historique Supabase. Les tests de recette physiques A→B et B→A sur deux téléphones, avec deux sessions de test isolées, restent à effectuer avant de déclarer la synchronisation complète.
+
+### CENTRAL BLUMP — état observé
+
+- Projet Supabase dédié `mudinaanjnmzsnqeqfvo` : `ACTIVE_HEALTHY`, distinct de CASH ZONE.
+- Schéma privé `blump_private` : agents, assistants, stockage, tâches, audits, invitations et approbations présents ; RLS activé sur les tables applicatives inspectées.
+- **7 agents** et **7 assistants** sont enregistrés ; les 7 agents sont au statut `planned`, donc aucun n'est déclaré opérationnel.
+- Une invitation OWNER est en attente, mais **0 adhésion OWNER active** est enregistrée. Le propriétaire doit se connecter avec l'adresse e-mail confirmée qui correspond à l'invitation et réclamer l'accès via le parcours prévu ; ne pas créer une adhésion manuellement.
+- **0 compte de stockage**, **0 fichier** et **0 tâche** de stockage enregistrés. Aucun compte Blomp n'est connecté ou vérifié.
+- Les fonctions Edge `central-assistant` et `claim-owner-invite` sont déployées. L'assistant exige une adhésion OWNER active et des secrets serveur de fournisseur IA conformes à la politique zéro dépense ; leur configuration n'a pas été vérifiée.
+- L'interface générale CENTRAL BLUMP reste principalement en mode démonstration local. Seul le panneau de discussion utilise déjà le backend Supabase lorsqu'un OWNER est autorisé et que le fournisseur IA est configuré.
+
+### Garde-fous inchangés
+
+Aucune donnée de production, aucun profil, solde, portefeuille, transaction, invitation, secret, compte fournisseur ou migration n'a été modifié pendant ce relevé. Ne pas pousser de migration, activer les paiements, démarrer les écritures Blomp ou activer le poker réel avant les revues et recettes dédiées.
