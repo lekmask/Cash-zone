@@ -235,6 +235,7 @@ export default function MemoryCloud({ onNotice }) {
         <label htmlFor="mc-label">Nom du compte</label>
         <input id="mc-label" value={label} onChange={event => setLabel(event.target.value)} maxLength={100} placeholder="Ex. Blomp principal" required/>
         <label htmlFor="mc-bucket">Nom du bucket Blomp</label>
+        <small>Le bucket doit déjà exister dans Blomp et être accessible avec les clés S3 fournies.</small>
         <input id="mc-bucket" value={bucket} onChange={event => setBucket(event.target.value)} maxLength={63} autoCapitalize="none" autoCorrect="off" placeholder="nom-du-bucket" required/>
         <label htmlFor="mc-access-key">Access Key ID</label>
         <input id="mc-access-key" type="password" autoComplete="off" value={accessKeyId} onChange={event => setAccessKeyId(event.target.value)} required/>
