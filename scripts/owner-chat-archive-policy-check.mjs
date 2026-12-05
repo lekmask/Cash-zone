@@ -20,6 +20,12 @@ assert.doesNotMatch(archive, /BLOMP_(?:ACCESS|SECRET)|service_role|storage\.blom
 assert.match(edge, /encryptBlompPayload\(account, bytes, key\)/, "server must encrypt before Blomp upload");
 assert.match(edge, /PutObjectCommand/, "server must perform the object upload");
 assert.match(edge, /memory_storage_objects/, "server must persist the object index");
+assert.match(edge, /\.insert\(/, "archive metadata must be reserved without upsert");
+assert.doesNotMatch(edge, /memory_storage_objects"\)\.upsert/, "existing archive metadata must never be overwritten");
+assert.match(edge, /checksum_sha256: checksumSha256/, "server must index plaintext SHA-256");
+assert.match(edge, /crypto\.subtle\.digest\("SHA-256"/, "server must hash uploaded and restored plaintext");
+assert.match(edge, /record\.checksum_sha256 && checksumSha256 !== record\.checksum_sha256/, "restore must compare SHA-256 against the stored index");
+assert.match(archive, /expectedChecksum/, "browser must independently verify the archive checksum acknowledgement");
 assert.match(docs, /round-trip|roundtrip|upload/i, "documentation must retain the real Blomp round-trip gate");
 assert.match(owner, /append_assistant_messages/, "ChatGPT import must use the idempotent server RPC");
 assert.match(owner, /Confirmer l’import/, "ChatGPT import must require explicit user confirmation");
