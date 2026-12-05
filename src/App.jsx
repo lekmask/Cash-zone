@@ -1046,11 +1046,17 @@ export default function App() {
   const endOwnerAssistantDrag = event => {
     const drag = ownerAssistantDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    try {
-      if (drag.moved && ownerAssistantPosition) {
-        window.localStorage.setItem("cash-zone-owner-assistant-position", JSON.stringify(ownerAssistantPosition));
-      }
-    } catch { /* Le déplacement reste utilisable sans stockage local. */ }
+    if (drag.moved) {
+      const maxX = Math.max(8, window.innerWidth - 62);
+      const maxY = Math.max(8, window.innerHeight - 62 - 70 - (window.innerWidth <= 760 ? 62 : 0));
+      const finalPosition = {
+        x: Math.max(8, Math.min(maxX, drag.originX + event.clientX - drag.startX)),
+        y: Math.max(8, Math.min(maxY, drag.originY + event.clientY - drag.startY))
+      };
+      setOwnerAssistantPosition(finalPosition);
+      try { window.localStorage.setItem("cash-zone-owner-assistant-position", JSON.stringify(finalPosition)); }
+      catch { /* Le déplacement reste utilisable sans stockage local. */ }
+    }
     ownerAssistantDragRef.current = { ...drag, pointerId: null };
   };
 
