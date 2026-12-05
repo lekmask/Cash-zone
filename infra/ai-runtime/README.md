@@ -1,0 +1,89 @@
+# CASH ZONE — Cloud multi-engine AI runtime
+
+Status: **foundation only — not deployed**  
+Target mode: **autonomous agent model selection, OWNER-governed actions**  
+Target engines: Ollama, llama.cpp, vLLM, LocalAI  
+Gateway: LiteLLM
+
+## Existing resources verified
+
+- The production branch already contains `src/AIArchitecture.jsx` and `src/ai-architecture.css`.
+- The current graph editor saves its graph to browser `localStorage`; it is not yet a collaborative server-backed graph.
+- Supabase already contains the agent registry, permission catalog/grants, task queue, resource locks, agent messages and architecture audit snapshots.
+- The current `owner_architecture_snapshots` table is an audit snapshot store. Do not repurpose it as mutable graph state.
+- The existing shared AI provider adapter supports Groq, OpenRouter, Cloudflare and Ollama. Ollama requires a private HTTPS endpoint protected by Cloudflare Access. It does not yet support LiteLLM, llama.cpp, vLLM or LocalAI.
+- Google Cloud Terraform currently defines a read-only GitHub audit identity. It does not provision GPU/CPU inference capacity or deploy these engines.
+
+## Target topology
+
+1. Browser / Telegram clients use the existing OWNER UI.
+2. Supabase remains the source of truth for accounts, agent registry, permissions, tasks, audit and graph metadata.
+3. The Contremaître dispatches work to the existing agent profiles. Each agent may select only from its server-side model allowlist.
+4. A private LiteLLM gateway exposes stable model aliases. It is not reachable directly from the public browser.
+5. Ollama, llama.cpp, vLLM and LocalAI run as private inference services. The gateway is the only permitted ingress.
+6. Blomp remains the user's chosen memory-file storage. Supabase stores references, ownership, metadata and access policy; do not silently migrate memory files to another provider.
+
+## Model selection and autonomy
+
+Autonomy applies to choosing a model and carrying out pre-authorized, reversible, low-risk analysis. It does **not** grant agents new permissions.
+
+- Map `agent_key -> allowed model aliases` on the server, never from browser-supplied URLs.
+- Preserve the existing permission check before every tool/action.
+- Keep wallet, withdrawals, commissions, identity, permission grants, production deploys and destructive operations behind OWNER approval and fresh AAL2.
+- Keep financial/KYC/credential data out of model prompts. Reuse the existing redaction and data-classification controls.
+- No model may read provider secrets or receive a service-role key.
+- Use one selected provider per request. No automatic paid fallback.
+
+## LiteLLM gateway policy
+
+The adjacent `litellm.config.yaml.example` is an uncredentialed template:
+- private network only;
+- master key supplied through runtime secret storage;
+- provider API keys supplied through runtime secret storage;
+- zero retries and an empty fallback list;
+- one model alias per backend, so agents can choose explicitly;
+- no model or endpoint supplied directly by end users.
+
+Do not expose LiteLLM's admin UI or management API publicly. Restrict management to OWNER-authenticated server-side workflows.
+
+## Cloud deployment design
+
+The existing GCP project configuration is read-only audit automation, not an inference deployment. Before provisioning:
+1. Confirm the cloud project, region, budget ceiling and billing owner.
+2. Estimate accelerator needs. vLLM generally requires GPU capacity; Ollama, llama.cpp and LocalAI may use CPU or GPU depending on model and throughput.
+3. Deploy the gateway and each inference backend in private services/subnets with authenticated service-to-service traffic.
+4. Put model weights on persistent, access-controlled storage; this is separate from the Blomp memory archive.
+5. Publish only the gateway's private service address to the backend application.
+6. Add health probes, concurrency limits, quotas, per-agent model allowlists and usage telemetry without logging prompts or secrets.
+
+Cloud hosting and open-source software do not imply zero infrastructure cost. GPU hours, persistent disks, egress and monitoring may incur charges.
+
+## Real-time Architecture Live persistence
+
+The existing graph editor is local-only. The target server-backed design is additive:
+- create a dedicated graph-state table rather than reusing audit snapshots;
+- store graph JSON, owner/workspace, revision, updated timestamp and actor;
+- enforce OWNER read/write with RLS and server-side AAL2 for mutations;
+- publish only the necessary graph-state changes to Supabase Realtime;
+- use optimistic concurrency (revision check) to prevent the iPhone SE and iPhone 13 from overwriting one another;
+- append immutable audit snapshots for graph changes;
+- keep secrets, API keys and private endpoint credentials out of graph JSON.
+
+No migration is included in this foundation because the production migration history currently needs reconciliation. Do not apply a schema change until the migration replay and negative permission tests pass.
+
+## Rollout gates
+
+- [ ] Confirm cloud provider, region and monthly spend limit.
+- [ ] Verify current PR 165 and 166 work; do not merge them as a batch.
+- [ ] Reconcile pending migrations and run disposable local Supabase replay/pgTAP.
+- [ ] Add and test the dedicated graph-state migration.
+- [ ] Add LiteLLM adapter and provider tests without changing the existing provider defaults.
+- [ ] Validate each engine with a health check and a harmless synthetic prompt.
+- [ ] Verify per-agent model allowlists and that forbidden operations remain blocked.
+- [ ] Test live graph edits from two sessions and stale-revision conflict handling.
+- [ ] Run build, security tests, agent tests and end-to-end OWNER AAL2 tests.
+- [ ] Deploy to a staging environment; obtain OWNER approval before production.
+
+## Non-destructive change policy
+
+This foundation adds documentation and configuration examples only. It does not modify production data, migrations, secrets, existing agents, wallets, branches, pull requests, or deployed services. Do not delete or overwrite existing runtime files as part of this phase.
