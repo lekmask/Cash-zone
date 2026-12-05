@@ -1,0 +1,90 @@
+# CASH ZONE — readiness backend, permissions et prévisions
+
+Date de contrôle : 2026-12-05  
+Base auditée : `main` après fusion du commit `98c7ed177de0d7ed37b48b645635ee8b7ce44b7d`.
+
+## Périmètre et garde-fous
+
+Audit du dépôt GitHub et lectures Supabase uniquement. Aucun appel de fonction métier, aucune mutation SQL, aucune migration, synchronisation de permissions, activation de scheduler, modification de secret, déploiement ou écriture de portefeuille n'a été exécuté. Les corrections de production restent bloquées jusqu'à validation OWNER explicite.
+
+## Résultats confirmés
+
+### GitHub et publication
+
+- PR #280 est fusionnée dans `main`.
+- Les workflows de qualité et de file persistante sont passés.
+- Le workflow GitHub Pages a publié puis validé le HTML et les ressources statiques du site.
+- Cette validation ne prouve pas l'authentification Telegram, les fonctions Edge, les paiements, les récompenses ni les flux OWNER.
+
+### Écart code / fonctions Supabase
+
+Versions distantes observées :
+- `owner-architecture-inspector` : v10.
+- `owner-control-agent` : v26.
+- `owner-agent-worker` : v7.
+- `owner-agent-scheduler` : absent.
+
+Le code fusionné de l'inspecteur et du Contremaître inclut les contrôles de hiérarchie des spécialistes et la journalisation structurée `owner_edge_unhandled_exception`. Les versions distantes v10/v26 ne contiennent pas encore ces changements. Cela constitue une dérive de version prouvée, distincte de la cause historique des 503.
+
+**Solution préparée, non exécutée :** établir un manifeste de déploiement reproductible avec comparaison des versions et empreintes de code, revue des secrets/variables, tests locaux, puis déploiement coordonné des fonctions après autorisation. Ne pas redéployer le worker ou activer le scheduler dans la même opération.
+
+### Registre des agents et hiérarchie
+
+Comparaison du manifeste Git (`owner-agent-domains.json`) et du registre Supabase :
+- 54 profils déclarés dans le manifeste.
+- 6 profils déclarés mais absents du registre : `system-cartographer`, `assistant-system-cartographer`, `blomp-memory-manager`, `assistant-blomp-memory-manager`, `execution-integration-main`, `assistant-supabase-integration`.
+- 1 entrée de registre hors manifeste : `owner-control-agent`.
+- Les trois liens d'assistant correspondant aux profils absents ne peuvent pas être résolus vers un assistant et son parent existants.
+
+Les profils manquants sont consultatifs dans le manifeste. Leur absence du registre signifie que les contrôles d'autorisation doivent continuer à échouer de manière fermée.
+
+**Solution préparée, non exécutée :** générer et comparer le payload complet de synchronisation pour tous les agents et toutes les permissions, détecter les suppressions/remplacements de grants, puis faire valider le diff par l'OWNER. Ne jamais synchroniser seulement les six ajouts : l'API remplace les grants des agents inclus et exige une authentification OWNER récente AAL2. Vérifier également l'entrée historique `owner-control-agent` hors manifeste avant de décider si elle doit être conservée ou documentée.
+
+### Scheduler
+
+État antérieurement vérifié en lecture seule : fonction Edge scheduler absente, table anti-rejeu absente, Worker Cloudflare `cash-zone-owner-scheduler` absent et cron non activé.
+
+**Solution préparée, non exécutée :** d'abord appliquer/rejouer les migrations sur une base jetable, valider la table anti-rejeu et les signatures HMAC, vérifier les secrets et drapeaux sans afficher leurs valeurs, puis déployer le scheduler séparément. N'activer le cron qu'après un test signé en environnement isolé et approbation OWNER.
+
+### Incidents 503
+
+Les sept événements historiques consultés ne contiennent pas de trace applicative permettant d'établir la cause racine. Aucun SQL/RPC corrélé n'a été mis en évidence. Les versions distantes ne disposent pas encore du nouveau diagnostic structuré.
+
+**Solution préparée, non exécutée :** déployer d'abord la journalisation structurée après revue, reproduire le chemin en environnement isolé, puis corréler request_id, stage et error_name. Ne pas attribuer les 503 à une migration, permission ou RPC sans nouvelle preuve.
+
+### Offerwall.GG
+
+Le code attend la fonction `offerwall-gg-rewards`, tandis qu'un appel isolé a ciblé l'ancien chemin `offerwall-rewards` et reçu 404. La liste des fonctions Edge ne montre actuellement aucune fonction Offerwall déployée. Le frontend reste en mode attente tant que la clé publique et le drapeau d'activation ne sont pas fournis.
+
+**Solution préparée, non exécutée :** vérifier l'URL de callback dans le tableau de bord partenaire, confirmer signature et paramètres avec le partenaire, tester les callbacks `test=1` sans crédit, puis valider les écritures idempotentes en environnement isolé. Ne jamais exposer la clé secrète côté navigateur.
+
+## Prévisions et scénarios
+
+Ces prévisions sont des appréciations qualitatives basées sur les constats présents, pas des probabilités statistiques ni des garanties.
+
+| Sujet | Si aucune action | Si la solution est appliquée et validée |
+|---|---|---|
+| Contremaître / inspecteur | Risque élevé de dérive fonctionnelle entre le code et les versions distantes ; les 503 peuvent rester difficiles à diagnostiquer | Risque réduit ; attribution des erreurs plus rapide, sous réserve de tests et de compatibilité |
+| Profils manquants | Les six profils restent indisponibles et exclus ; les assistants associés ne seront pas sélectionnés | Couverture du manifeste restaurée après validation du diff complet des permissions et de la hiérarchie |
+| Scheduler | Automatisations planifiées indisponibles | Activation possible après migration jetable, HMAC, anti-rejeu et validation OWNER |
+| Offerwall | Aucune offre partenaire réellement créditable tant que fonction, clé publique et partenaire ne sont pas configurés | Parcours activable après callbacks signés, tests de réversion et rapprochement comptable |
+| Frontend | Site statique accessible, mais disponibilité métier non démontrée | Parcours validés par tests navigateur/Telegram et vérification des réponses backend |
+
+## Ordre recommandé des prochaines étapes
+
+1. Créer une base Supabase jetable depuis toutes les migrations et rejouer les tests de concurrence/leases/idempotence.
+2. Préparer un diff complet du manifeste, du registre et de tous les grants, sans l'appliquer.
+3. Vérifier le contrat et les variables des fonctions inspector/foreman, puis préparer leurs artefacts de déploiement sans publication.
+4. Mettre en place les tests de diagnostic 503 en environnement isolé.
+5. Valider le scheduler indépendamment, puis seulement ensuite envisager son activation.
+6. Finaliser Offerwall.GG avec le partenaire et des callbacks de test sans crédit.
+7. Exécuter un parcours de bout en bout Telegram : ouverture, connexion, profil, missions, portefeuille en lecture seule, erreurs et déconnexion.
+
+## Critères de sortie avant toute action production
+
+- Tests CI verts sur la branche de préparation.
+- Replay de toutes les migrations réussi sur base jetable.
+- Diff de permissions complet, sans grant inattendu ni suppression implicite.
+- Contrôles OWNER/AAL2 et procédure de retour arrière documentés.
+- Aucun secret dans le code ou les journaux.
+- Approbation explicite distincte pour chaque changement de production.
