@@ -31,6 +31,8 @@ assert.match(governor, /action: "submit"/, "Governor must use the authenticated 
 assert.match(governor, /request_id: requestId/, "Governor submissions must carry an idempotency request ID");
 assert.match(governor, /action: "status"/, "Task status must be read through the server gateway");
 assert.match(governor, /action: "events"/, "Audit events must be read through the server gateway");
+assert.match(governor, /action: "bridge_messages"/, "Legacy queued messages must be bridged only through the server gateway");
+assert.match(governor, /Relier les anciens messages en attente/, "Legacy message reconciliation must require an explicit OWNER action");
 assert.doesNotMatch(governor, /\.from\(["']owner_agent_(?:tasks|messages|task_events)["']\)/, "Governor UI must not access private orchestration tables directly");
 assert.doesNotMatch(governor, /status:\s*["']COMPLETED["']|\.update\(/, "Governor UI must never mark tasks complete or update server state directly");
 assert.match(governor, /session OWNER AAL2|session AAL2|AAL2/i, "Governor UI must communicate the AAL2 security requirement");
