@@ -52,6 +52,9 @@
     "conversation-archive-guarded": {
       "verify_jwt": true
     },
+    "memory-cloud-multi": {
+      "verify_jwt": true
+    },
     "ai-memory": {
       "verify_jwt": true
     },
