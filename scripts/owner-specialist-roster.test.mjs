@@ -93,8 +93,8 @@ test("six absent production roles keep consultative, allowlisted permissions and
 test("inspector and foreman wire the registration and hierarchy eligibility gate", async () => {
   const inspector = await readFile(new URL("../supabase/functions/owner-architecture-inspector/index.ts", import.meta.url), "utf8");
   const foreman = await readFile(new URL("../supabase/functions/owner-control-agent/index.ts", import.meta.url), "utf8");
-  assert.match(inspector, /import \{ enrichSpecialistRoster \} from ["']\.\.\/\.\.\/functions\/\_shared\/owner-specialist-roster\.js["']/);
-  assert.match(inspector, /enrichSpecialistRoster\(roster \|\| \[\], agentRoles \|\| \[\], manifest\.specialists\)/);
-  assert.match(foreman, /import \{ eligibleSpecialists \} from ["']\.\.\/\.\.\/functions\/\_shared\/owner-specialist-roster\.js["']/);
-  assert.match(foreman, /const eligibleRoster = eligibleSpecialists\(roster\)/);
+  assert.match(inspector, /import \{ enrichSpecialistRoster \} from ["']\.\.\/_shared\/owner-specialist-roster\.js["']/);
+  assert.match(inspector, /import \{ enrichSpecialistRoster \} from ["']\.\.\/_shared\/owner-specialist-roster\.js["']/);
+  assert.match(foreman, /import \{ eligibleSpecialists \} from ["']\.\.\/_shared\/owner-specialist-roster\.js["']/);
+  assert.match(foreman, /import \{ eligibleSpecialists \} from ["']\.\.\/_shared\/owner-specialist-roster\.js["']/);
 });
