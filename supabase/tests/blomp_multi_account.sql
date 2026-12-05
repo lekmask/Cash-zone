@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(14);
 
 select extensions.ok(
   exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='memory_storage_accounts' and c.relrowsecurity),
@@ -74,6 +74,17 @@ select extensions.ok(
   and not has_table_privilege('authenticated','public.memory_storage_settings','SELECT')
   and has_table_privilege('service_role','public.memory_storage_settings','SELECT'),
   'storage write policy settings are private and service-role only'
+);
+
+select extensions.ok(
+  exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='memory_storage_accounts_audit' and c.relrowsecurity),
+  'Blomp account audit log exists with RLS enabled'
+);
+select extensions.ok(
+  exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_set_blomp_storage_route' and p.prosecdef
+      and p.proconfig @> array['search_path=pg_catalog, public, auth, pg_temp']),
+  'storage route RPC is SECURITY DEFINER with a pinned search_path'
 );
 
 select * from extensions.finish();
