@@ -88,6 +88,16 @@ Deno.serve(async request => {
       .eq("owner_id", ownerId).maybeSingle();
     if (settingsError) return json({ error: "État de la mémoire distante indisponible." }, 503);
 
+    if (action === "agents") {
+      const { data: roster, error: rosterError } = await admin.from("ai_agent_registry")
+        .select("agent_key,display_name,agent_type,supervisor_key,assistant_of,runtime_status,enabled")
+        .eq("owner_id", ownerId)
+        .order("display_name", { ascending: true })
+        .limit(500);
+      if (rosterError) throw rosterError;
+      return json({ agents: roster || [] });
+    }
+
     if (action === "status") {
       let configured = false;
       try {
