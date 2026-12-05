@@ -1,13 +1,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateFreeAI } from "../_shared/ai-provider.js";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { enrichSpecialistRoster } from "../_shared/owner-specialist-roster.js";
 import specialistManifest from "../_shared/owner-agent-domains.json" with { type: "json" };
 
 type Json = Record<string, unknown>;
 const manifest = specialistManifest as {
   version: number;
   specialists: Array<{
-    slug: string; name: string; team: string; instructions: string; source_ref: string; keywords: string[];
+    slug: string; name: string; team: string; instructions: string; source_ref: string; keywords: string[]; assistant_of?: string | null;
   }>;
 };
 
@@ -126,7 +127,11 @@ async function loadGitEvidence(commitSha: string | null) {
 }
 
 Deno.serve(async request => {
+  const diagnosticRequestId = request.headers.get("x-request-id") || crypto.randomUUID();
+  let diagnosticStage = "request_entry";
   const origin = request.headers.get("Origin"), headers = cors(origin);
+  try {
+  diagnosticStage = "request_validation";
   const json = (status: number, body: Json) => new Response(JSON.stringify(body), {
     status, headers: { ...headers, "Content-Type": "application/json" }
   });
@@ -137,6 +142,7 @@ Deno.serve(async request => {
     return json(503, { code: "OWNER_AGENT_DISABLED", error: "L’inspecteur OWNER est désactivé côté serveur." });
   }
 
+  diagnosticStage = "server_configuration";
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const publishableKey = getPublishableKey();
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -166,6 +172,7 @@ Deno.serve(async request => {
     return json(400, { error: "SHA de commit invalide." });
   }
 
+  diagnosticStage = "owner_authentication";
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
@@ -204,6 +211,7 @@ Deno.serve(async request => {
   }
   if (!ownerId) return json(403, { error: "Propriétaire de l’inspection introuvable." });
 
+  diagnosticStage = "inspection_rpc";
   const metadata = safeMetadata(body?.source_metadata);
   const { data: inspection, error: inspectError } = await admin.rpc("owner_architecture_inspect", {
     p_owner_id: ownerId,
@@ -217,24 +225,26 @@ Deno.serve(async request => {
     return json(503, { code: "INSPECTOR_DATABASE_NOT_READY", error: "La migration de l’inspecteur n’est pas appliquée ou l’inspection de schéma a échoué." });
   }
 
+  diagnosticStage = "specialist_registry_read";
   const [{ data: roster, error: rosterError }, { data: agentRoles, error: rolesError }] = await Promise.all([
     admin.from("owner_agent_specialists")
       .select("slug,name,team_key,instructions,keywords,version")
       .eq("status", "ACTIVE").order("team_key").order("slug"),
     admin.from("ai_agent_registry")
-      .select("agent_key,assistant_of")
+      .select("agent_key,assistant_of,enabled,runtime_status")
       .eq("owner_id", ownerId)
   ]);
   if (rosterError || rolesError) {
     console.error("Specialist or assistant registry could not be loaded.");
     return json(503, { error: "Registre des métiers indisponible. Vérifie les migrations de gouvernance." });
   }
-  const assistantBySlug = new Map((agentRoles || []).map(role => [role.agent_key, role.assistant_of]));
-  const enrichedRoster = (roster || []).map(specialist => ({
-    ...specialist,
-    assistant_of: assistantBySlug.get(specialist.slug) || null
-  }));
+  const enrichedRoster = enrichSpecialistRoster(roster || [], agentRoles || [], manifest.specialists);
+  const eligibleRoster = enrichedRoster.filter(specialist =>
+    specialist.registered && specialist.enabled && specialist.runtime_status !== "DISABLED"
+      && specialist.hierarchy_match
+  );
 
+  diagnosticStage = "git_evidence_and_ai_analysis";
   const snapshot = inspection.snapshot;
   const gitEvidence = await loadGitEvidence(commitSha || snapshot?.source?.commit_sha || null);
   const compact = {
@@ -279,8 +289,11 @@ Deno.serve(async request => {
       schema_fingerprint: inspection.schema_fingerprint,
       git_commit: gitEvidence.available ? gitEvidence.commit_sha : null,
       git_evidence_available: gitEvidence.available,
-      specialist_count: enrichedRoster.length,
-      specialists: enrichedRoster.map(({ slug, name, team_key, version, assistant_of }) => ({ slug, name, team_key, version, assistant_of })),
+      specialist_count: eligibleRoster.length,
+      configured_specialist_count: enrichedRoster.length,
+      eligible_specialist_count: eligibleRoster.length,
+      unregistered_specialist_count: enrichedRoster.filter(item => !item.registered).length,
+      specialists: enrichedRoster.map(({ slug, name, team_key, version, assistant_of, registered, enabled, runtime_status, hierarchy_match }) => ({ slug, name, team_key, version, assistant_of, registered, enabled, runtime_status, hierarchy_match })),
       report
     });
   } catch (error) {
@@ -291,5 +304,21 @@ Deno.serve(async request => {
     });
   } finally {
     clearTimeout(timeout);
+  }
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "owner_edge_unhandled_exception",
+      function: "owner-architecture-inspector",
+      request_id: diagnosticRequestId,
+      stage: diagnosticStage,
+      error_name: error instanceof Error ? error.name : "UnknownError"
+    }));
+    return new Response(JSON.stringify({
+      code: "OWNER_EDGE_UNHANDLED",
+      request_id: diagnosticRequestId
+    }), {
+      status: 500,
+      headers: { ...headers, "Content-Type": "application/json" }
+    });
   }
 });

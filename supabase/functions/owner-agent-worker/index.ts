@@ -81,6 +81,24 @@ Deno.serve(async request => {
   if (!canonicalOwnerId) return json(403, { code: "OWNER_ACCOUNT_UNAVAILABLE", error: "Espace OWNER partagé indisponible ou MFA AAL2 manquante." });
 
   // Inspect the live architecture before claiming a task or mutating queue state.
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+  // Fail closed on the automation permission before calling the inspector.
+  // The inspector's current RPC synchronizes its specialist registry as a side effect.
+  try {
+    await requireAgentPermission(adminClient, canonicalOwnerId, "automation", "workflow.run");
+  } catch (permissionError) {
+    const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
+    console.warn("Owner worker blocked by AI agent permission gate.");
+    return json(denied ? 403 : 503, {
+      code: denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_UNAVAILABLE",
+      error: denied
+        ? "Le profil Agent Automatisation ne possède pas le droit workflow.run."
+        : "Le contrôle de permission serveur est indisponible : aucune tâche n’a été réservée."
+    });
+  }
+
   const inspectionResponse = await fetch(`${supabaseUrl}/functions/v1/owner-architecture-inspector`, {
     method: "POST",
     headers: {
@@ -103,22 +121,6 @@ Deno.serve(async request => {
     return json(503, {
       code: "ARCHITECTURE_INSPECTION_INVALID",
       error: "Rapport d’inspection incomplet : la file reste intacte."
-    });
-  }
-
-  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false }
-  });
-  try {
-    await requireAgentPermission(adminClient, canonicalOwnerId, "automation", "workflow.run");
-  } catch (permissionError) {
-    const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
-    console.warn("Owner worker blocked by AI agent permission gate.");
-    return json(denied ? 403 : 503, {
-      code: denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_UNAVAILABLE",
-      error: denied
-        ? "Le profil Agent Automatisation ne possède pas le droit workflow.run."
-        : "Le contrôle de permission serveur est indisponible : aucune tâche n’a été réservée."
     });
   }
   const workerId = `owner-worker-${crypto.randomUUID()}`;

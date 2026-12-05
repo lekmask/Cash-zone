@@ -3,6 +3,7 @@ import { generateFreeAI } from "../_shared/ai-provider.js";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
+import { eligibleSpecialists } from "../_shared/owner-specialist-roster.js";
 
 type Json = Record<string, unknown>;
 type AgentResult = { role: string; task: string; text: string; ok: boolean };
@@ -181,6 +182,7 @@ async function runTeam(
 type DynamicSpecialist = {
   slug: string; name: string; team_key: string; instructions: string;
   keywords?: string[]; version: number; assistant_of?: string | null;
+  registered?: boolean; enabled?: boolean; runtime_status?: string | null; hierarchy_match?: boolean;
 };
 
 const specialistKeywords: Record<string, string[]> = {
@@ -224,7 +226,11 @@ async function runDynamicSpecialist(
 }
 
 Deno.serve(async request => {
+  const diagnosticRequestId = request.headers.get("x-request-id") || crypto.randomUUID();
+  let diagnosticStage = "request_entry";
   const origin = request.headers.get("Origin"), headers = cors(origin);
+  try {
+  diagnosticStage = "request_validation";
   const json = (status: number, body: Json) => new Response(JSON.stringify(body), {
     status, headers: { ...headers, "Content-Type": "application/json" }
   });
@@ -261,6 +267,7 @@ Deno.serve(async request => {
     return json(503, { code: "OWNER_AGENT_CONFIG_MISSING", error: `Configuration serveur incomplète : ${missing.join(", ")}.` });
   }
 
+  diagnosticStage = "owner_identity_and_permissions";
   const client = createClient(url, anon, {
     auth: { autoRefreshToken: false, persistSession: false },
     global: { headers: { Authorization: `Bearer ${token}` } }
@@ -340,6 +347,7 @@ Deno.serve(async request => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 105000);
   try {
+    diagnosticStage = "inspector_http_call";
     // Chaque action OWNER commence par un inventaire réel de la base et du registre des métiers.
     const inspectorResponse = await fetch(`${url}/functions/v1/owner-architecture-inspector`, {
       method: "POST",
@@ -364,7 +372,9 @@ Deno.serve(async request => {
     }
     const architectureReport = inspection.report as string;
     const roster = inspection.specialists as DynamicSpecialist[];
+    const eligibleRoster = eligibleSpecialists(roster);
 
+    diagnosticStage = "runtime_settings_read";
     const { data: runtimeSettings, error: runtimeSettingsError } = await client
       .from("owner_agent_runtime_settings")
       .select("max_model_concurrency")
@@ -382,7 +392,7 @@ Deno.serve(async request => {
     // Les rôles principaux sont sélectionnés d'abord. Jusqu'à deux adjoints
     // apportent un second avis indépendant, sans doubler tous les appels de modèle.
     const normalizedPrompt = prompt.trim().toLocaleLowerCase("fr");
-    const primaryRoster = roster.filter(specialist => !specialist.assistant_of);
+    const primaryRoster = eligibleRoster.filter(specialist => !specialist.assistant_of);
     const mandatoryRoster = primaryRoster.filter(specialist => mandatorySpecialists.has(specialist.slug));
     const topicRoster = primaryRoster.filter(specialist =>
       !mandatorySpecialists.has(specialist.slug)
@@ -392,9 +402,9 @@ Deno.serve(async request => {
     const selectedPrimary = [...mandatoryRoster, ...topicRoster].slice(0, 3);
     const assistantParents = [...topicRoster, ...mandatoryRoster].slice(0, 3);
     const pairedAssistants = assistantParents
-      .map(parent => roster.find(specialist => specialist.assistant_of === parent.slug))
+      .map(parent => eligibleRoster.find(specialist => specialist.assistant_of === parent.slug))
       .filter((specialist): specialist is DynamicSpecialist => Boolean(specialist));
-    const topicAssistants = roster.filter(specialist =>
+    const topicAssistants = eligibleRoster.filter(specialist =>
       Boolean(specialist.assistant_of)
       && (specialist.keywords || []).some(keyword => normalizedPrompt.includes(keyword))
     );
@@ -486,5 +496,21 @@ Deno.serve(async request => {
     });
   } finally {
     clearTimeout(timeout);
+  }
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "owner_edge_unhandled_exception",
+      function: "owner-control-agent",
+      request_id: diagnosticRequestId,
+      stage: diagnosticStage,
+      error_name: error instanceof Error ? error.name : "UnknownError"
+    }));
+    return new Response(JSON.stringify({
+      code: "OWNER_EDGE_UNHANDLED",
+      request_id: diagnosticRequestId
+    }), {
+      status: 500,
+      headers: { ...headers, "Content-Type": "application/json" }
+    });
   }
 });
