@@ -88,3 +88,18 @@ Ces prévisions sont des appréciations qualitatives basées sur les constats pr
 - Contrôles OWNER/AAL2 et procédure de retour arrière documentés.
 - Aucun secret dans le code ou les journaux.
 - Approbation explicite distincte pour chaque changement de production.
+
+## Vérification complémentaire — historique des migrations
+
+Le journal Supabase lu en production s'arrête actuellement à la migration `20261205165504`. Trois migrations présentes dans le dépôt après la fusion #280 n'apparaissent pas dans l'historique distant :
+- `20261203080000_owner_research_worker`
+- `20261205200000_align_owner_task_categories`
+- `20261205210000_harden_owner_agent_lease_nulls`
+
+La première est une migration antérieure de worker de recherche ; les deux suivantes concernent l'alignement des catégories de tâches et le refus des durées de lease NULL. Leur absence de l'historique est confirmée, mais leur applicabilité et l'état réel du schéma distant doivent être réconciliés avant toute action. Ne pas appliquer ces migrations directement en production et ne pas les marquer artificiellement comme appliquées.
+
+**Solution préparée :** rejouer les migrations dans l'ordre sur une base Supabase jetable, comparer les définitions de fonctions, contraintes et index avec la production en lecture seule, puis produire un plan d'application séparé avec sauvegarde et retour arrière documentés.
+
+## PR #281 — statut et stratégie
+
+La PR #281 `[DRAFT] Enforce AI memory scope and deletion permissions` a une CI historique réussie, mais sa branche est divergente de `main` : 6 commits en avance et 47 en retard au moment du contrôle. Elle ne doit pas être fusionnée telle quelle. Son correctif mémoire a été repris sur une branche neuve issue du `main` courant dans la PR #285, avec tests dédiés.
