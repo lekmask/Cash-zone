@@ -481,25 +481,7 @@ export default function OwnerStudio() {
   };
 
   const processNextTask = async () => {
-    if (!supabase || workerBusy) return;
-    setWorkerBusy(true);
-    setTaskError("");
-    setNotice("");
-    try {
-      const { data, error } = await supabase.functions.invoke("owner-agent-worker", { body: {} });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      if (data?.no_task) {
-        setNotice(data.message || "Aucune tâche éligible dans la file.");
-      } else {
-        setNotice(`Tâche « ${data?.title || "OWNER"} » terminée par les équipes IA.`);
-      }
-      await loadTasks();
-    } catch (error) {
-      setTaskError(error?.message || "Worker indisponible. Vérifie que la migration et la fonction serveur sont activées.");
-    } finally {
-      setWorkerBusy(false);
-    }
+    setNotice("Traitement bloqué en sécurité : l'agent automation est encore PLANNED et le runtime OWNER n'est pas déployé. La tâche reste en attente ; aucune exécution n'a été lancée.");
   };
 
   const sendToAgent = async (event, suggestedText = null) => {
@@ -789,7 +771,7 @@ export default function OwnerStudio() {
 
       {section === "Tâches" && <div className="om-page">
         {lastInspection && <div className="om-inspection-status">Dernière inspection : {new Date(lastInspection.at).toLocaleString("fr-FR")} · {lastInspection.specialists} métiers actifs · empreinte {lastInspection.fingerprint?.slice(0,12)}</div>}
-          <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" onClick={processNextTask} disabled={workerBusy || (counts.requested===0 && counts.processing===0)}>{workerBusy?"Traitement…":"Traiter la prochaine tâche"} <ArrowRight size={15}/></button></div></div>
+          <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" onClick={processNextTask} disabled title="Activation du runtime et validation OWNER requises">Traitement en attente d’activation <ArrowRight size={15}/></button></div></div>
         <div className="om-task-layout">
           <form className="om-panel om-task-form" onSubmit={createTask}>
             <header><div><small>NOUVELLE MISSION</small><h3>Donner une tâche au contremaître</h3></div><Plus size={18}/></header>
@@ -797,7 +779,7 @@ export default function OwnerStudio() {
             <label>Catégorie<select value={taskCategory} onChange={event=>setTaskCategory(event.target.value)}>{CATEGORIES.map(category=><option key={category} value={category}>{category}</option>)}</select></label>
             <label>Consigne détaillée<textarea value={taskPrompt} onChange={event=>setTaskPrompt(event.target.value)} maxLength={5000} rows={5} placeholder="Décris le résultat attendu, les limites et les critères de réussite…" required/></label>
             <button className="om-button" type="submit" disabled={creatingTask}>{creatingTask?"Enregistrement…": "Ajouter à la file"} <ArrowRight size={15}/></button>
-            <small className="om-form-help">La tâche est enregistrée avec le statut EN ATTENTE. Elle ne sera pas exécutée tant qu’un worker serveur n’est pas activé.</small>
+            <small className="om-form-help">La tâche est enregistrée et auditée. Son exécution reste bloquée jusqu’à l’activation contrôlée du runtime par l’OWNER.</small>
           </form>
           <section className="om-panel om-queue"><header><div><small>TRAVAIL ENREGISTRÉ</small><h3>Historique des tâches</h3></div><span>{counts.total} total</span></header>
             <div className="om-filter">{[["ALL","Toutes"],["REQUESTED","En attente"],["PROCESSING","En cours"],["COMPLETED","Terminées"],["FAILED","Échecs"],["CANCELLED","Annulées"]].map(([value,label])=><button key={value} className={filter===value?"selected":""} onClick={()=>setFilter(value)}>{label}</button>)}</div>
