@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
-import { getAiMemoryPermissionPlan } from "../_shared/ai-memory-permissions.ts";
+import { getAiMemoryPermissionPlan, getAiMemoryReadScopePlan } from "../_shared/ai-memory-permissions.ts";
 import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
@@ -138,14 +138,16 @@ Deno.serve(async request => {
       const sharedBlocked = plan.optional.includes("memory.read.shared")
         ? await permissionFailure(agent, "memory.read.shared")
         : null;
-      const includeShared = plan.optional.includes("memory.read.shared") && sharedBlocked === null;
+      const readScope = getAiMemoryReadScopePlan(
+        plan.optional.includes("memory.read.shared") && sharedBlocked === null
+      );
       const limit = Math.min(20, Math.max(1, Number(body?.limit) || 8));
       let memoryQuery = admin.from("ai_memory_records")
         .select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,storage_account_id,created_at,updated_at")
         .eq("owner_id", ownerId);
-      memoryQuery = includeShared
+      memoryQuery = readScope === "PRIVATE_AND_SHARED"
         ? memoryQuery.or(`agent_key.eq.${agent},and(scope.eq.SHARED,agent_key.eq.orchestrator)`)
-        : memoryQuery.eq("agent_key", agent);
+        : memoryQuery.eq("agent_key", agent).eq("scope", "PRIVATE");
       const { data: rows, error } = await memoryQuery
         .order("updated_at", { ascending: false }).limit(limit);
       if (error) throw error;
