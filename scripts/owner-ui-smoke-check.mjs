@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [ai, aiCss, owner, ownerCss, app, main] = await Promise.all([
+const [ai, aiCss, owner, ownerCss, app, main, governor] = await Promise.all([
   readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/ai-command-center.css", import.meta.url), "utf8"),
   readFile(new URL("../src/OwnerStudio.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/owner-studio.css", import.meta.url), "utf8"),
   readFile(new URL("../src/App.jsx", import.meta.url), "utf8"),
-  readFile(new URL("../src/main.jsx", import.meta.url), "utf8")
+  readFile(new URL("../src/main.jsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/OwnerGovernorDashboard.jsx", import.meta.url), "utf8")
 ]);
 
 assert.match(ai, /function AICommandCenter\(\{[^}]*initialTab\s*=\s*"overview"/, "AI Command Center must define its initialTab prop");
@@ -22,4 +23,25 @@ assert.match(ownerCss, /\.om-mobile-section-picker[\s\S]*@media \(max-width: 760
 assert.match(ownerCss, /\.om-rightbar \{ display:none !important; \}/, "Duplicate dashboard sidebar must not consume the mobile viewport");
 assert.match(app, /<AICommandCenter[^>]*initialTab=\{initialTab\}/, "App routes must pass the selected OWNER tab");
 assert.match(main, /routeParams\.get\("owner"\) === "1"/, "The OWNER Studio route must remain available");
+
+assert.match(ai, /import OwnerGovernorDashboard from "\.\/OwnerGovernorDashboard\.jsx"/, "AI console must mount the OWNER governor dashboard");
+assert.match(ai, /VITE_OWNER_GOVERNOR_ENABLED === "true"/, "Governor dashboard must remain hidden until backend deployment and validation");
+assert.match(ai, /ownerGovernorEnabled && <OwnerGovernorDashboard/, "Governor dashboard must be feature-gated");
+assert.match(ai, /<OwnerGovernorDashboard supabase=\{supabase\} session=\{session\}/, "Governor dashboard must receive the authenticated OWNER session");
+assert.match(governor, /functions\.invoke\("owner-agent-command"/, "Governor commands must pass through the server command gateway");
+assert.match(governor, /action: "submit"/, "Governor must use the authenticated task submission contract");
+assert.match(governor, /request_id: requestId/, "Governor submissions must carry an idempotency request ID");
+assert.match(governor, /action: "status"/, "Task status must be read through the server gateway");
+assert.match(governor, /action: "events"/, "Audit events must be read through the server gateway");
+assert.match(governor, /action: "bridge_messages"/, "Legacy queued messages must be bridged only through the server gateway");
+assert.match(governor, /Relier les anciens messages en attente/, "Legacy message reconciliation must require an explicit OWNER action");
+assert.doesNotMatch(governor, /\.from\(["']owner_agent_(?:tasks|messages|task_events)["']\)/, "Governor UI must not access private orchestration tables directly");
+assert.doesNotMatch(governor, /status:\s*["']COMPLETED["']|\.update\(/, "Governor UI must never mark tasks complete or update server state directly");
+assert.match(governor, /session OWNER AAL2|session AAL2|AAL2/i, "Governor UI must communicate the AAL2 security requirement");
+assert.match(governor, /Canal partagé iPhone SE \/ iPhone 13/, "Governor UI must identify the shared SE/13 command channel");
+assert.match(governor, /owner-governor-device/, "Governor UI must let each phone identify its source device");
+assert.match(governor, /task\.source_device/, "the task history must display the originating phone");
+assert.match(governor, /source_device: sourceDeviceLabel/, "the selected phone label must be sent to the server event log");
+assert.match(governor, /cash-zone-owner-device-label/, "the phone label may persist locally without storing credentials");
+
 console.log("OWNER UI smoke checks passed: route initialization, all AI sections, mobile navigation, identity and dashboard layout.");
