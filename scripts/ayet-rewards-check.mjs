@@ -28,6 +28,7 @@ for (const token of [
 
 for (const token of [
   "primary key (transaction_id, callback_type)",
+  "auth.jwt()->>'role'",
   "on conflict (transaction_id, callback_type) do nothing",
   "recovery_due",
   "recovered_amount",
