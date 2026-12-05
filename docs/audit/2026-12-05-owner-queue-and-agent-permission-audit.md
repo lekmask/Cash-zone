@@ -55,3 +55,40 @@ Le snapshot `remote-history.json` n'associe pas ces quatre fichiers à une versi
 - Le replay Supabase jetable et les assertions pgTAP du commit précédent : réussite.
 - Sur le commit code `b421970`, le replay local Supabase et les 104 assertions pgTAP passent, y compris les trois nouveaux tests de leases/idempotence. Une première exécution a détecté un `search_path` incomplet dans la nouvelle migration; les fonctions ont été corrigées pour placer `pg_temp` en dernier, puis le replay complet a réussi.
 - Aucune migration appliquée au projet Supabase distant, aucune fonction déployée, aucune fusion, aucun changement de permission, portefeuille, solde ou transaction.
+
+
+## Compléments — 503, permissions effectives et activation
+
+### Journaux Supabase (fenêtre glissante de 24 h, lecture seule)
+- 6 réponses HTTP 503 sur `owner-architecture-inspector`, version distante 10, même longueur de réponse (112 octets), entre le 4 décembre 22:01 UTC et le 5 décembre 19:23 UTC.
+- 1 réponse HTTP 503 sur `owner-control-agent`, version distante 25, 107 octets, le 4 décembre à 22:02 UTC.
+- Le gateway marque ces réponses `EDGE_FUNCTION_ERROR`. Les journaux d'exécution associés ne contiennent que Boot/Shutdown, sans exception ni code applicatif. La cause exacte des 503 ne peut donc pas être attribuée à une branche précise à partir des logs disponibles. Ne pas les présenter comme des erreurs IA ou des erreurs de permission confirmées.
+- Les codes 503 connus dans le code incluent configuration manquante, erreur de lecture du profil OWNER, RPC d'inspection indisponible, registre illisible et paramètres de concurrence absents. Une instrumentation serveur structurée (étape + code Supabase, sans contenu utilisateur ni secrets) est nécessaire pour trancher.
+
+### Permissions effectives des six profils manquants
+- Requête SQL directe en lecture seule : les six clés sont absentes de `ai_agent_registry`; elles ont chacune zéro ligne de grant et donc aucune permission effective.
+- Les 49 lignes `AI_SPECIALIST` présentes sont toutes `enabled=true`, `runtime_status=CONFIGURED`, et possèdent `models.select` ainsi que `tools.invoke.read`.
+- Les 7 lignes `AUTOMATION` sont réparties en 4 ACTIVE, 1 CONFIGURED et 2 PLANNED. Le rôle `automation` est PLANNED et possède une attribution `workflow.run`, mais `owner_can_agent_perform` exige explicitement `runtime_status='ACTIVE'` pour cette permission : le worker manuel et le scheduler ne peuvent donc pas obtenir ce droit tant que ce rôle reste PLANNED.
+- Les profils manquants sont : `system-cartographer`, `assistant-system-cartographer`, `blomp-memory-manager`, `assistant-blomp-memory-manager`, `execution-integration-main`, `assistant-supabase-integration`.
+
+### Défaut de hiérarchie des assistants corrigé sur la branche
+- L'inspecteur enrichissait `assistant_of` uniquement depuis `ai_agent_registry`. Pour les profils absents, le parent devenait `null`; un assistant absent pouvait donc être interprété comme un agent principal par `owner-control-agent`.
+- Le Contremaître sélectionnait ensuite les spécialistes depuis la liste ACTIVE sans vérifier que la clé existait, était activée et avait une relation parent/enfant cohérente dans le registre. Le contrôle `requireAgentPermission` finissait par refuser la clé absente et l'exception remontait en erreur générique 502, ce qui pouvait masquer un refus de permission.
+- Correctif branche : le nouvel utilitaire `owner-specialist-roster.js` conserve le parent issu du manifeste, expose `registered`, `enabled`, `runtime_status` et `hierarchy_match`; seuls les profils enregistrés, activés et dont la relation hiérarchique correspond sont sélectionnables. Les assistants non enregistrés ne sont plus reclassés en rôles principaux.
+- Tests ajoutés : six profils absents inéligibles, assistants correctement rattachés, profil désactivé exclu, dérive de parent exclue, sélection d'un assistant enregistré autorisée uniquement si sa relation concorde.
+
+### Point de vigilance majeur : l'inspecteur écrit dans le registre
+- Malgré son nom et son rôle de pré-vérification, `owner_architecture_inspect` fait un UPSERT de chaque entrée du manifeste dans `owner_agent_specialists`, puis archive les entrées absentes. L'Edge Function `owner-architecture-inspector` appelle cette RPC à chaque inspection, et `owner-control-agent` l'appelle à chaque demande OWNER.
+- Cela signifie qu'une requête ordinaire au Contremaître peut provoquer une synchronisation du registre métier comme effet secondaire. Cette écriture n'a pas été déclenchée pendant le présent audit. Une séparation explicite entre snapshot strictement en lecture seule et synchronisation de manifeste, avec action OWNER/AAL2 distincte, est requise avant toute réactivation.
+- Le workflow CI ne notifie l'inspecteur que sur un push vers `main`; les exécutions pull_request de cette branche ne déclenchent pas ce hook.
+
+### Conditions d'activation du scheduler — non satisfaites
+- La fonction Edge `owner-agent-scheduler` n'existe pas dans la liste des fonctions distantes.
+- La table `owner_agent_scheduler_runs` est absente.
+- Le rôle `automation` est PLANNED alors que le contrôle SQL exige ACTIVE pour `workflow.run`.
+- Les flags serveur `OWNER_AGENT_ENABLED` et `OWNER_AGENT_SCHEDULER_ENABLED`, la signature/HMAC et les paramètres fournisseur zéro-dépense n'ont pas été lus ni modifiés. Leur configuration réelle reste non vérifiée.
+- Conclusion : aucune activation possible ou recommandée avant migration locale validée, registre anti-rejeu, permission active et grant confirmé, secret HMAC, fournisseur zéro-dépense vérifié, test de replay, observation et autorisation OWNER explicite.
+
+### CI des nouveaux correctifs
+- Le test de hiérarchie et d'éligibilité des assistants passe dans le workflow qualité.
+- Une première vérification Deno a révélé des types JSDoc trop stricts dans le helper; les types ont été ajustés. Le nouveau type-check et le replay SQL sur le dernier commit sont en cours au moment de la mise à jour de ce rapport.
