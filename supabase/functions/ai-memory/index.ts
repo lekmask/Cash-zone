@@ -94,7 +94,7 @@ Deno.serve(async request => {
       const { data: roster, error: rosterError } = await admin.from("ai_agent_registry")
         .select("agent_key,display_name,agent_type,supervisor_key,assistant_of,runtime_status,enabled")
         .eq("owner_id", ownerId)
-        .eq("agent_type", "AI_SPECIALIST")
+        .or("agent_type.eq.AI_SPECIALIST,agent_key.eq.automation")
         .order("display_name", { ascending: true })
         .limit(500);
       if (rosterError) throw rosterError;
