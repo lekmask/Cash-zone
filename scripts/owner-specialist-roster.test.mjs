@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { enrichSpecialistRoster, eligibleSpecialists } from "../supabase/functions/_shared/owner-specialist-roster.js";
 
 test("unregistered manifest roles remain ineligible and retain assistant parent metadata", () => {
@@ -54,4 +55,46 @@ test("assistant roles are never reclassified as primaries when their registry ro
   assert.equal(eligible.length, 1);
   assert.equal(eligible[0].slug, "parent");
   assert.equal(enriched.find(x => x.slug === "child").assistant_of, "parent");
+});
+
+
+test("six absent production roles keep consultative, allowlisted permissions and valid parent links", async () => {
+  const manifest = JSON.parse(await readFile(new URL("../supabase/functions/_shared/owner-agent-domains.json", import.meta.url), "utf8"));
+  const expected = new Set([
+    "system-cartographer",
+    "assistant-system-cartographer",
+    "blomp-memory-manager",
+    "assistant-blomp-memory-manager",
+    "execution-integration-main",
+    "assistant-supabase-integration"
+  ]);
+  const entries = manifest.specialists.filter(item => expected.has(item.slug));
+  assert.equal(entries.length, expected.size);
+  const allowed = new Set([
+    "roles.read", "audit.read", "web.search", "web.fetch", "files.read",
+    "tools.catalog.read", "tools.invoke.read", "network.allowlisted",
+    "models.select", "data.classify", "memory.read.own", "memory.write.own"
+  ]);
+  const bySlug = new Map(manifest.specialists.map(item => [item.slug, item]));
+  for (const entry of entries) {
+    assert.equal(entry.agent_type, "AI_SPECIALIST", entry.slug);
+    assert.equal(entry.execution_mode, "CONSULTATIVE", entry.slug);
+    assert.equal(entry.supervisor_key, "deputy-foreman", entry.slug);
+    assert.ok(Array.isArray(entry.permissions), entry.slug);
+    assert.ok(entry.permissions.every(permission => allowed.has(permission)), entry.slug);
+    if (entry.assistant_of) {
+      const parent = bySlug.get(entry.assistant_of);
+      assert.ok(parent, `${entry.slug} parent must exist in the manifest`);
+      assert.equal(parent.assistant_of ?? null, null, `${entry.slug} parent must be a primary role`);
+    }
+  }
+});
+
+test("inspector and foreman wire the registration and hierarchy eligibility gate", async () => {
+  const inspector = await readFile(new URL("../supabase/functions/owner-architecture-inspector/index.ts", import.meta.url), "utf8");
+  const foreman = await readFile(new URL("../supabase/functions/owner-control-agent/index.ts", import.meta.url), "utf8");
+  assert.match(inspector, /import \{ enrichSpecialistRoster \} from ["']\.\.\/\.\.\/functions\/\_shared\/owner-specialist-roster\.js["']/);
+  assert.match(inspector, /enrichSpecialistRoster\(roster \|\| \[\], agentRoles \|\| \[\], manifest\.specialists\)/);
+  assert.match(foreman, /import \{ eligibleSpecialists \} from ["']\.\.\/\.\.\/functions\/\_shared\/owner-specialist-roster\.js["']/);
+  assert.match(foreman, /const eligibleRoster = eligibleSpecialists\(roster\)/);
 });
