@@ -90,4 +90,4 @@ A live comparison performed on 2026-12-05 found 62 SQL migration files in the Gi
 
 ## Non-destructive change policy
 
-This foundation adds documentation and configuration examples only. It does not modify production data, migrations, secrets, existing agents, wallets, branches, pull requests, or deployed services. Do not delete or overwrite existing runtime files as part of this phase.
+This branch adds documentation, configuration examples, a guarded LiteLLM provider adapter with automated tests, and a live read-only foreman activity feed in Architecture Live. It does not modify production data, migrations, secrets, existing agents, wallets, or deployed services. Do not delete or overwrite existing runtime files as part of this phase.
