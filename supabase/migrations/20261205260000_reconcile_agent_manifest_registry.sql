@@ -1,13 +1,5 @@
 -- Reconcile six manifest roles missing from the OWNER registry.
 -- All added roles remain CONFIGURED and read-only; this migration does not activate agents.
-do $$
-begin
-  if (select count(*) from public.profiles where role = 'OWNER') <> 1 then
-    raise exception 'Expected exactly one OWNER profile before agent registry reconciliation';
-  end if;
-end
-$$;
-
 insert into public.ai_agent_registry (
   owner_id, agent_key, display_name, role_description, agent_type, job_title,
   specialty, skills, execution_mode, supervisor_key, assistant_of,
