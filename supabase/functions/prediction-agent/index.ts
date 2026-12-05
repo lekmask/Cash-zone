@@ -9,7 +9,8 @@ const cors = (origin: string | null) => ({
   ...(origin && ALLOWED_ORIGINS.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin"
+  "Vary": "Origin",
+  "Cache-Control": "no-store"
 });
 const getPublishableKey = () => {
   const raw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
@@ -35,6 +36,32 @@ const weatherLabel = (code: number) => {
   if ([95, 96, 99].includes(code)) return "orage";
   return "conditions variables";
 };
+const readBoundedJson = async (request: Request, maxBytes: number): Promise<Record<string, unknown>> => {
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error("INVALID_BODY");
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  const parsed = JSON.parse(new TextDecoder().decode(bytes));
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("INVALID_BODY");
+  return parsed as Record<string, unknown>;
+};
 const json = (status: number, body: Record<string, unknown>, headers: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers: { ...headers, "Content-Type": "application/json" } });
 
@@ -48,8 +75,18 @@ Deno.serve(async request => {
   const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return json(401, { error: "Connecte-toi pour demander une analyse." }, headers);
 
+  if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return json(415, { error: "Content-Type application/json requis." }, headers);
+  }
   let body: Record<string, unknown>;
-  try { body = await request.json(); } catch { return json(400, { error: "Requête JSON invalide." }, headers); }
+  try {
+    body = await readBoundedJson(request, 4096);
+  } catch (error) {
+    if (error instanceof Error && error.message === "BODY_TOO_LARGE") {
+      return json(413, { error: "Requête trop volumineuse (4 Ko maximum)." }, headers);
+    }
+    return json(400, { error: "Requête JSON invalide." }, headers);
+  }
   const domain = body.domain;
   const question = typeof body.question === "string" ? body.question.trim() : "";
   if (!["Météo", "Sport"].includes(String(domain))) return json(400, { error: "Domaine invalide." }, headers);
