@@ -218,3 +218,17 @@ Le correctif mémoire est intégré au dépôt, mais son activation en productio
 4. Déployer séparément les fonctions Edge corrigées, après tests et autorisation OWNER.
 5. Configurer Offerwall uniquement après confirmation partenaire et tests de callbacks sans crédit réel.
 6. Maintenir le poker réel désactivé jusqu'à validation réglementaire et fournisseur agréé.
+
+## Addendum — corrélation des 503 sur journaux Edge (lecture seule)
+
+Contrôle direct des journaux Supabase, fenêtre glissante de 24 heures au 5 décembre 2026 :
+
+- 8 réponses POST 503 de `owner-architecture-inspector`, version distante v10 ; la dernière observée est à 20:05:31 UTC.
+- 1 réponse POST 503 de `owner-control-agent`, version v25, le 4 décembre à 22:02:18 UTC. La version actuellement listée est v26.
+- Dans la fenêtre récente de six heures, 4 réponses 503 de l'inspecteur v10 sont visibles ; aucune réponse 500, 502 ou 504 n'a été comptabilisée pour ces fonctions.
+- Les réponses inspecteur portent le code gateway `EDGE_FUNCTION_ERROR`. Les enregistrements HTTP ne contiennent ni le corps JSON de réponse ni la stack applicative ; les journaux disponibles ne permettent pas d'identifier la branche précise ayant renvoyé 503.
+- Le code v10 récupéré depuis Supabase contient plusieurs sorties 503 distinctes (drapeau désactivé, configuration serveur incomplète, lecture du rôle OWNER, unicité OWNER, RPC d'inspection, registre des spécialistes). Les valeurs des secrets/variables n'ont pas été consultées ; aucune de ces branches ne peut être déclarée cause racine.
+- Le code GitHub `main` contient désormais un identifiant de diagnostic, un stade d'exécution et une télémétrie structurée d'exception absents du code distant v10. La dérive source/déploiement est confirmée, mais ce diagnostic n'est pas actif en production.
+- Le Contremaître v26 transforme tout échec non-2xx de l'inspecteur en réponse 503 `ARCHITECTURE_INSPECTION_REQUIRED`. Le 503 historique du Contremaître v25 est compatible avec cette dépendance, sans preuve suffisante pour établir une causalité.
+
+**Conclusion :** les 9 réponses 503 historiques sont confirmées, mais leur cause racine reste non démontrée. L'absence de nouveaux événements après 20:05:31 UTC ne prouve pas une résolution : aucun test de reproduction n'a été lancé et l'inspecteur distant reste en v10. Ne pas contourner l'inspection, ne pas activer le worker/scheduler et ne pas déployer sans validation OWNER.
