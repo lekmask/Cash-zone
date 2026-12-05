@@ -15,7 +15,7 @@ create table if not exists public.memory_storage_accounts (
   status text not null default 'PENDING'
     check (status in ('PENDING','ACTIVE','DISABLED','ERROR')),
   last_verified_at timestamptz,
-  restore_verified_at timestamptz,
+  roundtrip_verified_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint memory_storage_accounts_active_secret_check
@@ -126,8 +126,8 @@ create table if not exists public.memory_storage_settings (
   owner_id uuid primary key references auth.users(id) on delete cascade,
   writes_enabled boolean not null default false,
   ai_memory_writes_enabled boolean not null default false,
-  restore_verified_at timestamptz,
-  restore_verified_by uuid references auth.users(id) on delete set null,
+  roundtrip_verified_at timestamptz,
+  roundtrip_verified_by uuid references auth.users(id) on delete set null,
   updated_at timestamptz not null default now(),
   constraint memory_storage_ai_requires_file_writes_check
     check (not ai_memory_writes_enabled or writes_enabled)
