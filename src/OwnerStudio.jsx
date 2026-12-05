@@ -6,6 +6,7 @@ import {
   Search, Sparkles, Terminal, Workflow, X
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import extractChatGPTPairs from "./chat-import.js";
 import "./owner-studio.css";
 import "./cash-zone-experience-refresh.css";
 
@@ -56,29 +57,6 @@ function Status({ value }) {
   return <span className={`om-status ${tone}`}>{STATUS_LABELS[value] || value || "Inconnu"}</span>;
 }
 
-const extractChatGPTPairs = payload => {
-  const conversations = Array.isArray(payload) ? payload : Array.isArray(payload?.conversations) ? payload.conversations : [payload];
-  const pairs = [];
-  for (const conversation of conversations) {
-    const mapping = conversation?.mapping;
-    if (!mapping || typeof mapping !== "object") continue;
-    const messages = Object.values(mapping).map(node => node?.message).filter(Boolean).map(message => {
-      const role = message?.author?.role;
-      const parts = message?.content?.parts;
-      const content = Array.isArray(parts) ? parts.map(part => typeof part === "string" ? part : part?.text || "").join("\n").trim()
-        : typeof message?.content?.text === "string" ? message.content.text.trim() : "";
-      return { role, content, createdAt: Number(message.create_time || 0) };
-    }).filter(message => ["user", "assistant"].includes(message.role) && message.content)
-      .sort((a, b) => a.createdAt - b.createdAt);
-    let pendingUser = "";
-    for (const message of messages) {
-      if (message.role === "user") pendingUser = pendingUser ? `${pendingUser}\n\n${message.content}` : message.content;
-      else if (pendingUser) { pairs.push({ user: pendingUser.slice(0, 5000), assistant: message.content.slice(0, 12000) }); pendingUser = ""; }
-    }
-  }
-  return pairs;
-};
-
 export default function OwnerStudio() {
   const [section, setSection] = useState("Vue générale");
   const [session, setSession] = useState(null);
@@ -106,6 +84,7 @@ export default function OwnerStudio() {
   const [chatHistoryLoading, setChatHistoryLoading] = useState(false);
   const [chatImportBusy, setChatImportBusy] = useState(false);
   const [chatArchiveBusy, setChatArchiveBusy] = useState(false);
+  const [blompArchiveAvailable, setBlompArchiveAvailable] = useState(false);
   const [chatPrompt, setChatPrompt] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
@@ -297,6 +276,9 @@ export default function OwnerStudio() {
     if (authState !== "owner" || !supabase) return undefined;
     let alive = true;
     let channel = null;
+    supabase.functions.invoke("memory-cloud", { body: { action: "status" } }).then(({ data, error }) => {
+      if (alive && !error) setBlompArchiveAvailable(data?.blomp?.configured === true && data?.uploads_enabled === true);
+    }).catch(() => { if (alive) setBlompArchiveAvailable(false); });
     const loadSharedConversation = async () => {
       setChatHistoryLoading(true); setChatError("");
       try {
@@ -815,7 +797,7 @@ export default function OwnerStudio() {
             <small>{chatHistoryLoading ? "Chargement de l'historique partagé…" : chatConversationId ? "Historique synchronisé via Supabase Realtime entre appareils connectés" : "Conversation partagée indisponible"}</small>
             <div className="om-chat-actions">
               <button type="button" className="secondary-button" onClick={exportSharedConversation} disabled={!chatConversationId || chatArchiveBusy}>Exporter JSON</button>
-              <button type="button" className="secondary-button" onClick={archiveConversationToBlomp} disabled={!chatConversationId || chatArchiveBusy}>Archiver sur Blomp</button>
+              <button type="button" className="secondary-button" onClick={archiveConversationToBlomp} disabled={!chatConversationId || chatArchiveBusy || !blompArchiveAvailable} title={blompArchiveAvailable ? "Archiver la conversation sur Blomp" : "Stockage Blomp non configuré ou écritures désactivées"}>Archiver sur Blomp</button>
               <label className="secondary-button">Importer export ChatGPT<input type="file" accept=".json,application/json" onChange={importChatGPTExport} disabled={!chatConversationId || chatImportBusy} hidden/></label>
             </div>
             <small>Importe conversations.json extrait de ton export ChatGPT. L'application ChatGPT n'est pas lue automatiquement.</small>
