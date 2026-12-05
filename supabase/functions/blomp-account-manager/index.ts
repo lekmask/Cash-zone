@@ -3,8 +3,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
-  PutObjectCommand,
-  S3Client
+  PutObjectCommand
 } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
@@ -35,15 +34,6 @@ const cors = (origin: string | null) => ({
 });
 const json = (body: unknown, status: number, headers: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers: { ...headers, "Content-Type": "application/json" } });
-
-function makeS3(accessKeyId: string, secretAccessKey: string): S3Client {
-  return new S3Client({
-    region: BLOMP_S3_REGION,
-    endpoint: BLOMP_S3_ENDPOINT,
-    forcePathStyle: true,
-    credentials: { accessKeyId, secretAccessKey }
-  });
-}
 
 async function audit(
   admin: any,
@@ -134,10 +124,6 @@ Deno.serve(async request => {
         return json({ error: "Nom, bucket ou identifiants Blomp invalides." }, 400, headers);
       }
 
-      const probe = makeS3(accessKeyId, secretAccessKey);
-      try { await probe.send(new HeadBucketCommand({ Bucket: bucket })); }
-      finally { probe.destroy(); }
-
       const { data: pending, error: insertError } = await admin.from("memory_storage_accounts")
         .insert({ owner_id: ownerId, label, bucket, endpoint: BLOMP_S3_ENDPOINT, region: BLOMP_S3_REGION, status: "PENDING" })
         .select("id").single();
@@ -160,7 +146,7 @@ Deno.serve(async request => {
       }
 
       const { data: account, error: activateError } = await admin.from("memory_storage_accounts")
-        .update({ vault_secret_id: secretId, status: "ACTIVE", last_verified_at: new Date().toISOString() })
+        .update({ vault_secret_id: secretId, status: "PENDING", last_verified_at: null, roundtrip_verified_at: null })
         .eq("id", pending.id).eq("owner_id", ownerId)
         .select("id,label,bucket,endpoint,region,status,last_verified_at,roundtrip_verified_at,created_at").single();
       if (activateError || !account) {
@@ -169,7 +155,7 @@ Deno.serve(async request => {
         return json({ error: "Compte vérifié mais activation des métadonnées incomplète. Réessaie depuis le gestionnaire." }, 503, headers);
       }
       await audit(admin, ownerId, pending.id, "ACCOUNT_ADD", "SUCCESS", { bucket });
-      return json({ account, message: "Compte Blomp vérifié et enregistré dans le coffre chiffré." }, 201, headers);
+      return json({ account, message: "Compte Blomp enregistré dans le coffre chiffré. Lance le test aller-retour avant de l'affecter à un espace." }, 201, headers);
     }
 
     if (action === "test" || action === "verify-roundtrip" || action === "disable") {
@@ -196,7 +182,16 @@ Deno.serve(async request => {
       let storageAccount: any = null;
       try {
         storageAccount = await resolveBlompStorageAccount(admin, ownerId, "OWNER", accountId, true);
-        await storageAccount.client.send(new HeadBucketCommand({ Bucket: storageAccount.bucket }));
+        if (action === "test") {
+          await storageAccount.client.send(new HeadBucketCommand({ Bucket: storageAccount.bucket }));
+          const verifiedAt = new Date().toISOString();
+          const { error: updateError } = await admin.from("memory_storage_accounts")
+            .update({ status: "ACTIVE", last_verified_at: verifiedAt })
+            .eq("id", accountId).eq("owner_id", ownerId);
+          if (updateError) throw new Error("STORAGE_ACCOUNT_UPDATE_FAILED");
+          await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "SUCCESS", { bucket: account.bucket });
+          return json({ ok: true, message: "Connexion au bucket Blomp vérifiée." }, 200, headers);
+        }
 
         if (action === "verify-roundtrip") {
           const key = `owner/${ownerId}/health-checks/${crypto.randomUUID()}.txt`;
