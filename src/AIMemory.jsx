@@ -70,12 +70,12 @@ export default function AIMemory({ onNotice }) {
         <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={180} placeholder="Ex. Préférence de réponse"/></label>
         <label>Contenu<textarea value={content} onChange={e=>setContent(e.target.value)} maxLength={8000} rows={4} placeholder="Écris ici le souvenir à conserver…"/></label>
         <button className="ai-save-button" type="submit" disabled={busy||!title.trim()||!content.trim()||!status?.writes_enabled}><Plus size={15}/>{busy?"Enregistrement…":"Enregistrer dans Blomp"}</button>
-        {!status?.writes_enabled&&<small>La mémoire reste en lecture seule tant que Blomp et la restauration n’ont pas été validés par l’administrateur.</small>}
+        {!status?.writes_enabled&&<small>La mémoire reste en lecture seule tant que Blomp et le test aller-retour n’ont pas été validés par l’administrateur.</small>}
       </form>
     </div>
     <div className="ai-panel">
       <div className="ai-panel-title"><div><h3>Souvenirs de {AGENTS.find(x=>x[0]===agent)?.[1]}</h3><p>{memories.length} élément(s) indexé(s) · affichage limité aux espaces autorisés</p></div><ShieldCheck size={19}/></div>
-      {loading?<p>Chargement de la mémoire…</p>:memories.length?memories.map(item=><article className="ai-memory-item" key={item.id}><div><strong>{item.title}</strong><small>{item.memory_type} · {item.scope} · {new Date(item.updated_at||item.created_at).toLocaleString("fr-FR")}</small><p>{item.content||item.summary}</p></div><button className="ai-icon-button" onClick={()=>remove(item)} disabled={busy} aria-label="Supprimer le souvenir"><Trash2 size={16}/></button></article>):<p className="ai-memory-empty">Aucun souvenir retrouvé pour cet agent.</p>}
+      {loading?<p>Chargement de la mémoire…</p>:memories.length?memories.map(item=><article className="ai-memory-item" key={item.id}><div><strong>{item.title}</strong><small>{item.memory_type} · {item.scope} · {new Date(item.updated_at||item.created_at).toLocaleString("fr-FR")}</small><p>{item.content||item.summary}</p></div><button className="ai-icon-button" onClick={()=>remove(item)} disabled={busy||!status?.writes_enabled} aria-label="Supprimer le souvenir"><Trash2 size={16}/></button></article>):<p className="ai-memory-empty">Aucun souvenir retrouvé pour cet agent.</p>}
     </div>
   </section>;
 }
