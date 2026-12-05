@@ -85,7 +85,6 @@ async function runAgent(agent: any, task: any): Promise<{ text: string; mode: st
 }
 
 async function runForeman(admin: any, ownerId: string, task: any, event: Function): Promise<{ text: string; mode: string }> {
-  await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select");
   if (!providerReady()) throw new Error("AI_PROVIDER_NOT_READY");
   const supported = new Set(["ci-runner", "pr-reviewer", "release-validator", "security-sentinel", "migration-auditor"]);
   const { data: roster, error } = await admin.from("ai_agent_registry")
@@ -202,24 +201,16 @@ Deno.serve(async request => {
 
   const agentKey = typeof task.agent_id === "string" ? task.agent_id : "owner-control-agent";
   const foremanMode = agentKey === "owner-control-agent";
-  const { data: registeredAgent, error: agentError } = foremanMode
-    ? { data: null, error: null }
-    : await admin.from("ai_agent_registry")
-      .select("agent_key,display_name,role_description,agent_type,specialty,execution_mode,runtime_status,enabled")
-      .eq("owner_id", ownerId).eq("agent_key", agentKey).maybeSingle();
-  const agent = foremanMode ? {
-    agent_key: "owner-control-agent", display_name: "Contremaître CASH ZONE",
-    role_description: "Coordination, distribution et supervision des agents.",
-    agent_type: "AI_SPECIALIST", specialty: "orchestration",
-    execution_mode: "CONSULTATIVE", runtime_status: "ACTIVE", enabled: true
-  } : registeredAgent;
+  const { data: agent, error: agentError } = await admin.from("ai_agent_registry")
+    .select("agent_key,display_name,role_description,agent_type,specialty,execution_mode,runtime_status,enabled")
+    .eq("owner_id", ownerId).eq("agent_key", agentKey).maybeSingle();
   if (agentError || !agent) {
     await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", { code: "AGENT_NOT_REGISTERED", agent_key: agentKey });
     await finish("FAILED", null, "AGENT_NOT_REGISTERED", null, false);
     await markRun("FAILED", task.id, "AGENT_NOT_REGISTERED");
     return json(422, { error: "Agent absent du registre OWNER; mission bloquée sans exécution.", task_id: task.id }, "AGENT_NOT_REGISTERED");
   }
-  if (!foremanMode && (!agent.enabled || agent.runtime_status !== "ACTIVE")) {
+  if (!agent.enabled || agent.runtime_status !== "ACTIVE") {
     await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", { code: "AGENT_NOT_ACTIVE", agent_key: agentKey, runtime_status: agent.runtime_status });
     await finish("FAILED", null, "AGENT_NOT_ACTIVE", null, false);
     await markRun("FAILED", task.id, "AGENT_NOT_ACTIVE");
@@ -227,7 +218,7 @@ Deno.serve(async request => {
   }
   const permission = agent.agent_type === "AUTOMATION" ? "tools.invoke.read" : "models.select";
   try {
-    if (!foremanMode) await requireAgentPermission(admin, ownerId, agentKey, permission);
+    await requireAgentPermission(admin, ownerId, agentKey, permission);
   } catch (error) {
     const denied = error instanceof Error && error.message === "AGENT_PERMISSION_DENIED";
     const code = denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_FAILED";
