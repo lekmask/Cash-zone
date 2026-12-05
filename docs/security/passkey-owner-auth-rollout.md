@@ -7,7 +7,7 @@
 - Les écrans de gestion OWNER dans `src/App.jsx` utilisent actuellement TOTP et vérifient le niveau `aal2`.
 - `supabase/functions/owner-control-agent/index.ts` valide le JWT avec `getUser(token)`, puis exige le rôle OWNER et `hasAal2(token)`.
 - `integration-control-agent` exige actuellement `aal2` et une authentification récente (5 minutes).
-- La migration `20261204130000_shared_owner_account_members.sql` protège aussi plusieurs accès SQL/RLS avec `is_owner_aal2()`.
+- La migration `20261204161514_shared_owner_account_members.sql` protège aussi plusieurs accès SQL/RLS avec `is_owner_aal2()`.
 
 Aucun compte, facteur MFA, rôle, solde, historique, secret ou paramètre de production n'est modifié par ce document.
 
