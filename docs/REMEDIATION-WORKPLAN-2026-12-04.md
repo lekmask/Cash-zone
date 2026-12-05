@@ -10,7 +10,7 @@ Les opérations OWNER protégées restent soumises à une session humaine OWNER 
 
 - Au 5 décembre, le workflow `CASH ZONE - Quality checks` a réussi sur `main` après la réconciliation documentaire et l'archivage des doublons.
 - Le workflow `Supabase local migration test` a réussi sur une base jetable : rejeu complet, assertions de sécurité/schéma et vérification de l'historique.
-- Le dépôt contient 63 fichiers SQL ; l'historique Supabase distant contient 59 versions ; quatre fichiers locaux restent non appariés et bloqués pour revue.
+- Le dépôt contient 62 fichiers SQL ; l'historique Supabase distant contient 59 versions ; trois fichiers locaux restent non appariés et bloqués pour revue.
 - La PR #266 a été fusionnée après réussite des tests ; la PR #269 prépare l'archivage de quatre copies exactes et de deux révisions supersédées, sans changement de production.
 - Le linter Supabase remonte 35 fonctions `SECURITY DEFINER` exécutables par `authenticated`. C'est un signal d'audit, pas à lui seul une preuve de vulnérabilité : plusieurs fonctions vérifient explicitement `auth.uid()`, `is_owner()` ou les droits propres à l'utilisateur. Les droits et corps doivent être évalués fonction par fonction.
 - Le linter remonte également des politiques RLS permissives multiples sur 17 tables. Ne pas supprimer/resserrer ces politiques en bloc : cela pourrait casser les parcours utilisateur ou l'accès OWNER.
