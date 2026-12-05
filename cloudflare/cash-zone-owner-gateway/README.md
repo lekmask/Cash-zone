@@ -2,11 +2,11 @@
 
 This is an isolated Cloudflare Worker for OWNER command traffic. It is not the public app Worker and does not replace GitHub Pages or Vercel.
 
-## Phone-to-server path
+## Current OWNER command path
 
-iPhone SE / iPhone 13 -> Cloudflare Worker `POST /owner/commands` -> Supabase Edge Function `owner-agent-command` -> server-side OWNER checks and queue writes.
+The current `OwnerStudio` branch calls the Supabase Edge Function `owner-agent-command` directly with the signed-in session JWT. That function validates the JWT, OWNER profile, AAL2 assurance and the relevant agent permission before using its server-side service-role client.
 
-The phones do not receive a Supabase URL, publishable key, service-role key, or direct database credentials through this gateway. The source-device field is a client-declared label (`iphone-se` / `iphone-13`), while the authenticated OWNER JWT is the actual identity proof; cryptographic per-device enrollment is a later hardening step. The user's session JWT is forwarded for OWNER and AAL2 validation. This gateway covers the OWNER command channel only; it does not yet migrate the app's existing Auth or all product APIs away from their current Supabase client.
+The Cloudflare Worker route `POST /owner/commands` is a separately prepared optional ingress path; it is **not yet wired into the current OwnerStudio UI and is not claimed to be deployed**. If enabled later, it forwards the user's session JWT to the same Edge Function. The source-device field is a client-declared label (`iphone-se` / `iphone-13`), not cryptographic device identity; per-device enrollment remains a later hardening step. The gateway covers only the OWNER command channel and does not migrate the app's existing Auth or product APIs away from their current Supabase client.
 
 ## Runtime path
 
