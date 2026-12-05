@@ -25,7 +25,7 @@ create or replace function public.apply_ayet_reward(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
 declare
   v_wallet public.wallets%rowtype;
@@ -115,7 +115,7 @@ begin
     if v_credit.amount <> abs(v_amount) then
       raise exception 'Chargeback amount does not match original conversion';
     end if;
-    v_take := least(v_wallet.balance,abs(v_amount));
+    v_take := least(v_wallet.balance, abs(v_amount));
     v_delta := -v_take;
     v_due := abs(v_amount) - v_take;
   end if;
