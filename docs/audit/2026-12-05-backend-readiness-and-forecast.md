@@ -298,3 +298,16 @@ Le code distant v10 teste les variables dans cet ordre : `OWNER_AGENT_ENABLED ==
 - pour CORS et le dépôt source : `OWNER_AGENT_ALLOWED_ORIGINS`, `OWNER_GITHUB_REPOSITORY`.
 
 Un contrôle manuel des noms présents et de la configuration choisie est nécessaire pour trancher entre `OWNER_AGENT_DISABLED` et `INSPECTOR_CONFIG_MISSING`. Ne pas définir un fournisseur ou activer l'agent automatiquement : cela engage le choix du modèle, la facturation potentielle et l'accès OWNER.
+
+## Addendum — rapprochement exact du manifeste IA et du registre
+
+Comparaison du manifeste GitHub `owner-agent-domains.json` avec les lignes SQL du registre :
+
+- Manifeste : 54 rôles IA, dont 30 assistants dédiés.
+- Registre : 56 lignes, dont 27 assistants.
+- Les 27 assistants présents dans le registre ont chacun un lien ; il ne s'agit pas de liens orphelins.
+- Six entrées du manifeste sont absentes du registre : `system-cartographer`, `assistant-system-cartographer`, `blomp-memory-manager`, `assistant-blomp-memory-manager`, `execution-integration-main`, `assistant-supabase-integration`. Cela correspond à trois spécialistes et leurs trois assistants manquants.
+- La table dynamique `owner_agent_specialists` contient actuellement 0 ligne ; elle n'a pas été alimentée par une inspection réussie.
+- Les 8 entrées supplémentaires du registre sont les agents classiques et le contrôleur OWNER ; elles ne sont pas des doublons des 54 rôles du manifeste IA.
+
+Le correctif n'est pas d'ajouter manuellement des agents dans la base. Il faut d'abord rétablir l'inspecteur, comparer le manifeste versionné, puis exécuter son processus d'enrichissement avec l'OWNER AAL2 autorisé.
