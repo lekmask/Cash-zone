@@ -65,6 +65,12 @@ Deno.serve(async request => {
       return respond({ error: "Identifiant de conversation invalide." }, 400, headers);
     }
 
+    const { data: storageSettings, error: storageSettingsError } = await admin.from("memory_storage_settings")
+      .select("writes_enabled").eq("owner_id", ownerId).maybeSingle();
+    if (storageSettingsError) throw new Error("BLOMP_WRITE_POLICY_LOOKUP_FAILED");
+    if (storageSettings?.writes_enabled !== true) {
+      return respond({ error: "Les écritures Blomp sont désactivées. Active-les dans Memory Cloud après avoir configuré et testé tous les espaces requis." }, 409, headers);
+    }
     const { data: conversation, error: conversationError } = await admin.from("assistant_conversations")
       .select("id,user_id,assistant_scope,created_at,updated_at")
       .eq("id", conversationId).eq("user_id", ownerId).maybeSingle();
