@@ -51,6 +51,26 @@ REVOKE UPDATE ON TABLE public.profiles FROM authenticated;
 REVOKE UPDATE (display_name, username, avatar_path) ON TABLE public.profiles FROM authenticated;
 GRANT UPDATE (display_name, username, avatar_path) ON TABLE public.profiles TO authenticated;
 
+
+-- Keep updated_at current without granting clients permission to edit that column.
+CREATE OR REPLACE FUNCTION public.cash_zone_touch_profile_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog
+AS $
+BEGIN
+  NEW.updated_at := pg_catalog.now();
+  RETURN NEW;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.cash_zone_touch_profile_updated_at() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS cash_zone_profiles_updated_at ON public.profiles;
+CREATE TRIGGER cash_zone_profiles_updated_at
+BEFORE UPDATE ON public.profiles
+FOR EACH ROW
+EXECUTE FUNCTION public.cash_zone_touch_profile_updated_at();
+
 -- Private profile-photo bucket. Each authenticated user can only access their own folder.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
