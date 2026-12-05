@@ -185,7 +185,7 @@ Deno.serve(async request => {
       event_type: eventType, actor_type: actorType, actor_key: actorKey,
       source_device: task.source_device || "unknown", details
     });
-    if (error) console.error("Task event journal write failed.", error.code || "unknown");
+    if (error) throw new Error("TASK_EVENT_JOURNAL_UNAVAILABLE");
   };
   const finish = async (status: "COMPLETED" | "FAILED", result: string | null, errorCode: string | null, output: Json | null, retry: boolean) => {
     const { data, error } = await admin.rpc("owner_agent_finish_task", {
@@ -196,6 +196,8 @@ Deno.serve(async request => {
     });
     return !error && data === true;
   };
+  try { await event("TASK_CLAIMED", "WORKER", "owner-agent-runtime", { worker_id: workerId }); }
+  catch { await finish("FAILED", null, "TASK_EVENT_JOURNAL_UNAVAILABLE", null, false); await markRun("FAILED", task.id, "TASK_EVENT_JOURNAL_UNAVAILABLE"); return json(503, { error: "Journal d’audit indisponible; mission arrêtée.", task_id: task.id }, "TASK_EVENT_JOURNAL_UNAVAILABLE"); }
 
   const agentKey = typeof task.agent_id === "string" ? task.agent_id : "owner-control-agent";
   const foremanMode = agentKey === "owner-control-agent";
