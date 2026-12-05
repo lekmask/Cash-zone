@@ -99,7 +99,7 @@ assert.ok(aiConsole.includes('NAV.some(([id]) => id === initialTab) ? initialTab
 
 console.log("CASH ZONE UX smoke checks passed.");
 
-const plusButtonBlock = app.match(/className={activePage === "Plus" \? "active nav-more-trigger" : "nav-more-trigger"}[\\s\\S]*?<\\/button>/);
+const plusButtonBlock = app.match(/className={activePage === "Plus" \? "active nav-more-trigger" : "nav-more-trigger"}[\s\S]*?<\/button>/);
 assert.ok(plusButtonBlock && plusButtonBlock[0].includes('navigateToPage("Plus")'), "Plus must open the full services page instead of an empty popover");
 assert.ok(app.includes('["Tableaux de bord OWNER", "Ouvrir directement le hub'), "OWNER Plus directory must expose a direct dashboard hub link");
 assert.ok(app.includes('url.searchParams.set("owner", "1")'), "Plus dashboard hub link must open OWNER Studio");
