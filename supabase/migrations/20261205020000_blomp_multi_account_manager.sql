@@ -1,3 +1,6 @@
+-- Supabase Vault is used only for server-side encrypted storage credentials and keys.
+create extension if not exists supabase_vault with schema vault;
+
 -- CASH ZONE Blomp multi-account manager.
 -- Credentials are encrypted by Supabase Vault; only service_role can call the wrappers.
 -- Account metadata is private and can be accessed only through authenticated OWNER Edge Functions.
