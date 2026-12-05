@@ -2068,10 +2068,10 @@ export default function App() {
           <h1>Chaque action<br /><span>compte.</span></h1>
           <p>Transforme tes activités en récompenses, à ton rythme.</p>
           <div className="hero-actions">
-            <button className="primary-button" onClick={() => setActivePage("Missions")}>
+            <button className="primary-button" onClick={() => navigateToPage("Missions")}>
               Explorer les missions <ArrowRight size={17} />
             </button>
-            <button className="secondary-button" onClick={() => setActivePage("Portefeuille")}>
+            <button className="secondary-button" onClick={() => navigateToPage("Portefeuille")}>
               Mon portefeuille <ArrowUpRight size={16} />
             </button>
             {!session && (
@@ -2099,13 +2099,13 @@ export default function App() {
             <p className="eyebrow">VUE D’ENSEMBLE</p>
             <h2>Tes portefeuilles</h2>
           </div>
-          <button className="text-link" onClick={() => setActivePage("Portefeuille")}>
+          <button className="text-link" onClick={() => navigateToPage("Portefeuille")}>
             Tout voir <ChevronRight size={16} />
           </button>
         </div>
         <div className="wallet-summary">
           {Object.entries(wallets).map(([type, amount]) => (
-            <button className={`balance-card balance-${type.toLowerCase()}`} key={type} onClick={() => setActivePage("Portefeuille")}>
+            <button className={`balance-card balance-${type.toLowerCase()}`} key={type} onClick={() => navigateToPage("Portefeuille")}>
               <span className="balance-icon">{type === "FREE" ? <Sparkles /> : type === "POKER" ? <RotateCw /> : <Gift />}</span>
               <span className="balance-label">{type === "FREE" ? "Points gratuits" : type === "POKER" ? "Points poker" : "Récompenses"}</span>
               <strong>{Number(amount).toLocaleString("fr-FR")}</strong>
@@ -2456,7 +2456,7 @@ export default function App() {
       <div className="free-points-note">
         <Sparkles size={18} />
         <p><strong>Les missions disponibles aujourd’hui rapportent uniquement des points FREE</strong>, après validation. Ils ne constituent pas de l’argent et ne sont pas convertibles en espèces.</p>
-        <button type="button" className="text-link" onClick={() => setActivePage("Missions")}>Voir les missions FREE <ArrowRight size={15} /></button>
+        <button type="button" className="text-link" onClick={() => navigateToPage("Missions")}>Voir les missions FREE <ArrowRight size={15} /></button>
       </div>
     </section>
   );
