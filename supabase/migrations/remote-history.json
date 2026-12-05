@@ -1,9 +1,9 @@
 {
   "project_ref": "gsybqmxspsuvtypmhtwr",
   "project_name": "cash-zone",
-  "captured_at": "2026-12-04",
+  "captured_at": "2026-12-05",
   "source": "Supabase read-only migration history",
-  "note": "Read-only snapshot of all 48 live Supabase migration versions captured 2026-12-04. Every remote version maps to a local SQL source with the exact same 14-digit version prefix and migration name. This verifies version/name-to-file mapping, not cryptographic SQL checksums. Recovered files represent migrations already applied to production and must never be replayed manually.",
+  "note": "Read-only snapshot of live Supabase migration versions, updated 2026-12-05. Remote migrations map to local SQL sources; explicit aliases preserve original local filenames when a migration was applied through the management API. This verifies version/name-to-file mapping, not cryptographic SQL checksums.",
   "migrations": [
     {
       "version": "20261130193623",
@@ -196,6 +196,11 @@
     {
       "version": "20261204180648",
       "name": "normalize_security_definer_search_paths"
+    },
+    {
+      "version": "20261205003455",
+      "name": "secure_wheel_randomness_20261205",
+      "local_file": "20261205010000_secure_wheel_randomness.sql"
     }
   ]
 }
