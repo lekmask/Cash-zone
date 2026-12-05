@@ -7,7 +7,7 @@ import {
   S3Client
 } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
-import { resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 import {
   BLOMP_NAMESPACES,
   BLOMP_S3_ENDPOINT,
@@ -158,7 +158,9 @@ Deno.serve(async request => {
         return json({ error: "Impossible d'enregistrer ce compte. Vérifie que son nom n'existe pas déjà." }, 409, headers);
       }
 
-      const secretPayload = JSON.stringify({ accessKeyId, secretAccessKey });
+      const encryptionKeyBytes = crypto.getRandomValues(new Uint8Array(32));
+      const encryptionKey = btoa(String.fromCharCode(...encryptionKeyBytes));
+      const secretPayload = JSON.stringify({ accessKeyId, secretAccessKey, encryptionKey });
       const { data: secretId, error: secretError } = await admin.rpc("owner_store_blomp_secret", {
         p_secret: secretPayload,
         p_name: `cash-zone-blomp-${ownerId}-${pending.id}`,
@@ -209,17 +211,28 @@ Deno.serve(async request => {
         await probe.send(new HeadBucketCommand({ Bucket: account.bucket }));
         if (action === "verify-roundtrip") {
           const key = `owner/${ownerId}/health-checks/${crypto.randomUUID()}.txt`;
-          const expected = `CASH ZONE Blomp restore verification ${crypto.randomUUID()}`;
+          const expected = new TextEncoder().encode(`CASH ZONE Blomp round-trip verification ${crypto.randomUUID()}`);
           let uploaded = false;
           try {
+            const encrypted = await encryptBlompPayload(
+              { id: account.id, encryptionKey: (await resolveBlompStorageAccount(admin, ownerId, "OWNER", accountId)).encryptionKey },
+              expected
+            );
             await probe.send(new PutObjectCommand({
-              Bucket: account.bucket, Key: key, Body: expected,
-              ContentType: "text/plain", ServerSideEncryption: "AES256"
+              Bucket: account.bucket, Key: key, Body: encrypted,
+              ContentType: "application/octet-stream", ContentLength: encrypted.byteLength
             }));
             uploaded = true;
             const downloaded = await probe.send(new GetObjectCommand({ Bucket: account.bucket, Key: key }));
-            const actual = await downloaded.Body?.transformToString();
-            if (actual !== expected) throw new Error("BLOMP_RESTORE_CHECK_MISMATCH");
+            const stored = await downloaded.Body?.transformToByteArray();
+            if (!stored) throw new Error("BLOMP_ROUNDTRIP_READ_FAILED");
+            const encryptionAccount = await resolveBlompStorageAccount(admin, ownerId, "OWNER", accountId);
+            try {
+              const decrypted = await decryptBlompPayload(encryptionAccount, new Uint8Array(stored));
+              if (new TextDecoder().decode(decrypted) !== new TextDecoder().decode(expected)) {
+                throw new Error("BLOMP_ROUNDTRIP_CHECK_MISMATCH");
+              }
+            } finally { encryptionAccount.client.destroy(); }
           } finally {
             if (uploaded) await probe.send(new DeleteObjectCommand({ Bucket: account.bucket, Key: key }));
           }
