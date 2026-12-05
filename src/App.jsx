@@ -2761,6 +2761,7 @@ export default function App() {
       ["Laboratoire crypto", "Simulations éducatives sans valeur monétaire", "Crypto"],
       ["Mes gains", "Activité et récompenses", "Gains"],
       ["Mon profil", "Compte, sécurité et préférences", "Profil"],
+      ...(isOwner ? [["Assistant OWNER", "Ouvrir le volet de pilotage et de demandes à l’agent", "owner-assistant"]] : []),
       ...(canUseUserAssistant ? [["Assistant IA", "Aide et réponses pour utiliser CASH ZONE", "Assistant"]] : []),
       ...(isOwner ? [
         ["Gestionnaire IA", "Centre de contrôle complet : bots, modèles, mémoire, automatisations et sécurité", "AI Command Center"],
@@ -2792,7 +2793,11 @@ export default function App() {
                   type="button"
                   className="secondary-button plus-card-open"
                   onClick={() => {
-                    navigateToPage(destination);
+                    if (destination === "owner-assistant") {
+                      setOwnerAssistantOpen(true);
+                    } else {
+                      navigateToPage(destination);
+                    }
                   }}
                   aria-label={`Ouvrir ${title}`}
                 >
@@ -3715,22 +3720,8 @@ export default function App() {
 
       {isOwner && (
         <>
-          <button
-            className="owner-assistant-launcher"
-            type="button"
-            aria-label="Ouvrir l'assistant propriétaire"
-            aria-expanded={ownerAssistantOpen}
-            style={ownerAssistantPosition ? { left: ownerAssistantPosition.x, top: ownerAssistantPosition.y, right: "auto", bottom: "auto" } : undefined}
-            onPointerDown={beginOwnerAssistantDrag}
-            onPointerMove={moveOwnerAssistant}
-            onPointerUp={endOwnerAssistantDrag}
-            onPointerCancel={endOwnerAssistantDrag}
-            onClick={finishOwnerAssistantClick}
-          >
-            {ownerAssistantOpen ? <X size={21} /> : <Sparkles size={21} />}
-          </button>
           {ownerAssistantOpen && (
-            <section className="owner-assistant-window" aria-label="Assistant propriétaire" aria-live="polite">
+            <section className="owner-assistant-window owner-assistant-panel" role="dialog" aria-modal="true" aria-label="Assistant propriétaire" aria-live="polite">
               <header>
                 <div className="assistant-heading">
                   <span className="assistant-avatar"><Sparkles size={18} /></span>
