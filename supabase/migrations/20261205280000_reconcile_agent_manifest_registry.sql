@@ -123,6 +123,7 @@ where assistant.agent_key in (
   'assistant-blomp-memory-manager',
   'assistant-supabase-integration'
 )
+  and assistant.owner_id = p_owner_id
 on conflict (owner_id,assistant_agent_id) do nothing;
 end;
 $function$;
