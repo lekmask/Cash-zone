@@ -12,7 +12,11 @@ export type ResolvedBlompAccount = {
   endpoint: string;
   region: string;
   client: S3Client;
+  encryptionKey: CryptoKey;
 };
+
+const OBJECT_MAGIC = new TextEncoder().encode("CZENC1");
+const OBJECT_IV_BYTES = 12;
 
 export async function resolveBlompStorageAccount(
   admin: any,
@@ -53,6 +57,16 @@ export async function resolveBlompStorageAccount(
   if (!isValidBlompCredentials(values.accessKeyId, values.secretAccessKey)) {
     throw new Error("BLOMP_SECRET_INVALID");
   }
+  if (typeof values.encryptionKey !== "string") throw new Error("BLOMP_ENCRYPTION_KEY_MISSING");
+  let rawEncryptionKey: Uint8Array;
+  try {
+    const decoded = atob(values.encryptionKey);
+    rawEncryptionKey = Uint8Array.from(decoded, character => character.charCodeAt(0));
+  } catch { throw new Error("BLOMP_ENCRYPTION_KEY_INVALID"); }
+  if (rawEncryptionKey.byteLength !== 32) throw new Error("BLOMP_ENCRYPTION_KEY_INVALID");
+  const encryptionKey = await crypto.subtle.importKey(
+    "raw", rawEncryptionKey, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]
+  );
 
   return {
     id: account.id,
@@ -67,6 +81,50 @@ export async function resolveBlompStorageAccount(
         accessKeyId: values.accessKeyId as string,
         secretAccessKey: values.secretAccessKey as string
       }
-    })
+    }),
+    encryptionKey
   };
+}
+
+export async function encryptBlompPayload(
+  account: Pick<ResolvedBlompAccount, "id" | "encryptionKey">,
+  plaintext: Uint8Array
+): Promise<Uint8Array> {
+  const iv = crypto.getRandomValues(new Uint8Array(OBJECT_IV_BYTES));
+  const additionalData = new TextEncoder().encode(`CASH_ZONE:${account.id}`);
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData, tagLength: 128 },
+    account.encryptionKey,
+    plaintext
+  ));
+  const output = new Uint8Array(OBJECT_MAGIC.length + iv.length + ciphertext.length);
+  output.set(OBJECT_MAGIC, 0);
+  output.set(iv, OBJECT_MAGIC.length);
+  output.set(ciphertext, OBJECT_MAGIC.length + iv.length);
+  return output;
+}
+
+export async function decryptBlompPayload(
+  account: Pick<ResolvedBlompAccount, "id" | "encryptionKey">,
+  encrypted: Uint8Array
+): Promise<Uint8Array> {
+  const minimumLength = OBJECT_MAGIC.length + OBJECT_IV_BYTES + 16;
+  if (encrypted.byteLength < minimumLength) throw new Error("BLOMP_OBJECT_TOO_SHORT");
+  for (let index = 0; index < OBJECT_MAGIC.length; index++) {
+    if (encrypted[index] !== OBJECT_MAGIC[index]) throw new Error("BLOMP_OBJECT_FORMAT_INVALID");
+  }
+  const ivStart = OBJECT_MAGIC.length;
+  const ciphertextStart = ivStart + OBJECT_IV_BYTES;
+  const iv = encrypted.slice(ivStart, ciphertextStart);
+  const ciphertext = encrypted.slice(ciphertextStart);
+  const additionalData = new TextEncoder().encode(`CASH_ZONE:${account.id}`);
+  try {
+    return new Uint8Array(await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv, additionalData, tagLength: 128 },
+      account.encryptionKey,
+      ciphertext
+    ));
+  } catch {
+    throw new Error("BLOMP_OBJECT_AUTH_FAILED");
+  }
 }
