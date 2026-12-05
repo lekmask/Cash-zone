@@ -74,7 +74,22 @@ Deno.serve(async request => {
   }, 403);
 
   try {
-    const body = await request.json();
+    let body: Record<string, unknown>;
+    let uploadedFile: File | null = null;
+    if ((request.headers.get("Content-Type") || "").toLowerCase().includes("multipart/form-data")) {
+      const form = await request.formData();
+      const rawFile = form.get("file");
+      uploadedFile = rawFile instanceof File ? rawFile : null;
+      body = {
+        action: form.get("action"),
+        key: form.get("key"),
+        space: form.get("space"),
+        namespace: form.get("namespace"),
+        label: form.get("label")
+      };
+    } else {
+      body = await request.json();
+    }
     const action = String(body?.action || "");
 
     if (action === "status") {
@@ -113,6 +128,54 @@ Deno.serve(async request => {
       if (settings?.writes_enabled !== true) {
         return json({ error: "Les écritures et suppressions sont verrouillées. Termine les tests de restauration et active le stockage dans le gestionnaire OWNER." }, 503);
       }
+    }
+
+    if (action === "upload") {
+      const key = String(body.key || "");
+      const space = String(body.space || "");
+      const namespace = body.namespace;
+      if (
+        !uploadedFile
+        || !isValidMemoryObjectKey(key, space, ownerId)
+        || !isBlompNamespace(namespace)
+        || uploadedFile.size <= 0
+        || uploadedFile.size > MEMORY_CLOUD_MAX_UPLOAD_BYTES
+      ) {
+        return json({ error: "Fichier, espace, namespace ou chemin invalide (maximum 4 Mio)." }, 400);
+      }
+      const account = await resolveBlompStorageAccount(admin, ownerId, namespace);
+      try {
+        const bytes = new Uint8Array(await uploadedFile.arrayBuffer());
+        await account.client.send(new PutObjectCommand({
+          Bucket: account.bucket,
+          Key: key,
+          Body: bytes,
+          ContentType: String(uploadedFile.type || "application/octet-stream").slice(0, 255),
+          ContentLength: bytes.byteLength,
+          ServerSideEncryption: "AES256"
+        }));
+        const { error } = await admin.from("memory_storage_objects").upsert({
+          owner_id: ownerId,
+          space,
+          namespace,
+          provider: "blomp_s3",
+          object_key: key,
+          label: String(body.label || uploadedFile.name || key.split("/").pop()).slice(0, 255),
+          content_type: String(uploadedFile.type || "application/octet-stream").slice(0, 255),
+          size_bytes: bytes.byteLength,
+          storage_account_id: account.id
+        }, { onConflict: "owner_id,provider,object_key" });
+        if (error) {
+          await account.client.send(new DeleteObjectCommand({ Bucket: account.bucket, Key: key }));
+          throw error;
+        }
+        const { error: auditError } = await admin.from("memory_storage_audit").insert({
+          owner_id: ownerId, action: "UPLOAD", provider: "blomp_s3",
+          object_key: key, outcome: "SUCCESS", storage_account_id: account.id
+        });
+        if (auditError) throw auditError;
+        return json({ ok: true, size_bytes: bytes.byteLength, storage_account_id: account.id });
+      } finally { account.client.destroy(); }
     }
 
     if (action === "create-upload") {
