@@ -60,7 +60,7 @@ Cloud hosting and open-source software do not imply zero infrastructure cost. GP
 
 ## Shared online-only memory drive for iPhone SE and iPhone 13
 
-`src/MemoryCloud.jsx` now presents the Blomp archive as one shared cloud drive. Both phones must sign in to the same CASH ZONE OWNER account and satisfy the existing AAL2 requirement. The default upload space is `SHARED`; the existing server-side owner filter ensures that both sessions see the same owner inventory. The UI refreshes the inventory every 20 seconds while the browser reports an online connection, refreshes immediately after reconnect, and disables cloud operations when offline or when the cloud API cannot be reached. No offline mirror or independent local cache is created: files remain in Blomp and are fetched only while connected. This is a shared file drive, not yet a complete cross-device synchronization layer for assistant conversation memory or the local Architecture Live graph. Uploads remain disabled until Blomp credentials, provider limits, backup/restore and the explicit server feature flag are validated.
+`src/MemoryCloud.jsx` contains the first online-only shared-drive UI layer: same CASH ZONE OWNER account + AAL2, default `SHARED` space, 20-second inventory refresh and reconnect refresh, with no offline mirror. This is not yet a production-ready drive: the connected production project has an ACTIVE `ai-memory` Edge Function but no deployed `memory-cloud` Edge Function, so this UI endpoint is not available in production yet. Assistant conversation memory and the local Architecture Live graph are still separate systems. Uploads remain disabled pending endpoint deployment, Blomp credential verification, provider-limit checks and backup/restore tests. The secure multi-account extension contract is documented in `BLOMP_MULTI_ACCOUNT_DESIGN.md`; multiple accounts are not implemented or operational yet.
 
 ## Real-time Architecture Live persistence
 
@@ -77,13 +77,14 @@ No migration is included in this foundation because the production migration his
 
 ## Migration history reconciliation — blocking
 
-A live comparison performed on 2026-12-05 found 62 SQL migration files in the GitHub branch versus 49 migration versions recorded in the connected Supabase project. Fourteen local migration versions are absent from the remote history, and one remote migration version is absent from the repository. Do not apply any migration or deploy schema changes until the mismatch is investigated and reconciled against the exact SQL contents and production schema. Do not mark migrations as applied or delete files merely to make counts match.
+A fresh read-only check on 2026-12-05 confirms that production already has `memory_storage_objects`, `memory_storage_audit`, `ai_memory_records` and `ai_memory_audit`. Its migration history includes `memory_cloud_storage_metadata` and `ai_memory_blomp_metadata` under versions `20261205004230` and `20261205004232`, which differ from the local filenames `20261203030000` and `20261203070000`. This resolves the earlier assumption that the memory tables were absent, but it does not prove that every local SQL file is equivalent to the applied production migration. Reconcile exact SQL contents and all remaining history differences before further DDL. Do not replay, fake-mark, or delete migrations merely to make counts match.
 
 ## Rollout gates
 
 - [ ] Confirm cloud provider, region and monthly spend limit.
 - [ ] Verify current PR 165 and 166 work; do not merge them as a batch.
-- [ ] Reconcile pending migrations and run disposable local Supabase replay/pgTAP.
+- [ ] Reconcile exact local/production migration contents and run disposable Supabase replay/pgTAP.
+- [ ] Implement and test encrypted multi-account Blomp registry in a disposable Supabase branch; keep production writes disabled.
 - [ ] Add and test the dedicated graph-state migration.
 - [ ] Add LiteLLM adapter and provider tests without changing the existing provider defaults.
 - [ ] Validate each engine with a health check and a harmless synthetic prompt.
