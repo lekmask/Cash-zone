@@ -1393,3 +1393,21 @@ body {
   .profile-action-grid { grid-template-columns: 1fr; }
   .profile-action-button { min-height: 46px; }
 }
+
+
+/* Compte et profil — identifiant, pseudo et avatar privé */
+.profile-large-avatar-image { object-fit: cover; overflow: hidden; }
+.profile-identity-copy .profile-username { margin-top: 4px; color: #b7ff89; font-weight: 800; }
+.profile-identity-copy .profile-telegram-state { margin-top: 3px; color: #9ce8ad; font-size: 10px; }
+.profile-member-id { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; margin-top: 7px; }
+.profile-member-id small { min-width: 0; overflow-wrap: anywhere; color: #7f8da3; font-size: 9px; }
+.profile-member-id .text-button { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; }
+.profile-form .profile-avatar-upload-control { position: relative; display: inline-flex; min-height: 43px; align-items: center; gap: 9px; overflow: hidden; padding: 0 12px; border: 1px solid rgba(57,255,104,.3); border-radius: 10px; background: rgba(57,255,104,.07); color: #b7ff89; font-size: 11px; font-weight: 800; cursor: pointer; }
+.profile-avatar-upload-control input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.profile-form .profile-avatar-upload small { color: #87958a; font-size: 10px; font-weight: 500; }
+@media (max-width: 520px) {
+  .profile-identity-card { align-items: flex-start; gap: 11px; padding: 14px; }
+  .profile-large-avatar { width: 50px; height: 50px; border-radius: 15px; }
+  .profile-identity-copy h2 { font-size: 16px; }
+  .profile-role { padding: 6px 7px; font-size: 7px; }
+}
