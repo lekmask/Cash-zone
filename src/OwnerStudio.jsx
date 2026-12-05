@@ -449,7 +449,7 @@ export default function OwnerStudio() {
     if (!message || chatBusy || !supabase || !chatConversationId) return;
     setChatPrompt(""); setChatBusy(true); setChatError("");
     try {
-      const { data, error } = await supabase.functions.invoke("owner-control-agent", { body: { message, trigger_source: "owner_action" } });
+      const { data, error } = await supabase.functions.invoke("owner-control-agent", { body: { message, conversation_id: chatConversationId, trigger_source: "owner_action" } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       const assistantText = data?.text || "Le contremaître n’a pas renvoyé de synthèse.";
