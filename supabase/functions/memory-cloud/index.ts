@@ -23,6 +23,7 @@ const corsHeaders = (origin: string | null) => ({
     : {}),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Expose-Headers": "Content-Disposition, X-Content-SHA256",
   "Vary": "Origin"
 });
 
@@ -111,7 +112,7 @@ Deno.serve(async request => {
 
     if (action === "list") {
       const { data, error } = await admin.from("memory_storage_objects")
-        .select("id,space,namespace,provider,object_key,label,content_type,size_bytes,version_number,storage_account_id,created_at")
+        .select("id,space,namespace,provider,object_key,label,content_type,size_bytes,checksum_sha256,version_number,storage_account_id,created_at")
         .eq("owner_id", ownerId)
         .order("created_at", { ascending: false })
         .limit(500);
