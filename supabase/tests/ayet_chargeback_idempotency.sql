@@ -70,8 +70,8 @@ begin
 end;
 $fixture$;
 
-select set_config('request.jwt.claim.role','service_role',true);
-select set_config('request.jwt.claims','{"role":"service_role"}',true);
+select set_config('request.jwt.claim.role','service_role',false);
+select set_config('request.jwt.claims','{"role":"service_role"}',false);
 
 select extensions.ok(
   (select count(*)=2 from public.wallets w join ayet_chargeback_test_users u on u.id=w.user_id where w.wallet_type='FREE'),
