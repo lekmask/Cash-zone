@@ -116,14 +116,14 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  position('p_lease_seconds IS NULL' in lower(pg_get_functiondef(
+  position('p_lease_seconds is null' in lower(pg_get_functiondef(
     'public.owner_agent_acquire_resource_lock(uuid,uuid,text,text,integer)'::regprocedure
   ))) > 0,
   'resource lock acquisition rejects an explicit NULL lease duration'
 );
 
 select extensions.ok(
-  position('p_lease_seconds IS NULL' in lower(pg_get_functiondef(
+  position('p_lease_seconds is null' in lower(pg_get_functiondef(
     'public.owner_agent_heartbeat_task(uuid,uuid,text,integer)'::regprocedure
   ))) > 0,
   'task heartbeat rejects an explicit NULL lease duration'
