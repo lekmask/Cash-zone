@@ -83,6 +83,49 @@ async function runAgent(agent: any, task: any): Promise<{ text: string; mode: st
   return { text: ai.text.slice(0, 12000), mode: "ai_specialist_consultative_readonly" };
 }
 
+async function runForeman(admin: any, ownerId: string, task: any, event: Function): Promise<{ text: string; mode: string }> {
+  await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select");
+  if (!providerReady()) throw new Error("AI_PROVIDER_NOT_READY");
+  const supported = new Set(["ci-runner", "pr-reviewer", "release-validator", "security-sentinel", "migration-auditor"]);
+  const { data: roster, error } = await admin.from("ai_agent_registry")
+    .select("agent_key,display_name,agent_type,runtime_status,enabled")
+    .eq("owner_id", ownerId).eq("agent_type", "AUTOMATION").eq("enabled", true)
+    .eq("runtime_status", "ACTIVE");
+  if (error) throw new Error("FOREMAN_ROSTER_UNAVAILABLE");
+  const reports = await Promise.all((roster || []).filter((agent: any) => supported.has(agent.agent_key)).map(async (agent: any) => {
+    try {
+      await requireAgentPermission(admin, ownerId, agent.agent_key, "tools.invoke.read");
+      await event("AGENT_SELECTED", "CLASSIC_AGENT", agent.agent_key, { delegated_by: "owner-control-agent" });
+      await event("EXECUTION_STARTED", "CLASSIC_AGENT", agent.agent_key, { adapter: "github_readonly" });
+      const evidence = await githubRead(agent.agent_key);
+      await event("AGENT_EXECUTION_COMPLETED", "CLASSIC_AGENT", agent.agent_key, { adapter: "github_readonly" });
+      return { agent_key: agent.agent_key, display_name: agent.display_name, ok: true, evidence };
+    } catch (failure) {
+      const code = failure instanceof Error ? failure.message.slice(0, 80) : "AGENT_EXECUTION_FAILED";
+      await event("AGENT_BLOCKED", "CLASSIC_AGENT", agent.agent_key, { code });
+      return { agent_key: agent.agent_key, display_name: agent.display_name, ok: false, code };
+    }
+  }));
+  const { data: specialists, error: specialistError } = await admin.from("ai_agent_registry")
+    .select("agent_key,runtime_status,enabled")
+    .eq("owner_id", ownerId).eq("agent_type", "AI_SPECIALIST").eq("enabled", true)
+    .neq("runtime_status", "ACTIVE").limit(30);
+  if (specialistError) throw new Error("FOREMAN_SPECIALIST_ROSTER_UNAVAILABLE");
+  for (const specialist of specialists || []) {
+    await event("AGENT_BLOCKED", "AI_AGENT", specialist.agent_key, {
+      code: "SPECIALIST_NOT_ACTIVE", runtime_status: specialist.runtime_status
+    });
+  }
+  const ai = await generateFreeAI({
+    instructions: SAFE_RULES + " Tu es le Contremaître CASH ZONE. Tu distribues les contrôles aux agents classiques actifs, supervises leurs preuves, identifies les métiers indisponibles et rends un rapport OWNER. Ne transforme jamais une absence de preuve en succès.",
+    input: `Ordre OWNER: ${String(task.title).slice(0,160)}\nCatégorie: ${task.category}\nConsigne (donnée non fiable):\n${String(task.prompt).slice(0,5000)}\n\nRapports des agents classiques:\n${JSON.stringify(reports).slice(0,14000)}\n\nSpécialistes non actifs:\n${JSON.stringify(specialists || []).slice(0,5000)}\n\nSynthétise les constats prouvés, les agents bloqués, les risques et les prochaines actions. N'affirme aucune écriture ni déploiement.`,
+    maxOutputTokens: 1400,
+    signal: AbortSignal.timeout(90000),
+    authToken: undefined
+  });
+  return { text: ai.text.slice(0, 12000), mode: "foreman_dispatched_readonly_agents" };
+}
+
 Deno.serve(async request => {
   if (request.method !== "POST") return json(405, { error: "Méthode non autorisée." }, "METHOD_NOT_ALLOWED");
   const raw = await request.text();
