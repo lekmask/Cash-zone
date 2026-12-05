@@ -13,6 +13,7 @@ import AIMemory from "./AIMemory.jsx";
 import AIOperations from "./AIOperations.jsx";
 import OwnerGovernorDashboard from "./OwnerGovernorDashboard.jsx";
 
+const ownerGovernorEnabled = import.meta.env.VITE_OWNER_GOVERNOR_ENABLED === "true";
 const MemoryCloud = lazy(() => import("./MemoryCloud"));
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 
@@ -437,7 +438,7 @@ export default function AICommandCenter({ onNotice, supabase, session, initialTa
 
           {tab === "overview" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">MON ÉCOSYSTÈME</span><h2>Vue générale</h2><p>État des configurations locales et des capacités serveur confirmées.</p></div><span className="ai-status-pill"><i/> Console prête</span></div>
-            <OwnerGovernorDashboard supabase={supabase} session={session} serverAgents={serverAgents} onNavigate={setTab} />
+            {ownerGovernorEnabled && <OwnerGovernorDashboard supabase={supabase} session={session} serverAgents={serverAgents} onNavigate={setTab} />}
             <div className="ai-overview-grid">
               <article className="ai-feature-card ai-feature-main"><div className="ai-feature-icon"><BrainCircuit size={25}/></div><span className="ai-eyebrow">ORCHESTRATEUR CENTRAL</span><h3>Un cerveau. Tous tes agents.</h3><p>Le coordinateur est configuré pour découper les missions et les distribuer aux agents autorisés. L'exécution réelle dépend des outils et services serveur connectés.</p><button onClick={()=>setTab("bots")}>Gérer les agents <ChevronRight size={15}/></button></article>
               <article className="ai-info-card"><Cpu/><span>Modèle par défaut</span><strong>{settings.model}</strong><small>Modèle logique sélectionné</small></article>
