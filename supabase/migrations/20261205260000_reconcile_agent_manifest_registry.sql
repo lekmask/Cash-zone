@@ -13,10 +13,10 @@ insert into public.ai_agent_registry (
   specialty, skills, execution_mode, supervisor_key, assistant_of,
   permission_profile, runtime_status, enabled
 )
-select owner.id, v.agent_key, v.display_name, v.role_description, 'AI_SPECIALIST',
+select owner_profile.id, v.agent_key, v.display_name, v.role_description, 'AI_SPECIALIST',
        v.job_title, v.specialty, v.skills, 'CONSULTATIVE', 'deputy-foreman',
        v.assistant_of, v.permission_profile, 'CONFIGURED', true
-from public.profiles owner
+from public.profiles owner_profile
 cross join (values
   ('system-cartographer',
    'Cartographe et auditeur du système CASH ZONE',
@@ -55,7 +55,7 @@ cross join (values
    array['supabase','postgresql','rls-policy-review','auth-integration','edge-functions','rpc','storage','migration-planning','secrets-hygiene','quota-monitoring','integration-tests','deployment-readiness']::text[],
    'execution-integration-main','ai_specialist_readonly')
 ) as v(agent_key,display_name,role_description,job_title,specialty,skills,assistant_of,permission_profile)
-where owner.role = 'OWNER'
+where owner_profile.role = 'OWNER'
 on conflict (owner_id, agent_key) do nothing;
 
 with owner as (
@@ -96,9 +96,9 @@ with owner as (
   ('assistant-supabase-integration','memory.read.own'),('assistant-supabase-integration','memory.write.own')
 )
 insert into public.ai_agent_permission_grants(owner_id,agent_id,permission_code,granted_by)
-select owner.id, agent.id, role_permissions.permission_code, owner.id
+select owner_profile.id, agent.id, role_permissions.permission_code, owner_profile.id
 from owner
-join public.ai_agent_registry agent on agent.owner_id=owner.id
+join public.ai_agent_registry agent on agent.owner_id=owner_profile.id
 join role_permissions on role_permissions.agent_key=agent.agent_key
 join public.ai_permission_catalog catalog
   on catalog.code=role_permissions.permission_code and catalog.active
