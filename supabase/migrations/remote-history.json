@@ -3,7 +3,7 @@
   "project_name": "cash-zone",
   "captured_at": "2026-12-05",
   "source": "Supabase read-only migration history",
-  "note": "Read-only snapshot of live Supabase migration versions, updated 2026-12-05 after applying assistant_foreman_chat. Explicit local_file aliases preserve original local filenames when migrations were applied through the management API. This verifies version/name-to-file mapping, not cryptographic SQL checksums.",
+  "note": "Read-only snapshot of the 59 migration versions observed in the live CASH ZONE Supabase project on 2026-12-05. local_file aliases preserve repository filenames when a migration was applied under a different remote version. This is a version/name mapping, not a cryptographic SQL checksum comparison. Eleven local SQL files remain unmatched to a remote version or explicit alias and must be reviewed individually before any future migration push.",
   "migrations": [
     {
       "version": "20261130193623",
@@ -244,6 +244,11 @@
       "version": "20261205162536",
       "name": "assistant_foreman_chat",
       "local_file": "20261205180000_assistant_foreman_chat.sql"
+    },
+    {
+      "version": "20261205165504",
+      "name": "enable_rls_scoped_realtime_sync",
+      "local_file": "20261205190000_enable_rls_scoped_realtime_sync.sql"
     }
   ]
 }
