@@ -1430,3 +1430,20 @@ body {
   .profile-identity-copy { min-width: calc(100% - 90px); }
   .profile-role { margin-left: 74px; }
 }
+
+
+/* OWNER floating assistant: draggable without covering Telegram's bottom navigation. */
+.owner-assistant-launcher {
+  z-index: 29;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.owner-assistant-launcher:active { cursor: grabbing; }
+@media (max-width: 760px) {
+  .owner-assistant-launcher { z-index: 29; }
+  .owner-assistant-window { z-index: 28; }
+  .bottom-nav { z-index: 30; }
+  .bottom-nav .nav-more-trigger { z-index: 31; }
+}

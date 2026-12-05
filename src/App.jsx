@@ -989,6 +989,8 @@ export default function App() {
   const [ownerWallets, setOwnerWallets] = useState([]);
   const [ownerSearch, setOwnerSearch] = useState("");
   const [ownerAssistantOpen, setOwnerAssistantOpen] = useState(false);
+  const [ownerAssistantPosition, setOwnerAssistantPosition] = useState(null);
+  const ownerAssistantDragRef = useRef(null);
   const [ownerAgentReply, setOwnerAgentReply] = useState("");
   const [ownerAgentBusy, setOwnerAgentBusy] = useState(false);
   const [slotsResult, setSlotsResult] = useState(null);
@@ -1004,6 +1006,69 @@ export default function App() {
   const [privateChatBusy, setPrivateChatBusy] = useState(false);
   const privateChatEndRef = useRef(null);
   const privateChatGeneration = useRef(0);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("cash-zone-owner-assistant-position");
+      if (saved) setOwnerAssistantPosition(JSON.parse(saved));
+    } catch { /* Position facultative : utiliser le placement par défaut. */ }
+  }, []);
+
+  const beginOwnerAssistantDrag = event => {
+    if (event.button !== undefined && event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    ownerAssistantDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: ownerAssistantPosition?.x ?? rect.left,
+      originY: ownerAssistantPosition?.y ?? rect.top,
+      moved: false
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const moveOwnerAssistant = event => {
+    const drag = ownerAssistantDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
+    if (!drag.moved) return;
+    const maxX = Math.max(8, window.innerWidth - 62);
+    const maxY = Math.max(8, window.innerHeight - 62 - 70 - (window.innerWidth <= 760 ? 62 : 0));
+    setOwnerAssistantPosition({
+      x: Math.max(8, Math.min(maxX, drag.originX + dx)),
+      y: Math.max(8, Math.min(maxY, drag.originY + dy))
+    });
+  };
+
+  const endOwnerAssistantDrag = event => {
+    const drag = ownerAssistantDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.moved) {
+      const maxX = Math.max(8, window.innerWidth - 62);
+      const maxY = Math.max(8, window.innerHeight - 62 - 70 - (window.innerWidth <= 760 ? 62 : 0));
+      const finalPosition = {
+        x: Math.max(8, Math.min(maxX, drag.originX + event.clientX - drag.startX)),
+        y: Math.max(8, Math.min(maxY, drag.originY + event.clientY - drag.startY))
+      };
+      setOwnerAssistantPosition(finalPosition);
+      try { window.localStorage.setItem("cash-zone-owner-assistant-position", JSON.stringify(finalPosition)); }
+      catch { /* Le déplacement reste utilisable sans stockage local. */ }
+    }
+    ownerAssistantDragRef.current = { ...drag, pointerId: null };
+  };
+
+  const finishOwnerAssistantClick = event => {
+    if (ownerAssistantDragRef.current?.moved) {
+      event.preventDefault();
+      event.stopPropagation();
+      ownerAssistantDragRef.current = null;
+      return;
+    }
+    setOwnerAssistantOpen(open => !open);
+  };
+
   const isOwner = profile?.role === "OWNER";
   const canUsePrivateChat = isOwner;
   const canUseUserAssistant = Boolean(session?.user?.id);
@@ -3643,7 +3708,7 @@ export default function App() {
             </button>
           );
         })}
-        <button type="button" className={activePage === "Plus" ? "active nav-more-trigger" : "nav-more-trigger"} onClick={() => navigateToPage("Plus")} aria-label="Ouvrir tous les services" aria-current={activePage === "Plus" ? "page" : undefined}>
+        <button type="button" className={activePage === "Plus" ? "active nav-more-trigger" : "nav-more-trigger"} onClick={() => { setQuickMenuOpen(false); setOwnerAssistantOpen(false); navigateToPage("Plus"); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Ouvrir tous les services" aria-current={activePage === "Plus" ? "page" : undefined}>
           <Gift size={19} /><span>Plus</span>
         </button>
       </nav>
@@ -3655,7 +3720,12 @@ export default function App() {
             type="button"
             aria-label="Ouvrir l'assistant propriétaire"
             aria-expanded={ownerAssistantOpen}
-            onClick={() => setOwnerAssistantOpen(open => !open)}
+            style={ownerAssistantPosition ? { left: ownerAssistantPosition.x, top: ownerAssistantPosition.y, right: "auto", bottom: "auto" } : undefined}
+            onPointerDown={beginOwnerAssistantDrag}
+            onPointerMove={moveOwnerAssistant}
+            onPointerUp={endOwnerAssistantDrag}
+            onPointerCancel={endOwnerAssistantDrag}
+            onClick={finishOwnerAssistantClick}
           >
             {ownerAssistantOpen ? <X size={21} /> : <Sparkles size={21} />}
           </button>
