@@ -1,33 +1,39 @@
--- SQL regression checks for the server-only OWNER device command ledger.
-begin;
+-- pgTAP regression checks for the server-only OWNER device command ledger.
+-- Executed only by the disposable local Supabase migration workflow.
 
-do $$
-declare
-  v_rls boolean;
-  v_force_rls boolean;
-begin
-  select c.relrowsecurity, c.relforcerowsecurity
-    into v_rls, v_force_rls
-  from pg_class c
-  join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public' and c.relname = 'owner_device_commands';
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(3);
 
-  if coalesce(v_rls, false) is not true or coalesce(v_force_rls, false) is not true then
-    raise exception 'owner_device_commands must have RLS and FORCE RLS enabled';
-  end if;
+select extensions.ok(
+  exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname = 'owner_device_commands'
+      and c.relrowsecurity
+      and c.relforcerowsecurity
+  ),
+  'owner_device_commands has RLS and FORCE RLS enabled'
+);
 
-  if has_table_privilege('anon', 'public.owner_device_commands', 'SELECT')
-     or has_table_privilege('authenticated', 'public.owner_device_commands', 'SELECT')
-     or has_table_privilege('anon', 'public.owner_device_commands', 'INSERT')
-     or has_table_privilege('authenticated', 'public.owner_device_commands', 'INSERT') then
-    raise exception 'mobile roles must not have direct table access';
-  end if;
+select extensions.ok(
+  not has_table_privilege('anon', 'public.owner_device_commands', 'SELECT')
+  and not has_table_privilege('authenticated', 'public.owner_device_commands', 'SELECT')
+  and not has_table_privilege('anon', 'public.owner_device_commands', 'INSERT')
+  and not has_table_privilege('authenticated', 'public.owner_device_commands', 'INSERT')
+  and not has_table_privilege('anon', 'public.owner_device_commands', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.owner_device_commands', 'UPDATE')
+  and not has_table_privilege('anon', 'public.owner_device_commands', 'DELETE')
+  and not has_table_privilege('authenticated', 'public.owner_device_commands', 'DELETE'),
+  'anon and authenticated have no direct table privileges'
+);
 
-  if not has_table_privilege('service_role', 'public.owner_device_commands', 'SELECT')
-     or not has_table_privilege('service_role', 'public.owner_device_commands', 'INSERT') then
-    raise exception 'service_role must have server-side table access';
-  end if;
-end
-$$;
+select extensions.ok(
+  has_table_privilege('service_role', 'public.owner_device_commands', 'SELECT')
+  and has_table_privilege('service_role', 'public.owner_device_commands', 'INSERT')
+  and has_table_privilege('service_role', 'public.owner_device_commands', 'UPDATE')
+  and has_table_privilege('service_role', 'public.owner_device_commands', 'DELETE'),
+  'service_role retains required server-side table privileges'
+);
 
-rollback;
+select * from extensions.finish();
