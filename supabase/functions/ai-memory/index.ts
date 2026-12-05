@@ -8,6 +8,8 @@ const env = (name: string) => Deno.env.get(name) || "";
 const origins = new Set([
   "https://lekmask.github.io",
   "https://cash-zone.krs93bangbang.workers.dev",
+  "https://cash-zone-taupe.vercel.app",
+  "https://cash-zone-krs93bangbang-8237.vercel.app",
   ...env("AI_MEMORY_ALLOWED_ORIGINS").split(",").map(value => value.trim()).filter(Boolean)
 ]);
 const cors = (origin: string | null) => ({
