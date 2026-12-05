@@ -84,7 +84,7 @@ async function loadGitEvidence(commitSha: string | null) {
     if (readToken) headers.Authorization = `Bearer ${readToken}`;
     const response = await fetch(
       `https://api.github.com/repos/${repository}/commits/${encodeURIComponent(ref)}`,
-      { headers, signal: AbortSignal.any([controller.signal, requestDeadline]) }
+      { headers, signal: controller.signal }
     );
     if (!response.ok) return { available: false, repository, ref, reason: `GitHub API status ${response.status}` };
     const commit = await response.json();
@@ -282,7 +282,7 @@ Deno.serve(async request => {
       }),
       maxOutputTokens: 1200,
       authToken: token || undefined,
-      signal: controller.signal
+      signal: AbortSignal.any([controller.signal, requestDeadline])
     });
     const report = aiResult.text;
     if (!report) return json(502, { error: "L’inspecteur n’a pas produit de rapport.", snapshot_id: inspection.snapshot_id });
