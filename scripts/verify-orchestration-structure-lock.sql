@@ -1,5 +1,5 @@
 -- Read-only verification for the CASH ZONE orchestration structure lock.
--- Run after migration 20261205234948_freeze_ai_orchestration_structure.
+-- Run after migrations 20261205234948_freeze_ai_orchestration_structure and 20261205235728_freeze_owner_specialist_roster.
 do $$
 declare
   table_name text;
