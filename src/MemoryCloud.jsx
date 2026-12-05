@@ -27,6 +27,12 @@ export default function MemoryCloud({ onNotice }) {
   const [blompAccounts, setBlompAccounts] = useState([]);
   const [blompRoutes, setBlompRoutes] = useState([]);
   const [blompNamespaces, setBlompNamespaces] = useState([]);
+  const [routeNamespace, setRouteNamespace] = useState("DATA_ARCHIVES");
+  const [routeAccountId, setRouteAccountId] = useState("");
+  const [writesEnabled, setWritesEnabled] = useState(false);
+  const [aiMemoryWritesEnabled, setAiMemoryWritesEnabled] = useState(false);
+  const [blompRoutes, setBlompRoutes] = useState([]);
+  const [blompNamespaces, setBlompNamespaces] = useState([]);
   const [blompSettings, setBlompSettings] = useState({ writes_enabled: false, ai_memory_writes_enabled: false });
   const [routeForm, setRouteForm] = useState({ namespace: "", accountId: "" });
   const [writesEnabled, setWritesEnabled] = useState(false);
@@ -63,6 +69,10 @@ export default function MemoryCloud({ onNotice }) {
       setStatus(health);
       setObjects(Array.isArray(inventory.objects) ? inventory.objects : []);
       setBlompAccounts(Array.isArray(manager.accounts) ? manager.accounts : []);
+      setBlompRoutes(Array.isArray(manager.routes) ? manager.routes : []);
+      setBlompNamespaces(Array.isArray(manager.namespaces) ? manager.namespaces : []);
+      setWritesEnabled(manager.settings?.writes_enabled === true);
+      setAiMemoryWritesEnabled(manager.settings?.ai_memory_writes_enabled === true);
       setBlompRoutes(Array.isArray(manager.routes) ? manager.routes : []);
       setBlompNamespaces(Array.isArray(manager.namespaces) ? manager.namespaces : []);
       setBlompSettings(manager.settings || { writes_enabled: false, ai_memory_writes_enabled: false });
