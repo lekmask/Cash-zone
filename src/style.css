@@ -1393,3 +1393,40 @@ body {
   .profile-action-grid { grid-template-columns: 1fr; }
   .profile-action-button { min-height: 46px; }
 }
+
+
+/* Account profile completion: private avatar, member ID and compact mobile fields. */
+.profile-avatar-image {
+  display: block;
+  object-fit: cover;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 18px;
+}
+.profile-field-hint {
+  display: block;
+  margin: -5px 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.profile-form input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px dashed rgba(57,255,104,.35);
+  border-radius: 10px;
+  background: rgba(57,255,104,.04);
+  color: var(--ink);
+  font-size: 12px;
+}
+.profile-readonly {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 480px) {
+  .profile-identity-card { align-items: flex-start; flex-wrap: wrap; }
+  .profile-identity-copy { min-width: calc(100% - 90px); }
+  .profile-role { margin-left: 74px; }
+}
