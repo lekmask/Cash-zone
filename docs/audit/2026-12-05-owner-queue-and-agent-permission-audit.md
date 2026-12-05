@@ -135,3 +135,40 @@ Le snapshot `remote-history.json` n'associe pas ces quatre fichiers à une versi
 ### CI des nouveaux correctifs
 - Le test de hiérarchie et d'éligibilité des assistants passe dans le workflow qualité.
 - Une première vérification Deno a révélé des types JSDoc trop stricts dans le helper; les types ont été ajustés. Le nouveau type-check et le replay SQL sur le dernier commit sont en cours au moment de la mise à jour de ce rapport.
+
+
+### Corrélation finale des sept HTTP 503 — journaux unifiés (lecture seule)
+
+- Projet Supabase confirmé : `gsybqmxspsuvtypmhtwr` (cash-zone, eu-west-3). Les sept POST 503 sont corrélés à des identifiants de requête et d'exécution Edge distincts dans `function_edge_logs` :
+  - Inspecteur v10 : 2026-12-04 22:01:37.504 UTC, 34 ms, 112 octets.
+  - Contremaître v25 : 2026-12-04 22:02:18.462 UTC, 32 ms, 107 octets.
+  - Inspecteur v10 : 2026-12-05 02:20:17.166 UTC, 26 ms, 112 octets.
+  - Inspecteur v10 : 2026-12-05 03:04:10.074 UTC, 30 ms, 112 octets.
+  - Inspecteur v10 : 2026-12-05 03:24:03.868 UTC, 28 ms, 112 octets.
+  - Inspecteur v10 : 2026-12-05 19:23:33.839 UTC, 36 ms, 112 octets.
+  - Inspecteur v10 : 2026-12-05 19:23:52.225 UTC, 31 ms, 112 octets.
+- Les sept réponses portent `EDGE_FUNCTION_ERROR`. Les identifiants d'exécution correspondent à des événements `shutdown` dans les journaux de fonction, mais aucun message applicatif/stack trace n'est enregistré. Les réponses très rapides (26–36 ms) sont compatibles avec un échec au démarrage ou au début du handler, sans permettre de prouver lequel.
+- Pour chaque fenêtre d'incident contrôlée (± quelques minutes), les journaux PostgreSQL ne montrent aucune erreur SQL/RPC corrélée. Ils ne montrent que des événements normaux de checkpoint/realtime. Il n'y a donc pas de preuve que les sept 503 proviennent de `owner_architecture_inspect`, des tables de registre ou d'un refus SQL.
+- Le 503 du Contremaître survient 41 secondes après un 503 de l'inspecteur, mais il possède son propre `execution_id` et son propre `request_id`. Le code du Contremaître propage explicitement l'indisponibilité de l'inspecteur sous `ARCHITECTURE_INSPECTION_REQUIRED`; cette voie est plausible, mais la corrélation temporelle seule ne prouve pas qu'il s'agit de la cause de ce 503 gateway.
+- Les versions Edge sont explicitement confirmées par `deployment_id` : inspecteur v10 (6 réponses), Contremaître v25 (1 réponse). Le Contremaître v26 constaté lors de l'inventaire ultérieur n'est pas la version de cet incident du 4 décembre à 22:02 UTC. La dérive entre le code déployé et le contrat renforcé de la branche reste un problème séparé des 503 gateway.
+- Conclusion diagnostic : cause racine des sept 503 non déterminable avec la télémétrie historique. L'absence de logs applicatifs empêche de distinguer exception non capturée, échec d'initialisation runtime ou arrêt avant le premier log. Aucun lien causal Postgres n'est établi.
+
+### Correctif de diagnostic préparé sur branche isolée
+
+- Sur la branche `audit/queue-lease-idempotency-hardening-2026-12-05`, l'inspecteur et le Contremaître ont maintenant un garde-fou externe autour du handler : en cas d'exception non capturée, ils écrivent un événement JSON `owner_edge_unhandled_exception` avec nom de fonction, identifiant de requête, étape fonctionnelle et classe d'erreur seulement.
+- Le journal n'inclut ni message brut d'exception, ni prompt, JWT, en-tête, identifiant OWNER, clé, secret ou donnée métier. La réponse de secours utilise le code `OWNER_EDGE_UNHANDLED` et un identifiant de corrélation.
+- Les étapes instrumentées couvrent validation, configuration, authentification/permissions, RPC d'inspection, lecture du registre, appel inspecteur et paramètres de concurrence. Les erreurs déjà gérées gardent leurs réponses fonctionnelles existantes.
+- Un test statique vérifie la présence de l'événement structuré, des champs de corrélation et l'absence de journalisation brute du message d'erreur.
+- Ce correctif n'est pas déployé. Il permettra d'identifier le prochain incident, pas de reconstituer rétroactivement la cause des sept anciens 503.
+
+### Conditions de synchronisation des six profils — recontrôle SQL
+
+- Relecture SQL directe des six clés : 6/6 absentes du registre, 0 grant chacune, aucun `models.select` ni `tools.invoke.read` effectif. Elles restent donc non enregistrées et non exécutables.
+- Le code `ai-permission-control?action=sync` exige une session OWNER valide, un compte OWNER canonique et un JWT AAL2 dont `auth_time` est âgé de cinq minutes maximum. Le payload doit contenir les tableaux complets `agents` et `grants`; la RPC `owner_sync_ai_agent_permissions` est appelée uniquement après ces contrôles.
+- La synchronisation peut remplacer les grants des agents inclus. Il faut préparer et comparer le jeu complet des agents et grants, vérifier les parents, le profil de permission, les permissions allowlistées et les collisions avant toute future approbation OWNER/AAL2. Un simple ajout des six lignes sans le jeu complet n'est pas sûr.
+- Aucun endpoint `sync`, aucune RPC de synchronisation, aucun test de permission avec effet d'audit, aucune inspection qui écrit, aucune activation et aucune migration n'ont été appelés pendant cette vérification.
+
+### CI après instrumentation
+
+- Le dernier commit a déclenché les workflows qualité, migration locale et construction de l'artefact Pages. La CI est en cours au moment de cet addendum; le résultat final doit être confirmé avant de déclarer ce correctif validé.
+- Le workflow Pages sur pull_request ne fait que construire et téléverser un artefact; le job de déploiement est conditionné à un push sur `main` ou à un lancement manuel sur `main`. Aucun déploiement n'a été exécuté.
