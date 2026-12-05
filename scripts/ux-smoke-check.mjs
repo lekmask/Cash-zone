@@ -7,6 +7,7 @@ const theme = await readFile(new URL("../src/style.css", import.meta.url), "utf8
 const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8");
 const aiConsole = await readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8");
 const memoryCloud = await readFile(new URL("../src/MemoryCloud.jsx", import.meta.url), "utf8");
+const infrastructureEditor = await readFile(new URL("../src/InfrastructureLiveEditor.jsx", import.meta.url), "utf8");
 const blompManager = await readFile(new URL("../supabase/functions/blomp-account-manager/index.ts", import.meta.url), "utf8");
 const blompStorageRuntime = await readFile(new URL("../supabase/functions/_shared/blomp-storage-runtime.ts", import.meta.url), "utf8");
 const memoryCloudFunction = await readFile(new URL("../supabase/functions/memory-cloud/index.ts", import.meta.url), "utf8");
@@ -74,6 +75,16 @@ assert.ok(app.includes('if (activePage === "Memory Cloud" && !isOwner) return re
 assert.ok(aiConsole.includes('...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : [])'), "The nested AI-console storage tab must remain explicitly opt-in");
 assert.ok(aiConsole.includes('lazy(() => import("./MemoryCloud"))'), "Memory Cloud must remain lazy-loaded");
 assert.ok(memoryCloud.includes("aucune limite logicielle fixe"), "The Blomp account manager must not impose an arbitrary software account cap");
+assert.ok(aiConsole.includes('import AIArchitecture from "./AIArchitecture.jsx"'), "AI console must load the architecture module");
+assert.ok(aiConsole.includes('tab === "architecture"') && aiConsole.includes("<AIArchitecture bots={bots} onNotice={record}/>"), "Architecture Live must remain available from the AI console");
+assert.ok(infrastructureEditor.includes("cash-zone-owner-infrastructure-v1"), "Infrastructure editor must persist its draft under a stable local key");
+assert.ok(infrastructureEditor.includes("Exporter") && infrastructureEditor.includes("Importer"), "Infrastructure editor must support JSON export and import");
+assert.ok(infrastructureEditor.includes("Ajouter une catégorie") && infrastructureEditor.includes("Ajouter"), "Infrastructure editor must support adding categories and components");
+assert.ok(infrastructureEditor.includes("Appliquer à la fiche") && infrastructureEditor.includes("Supprimer"), "Infrastructure editor must support editing and deleting component records");
+assert.ok(infrastructureEditor.includes("Aucun champ ne permet d'afficher ou d'exporter une valeur secrète"), "Infrastructure editor must never expose secret values");
+assert.ok(infrastructureEditor.includes("Brouillon local") && infrastructureEditor.includes("aucune modification serveur publiée"), "Infrastructure editor must distinguish local drafts from server changes");
+assert.ok(infrastructureEditor.includes("Telegram Mini App") && infrastructureEditor.includes("Blomp") && infrastructureEditor.includes("Supabase") && infrastructureEditor.includes("Cloudflare"), "Infrastructure inventory must include the main access and service layers");
+
 assert.ok(memoryCloud.includes("verify-roundtrip") && memoryCloud.includes("set-writes"), "Storage writes must require round-trip verification and explicit OWNER activation");
 assert.ok(blompManager.includes('profile?.role !== "OWNER"') && blompManager.includes("hasAal2(token)"), "Blomp account management must require OWNER role and AAL2");
 assert.ok(blompManager.includes("owner_store_blomp_secret") && blompStorageRuntime.includes("owner_read_blomp_secret"), "Blomp credentials must be stored and read through Supabase Vault RPCs");

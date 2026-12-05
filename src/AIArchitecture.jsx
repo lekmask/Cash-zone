@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { Activity, Bot, Cable, Check, ChevronDown, ChevronRight, Cloud, Database, GitBranch, KeyRound, LockKeyhole, Plus, Save, Shield, ShieldCheck, Workflow, X, Crown, BrainCircuit, Server, Globe, FileText, Mail, Code2, CreditCard, Trash2, Eye, Pencil, Play, Settings2, Search, ShieldAlert, CheckCircle2, RefreshCw } from "lucide-react";
 import "./ai-architecture.css";
+import InfrastructureLiveEditor from "./InfrastructureLiveEditor.jsx";
 
 const BASE_NODES = [
   { id: "owner", label: "OWNER ROOT", kind: "security", detail: "Autorité suprême · validation finale", x: 290, y: 20 },
@@ -169,6 +170,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
       <button className={section==="org"?"active":""} onClick={()=>setSection("org")}><GitBranch size={14}/> Organigramme</button>
       <button className={section==="permissions"?"active":""} onClick={()=>setSection("permissions")}><KeyRound size={14}/> Autorisations</button>
       <button className={section==="links"?"active":""} onClick={()=>setSection("links")}><Cable size={14}/> Liaisons</button>
+      <button className={section==="inventory"?"active":""} onClick={()=>setSection("inventory")}><Database size={14}/> Inventaire modifiable</button>
     </div>
     {section==="org" && <>
       <div className="cz-org-intro"><Crown size={18}/><div><strong>OWNER ROOT · autorité finale</strong><small>La direction IA coordonne. Les pôles spécialisés exécutent uniquement dans leurs périmètres autorisés.</small></div></div>
@@ -204,6 +206,7 @@ export default function AIArchitecture({ bots = [], onNotice }) {
       <div className="cz-arch-panel"><h4><Cable size={16}/> Créer une liaison organisationnelle</h4><label>Depuis<select value={from} onChange={e=>setFrom(e.target.value)}>{allNodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label><label>Vers<select value={to} onChange={e=>setTo(e.target.value)}>{allNodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label><label>Nature de la liaison<input value={linkLabel} onChange={e=>setLinkLabel(e.target.value)} maxLength={50}/></label><button onClick={addLink}><Plus size={14}/> Ajouter</button><button className="secondary" onClick={checks}><Check size={14}/> Vérifier</button></div>
       <div className="cz-arch-panel cz-arch-link-list"><h4><GitBranch size={16}/> Liaisons configurées</h4>{links.map(link=><div key={link.id}><span>{allNodes.find(n=>n.id===link.from)?.label||link.from} → {allNodes.find(n=>n.id===link.to)?.label||link.to}</span><small>{link.label}</small><button aria-label="Supprimer la liaison" onClick={()=>setLinks(v=>v.filter(x=>x.id!==link.id))}><X size={14}/></button></div>)}</div>
     </>}
+    {section==="inventory" && <InfrastructureLiveEditor onNotice={onNotice}/>}
     {message&&<p className="cz-arch-message" role="status">{message}</p>}
     {serverAudit.length>0&&<div className="cz-arch-panel"><h4><Activity size={16}/> Journal serveur récent</h4>{serverAudit.slice(0,8).map((event,i)=><div className="cz-audit-row" key={i}><span>{event.event_type} · {event.outcome}</span><small>{new Date(event.created_at).toLocaleString("fr-FR")}</small></div>)}</div>}<p className="cz-arch-footnote">Le serveur conserve la liste des agents, les droits et un journal de synchronisation. Les appels d'outils ne sont pas encore reliés à ce registre : chaque runtime devra vérifier le droit côté serveur avant toute exécution. Aucun secret n'est stocké dans le navigateur.</p>
   </section>;
