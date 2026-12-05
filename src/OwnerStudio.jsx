@@ -101,7 +101,7 @@ function Status({ value }) {
 }
 
 export default function OwnerStudio() {
-  const [section, setSection] = useState(() => { const requested = new URLSearchParams(window.location.search).get("ownerSection"); return OWNER_SECTIONS.has(requested) ? requested : "Tableaux de bord"; });
+  const [section, setSection] = useState(() => { const requested = new URLSearchParams(window.location.search).get("ownerSection"); return OWNER_SECTIONS.has(requested) ? requested : "Vue générale"; });
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [authState, setAuthState] = useState("checking");
@@ -608,7 +608,8 @@ export default function OwnerStudio() {
   return <main className="owner-manager">
     <aside className="om-sidebar">
       <a className="om-brand" href={OWNER_STUDIO_URL}>CASH ZONE <i>/</i> MANAGER</a>
-      <div className="om-user"><span>{(profile?.display_name || "OWNER").slice(0,1).toUpperCase()}</span><div><b>{profile?.display_name || "OWNER"}</b><small>Accès propriétaire vérifié</small></div></div>      <nav>{NAV.map(([label, Icon]) => <button key={label} className={section === label ? "selected" : ""} onClick={() => setSection(label)}><Icon size={17}/>{label}<ChevronRight size={14}/></button>)}</nav>
+      <div className="om-user"><span>{(profile?.display_name || "OWNER").slice(0,1).toUpperCase()}</span><div><b>{profile?.display_name || "OWNER"}</b><small>Accès propriétaire vérifié</small></div></div>      <nav aria-label="Navigation OWNER">{NAV.map(([label, Icon]) => <button type="button" key={label} className={section === label ? "selected" : ""} aria-current={section === label ? "page" : undefined} onClick={() => setSection(label)}><Icon size={17}/><span>{label}</span><ChevronRight size={14}/></button>)}</nav>
+      <label className="om-mobile-section-picker"><span>Ouvrir une rubrique OWNER</span><select value={section} onChange={event => setSection(event.target.value)}>{NAV.map(([label])=><option key={label} value={label}>{label}</option>)}</select></label>
       <div className="om-sidebar-bottom"><span className="om-live-dot"/> Session sécurisée <button onClick={signOut}><LogOut size={14}/> Déconnexion</button></div>
     </aside>
 
@@ -620,13 +621,10 @@ export default function OwnerStudio() {
 
       {notice && <div className="om-notice"><CheckCircle2 size={16}/>{notice}<button onClick={() => setNotice("")}><X size={15}/></button></div>}
 
-      <section className="om-panel" aria-label="Comptes du propriétaire">
-        <header><div><small>IDENTITÉ DU PROPRIÉTAIRE</small><h3>Comptes reconnus comme les tiens</h3></div><ShieldCheck size={18}/></header>
-        <div className="om-team-grid">
-          <article className="om-team"><header><b>Lek</b><span className="om-pill">Compte associé</span></header><p className="om-muted">Connexion e-mail</p></article>
-          <article className="om-team"><header><b>Jenny Wap</b><span className="om-pill">Compte associé</span></header><p className="om-muted">Compte OWNER</p></article>
-        </div>
-        <p className="om-muted">Ces deux profils sont présentés comme appartenant au même propriétaire. Leurs connexions, rôles techniques, soldes et historiques restent distincts ; cette mention ne modifie aucun droit d’accès.</p>
+      <section className="om-identity-strip" aria-label="Session propriétaire active">
+        <span className="om-identity-icon"><ShieldCheck size={18}/></span>
+        <span><small>SESSION OWNER AUTHENTIFIÉE</small><strong>{profile?.display_name || "Propriétaire"}</strong><em>{session?.user?.email || "Identité confirmée par Supabase"}</em></span>
+        <span className="om-identity-level">AAL2 · VÉRIFIÉ</span>
       </section>
 
       {section === "Tableaux de bord" && <div className="om-page">
