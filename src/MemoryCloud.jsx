@@ -260,7 +260,7 @@ export default function MemoryCloud({ onNotice }) {
         <input id="mc-secret-key" type="password" autoComplete="new-password" value={secretAccessKey} onChange={event => setSecretAccessKey(event.target.value)} required/>
         <small>Les identifiants sont transmis uniquement au serveur via HTTPS, chiffrés dans Vault et jamais renvoyés à l'interface. N'envoie jamais ces clés dans le chat.</small>
         <button type="submit" className="primary-button" disabled={accountBusy || !label.trim() || !bucket.trim() || !accessKeyId || !secretAccessKey}>
-          {accountBusy ? "Vérification et enregistrement…" : "Enregistrer le compte"}
+          {accountBusy ? "Enregistrement…" : "Enregistrer le compte"}
         </button>
       </form>
     </article>
@@ -344,9 +344,9 @@ export default function MemoryCloud({ onNotice }) {
     </article>
 
     <div className="mc-feature-grid">
-      <article className="mc-feature"><Archive size={20}/><h3>Sauvegardes & versions</h3><p>Espaces séparés, routes configurables et comptes multiples.</p><span>Aller-retour vérifiée avant activation</span></article>
+      <article className="mc-feature"><Archive size={20}/><h3>BACKUP & archives</h3><p>Dépôt de fichiers chiffrés dans l’espace BACKUP. Les sauvegardes automatiques de la base et la restauration guidée restent à connecter.</p><span>Aller-retour vérifiée avant activation</span></article>
       <article className="mc-feature"><RefreshCw size={20}/><h3>Agents & mémoire IA</h3><p>Chaque agent conserve son index et ses objets dans l'espace qui lui est affecté.</p><span>Index Supabase · fichiers Blomp</span></article>
-      <article className="mc-feature"><Activity size={20}/><h3>Quotas & surveillance</h3><p>Les comptes sont gérés séparément ; les quotas réels restent ceux du fournisseur.</p><span>Pas de plafond logiciel arbitraire</span></article>
+      <article className="mc-feature"><Activity size={20}/><h3>Comptes & capacité</h3><p>Les comptes sont gérés séparément ; les quotas et limites réels restent ceux du fournisseur.</p><span>Pas de plafond logiciel arbitraire</span></article>
       <article className="mc-feature"><LockKeyhole size={20}/><h3>Chiffrement applicatif</h3><p>Clés Blomp dans Supabase Vault, contenus chiffrés AES-256-GCM avant transfert et accès OWNER AAL2.</p><span>Ne pas archiver de secrets en clair</span></article>
     </div>
     {error && <p className="form-error" role="alert">{error}</p>}
