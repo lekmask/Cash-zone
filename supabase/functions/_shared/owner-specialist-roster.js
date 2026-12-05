@@ -51,8 +51,9 @@ export function enrichSpecialistRoster(roster, agentRoles, manifestSpecialists) 
 }
 
 /**
- * @param {SpecialistRosterEntry[]} roster
- * @returns {SpecialistRosterEntry[]}
+ * @template {SpecialistRosterEntry} T
+ * @param {T[]} roster
+ * @returns {T[]}
  */
 export function eligibleSpecialists(roster) {
   return (roster || []).filter(specialist =>
