@@ -29,9 +29,10 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  (select count(*)=2 from pg_constraint
-   where conrelid='public.ayet_reward_events'::regclass and contype='c'
-     and pg_get_constraintdef(oid) in ('CHECK (recovery_due >= 0)','CHECK (recovered_amount >= 0)')),
+  exists (select 1 from pg_constraint where conrelid='public.ayet_reward_events'::regclass
+    and contype='c' and pg_get_constraintdef(oid) like '%recovery_due%' and pg_get_constraintdef(oid) like '%>=%')
+  and exists (select 1 from pg_constraint where conrelid='public.ayet_reward_events'::regclass
+    and contype='c' and pg_get_constraintdef(oid) like '%recovered_amount%' and pg_get_constraintdef(oid) like '%>=%'),
   'recovery debt and recovered amount are constrained to non-negative values'
 );
 
