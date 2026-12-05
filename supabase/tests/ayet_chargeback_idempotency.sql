@@ -157,5 +157,7 @@ select extensions.throws_ok(
 
 delete from auth.users where id in (select id from ayet_chargeback_test_users);
 drop table ayet_chargeback_test_users;
+select set_config('request.jwt.claim.role','',false);
+select set_config('request.jwt.claims','{}',false);
 
 select * from extensions.finish();
