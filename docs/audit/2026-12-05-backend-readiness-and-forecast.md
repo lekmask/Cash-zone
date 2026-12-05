@@ -114,3 +114,9 @@ Lecture seule du catalogue de production : les cinq codes attendus sont actifs :
 Cela confirme que les droits nécessaires existent dans le catalogue. Cela ne prouve pas qu'ils sont attribués aux agents : la correction de la PR #285 les contrôle au moment de chaque opération. Aucun grant n'a été ajouté.
 
 La CI de la PR #285 a réussi sur le commit final contrôlé : typage des fonctions Edge, cinq tests de plan de permissions/périmètre de lecture, audit des dépendances et build. La PR reste en brouillon et n'est pas fusionnée.
+
+### Grants mémoire observés
+
+Le registre des grants contient 50 agents avec `memory.read.own` et 50 avec `memory.write.own`. Aucun grant n'a été trouvé pour `memory.read.shared`, `memory.write.shared` ou `memory.delete`. Le catalogue de ces trois permissions est actif et les marque respectivement à risque élevé, élevé et critique avec approbation OWNER requise.
+
+Conséquence prévisible après mise en service du correctif mémoire : les lectures privées continuent pour les agents autorisés, mais les lectures partagées, écritures partagées et suppressions sont refusées par défaut. La solution sûre est d'accorder ensuite les permissions uniquement à une liste d'agents approuvée par l'OWNER, après vérification de leur besoin métier ; aucune attribution n'a été faite pendant cet audit.
