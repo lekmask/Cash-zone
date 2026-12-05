@@ -276,8 +276,10 @@ export default function OwnerStudio() {
     if (authState !== "owner" || !supabase) return undefined;
     let alive = true;
     let channel = null;
-    supabase.functions.invoke("memory-cloud", { body: { action: "status" } }).then(({ data, error }) => {
-      if (alive && !error) setBlompArchiveAvailable(data?.blomp?.configured === true && data?.uploads_enabled === true);
+    supabase.functions.invoke("blomp-account-manager", { body: { action: "list" } }).then(({ data, error }) => {
+      const archiveRoute = data?.routes?.find(route => route.namespace === "DATA_ARCHIVES" && route.is_primary === true);
+      const archiveAccount = data?.accounts?.find(account => account.id === archiveRoute?.storage_account_id && account.status === "ACTIVE" && Boolean(account.roundtrip_verified_at));
+      if (alive && !error) setBlompArchiveAvailable(data?.settings?.writes_enabled === true && Boolean(archiveAccount));
     }).catch(() => { if (alive) setBlompArchiveAvailable(false); });
     const loadSharedConversation = async () => {
       setChatHistoryLoading(true); setChatError("");
@@ -496,28 +498,18 @@ export default function OwnerStudio() {
   };
 
   const archiveConversationToBlomp = async () => {
-    if (!chatConversationId || !supabase || chatArchiveBusy) return;
+    if (!chatConversationId || !supabase || chatArchiveBusy || !blompArchiveAvailable) return;
     setChatArchiveBusy(true); setChatError("");
     try {
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-      if (userError || !user?.id) throw new Error("Session OWNER introuvable.");
-      const { data: rows, error: rowsError } = await supabase.from("assistant_messages").select("id,role,content,created_at,request_id")
-        .eq("conversation_id", chatConversationId).order("created_at", { ascending: true }).limit(2000);
-      if (rowsError) throw rowsError;
-      const payload = JSON.stringify({ format: "cash-zone-conversation-v1", archived_at: new Date().toISOString(), conversation_id: chatConversationId, messages: rows || [] });
-      const size = new Blob([payload]).size;
-      if (size > 4 * 1024 * 1024) throw new Error("Archive supérieure à 4 Mio : exporte-la puis découpe-la avant archivage.");
-      const key = `owner/${user.id}/conversation-${chatConversationId}-${Date.now()}.json`;
-      const { data: signed, error: signError } = await supabase.functions.invoke("memory-cloud", { body: { action: "create-upload", key, contentType: "application/json", size, label: "Historique conversation CASH ZONE", space: "OWNER" } });
-      if (signError) throw signError;
-      if (signed?.error) throw new Error(signed.error);
-      const upload = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/json", "x-amz-server-side-encryption": "AES256" }, body: payload });
-      if (!upload.ok) throw new Error(`Blomp a refusé l'archive (HTTP ${upload.status}).`);
-      const { error: completeError } = await supabase.functions.invoke("memory-cloud", { body: { action: "complete-upload", key, label: "Historique conversation CASH ZONE", contentType: "application/json", size, space: "OWNER" } });
-      if (completeError) throw completeError;
-      setNotice("Archive de conversation transférée vers Blomp.");
-    } catch (error) { setChatError(error?.message || "Archivage Blomp indisponible. Vérifie la configuration et l'activation sécurisée du stockage."); }
-    finally { setChatArchiveBusy(false); }
+      const { data, error } = await supabase.functions.invoke("conversation-archive-guarded", {
+        body: { conversation_id: chatConversationId }
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setNotice(data?.message || `Archive Blomp créée (${data?.message_count || 0} messages).`);
+    } catch (error) {
+      setChatError(error?.message || "Archivage Blomp indisponible. Vérifie le routage DATA_ARCHIVES et la session OWNER AAL2.");
+    } finally { setChatArchiveBusy(false); }
   };
 
   const signInOwner = async event => {
