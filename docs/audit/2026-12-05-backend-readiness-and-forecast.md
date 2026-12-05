@@ -120,3 +120,13 @@ La CI de la PR #285 a réussi sur le commit final contrôlé : typage des foncti
 Le registre des grants contient 50 agents avec `memory.read.own` et 50 avec `memory.write.own`. Aucun grant n'a été trouvé pour `memory.read.shared`, `memory.write.shared` ou `memory.delete`. Le catalogue de ces trois permissions est actif et les marque respectivement à risque élevé, élevé et critique avec approbation OWNER requise.
 
 Conséquence prévisible après mise en service du correctif mémoire : les lectures privées continuent pour les agents autorisés, mais les lectures partagées, écritures partagées et suppressions sont refusées par défaut. La solution sûre est d'accorder ensuite les permissions uniquement à une liste d'agents approuvée par l'OWNER, après vérification de leur besoin métier ; aucune attribution n'a été faite pendant cet audit.
+
+### État réel des objets concernés (production, lecture seule)
+
+La comparaison ne s'arrête pas au journal des migrations : les objets distants ont aussi été inspectés.
+- `owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)` : fonction absente.
+- Les deux fonctions de lease existent, mais leurs définitions actuelles ne contiennent pas le rejet explicite de `p_lease_seconds IS NULL`.
+- La contrainte `owner_agent_tasks_category_check` n'autorise actuellement que `CONTENU`, `APPARENCE`, `ERREUR`, `FONCTIONNALITE` et `GENERAL`, pas les catégories additionnelles prévues par le scheduler.
+- La file contient actuellement une seule tâche `FONCTIONNALITE / REQUESTED`.
+
+Ces écarts confirment que les trois migrations ci-dessus ne sont pas simplement absentes du journal : leurs changements attendus ne sont pas présents dans les objets vérifiés. Le scheduler reste absent, donc il ne faut surtout pas l'activer avant la réconciliation. Le worker existant doit également être vérifié contre ces contrats avant toute activation de nouveaux flux.
