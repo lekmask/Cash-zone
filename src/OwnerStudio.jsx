@@ -800,14 +800,14 @@ export default function OwnerStudio() {
       </div>}
 
       {section === "Sécurité" && <div className="om-page">
-        <div className="om-section-intro"><div><span className="om-eyebrow">SECURITY & GOVERNANCE</span><h2>Contrôles de sécurité</h2><p>Constats vérifiés lors de l'audit en lecture seule du 2 décembre 2026.</p></div></div>
+        <div className="om-section-intro"><div><span className="om-eyebrow">SECURITY & GOVERNANCE</span><h2>Contrôles de sécurité</h2><p>Dernier audit Supabase en lecture seule : 5 décembre 2026. Les valeurs sont des constats datés, pas un monitoring temps réel.</p></div></div>
         <div className="om-security-grid">
-          <article><span className="om-alert-icon"><CircleAlert/></span><b>27 RPC SECURITY DEFINER</b><strong>À examiner</strong><small>Exécutables par authenticated ; vérification individuelle requise, aucune révocation globale.</small></article>
-          <article><span className="om-alert-icon"><CircleAlert/></span><b>6 tables RLS sans politique</b><strong>À confirmer</strong><small>Accès probablement réservé au serveur ; confirmer les usages avant d'ajouter des politiques.</small></article>
-          <article><span className="om-alert-icon"><CircleAlert/></span><b>Protection mots de passe compromis</b><strong>Désactivée</strong><small>À activer dans Supabase Auth après recette des parcours de connexion.</small></article>
-          <article><span className="om-alert-icon"><Activity/></span><b>24 index FK manquants</b><strong>À optimiser</strong><small>Proposition SQL séparée ; aucune migration appliquée.</small></article>
+          <article><span className="om-alert-icon"><ShieldCheck/></span><b>61 tables publiques</b><strong>RLS activé sur 61</strong><small>Aucune table publique contrôlée sans RLS lors du dernier relevé.</small></article>
+          <article><span className="om-alert-icon"><CircleAlert/></span><b>55 fonctions SECURITY DEFINER</b><strong>35 à revoir</strong><small>L’advisor signale 35 fonctions exécutables par authenticated. Revue fonction par fonction avant toute révocation.</small></article>
+          <article><span className="om-alert-icon"><Activity/></span><b>Advisors Supabase</b><strong>Aucun CRITICAL signalé</strong><small>Ce résultat ne remplace pas un audit complet des permissions, des secrets et des chemins d’exécution.</small></article>
+          <article><span className="om-alert-icon"><LockKeyhole/></span><b>Actions sensibles</b><strong>AAL2 et approbation OWNER</strong><small>Aucune activation d’agent, migration distante, opération financière ou publication automatique n’est autorisée par cet écran.</small></article>
         </div>
-        <div className="om-note"><LockKeyhole size={16}/> Les secrets ne sont jamais affichés. Les opérations IAM, migrations, rôles, paiements et déploiements exigent un diff précis et une approbation OWNER explicite.</div>
+        <div className="om-note"><LockKeyhole size={16}/> Les secrets ne sont jamais affichés. Les permissions SQL doivent être vérifiées individuellement ; aucune révocation globale n’est effectuée depuis cette console.</div>
       </div>}
 
       {section === "Assistant OWNER" && <div className="om-page">
