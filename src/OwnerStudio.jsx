@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowRight, Bot, CheckCircle2, ChevronRight, CircleAlert,
+  Activity, ArrowRight, Bot, CheckCircle2, ChevronRight, CircleAlert, Grid2X2,
   Cloud, Code2, Crown, Database, GitBranch, GitPullRequest, LayoutDashboard,
   LockKeyhole, LogOut, MessageSquare, Plus, RefreshCw, Send, ShieldCheck,
   Search, Sparkles, Terminal, Workflow, X
@@ -18,6 +18,7 @@ const OWNER_STUDIO_URL = `${APP_HOME.endsWith("/") ? APP_HOME : `${APP_HOME}/`}?
 
 const NAV = [
   ["Vue générale", LayoutDashboard],
+  ["Tableaux de bord", Grid2X2],
   ["Équipes IA", Bot],
   ["Contremaître", Crown],
   ["Tâches", Workflow],
@@ -27,7 +28,7 @@ const NAV = [
 ];
 
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
-const OWNER_SECTIONS = new Set(["Vue générale", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
+const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
 const OWNER_DASHBOARDS = [
   { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
   { id: "manager", label: "Manager avancé", description: "Vue générale du poste de pilotage et des équipes", section: "Vue générale", icon: Crown },
@@ -561,16 +562,12 @@ export default function OwnerStudio() {
         <p className="om-muted">Ces deux profils sont présentés comme appartenant au même propriétaire. Leurs connexions, rôles techniques, soldes et historiques restent distincts ; cette mention ne modifie aucun droit d’accès.</p>
       </section>
 
-      {section === "Vue générale" && <div className="om-page">
-        <section className="om-hero"><div><span className="om-eyebrow"><Sparkles size={13}/> OWNER COMMAND CENTER</span><h2>Le poste de pilotage<br/><em>de CASH ZONE.</em></h2><p>Gère les tâches du projet, supervise les équipes IA et accède aux services depuis une console protégée.</p></div><div className="om-hero-mark"><Bot size={42}/><b>OWNER CORE</b><small>6 équipes · rôles métiers dynamiques</small></div></section>
-        <div className="om-metrics">
-          <article><small>TÂCHES TOTALES</small><b>{counts.total}</b><span>File OWNER</span></article>
-          <article><small>EN ATTENTE</small><b>{counts.requested}</b><span>À traiter par un worker</span></article>
-          <article><small>EN COURS</small><b>{counts.processing}</b><span>Réservées par un worker</span></article>
-          <article><small>TERMINÉES</small><b>{counts.completed}</b><span>Résultats enregistrés</span></article>
-        </div>
+      {section === "Tableaux de bord" && <div className="om-page">
         <section className="om-dashboard-hub">
-          <div className="om-dashboard-hub-heading"><div><span className="om-eyebrow">OWNER DASHBOARD HUB</span><h2>Tous tes tableaux de bord</h2><p>Un point d’entrée unique vers les consoles métier, les outils IA, les services et la sécurité.</p></div><span className="om-pill">ACCÈS CENTRALISÉS</span></div>
+          <div className="om-dashboard-hub-heading">
+            <div><span className="om-eyebrow"><Grid2X2 size={13}/> OWNER DASHBOARD HUB</span><h2>Tous tes tableaux de bord</h2><p>Un onglet central pour ouvrir les consoles déjà créées, sans dupliquer leurs données ni leurs permissions.</p></div>
+            <span className="om-pill">{OWNER_DASHBOARDS.length} ESPACES</span>
+          </div>
           <div className="om-dashboard-grid">
             {OWNER_DASHBOARDS.map(item => {
               const Icon = item.icon;
@@ -581,7 +578,18 @@ export default function OwnerStudio() {
               </a>;
             })}
           </div>
+          <p className="om-footnote">Les tableaux de bord restent reliés à leurs modules d’origine. Les fonctions qui dépendent d’un partenaire, d’une clé API ou d’un service externe conservent leur état de configuration actuel.</p>
         </section>
+      </div>}
+
+      {section === "Vue générale" && <div className="om-page">
+        <section className="om-hero"><div><span className="om-eyebrow"><Sparkles size={13}/> OWNER COMMAND CENTER</span><h2>Le poste de pilotage<br/><em>de CASH ZONE.</em></h2><p>Gère les tâches du projet, supervise les équipes IA et accède aux services depuis une console protégée.</p></div><div className="om-hero-mark"><Bot size={42}/><b>OWNER CORE</b><small>6 équipes · rôles métiers dynamiques</small></div></section>
+        <div className="om-metrics">
+          <article><small>TÂCHES TOTALES</small><b>{counts.total}</b><span>File OWNER</span></article>
+          <article><small>EN ATTENTE</small><b>{counts.requested}</b><span>À traiter par un worker</span></article>
+          <article><small>EN COURS</small><b>{counts.processing}</b><span>Réservées par un worker</span></article>
+          <article><small>TERMINÉES</small><b>{counts.completed}</b><span>Résultats enregistrés</span></article>
+        </div>
         <div className="om-grid-two">
           <article className="om-panel"><header><div><small>GESTION IMMÉDIATE</small><h3>Actions du manager</h3></div><LayoutDashboard size={18}/></header>
             <button className="om-action-row" onClick={() => setSection("Tâches")}><Plus/>Créer et suivre une tâche<ArrowRight/></button>
