@@ -101,6 +101,13 @@ assert.ok(ownerStudio.includes('url.searchParams.set("ownerPage", item.page)'), 
 assert.ok(main.includes('routeParams.get("owner") === "1"'), "OWNER Studio query route must be recognized by the application entry point");
 assert.ok(main.includes("const hasOwnerPageRoute = routeParams.has(\"ownerPage\")"), "Cross-console routes must stay in the main application shell");
 assert.ok(aiConsole.includes('NAV.some(([id]) => id === initialTab) ? initialTab : "overview"'), "AI dashboard deep links must resolve only to supported tabs");
+const aiDashboardRoutes = ["Vue générale IA", "Diagnostic live", "Agents & métiers", "Laboratoire IA", "Automatisations IA", "Architecture IA", "Mémoire IA", "Connexions IA", "Sécurité IA", "Réglages IA", "Journaux système"];
+for (const route of aiDashboardRoutes) {
+  assert.ok(app.includes(`"${route}"`), `Dedicated OWNER dashboard route must be registered: ${route}`);
+  assert.ok(ownerStudioLayout.includes(`page: "${route}"`), `Dashboard hub must link to its own page: ${route}`);
+}
+assert.ok(app.includes("Object.hasOwn(AI_DASHBOARD_ROUTES, activePage)"), "Dedicated AI dashboards must render independently from their deep links");
+
 
 console.log("CASH ZONE UX smoke checks passed.");
 
