@@ -14,7 +14,7 @@
     "supabase:push": "bash scripts/supabase-push.sh",
     "supabase:deploy": "bash scripts/supabase-deploy.sh",
     "audit:dependencies": "npm audit --audit-level=moderate",
-    "check:ci": "npm run build && node scripts/owner-ui-smoke-check.mjs && node scripts/ux-smoke-check.mjs && node scripts/cash-zone-mail-check.mjs && npm run offerwall:check && npm run ayet:check && npm run test:cloudflare-ai && npm run test:free-ai && npm run test:ai-policy && npm run test:owner-scheduler && npm run test:owner-scheduler-policy && npm run test:owner-task-categories && npm run test:owner-specialist-roster && npm run test:owner-worker-order && npm run test:owner-runtime && npm run test:owner-gateway && npm run test:backup-policy && npm run test:prediction-agent-policy && npm run test:chat-import && npm run test:owner-chat-archive-policy",
+    "check:ci": "npm run build && node scripts/owner-ui-smoke-check.mjs && node scripts/ux-smoke-check.mjs && node scripts/cash-zone-mail-check.mjs && npm run offerwall:check && npm run ayet:check && npm run test:cloudflare-ai && npm run test:free-ai && npm run test:ai-policy && npm run test:owner-scheduler && npm run test:owner-scheduler-policy && npm run test:owner-task-categories && npm run test:owner-specialist-roster && npm run test:owner-worker-order && npm run test:owner-runtime && npm run test:owner-gateway && npm run test:backup-policy && npm run test:prediction-agent-policy && npm run test:chat-import && npm run test:owner-chat-archive-policy && npm run test:owner-terminal-detachment",
     "offerwall:check": "node scripts/offerwall-gg-check.mjs",
     "ayet:check": "node scripts/ayet-rewards-check.mjs",
     "test:cloudflare-ai": "node --test cloudflare/cash-zone-ai-free/index.test.mjs",
@@ -30,7 +30,8 @@
     "test:owner-gateway": "node --test cloudflare/cash-zone-owner-gateway/signature.test.mjs",
     "test:prediction-agent-policy": "node scripts/prediction-agent-policy-check.mjs",
     "test:chat-import": "node --test scripts/chat-import.test.mjs",
-    "test:owner-chat-archive-policy": "node scripts/owner-chat-archive-policy-check.mjs"
+    "test:owner-chat-archive-policy": "node scripts/owner-chat-archive-policy-check.mjs",
+    "test:owner-terminal-detachment": "node scripts/owner-terminal-detachment-check.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
