@@ -82,6 +82,14 @@ Le snapshot `remote-history.json` n'associe pas ces quatre fichiers à une versi
 - Cela signifie qu'une requête ordinaire au Contremaître peut provoquer une synchronisation du registre métier comme effet secondaire. Cette écriture n'a pas été déclenchée pendant le présent audit. Une séparation explicite entre snapshot strictement en lecture seule et synchronisation de manifeste, avec action OWNER/AAL2 distincte, est requise avant toute réactivation.
 - Le workflow CI ne notifie l'inspecteur que sur un push vers `main`; les exécutions pull_request de cette branche ne déclenchent pas ce hook.
 
+
+### Cloudflare Cron et ordre de garde du worker manuel
+- Lecture Cloudflare API : seuls les Workers `cash-zone` et `spring-forest-a369` sont présents dans le compte consulté. Le Worker `cash-zone-owner-scheduler` n'existe pas.
+- Les deux Workers existants ont chacun une liste de Cron Triggers vide. Le Cron `*/15 * * * *` existe uniquement dans le fichier local `cloudflare/cash-zone-owner-scheduler/wrangler.toml`; il n'est pas activé dans le compte Cloudflare.
+- Le Worker manuel Supabase `owner-agent-worker` est déployé, mais il appelait l'inspecteur (qui synchronise le registre métier) avant de vérifier `automation.workflow.run`. Comme le rôle automation distant est PLANNED, une requête bloquée pouvait tout de même provoquer la synchronisation préalable.
+- Correctif branche : déplacement du contrôle `workflow.run` avant l'appel à l'inspecteur, avec test de régression vérifiant l'ordre. Cela garantit qu'un worker refusé ne déclenche pas l'effet de bord de l'inspecteur.
+- Aucun Worker Cloudflare n'a été créé/modifié, aucun Cron n'a été configuré, aucune fonction Supabase n'a été déployée et aucun secret n'a été consulté.
+
 ### Conditions d'activation du scheduler — non satisfaites
 - La fonction Edge `owner-agent-scheduler` n'existe pas dans la liste des fonctions distantes.
 - La table `owner_agent_scheduler_runs` est absente.
