@@ -135,11 +135,41 @@ Deno.serve(async request => {
     const query = admin.from(body.action === "events" ? "owner_agent_task_events" : "owner_agent_tasks")
       .select(body.action === "events"
         ? "id,task_id,request_id,event_type,actor_type,actor_key,source_device,details,created_at"
-        : "id,title,category,status,result,error_code,agent_id,source_device,created_at,updated_at,started_at,completed_at,attempt_count")
+        : "id,title,prompt,category,status,result,error_code,agent_id,source_device,created_at,updated_at,started_at,completed_at,attempt_count")
       .eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(limit);
     const { data, error } = await query;
     if (error) return response(503, { error: "Le journal OWNER est indisponible." }, headers);
     return response(200, { ok: true, items: data || [], owner_id: ownerId }, headers);
   }
+  if (body?.action === "transition") {
+    const taskId = typeof body.task_id === "string" ? body.task_id : "";
+    const expectedStatus = typeof body.expected_status === "string" ? body.expected_status : "";
+    const nextStatus = typeof body.next_status === "string" ? body.next_status : "";
+    const device = DEVICES.has(body.source_device) ? body.source_device : "unknown";
+    if (!UUID.test(taskId)
+      || !((expectedStatus === "REQUESTED" && nextStatus === "CANCELLED")
+        || (expectedStatus === "FAILED" && nextStatus === "REQUESTED"))) {
+      return response(400, { error: "Transition de tâche invalide." }, headers);
+    }
+    const { data, error } = await admin.rpc("owner_agent_owner_transition_task", {
+      p_owner_id: ownerId,
+      p_actor_user_id: auth.user.id,
+      p_task_id: taskId,
+      p_expected_status: expectedStatus,
+      p_next_status: nextStatus,
+      p_source_device: device
+    });
+    if (error) {
+      if (error.code === "P0002") return response(404, { error: "Tâche introuvable dans l'espace OWNER." }, headers);
+      if (error.code === "40001") return response(409, { error: "Le statut de cette tâche a changé. Actualise la file avant de réessayer." }, headers);
+      if (error.code === "42501") return response(403, { error: "Transition non autorisée." }, headers);
+      console.error("OWNER task transition failed.", error.code || "unknown");
+      return response(503, { error: "La transition n'a pas pu être enregistrée dans le journal sécurisé." }, headers);
+    }
+    const task = Array.isArray(data) ? data[0] : data;
+    if (!task?.id) return response(409, { error: "Aucune transition n'a été effectuée." }, headers);
+    return response(200, { ok: true, task }, headers);
+  }
+
   return response(400, { error: "Action inconnue." }, headers);
 });
