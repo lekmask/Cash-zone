@@ -226,7 +226,11 @@ async function runDynamicSpecialist(
 }
 
 Deno.serve(async request => {
+  const diagnosticRequestId = request.headers.get("x-request-id") || crypto.randomUUID();
+  let diagnosticStage = "request_entry";
   const origin = request.headers.get("Origin"), headers = cors(origin);
+  try {
+  diagnosticStage = "request_validation";
   const json = (status: number, body: Json) => new Response(JSON.stringify(body), {
     status, headers: { ...headers, "Content-Type": "application/json" }
   });
@@ -263,6 +267,7 @@ Deno.serve(async request => {
     return json(503, { code: "OWNER_AGENT_CONFIG_MISSING", error: `Configuration serveur incomplète : ${missing.join(", ")}.` });
   }
 
+  diagnosticStage = "owner_identity_and_permissions";
   const client = createClient(url, anon, {
     auth: { autoRefreshToken: false, persistSession: false },
     global: { headers: { Authorization: `Bearer ${token}` } }
@@ -342,6 +347,7 @@ Deno.serve(async request => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 105000);
   try {
+    diagnosticStage = "inspector_http_call";
     // Chaque action OWNER commence par un inventaire réel de la base et du registre des métiers.
     const inspectorResponse = await fetch(`${url}/functions/v1/owner-architecture-inspector`, {
       method: "POST",
@@ -368,6 +374,7 @@ Deno.serve(async request => {
     const roster = inspection.specialists as DynamicSpecialist[];
     const eligibleRoster = eligibleSpecialists(roster);
 
+    diagnosticStage = "runtime_settings_read";
     const { data: runtimeSettings, error: runtimeSettingsError } = await client
       .from("owner_agent_runtime_settings")
       .select("max_model_concurrency")
@@ -489,5 +496,21 @@ Deno.serve(async request => {
     });
   } finally {
     clearTimeout(timeout);
+  }
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "owner_edge_unhandled_exception",
+      function: "owner-control-agent",
+      request_id: diagnosticRequestId,
+      stage: diagnosticStage,
+      error_name: error instanceof Error ? error.name : "UnknownError"
+    }));
+    return new Response(JSON.stringify({
+      code: "OWNER_EDGE_UNHANDLED",
+      request_id: diagnosticRequestId
+    }), {
+      status: 500,
+      headers: { ...headers, "Content-Type": "application/json" }
+    });
   }
 });
