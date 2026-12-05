@@ -6,6 +6,7 @@ const css = await readFile(new URL("../src/ux-polish.css", import.meta.url), "ut
 const theme = await readFile(new URL("../src/style.css", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8");
 const aiConsole = await readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8");
+const ownerStudioLayout = await readFile(new URL("../src/OwnerStudio.jsx", import.meta.url), "utf8");
 const memoryKnowledge = await readFile(new URL("../docs/knowledge/INDEX.md", import.meta.url), "utf8");
 const walletMigration = await readFile(new URL("../supabase/migrations/20261130193643_008_simulated_poker_deposits.sql", import.meta.url), "utf8");
 const conversionMigration = await readFile(new URL("../supabase/migrations/20261130193707_016_validate_wallet_amounts.sql", import.meta.url), "utf8");
@@ -117,7 +118,6 @@ const plusButtonBlock = app.match(/className={activePage === "Plus" \? "active n
 assert.ok(plusButtonBlock && plusButtonBlock[0].includes('navigateToPage("Plus")'), "Plus must open the full services page instead of an empty popover");
 assert.ok(app.includes('["Tableaux de bord OWNER", "Ouvrir directement le hub'), "OWNER Plus directory must expose a direct dashboard hub link");
 assert.ok(app.includes('url.searchParams.set("owner", "1")'), "Plus dashboard hub link must open OWNER Studio");
-const ownerStudioLayout = await readFile(new URL("../src/OwnerStudio.jsx", import.meta.url), "utf8");
 const ownerCss = await readFile(new URL("../src/owner-studio.css", import.meta.url), "utf8");
 assert.ok(ownerStudioLayout.includes('return OWNER_SECTIONS.has(requested) ? requested : "Tableaux de bord"'), "OWNER Studio must open on the dashboard hub by default");
 assert.ok(ownerStudioLayout.includes('className="om-rightbar"'), "OWNER Studio must provide a right-side dashboard navigation bar");
