@@ -9,7 +9,7 @@ const [command, runtime, gateway, migration, config, worker, ownerStudio, transi
   readFile("supabase/config.jsonc", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/wrangler.toml", "utf8"),
   readFile("src/OwnerStudio.jsx", "utf8"),
-  readFile("supabase/migrations/20261205233000_owner_task_transitions.sql", "utf8")
+  readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8")
 ]);
 
 assert.match(command, /hasAal2\(token\)/);
