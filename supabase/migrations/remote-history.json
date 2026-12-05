@@ -209,6 +209,11 @@
     {
       "version": "20261205004232",
       "name": "ai_memory_blomp_metadata"
+    },
+    {
+      "version": "20261205010637",
+      "name": "blomp_multi_account_manager_20261205",
+      "local_file": "20261205020000_blomp_multi_account_manager.sql"
     }
   ]
 }
