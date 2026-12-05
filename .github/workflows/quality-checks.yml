@@ -20,6 +20,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Test FREE-to-POKER wallet target guard
+        run: npm run test:wallet-conversion-guard
       - name: Verify off-site backup encryption and activation safeguards
         run: npm run test:backup-policy
       - name: Test Cloudflare AI adapter security and free-quota behavior
