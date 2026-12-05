@@ -7,7 +7,7 @@ export type OwnerEnvironmentContext = {
 
 export async function fetchOwnerEnvironmentContext(supabaseUrl: string, ingestKey: string | undefined, fetchImpl: typeof fetch = fetch): Promise<OwnerEnvironmentContext> {
   if (!ingestKey?.trim()) throw new Error('RUNTIME_INSPECTOR_KEY_MISSING');
-  const baseUrl = supabaseUrl.replace(/\\/+$/, '');
+  const baseUrl = supabaseUrl.endsWith('/') ? supabaseUrl.slice(0, -1) : supabaseUrl;
   const response = await fetchImpl(`${baseUrl}/functions/v1/owner-architecture-inspector`, {
     method: 'POST',
     headers: { 'x-owner-inspector-key': ingestKey, 'Content-Type': 'application/json' },
