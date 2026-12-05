@@ -107,6 +107,8 @@ for (const route of aiDashboardRoutes) {
   assert.ok(ownerStudioLayout.includes(`page: "${route}"`), `Dashboard hub must link to its own page: ${route}`);
 }
 assert.ok(app.includes("Object.hasOwn(AI_DASHBOARD_ROUTES, activePage)"), "Dedicated AI dashboards must render independently from their deep links");
+assert.ok(ownerStudioLayout.includes('page: "Memory Cloud", icon: Cloud'), "Memory Cloud must open its own module page rather than an AI console tab");
+
 
 
 console.log("CASH ZONE UX smoke checks passed.");
