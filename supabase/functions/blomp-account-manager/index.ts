@@ -171,7 +171,7 @@ Deno.serve(async request => {
 
       if (action === "disable") {
         const { error: updateError } = await admin.from("memory_storage_accounts")
-          .update({ status: "DISABLED" }).eq("id", accountId).eq("owner_id", ownerId);
+          .update({ status: "DISABLED", roundtrip_verified_at: null }).eq("id", accountId).eq("owner_id", ownerId);
         if (updateError) throw new Error("STORAGE_ACCOUNT_DISABLE_FAILED");
         await admin.from("memory_storage_routes").delete().eq("owner_id", ownerId).eq("storage_account_id", accountId);
         await admin.from("memory_storage_settings").update({
