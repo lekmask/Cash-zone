@@ -3,7 +3,7 @@
   "project_name": "cash-zone",
   "captured_at": "2026-12-05",
   "source": "Supabase read-only migration history",
-  "note": "Read-only snapshot of live Supabase migration versions, updated 2026-12-05. Local SQL filenames have been reconciled to the remote migration versions. This verifies version/name-to-file mapping, not cryptographic SQL checksums.",
+  "note": "Read-only snapshot of live Supabase migration versions, updated 2026-12-05. Explicit local_file aliases preserve original local filenames when migrations were applied through the management API. This verifies version/name-to-file mapping, not cryptographic SQL checksums.",
   "migrations": [
     {
       "version": "20261130193623",
@@ -199,7 +199,8 @@
     },
     {
       "version": "20261205003455",
-      "name": "secure_wheel_randomness_20261205"
+      "name": "secure_wheel_randomness_20261205",
+      "local_file": "20261205010000_secure_wheel_randomness.sql"
     },
     {
       "version": "20261205004230",
