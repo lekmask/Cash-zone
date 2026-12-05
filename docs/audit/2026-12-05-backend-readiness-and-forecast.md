@@ -232,3 +232,15 @@ Contrôle direct des journaux Supabase, fenêtre glissante de 24 heures au 5 dé
 - Le Contremaître v26 transforme tout échec non-2xx de l'inspecteur en réponse 503 `ARCHITECTURE_INSPECTION_REQUIRED`. Le 503 historique du Contremaître v25 est compatible avec cette dépendance, sans preuve suffisante pour établir une causalité.
 
 **Conclusion :** les 9 réponses 503 historiques sont confirmées, mais leur cause racine reste non démontrée. L'absence de nouveaux événements après 20:05:31 UTC ne prouve pas une résolution : aucun test de reproduction n'a été lancé et l'inspecteur distant reste en v10. Ne pas contourner l'inspection, ne pas activer le worker/scheduler et ne pas déployer sans validation OWNER.
+
+## Addendum — capacité effective du worker OWNER
+
+Vérification SQL en lecture seule du registre et de la fonction `owner_can_agent_perform` :
+
+- Le registre contient une seule tâche `REQUESTED`, aucune tâche `PROCESSING`, `FAILED` ou `COMPLETED`.
+- Le rôle `automation` est `PLANNED`, `enabled=true`, et possède une ligne de grant `workflow.run`.
+- La fonction de contrôle serveur impose explicitement `runtime_status='ACTIVE'` pour `workflow.run`. Le grant présent ne suffit donc pas : le worker manuel v7 sera refusé avant le claim tant que le rôle reste `PLANNED`.
+- Le rôle `owner-control-agent` est `CONFIGURED` et possède `models.select`.
+- Le scheduler Supabase n'est pas déployé ; aucun cron actif n'a été confirmé.
+
+**Décision :** ne pas activer `automation`, ne pas changer son statut et ne pas modifier ses grants dans cet audit. La tâche en attente est bloquée par conception jusqu'à une activation OWNER explicite, puis devra encore passer les contrôles d'inspection, de permissions, de bail et d'approbation.
