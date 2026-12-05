@@ -125,3 +125,12 @@ Les règles métier et les dépendances des modules sont détaillées dans [la c
 Une surface n'est déclarée publiée que si son URL ou son déploiement est vérifié. Un module n'est déclaré opérationnel que si sa configuration, ses autorisations et son test de bout en bout sont confirmés. Toute modification du schéma de production exige la réconciliation des migrations, une sauvegarde restaurable, un test isolé et une revue préalable.
 
 **Aucune étape de ce document n'autorise à modifier les soldes, les transactions, les rôles OWNER, les secrets ou les données existantes.**
+
+
+## 9. Vérification technique Realtime — 5 décembre 2026
+
+Lecture directe des publications PostgreSQL Supabase : dans CASH ZONE, seule la table `public.owner_agent_messages` est actuellement incluse dans `supabase_realtime`. Dans CENTRAL BLUMP, aucune table n'est actuellement incluse dans cette publication. En conséquence, la présence d'un compte partagé et de données serveur ne suffit pas à démontrer une diffusion instantanée des changements. Les écrans doivent relire les données serveur ; les canaux Realtime pour profils, paramètres, portefeuilles et messages Blump restent à concevoir et valider individuellement après revue des politiques RLS et de la confidentialité. Ne pas publier toutes les tables en bloc : notamment les soldes, transactions, mémoires, secrets, fichiers privés et journaux doivent conserver leurs contrôles d'accès. Aucun changement de publication n'a été appliqué pendant cet audit.
+
+## 10. Vérification du dernier pipeline
+
+Le commit documentaire `bf992d37c6d9d9b81d6e5c231f8afcb9d1065395` a été fusionné dans `main`. Les workflows Pages et qualité associés à ce commit apparaissent annulés ; le workflow de file d'attente a réussi. Le dernier pipeline complet réussi précédemment observé concerne le commit applicatif `812a32f21b61b19280d876506ba98b3972c16d48`. La documentation ne doit donc pas être présentée comme une nouvelle livraison applicative ayant repassé tous les tests.
