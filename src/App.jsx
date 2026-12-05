@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Banknote,
+  Camera,
   ChevronRight,
   CircleCheck,
   CircleHelp,
@@ -944,6 +945,8 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [authInitializing, setAuthInitializing] = useState(true);
   const [profile, setProfile] = useState(null);
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState("");
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [wallets, setWallets] = useState(emptyWallets);
   const [transactions, setTransactions] = useState([]);
   const [missions, setMissions] = useState([]);
@@ -1030,6 +1033,8 @@ export default function App() {
 
   const clearUserData = () => {
     setProfile(null);
+    setProfileAvatarUrl("");
+    setAvatarBusy(false);
     setWallets(emptyWallets);
     setTransactions([]);
     setMissions([]);
@@ -1157,6 +1162,14 @@ export default function App() {
 
 
       } catch (error) {
+        // Fail closed inside Telegram: never keep a stale email session if the
+        // signed Telegram identity cannot be verified or reconciled.
+        if (typeof telegram?.initData === "string" && telegram.initData) {
+          try { await supabase.auth.signOut({ scope: "local" }); } catch { /* local cleanup is best effort */ }
+          sessionRef.current = null;
+          setSession(null);
+          clearUserData();
+        }
         setNotice(formatAuthError(error));
       } finally {
         setAuthInitializing(false);
@@ -1262,6 +1275,24 @@ export default function App() {
       cancelled = true;
     };
   }, [session]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadProfileAvatar = async () => {
+      if (!session?.user?.id || !profile?.avatar_path || !supabaseConfigured) {
+        setProfileAvatarUrl("");
+        return;
+      }
+      const { data, error } = await supabase.storage
+        .from("avatars")
+        .createSignedUrl(profile.avatar_path, 3600);
+      if (!cancelled) setProfileAvatarUrl(error ? "" : (data?.signedUrl || ""));
+    };
+    loadProfileAvatar().catch(() => {
+      if (!cancelled) setProfileAvatarUrl("");
+    });
+    return () => { cancelled = true; };
+  }, [session?.user?.id, profile?.avatar_path]);
 
   useEffect(() => {
     if (!session || !supabaseConfigured || !isOwner) {
@@ -1498,24 +1529,111 @@ export default function App() {
 
     const form = new FormData(event.currentTarget);
     const displayName = String(form.get("displayName") || "").trim();
+    const username = String(form.get("username") || "").trim();
     if (!displayName) {
       setNotice("Le nom affiché ne peut pas être vide.");
+      return;
+    }
+    if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) {
+      setNotice("Le pseudo doit contenir 3 à 24 caractères : lettres, chiffres ou underscore.");
       return;
     }
 
     const { data, error } = await runSupabase(supabase
       .from("profiles")
-      .update({ display_name: displayName })
+      .update({ display_name: displayName, username, updated_at: new Date().toISOString() })
       .eq("id", session.user.id)
       .select("*")
       .single());
     if (error) {
-      setNotice(formatBackendError(error));
+      setNotice(error.code === "23505"
+        ? "Ce pseudo est déjà utilisé. Choisis-en un autre."
+        : formatBackendError(error));
       return;
     }
 
     setProfile(data);
     setNotice("Ton profil a été mis à jour.");
+  };
+
+  const uploadProfileAvatar = async event => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (!session || !supabaseConfigured || avatarBusy) {
+      setNotice("Connecte-toi pour modifier ta photo de profil.");
+      return;
+    }
+    const allowedTypes = new Map([
+      ["image/jpeg", "jpg"],
+      ["image/png", "png"],
+      ["image/webp", "webp"]
+    ]);
+    const extension = allowedTypes.get(file.type);
+    if (!extension) {
+      setNotice("Format refusé. Utilise une image JPG, PNG ou WEBP.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setNotice("La photo ne doit pas dépasser 5 Mo.");
+      return;
+    }
+
+    setAvatarBusy(true);
+    try {
+      const previousPath = profile?.avatar_path || null;
+      const nonce = globalThis.crypto?.randomUUID?.()
+        || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const filePath = `${session.user.id}/${nonce}.${extension}`;
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: file.type
+        });
+      if (uploadError) throw uploadError;
+
+      const { data, error } = await runSupabase(supabase
+        .from("profiles")
+        .update({ avatar_path: filePath, updated_at: new Date().toISOString() })
+        .eq("id", session.user.id)
+        .select("*")
+        .single());
+      if (error) {
+        await supabase.storage.from("avatars").remove([filePath]);
+        throw error;
+      }
+
+      setProfile(data);
+      const { data: signed, error: signedError } = await supabase.storage
+        .from("avatars")
+        .createSignedUrl(filePath, 3600);
+      setProfileAvatarUrl(signedError ? "" : (signed?.signedUrl || ""));
+      if (previousPath && previousPath !== filePath) {
+        const { error: cleanupError } = await supabase.storage.from("avatars").remove([previousPath]);
+        if (cleanupError) console.warn("Ancienne photo conservée après remplacement.", cleanupError);
+      }
+      setNotice(signedError
+        ? "Photo enregistrée. Recharge le profil pour actualiser son aperçu."
+        : "Photo de profil mise à jour.");
+    } catch (error) {
+      setNotice(error?.message || "Impossible d’enregistrer cette photo.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const copyMemberId = async () => {
+    if (!session?.user?.id) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Presse-papiers indisponible");
+      await navigator.clipboard.writeText(session.user.id);
+      setNotice("Identifiant membre copié.");
+    } catch {
+      setNotice(`Ton identifiant membre : ${session.user.id}`);
+    }
   };
 
   const handleRecoveryPassword = async event => {
@@ -2478,11 +2596,19 @@ export default function App() {
       ) : (
         <>
           <article className="profile-identity-card">
-            <span className="profile-large-avatar">{profile?.display_name?.charAt(0)?.toUpperCase() || session.user.email?.charAt(0)?.toUpperCase() || "C"}</span>
+            {profileAvatarUrl
+              ? <img className="profile-large-avatar profile-large-avatar-image" src={profileAvatarUrl} alt="Photo de profil" />
+              : <span className="profile-large-avatar">{profile?.display_name?.charAt(0)?.toUpperCase() || session.user.email?.charAt(0)?.toUpperCase() || "C"}</span>}
             <div className="profile-identity-copy">
               <p className="eyebrow">PROFIL PERSONNEL</p>
               <h2>{profile?.display_name || "Compte Cash Zone"}</h2>
               <span>{session.user.email}</span>
+              <span className="profile-username">@{profile?.username || "pseudo à définir"}</span>
+              {window.Telegram?.WebApp?.initData && <span className="profile-telegram-state">Identité Telegram vérifiée</span>}
+              <div className="profile-member-id">
+                <small>ID membre : {session.user.id}</small>
+                <button type="button" className="text-button" onClick={copyMemberId}><Copy size={13} /> Copier</button>
+              </div>
             </div>
             <span className={`profile-role ${isOwner ? "profile-role-owner" : ""}`}>{isOwner ? <><Crown size={13} /> OWNER</> : "MEMBRE"}</span>
           </article>
@@ -2523,8 +2649,13 @@ export default function App() {
               </div>
               {profile ? (
                 <form className="profile-form" onSubmit={updateProfile}>
-                  <label>Nom affiché<input name="displayName" defaultValue={profile.display_name || ""} maxLength="60" autoComplete="nickname" required /></label>
+                  <label>Nom affiché<input name="displayName" defaultValue={profile.display_name || ""} maxLength="60" autoComplete="name" required /></label>
+                  <label>Pseudo unique<input name="username" defaultValue={profile.username || ""} minLength="3" maxLength="24" pattern="[A-Za-z0-9_]{3,24}" autoComplete="username" spellCheck="false" required /><small>3 à 24 caractères : lettres, chiffres et underscore. Le pseudo est unique.</small></label>
                   <label>Adresse e-mail<span className="profile-readonly"><Mail size={15} />{session.user.email}</span></label>
+                  <label className="profile-avatar-upload">Photo de profil
+                    <span className="profile-avatar-upload-control"><Camera size={16} /> {avatarBusy ? "Enregistrement…" : "Choisir une photo"}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadProfileAvatar} disabled={avatarBusy} /></span>
+                    <small>JPG, PNG ou WEBP · 5 Mo maximum · stockage privé</small>
+                  </label>
                   <button className="primary-button" type="submit"><Save size={16} /> Enregistrer le profil</button>
                 </form>
               ) : <p className="profile-loading">Chargement des informations du compte…</p>}
