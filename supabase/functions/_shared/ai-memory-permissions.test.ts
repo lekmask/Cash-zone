@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { getAiMemoryPermissionPlan } from "./ai-memory-permissions.ts";
+import { getAiMemoryPermissionPlan, getAiMemoryReadScopePlan } from "./ai-memory-permissions.ts";
 
 Deno.test("private memory context requires own-read permission and treats shared-read as optional", () => {
   assert.deepEqual(getAiMemoryPermissionPlan("context"), {
@@ -32,4 +32,9 @@ Deno.test("memory deletion requires the critical memory.delete permission", () =
     required: ["memory.delete"],
     optional: []
   });
+});
+
+Deno.test("private-only memory reads cannot include shared-scope rows", () => {
+  assert.equal(getAiMemoryReadScopePlan(false), "PRIVATE_ONLY");
+  assert.equal(getAiMemoryReadScopePlan(true), "PRIVATE_AND_SHARED");
 });
