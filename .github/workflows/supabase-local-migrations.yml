@@ -19,6 +19,8 @@ concurrency:
   group: cash-zone-supabase-local-migrations-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
+# This workflow must remain local-only: it uses a disposable Supabase stack and
+# must never receive production database URLs, service-role keys, or credentials.
 jobs:
   replay-migrations:
     name: Replay migrations in disposable local Supabase
