@@ -22,6 +22,16 @@ assert.match(command, /source_device/);
 assert.match(command, /owner-control-agent/);
 assert.match(command, /owner_agent_owner_transition_task/);
 assert.match(command, /owner_agent_owner_submit_task/);
+
+assert.match(command, /body\?\.action === "bridge_messages"/);
+assert.match(command, /\.eq\("message_type", "TASK"\)/);
+assert.match(command, /\.eq\("status", "QUEUED"\)/);
+assert.match(command, /\.is\("task_id", null\)/);
+assert.match(command, /p_request_id: message\.id/);
+assert.match(command, /owner_agent_owner_submit_task/);
+assert.match(command, /status: "DELIVERED"/);
+assert.ok(command.indexOf("admin.rpc(\"owner_agent_owner_submit_task\"") < command.indexOf('status: "DELIVERED"'), "message must only be marked delivered after task RPC succeeds");
+
 assert.doesNotMatch(command, /\.from\(["']owner_agent_tasks["']\)\.insert/);
 assert.doesNotMatch(command, /\.from\(["']owner_agent_task_events["']\)\.insert/);
 assert.match(command, /body\?\.action === "transition"/);
