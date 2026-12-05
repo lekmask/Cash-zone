@@ -24,9 +24,18 @@ export default function MemoryCloud({ onNotice }) {
   const [search, setSearch] = useState("");
   const [online, setOnline] = useState(typeof navigator !== "undefined" && navigator.onLine);
   const [cloudReachable, setCloudReachable] = useState(false);
+  const [blompAccounts, setBlompAccounts] = useState([]);
+  const [accountForm, setAccountForm] = useState({ label: "", bucket: "", accessKeyId: "", secretAccessKey: "" });
 
   const invoke = useCallback(async (action, payload = {}) => {
     const { data, error: invokeError } = await supabase.functions.invoke("memory-cloud", { body: { action, ...payload } });
+    if (invokeError) throw invokeError;
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }, []);
+
+  const manageBlomp = useCallback(async (action, payload = {}) => {
+    const { data, error: invokeError } = await supabase.functions.invoke("blomp-account-manager", { body: { action, ...payload } });
     if (invokeError) throw invokeError;
     if (data?.error) throw new Error(data.error);
     return data;
@@ -44,9 +53,10 @@ export default function MemoryCloud({ onNotice }) {
     setLoading(true);
     setError("");
     try {
-      const [health, inventory] = await Promise.all([invoke("status"), invoke("list")]);
+      const [health, inventory, manager] = await Promise.all([invoke("status"), invoke("list"), manageBlomp("list")]);
       setStatus(health);
       setObjects(Array.isArray(inventory.objects) ? inventory.objects : []);
+      setBlompAccounts(Array.isArray(manager.accounts) ? manager.accounts : []);
       setCloudReachable(true);
     } catch (err) {
       setCloudReachable(false);
@@ -54,7 +64,7 @@ export default function MemoryCloud({ onNotice }) {
     } finally {
       setLoading(false);
     }
-  }, [invoke]);
+  }, [invoke, manageBlomp]);
 
   useEffect(() => {
     const handleOnline = () => { setOnline(true); refresh(); };
