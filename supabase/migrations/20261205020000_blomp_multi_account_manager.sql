@@ -1,4 +1,5 @@
 -- Supabase Vault is used only for server-side encrypted storage credentials and keys.
+create schema if not exists vault;
 create extension if not exists supabase_vault with schema vault;
 
 -- CASH ZONE Blomp multi-account manager.
