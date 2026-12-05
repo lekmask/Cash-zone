@@ -575,6 +575,9 @@ export default function OwnerStudio() {
       const { data, error: uploadError } = await supabase.functions.invoke("memory-cloud", { body: form });
       if (uploadError) throw uploadError;
       if (data?.error) throw new Error(data.error);
+      if (data?.ok !== true || Number(data.size_bytes) !== file.size) {
+        throw new Error("Le serveur n’a pas confirmé l’enregistrement complet de l’archive chiffrée.");
+      }
       setNotice("Copie chiffrée de la conversation enregistrée dans Blomp.");
     } catch (error) {
       setChatError(error?.message || "Archivage Blomp de la conversation impossible.");
