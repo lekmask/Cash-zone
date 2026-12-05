@@ -87,10 +87,10 @@ begin
     v_remaining := v_amount;
     -- Recover earlier chargebacks before crediting new spendable points.
     for v_debt in
-      select id,recovery_due
+      select transaction_id,recovery_due
       from public.ayet_reward_events
       where user_id = p_user_id and callback_type = 'chargeback' and recovery_due > 0
-      order by created_at,id
+      order by created_at,transaction_id
       for update
     loop
       exit when v_remaining <= 0;
@@ -98,7 +98,7 @@ begin
       update public.ayet_reward_events
         set recovery_due = recovery_due - v_take,
             recovered_amount = recovered_amount + v_take
-        where id = v_debt.id;
+        where transaction_id = v_debt.transaction_id and callback_type = 'chargeback';
       v_remaining := v_remaining - v_take;
       v_recovered := v_recovered + v_take;
     end loop;
