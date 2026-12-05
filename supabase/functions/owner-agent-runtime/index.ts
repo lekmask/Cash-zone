@@ -182,7 +182,15 @@ Deno.serve(async request => {
   const permission = agent.agent_type === "AUTOMATION" ? "tools.invoke.read" : "models.select";
   try {
     if (!foremanMode) await requireAgentPermission(admin, ownerId, agentKey, permission);
-  await event("AGENT_SELECTED", agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT", agentKey, { execution_mode: agent.execution_mode });
+  } catch (error) {
+    const denied = error instanceof Error && error.message === "AGENT_PERMISSION_DENIED";
+    const code = denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_FAILED";
+    await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", { code, agent_key: agentKey, permission });
+    await finish("FAILED", null, code, null, false);
+    await markRun("FAILED", task.id, code);
+    return json(denied ? 403 : 503, { error: "Permission métier absente ou contrôle indisponible.", task_id: task.id }, code);
+  }
+  await event("AGENT_SELECTED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { execution_mode: agent.execution_mode });
   await event("EXECUTION_STARTED", "WORKER", "owner-agent-runtime", { agent_key: agentKey });
   try {
     const result = foremanMode ? await runForeman(admin, ownerId, task, event) : await runAgent(agent, task);
