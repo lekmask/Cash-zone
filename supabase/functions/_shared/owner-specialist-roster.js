@@ -17,8 +17,8 @@
  * @property {string[]} [keywords]
  * @property {number} [version]
  * @property {boolean} [registered]
- * @property {boolean} enabled
- * @property {string|null} runtime_status
+ * @property {boolean} [enabled]
+ * @property {string|null} [runtime_status]
  * @property {string|null} [assistant_of]
  * @property {string|null} [registry_assistant_of]
  * @property {boolean} [hierarchy_match]
