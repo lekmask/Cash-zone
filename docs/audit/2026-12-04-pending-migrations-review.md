@@ -67,3 +67,13 @@ Interprétation : les quatre premiers ensembles ne sont pas matérialisés dans 
 ## Décision
 
 Aucune migration en attente n'a été appliquée au projet Supabase distant. Les migrations locales non appariées doivent être testées sur une base jetable et comparées à l'état distant ; les alias de fichiers ne certifient pas les checksums SQL. Les quatre premières familles fonctionnelles doivent être relues côté Edge Functions avant activation ; l'optimisation RLS doit être vérifiée pour les droits effectifs et les politiques permissives combinées. Les migrations OWNER/AAL2 et SECURITY DEFINER exigent un replay complet et des tests positifs/négatifs. En l'état, ne pas lancer de migration de production ni activer Offerwall, mémoire distante ou worker de recherche.
+
+
+## Mise à jour du 5 décembre 2026
+
+Deux révisions locales mentionnées dans ce relevé ont été identifiées comme remplacées par des migrations canoniques déjà présentes dans l'historique Supabase :
+
+- `20261203130000_optimize_remaining_auth_rls_policies.sql` est supersédée par `20261204112831_optimize_remaining_auth_rls_policies.sql`, qui applique les mêmes cinq politiques avec le même périmètre et une transaction explicite.
+- `20261204080000_harden_security_definer_search_path.sql` est supersédée par `20261204180648_normalize_security_definer_search_paths.sql`, qui préserve les fonctions dont le `search_path` vide est volontaire et ajoute une assertion de régression.
+
+Les deux sources locales ont été archivées intégralement hors de `supabase/migrations` afin d'éviter leur application comme migrations nouvelles. Ce relevé du 4 décembre reste un instantané historique ; l'état actualisé est documenté dans `docs/audit/2026-12-05-duplicate-migration-archive.md`. Aucune migration de production n'a été exécutée.
