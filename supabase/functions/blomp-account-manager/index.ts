@@ -3,7 +3,8 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
-  PutObjectCommand
+  PutObjectCommand,
+  S3Client
 } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
@@ -34,6 +35,15 @@ const cors = (origin: string | null) => ({
 });
 const json = (body: unknown, status: number, headers: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers: { ...headers, "Content-Type": "application/json" } });
+
+function makeS3(accessKeyId: string, secretAccessKey: string): S3Client {
+  return new S3Client({
+    region: BLOMP_S3_REGION,
+    endpoint: BLOMP_S3_ENDPOINT,
+    forcePathStyle: true,
+    credentials: { accessKeyId, secretAccessKey }
+  });
+}
 
 async function audit(
   admin: any,
