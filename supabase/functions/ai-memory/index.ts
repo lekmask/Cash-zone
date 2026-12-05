@@ -188,6 +188,9 @@ Deno.serve(async request => {
     }
 
     if (action === "delete") {
+      if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true) {
+        return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Suppression mémoire verrouillée tant que les écritures mémoire IA ne sont pas activées." }, 503);
+      }
       if (body?.owner_approved !== true) return json({ error: "La suppression exige une validation OWNER explicite." }, 403);
       const id = clean(body?.id, 64);
       const { data: row, error } = await admin.from("ai_memory_records")
