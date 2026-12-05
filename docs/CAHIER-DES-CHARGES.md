@@ -2,7 +2,7 @@
 
 Version : 1.0 — 1 décembre 2026  
 Dépôt : `lekmask/Cash-zone`  
-Statut : périmètre consolidé ; plusieurs intégrations et décisions restent à valider.  
+Statut : le périmètre produit est fixé par l'addendum [Périmètre validé du 5 décembre 2026](./PERIMETRE-VALIDÉ-2026-12-05.md), qui prévaut sur les décisions antérieures contradictoires. Les sections historiques ci-dessous restent une référence technique et doivent être lues à la lumière de cet addendum.  
 Document de référence : ce cahier des charges décrit le produit cible et distingue les fonctions présentes, préparées et réellement opérationnelles. Il ne constitue pas une preuve de recette.
 
 ## 1. Vision et objectifs

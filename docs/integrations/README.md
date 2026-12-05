@@ -1,6 +1,7 @@
 # CASH ZONE — Registre unique des partenaires et prestataires
 
-Dernière vérification : **4 décembre 2026**  
+Dernière vérification technique : **4 décembre 2026**  
+Périmètre produit : [décision validée du 5 décembre 2026](../PERIMETRE-VALIDÉ-2026-12-05.md) — les catalogues cadeaux sont sortis du périmètre ; leurs tables et dépendances restent préservées jusqu'à audit complet.  
 Source de vérité : branche `main` du dépôt `lekmask/Cash-zone` et relevés en lecture seule du projet Supabase / Cloudflare.
 
 ## 1. Règle de statut

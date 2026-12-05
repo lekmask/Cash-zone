@@ -1,6 +1,7 @@
 # CASH ZONE — Carte du projet et source de vérité
 
-Dernier relevé vérifié : **4 décembre 2026**  
+Dernier relevé technique vérifié : **4 décembre 2026**  
+Périmètre produit validé : **5 décembre 2026** — [addendum de référence](./PERIMETRE-VALIDÉ-2026-12-05.md)  
 Dépôt canonique : `lekmask/Cash-zone`  
 Branche de production : `main`
 
