@@ -107,7 +107,7 @@ Projet : `cash-zone` — région `eu-west-3`.
 | `ai_agent_permission_grants` | 618 |
 | `ai_agent_assistant_links` | 27 |
 | `ai_permission_audit` | 3 |
-| `owner_agent_specialists` | 0 |
+| `owner_agent_specialists` | 0 (verrouillée en lecture seule) |
 | `owner_architecture_configs` | 0 |
 | `owner_architecture_config_revisions` | 0 |
 
