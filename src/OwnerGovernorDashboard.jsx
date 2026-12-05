@@ -24,6 +24,7 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  const [bridging, setBridging] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
@@ -70,6 +71,24 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
     pending: tasks.filter(task => ["REQUESTED", "PROCESSING"].includes(task.status)).length,
     failed: tasks.filter(task => task.status === "FAILED").length
   }), [serverAgents, tasks]);
+
+  const bridgeQueuedMessages = async () => {
+    if (bridging) return;
+    setBridging(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await invokeGateway({ action: "bridge_messages" });
+      if (result?.ok !== true) throw new Error("Le pont messages-vers-tâches n'a pas confirmé son résultat.");
+      setNotice(String(result.bridged_count || 0) + " ancien(s) message(s) relié(s) à une tâche. " +
+        String(result.failed_count || 0) + " élément(s) à vérifier. Aucune tâche n'est déclarée terminée.");
+      await refresh();
+    } catch (bridgeError) {
+      setError(bridgeError?.message || "La réconciliation des anciens messages a échoué.");
+    } finally {
+      setBridging(false);
+    }
+  };
 
   const sendCommand = async event => {
     event.preventDefault();
@@ -132,6 +151,9 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
             <MessageSquareText size={19}/>
           </div>
           <p className="owner-governor-muted">Événements renvoyés par la passerelle OWNER, pas de lecture directe des tables depuis le navigateur.</p>
+          <button type="button" className="owner-governor-link" onClick={bridgeQueuedMessages} disabled={bridging}>
+            <Workflow size={14}/>{bridging ? "Réconciliation…" : "Relier les anciens messages en attente"}
+          </button>
           <div className="owner-governor-message-list" aria-live="polite">
             {events.map(item => (
               <article className="owner-governor-message" key={item.id}>
