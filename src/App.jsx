@@ -1013,7 +1013,11 @@ export default function App() {
       setNotice("Cet espace est réservé au compte OWNER.");
       return;
     }
-    if (["Espace OWNER", "AI Command Center", "Clés & accès", "Memory Cloud"].includes(page) && !isOwner) {
+    if (page === "Clés & accès" && !isOwner) {
+      setNotice("Cet espace est réservé au compte OWNER.");
+      return;
+    }
+    if (["Espace OWNER", "AI Command Center", "Memory Cloud"].includes(page) && !isOwner) {
       setNotice("Cet espace est réservé au compte OWNER.");
       return;
     }
