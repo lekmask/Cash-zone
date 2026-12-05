@@ -118,10 +118,17 @@ export default function MemoryCloud({ onNotice }) {
       if (userError || !user?.id) throw new Error("Session OWNER introuvable. Reconnecte-toi.");
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "archive";
       const key = `${space.toLowerCase()}/${user.id}/${crypto.randomUUID()}-${safeName}`;
-      const signed = await invoke("create-upload", { key, contentType: file.type || "application/octet-stream", size: file.size, label: file.name, space });
-      const response = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream", "x-amz-server-side-encryption": "AES256" }, body: file });
-      if (!response.ok) throw new Error(`Échec du transfert Blomp (HTTP ${response.status}).`);
-      await invoke("complete-upload", { key, label: file.name, contentType: file.type || "application/octet-stream", size: file.size, space });
+      const namespaceBySpace = { OWNER: "OWNER", IA_ASSISTANT: "IA_MEMORY", IA_AGENT: "AGENTS_IA", SHARED: "DATA_ARCHIVES" };
+      const namespace = namespaceBySpace[space];
+      if (!namespace) throw new Error("Espace mémoire non pris en charge.");
+      const form = new FormData();
+      form.append("action", "upload");
+      form.append("key", key);
+      form.append("space", space);
+      form.append("namespace", namespace);
+      form.append("label", file.name);
+      form.append("file", file, safeName);
+      await supabase.functions.invoke("memory-cloud", { body: form });
       setFile(null);
       event.currentTarget.reset();
       onNotice?.("Fichier transféré vers le stockage Blomp.");
@@ -134,8 +141,17 @@ export default function MemoryCloud({ onNotice }) {
   const downloadObject = async object => {
     if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour lire la clé USB cloud."); return; }
     try {
-      const result = await invoke("download", { key: object.object_key });
-      window.open(result.downloadUrl, "_blank", "noopener,noreferrer");
+      const { data, error: downloadError } = await supabase.functions.invoke("memory-cloud", { body: { action: "download", key: object.object_key } });
+      if (downloadError) throw downloadError;
+      if (!(data instanceof Blob)) throw new Error("Le serveur n'a pas renvoyé un fichier lisible.");
+      const url = URL.createObjectURL(data);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = String(object.label || "archive").replace(/[^A-Za-z0-9._-]/g, "_");
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
     } catch (err) { setError(err?.message || "Téléchargement impossible."); }
   };
 
