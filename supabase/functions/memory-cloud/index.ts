@@ -7,7 +7,7 @@ import {
 } from "npm:@aws-sdk/client-s3";
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
-import { resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 import {
   isAllowedMemoryCloudOrigin,
   isValidMemoryObjectKey,
@@ -121,7 +121,7 @@ Deno.serve(async request => {
       return json({ objects: data || [] });
     }
 
-    if (action === "upload" || action === "create-upload" || action === "complete-upload" || action === "delete") {
+    if (action === "upload" || action === "delete") {
       const { data: settings, error: settingsError } = await admin.from("memory_storage_settings")
         .select("writes_enabled").eq("owner_id", ownerId).maybeSingle();
       if (settingsError) return json({ error: "État d'activation du stockage indisponible." }, 503);
@@ -146,13 +146,13 @@ Deno.serve(async request => {
       const account = await resolveBlompStorageAccount(admin, ownerId, namespace);
       try {
         const bytes = new Uint8Array(await uploadedFile.arrayBuffer());
+        const encrypted = await encryptBlompPayload(account, bytes);
         await account.client.send(new PutObjectCommand({
           Bucket: account.bucket,
           Key: key,
-          Body: bytes,
-          ContentType: String(uploadedFile.type || "application/octet-stream").slice(0, 255),
-          ContentLength: bytes.byteLength,
-          ServerSideEncryption: "AES256"
+          Body: encrypted,
+          ContentType: "application/octet-stream",
+          ContentLength: encrypted.byteLength
         }));
         const { error } = await admin.from("memory_storage_objects").upsert({
           owner_id: ownerId,
@@ -178,97 +178,37 @@ Deno.serve(async request => {
       } finally { account.client.destroy(); }
     }
 
-    if (action === "create-upload") {
-      const key = String(body.key || "");
-      const space = String(body.space || "");
-      const namespace = body.namespace;
-      const size = Number(body.size);
-      if (
-        !isValidMemoryObjectKey(key, space, ownerId)
-        || !isBlompNamespace(namespace)
-        || !Number.isSafeInteger(size)
-        || size <= 0
-        || size > MEMORY_CLOUD_MAX_UPLOAD_BYTES
-      ) {
-        return json({ error: "Fichier, espace, namespace ou chemin invalide (maximum 4 Mio)." }, 400);
-      }
-      const account = await resolveBlompStorageAccount(admin, ownerId, namespace);
-      try {
-        const command = new PutObjectCommand({
-          Bucket: account.bucket,
-          Key: key,
-          ContentType: String(body.contentType || "application/octet-stream").slice(0, 255),
-          ContentLength: size,
-          ServerSideEncryption: "AES256"
-        });
-        const uploadUrl = await getSignedUrl(account.client, command, { expiresIn: 600 });
-        return json({ uploadUrl, accountId: account.id, bucket: account.bucket });
-      } finally { account.client.destroy(); }
-    }
-
-    if (action === "complete-upload") {
-      const key = String(body.key || "");
-      const space = String(body.space || "");
-      const namespace = body.namespace;
-      const accountId = typeof body.accountId === "string" ? body.accountId : "";
-      const size = Number(body.size);
-      if (
-        !isValidMemoryObjectKey(key, space, ownerId)
-        || !isBlompNamespace(namespace)
-        || !/^[0-9a-f-]{36}$/i.test(accountId)
-        || !Number.isSafeInteger(size)
-        || size <= 0
-        || size > MEMORY_CLOUD_MAX_UPLOAD_BYTES
-      ) {
-        return json({ error: "Métadonnées de fichier invalides." }, 400);
-      }
-      const account = await resolveBlompStorageAccount(admin, ownerId, namespace, accountId);
-      try {
-        const head = await account.client.send(new HeadObjectCommand({ Bucket: account.bucket, Key: key }));
-        const actualSize = Number(head.ContentLength ?? -1);
-        if (!Number.isSafeInteger(actualSize) || actualSize !== size) {
-          await account.client.send(new DeleteObjectCommand({ Bucket: account.bucket, Key: key }));
-          return json({ error: "La taille du fichier transféré ne correspond pas à la demande. Le fichier non conforme a été supprimé." }, 409);
-        }
-
-        const { error } = await admin.from("memory_storage_objects").upsert({
-          owner_id: ownerId,
-          space,
-          namespace,
-          provider: "blomp_s3",
-          object_key: key,
-          label: String(body.label || key.split("/").pop()).slice(0, 255),
-          content_type: String(head.ContentType || body.contentType || "application/octet-stream").slice(0, 255),
-          size_bytes: actualSize,
-          storage_account_id: account.id
-        }, { onConflict: "owner_id,provider,object_key" });
-        if (error) throw error;
-
-        const { error: auditError } = await admin.from("memory_storage_audit").insert({
-          owner_id: ownerId, action: "UPLOAD", provider: "blomp_s3",
-          object_key: key, outcome: "SUCCESS", storage_account_id: account.id
-        });
-        if (auditError) throw auditError;
-        return json({ ok: true, size_bytes: actualSize, storage_account_id: account.id });
-      } finally { account.client.destroy(); }
-    }
-
     if (action === "download") {
       const key = String(body.key || "");
       if (!isValidMemoryObjectKey(key, undefined, ownerId)) return json({ error: "Chemin de fichier invalide." }, 400);
       const { data: record, error } = await admin.from("memory_storage_objects")
-        .select("id,storage_account_id,namespace").eq("owner_id", ownerId).eq("object_key", key).maybeSingle();
+        .select("id,storage_account_id,namespace,content_type,label,size_bytes")
+        .eq("owner_id", ownerId).eq("object_key", key).maybeSingle();
       if (error || !record) return json({ error: "Fichier introuvable." }, 404);
       if (!record.storage_account_id || !isBlompNamespace(record.namespace)) return json({ error: "Ce fichier n'est pas rattaché à un compte Blomp actif." }, 409);
       const account = await resolveBlompStorageAccount(admin, ownerId, record.namespace, record.storage_account_id);
       try {
-        const downloadUrl = await getSignedUrl(account.client, new GetObjectCommand({ Bucket: account.bucket, Key: key }), { expiresIn: 300 });
+        const storedObject = await account.client.send(new GetObjectCommand({ Bucket: account.bucket, Key: key }));
+        const storedBytes = await storedObject.Body?.transformToByteArray();
+        if (!storedBytes) return json({ error: "Fichier distant vide ou illisible." }, 502);
+        const plaintext = await decryptBlompPayload(account, new Uint8Array(storedBytes));
+        if (plaintext.byteLength !== Number(record.size_bytes)) return json({ error: "La taille du fichier déchiffré ne correspond pas à son index." }, 409);
         const { error: auditError } = await admin.from("memory_storage_audit").insert({
           owner_id: ownerId, action: "DOWNLOAD", provider: "blomp_s3",
           object_key: key, outcome: "SUCCESS", storage_account_id: account.id
         });
         if (auditError) throw auditError;
-        return json({ downloadUrl });
+        const safeFilename = String(record.label || "archive").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "archive";
+        return new Response(plaintext, {
+          status: 200,
+          headers: {
+            ...headers,
+            "Content-Type": String(record.content_type || "application/octet-stream"),
+            "Content-Disposition": `attachment; filename="${safeFilename}"`,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff"
+          }
+        });
       } finally { account.client.destroy(); }
     }
 
