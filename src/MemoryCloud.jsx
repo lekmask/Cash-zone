@@ -136,6 +136,10 @@ export default function MemoryCloud({ onNotice }) {
     return matchesSpace && matchesSearch;
   }), [objects, filter, search]);
 
+  const archiveRoute = blompRoutes.find(route => route.namespace === "DATA_ARCHIVES" && route.is_primary === true);
+  const archiveAccount = blompAccounts.find(account => account.id === archiveRoute?.storage_account_id && account.status === "ACTIVE" && Boolean(account.roundtrip_verified_at));
+  const canArchiveConversation = writesEnabled && Boolean(archiveAccount);
+
   return <section className="page-section memory-cloud-page">
     <div className="page-heading">
       <p className="eyebrow">ESPACE OWNER · INFRASTRUCTURE IA</p>
@@ -207,8 +211,8 @@ export default function MemoryCloud({ onNotice }) {
     <article className="mc-panel">
       <div className="mc-panel-heading"><div><span className="eyebrow">02 · JOURNAL PARTAGÉ</span><h2>Conversation du contremaître</h2></div><Archive size={20}/></div>
       <p>L’historique actif reste dans Supabase et se synchronise entre les appareils connectés au même compte OWNER. Une copie chiffrée peut être archivée dans Blomp via l’espace DATA_ARCHIVES.</p>
-      <button type="button" className="primary-button" disabled={conversationArchiveBusy||!online||!cloudReachable} onClick={async()=>{setConversationArchiveBusy(true);setError("");try{const {data:conversationId,error:conversationError}=await supabase.rpc("get_or_create_assistant_conversation",{p_scope:"foreman"});if(conversationError||!conversationId)throw conversationError||new Error("Conversation OWNER indisponible.");const {data,error:archiveError}=await supabase.functions.invoke("conversation-archive-guarded",{body:{conversation_id:conversationId}});if(archiveError)throw archiveError;if(data?.error)throw new Error(data.error);onNotice?.("Conversation archivée et chiffrée sur Blomp ("+data.message_count+" messages).");await refresh();}catch(err){setError(err?.message||"Archivage impossible. Vérifie le routage DATA_ARCHIVES et la session OWNER AAL2.");}finally{setConversationArchiveBusy(false);}}}>{conversationArchiveBusy?"Archivage en cours…":"Archiver la conversation OWNER sur Blomp"}</button>
-      <small>Cette action crée une copie chiffrée append-only. Elle ne supprime ni ne remplace l’historique Supabase.</small>
+      <button type="button" className="primary-button" disabled={conversationArchiveBusy||!online||!cloudReachable||!canArchiveConversation} onClick={async()=>{setConversationArchiveBusy(true);setError("");try{const {data:conversationId,error:conversationError}=await supabase.rpc("get_or_create_assistant_conversation",{p_scope:"foreman"});if(conversationError||!conversationId)throw conversationError||new Error("Conversation OWNER indisponible.");const {data,error:archiveError}=await supabase.functions.invoke("conversation-archive-guarded",{body:{conversation_id:conversationId}});if(archiveError)throw archiveError;if(data?.error)throw new Error(data.error);onNotice?.("Conversation archivée et chiffrée sur Blomp ("+data.message_count+" messages).");await refresh();}catch(err){setError(err?.message||"Archivage impossible. Vérifie le routage DATA_ARCHIVES et la session OWNER AAL2.");}finally{setConversationArchiveBusy(false);}}}>{conversationArchiveBusy?"Archivage en cours…":"Archiver la conversation OWNER sur Blomp"}</button>
+      <small>Cette action crée une copie chiffrée append-only dans le compte Blomp affecté à DATA_ARCHIVES. Elle ne supprime ni ne remplace l’historique Supabase. Active-la après test complet du compte et validation de la politique d’écriture.</small>
     </article>
     <article className="mc-panel">
       <div className="mc-panel-heading"><div><span className="eyebrow">02 · ARCHIVES</span><h2>Transférer un fichier</h2></div><Upload size={20}/></div>
