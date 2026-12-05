@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
-import { resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
 const origins = new Set([
@@ -136,8 +136,10 @@ Deno.serve(async request => {
         try {
           account = await resolveBlompStorageAccount(admin, ownerId, "IA_MEMORY", row.storage_account_id);
           const object = await account.client.send(new GetObjectCommand({ Bucket: account.bucket, Key: row.object_key }));
-          const raw = await object.Body?.transformToString();
-          if (!raw) continue;
+          const stored = await object.Body?.transformToByteArray();
+          if (!stored) continue;
+          const plaintext = await decryptBlompPayload(account, new Uint8Array(stored));
+          const raw = new TextDecoder().decode(plaintext);
           const record = JSON.parse(raw);
           memories.push({ ...row, content: clean(record.content, 8000) });
         } catch {
@@ -179,10 +181,11 @@ Deno.serve(async request => {
         account.client.destroy();
         return json({ error: "Mémoire trop volumineuse (64 Kio maximum)." }, 413);
       }
+      const encrypted = await encryptBlompPayload(account, bytes);
       try {
         await account.client.send(new PutObjectCommand({
-          Bucket: account.bucket, Key: key, Body: bytes,
-          ContentType: "application/json", ServerSideEncryption: "AES256"
+          Bucket: account.bucket, Key: key, Body: encrypted,
+          ContentType: "application/octet-stream", ContentLength: encrypted.byteLength
         }));
         const { data: row, error } = await admin.from("ai_memory_records").insert({
           id, owner_id: ownerId, agent_key: agent, scope, memory_type: type,
