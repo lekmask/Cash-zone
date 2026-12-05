@@ -2710,8 +2710,6 @@ export default function App() {
                   {transactions.length === 0 && <small>Aucune transaction.</small>}
                 </div>
               )}
-
-              )}
             </article>
           ))}
         </div>
