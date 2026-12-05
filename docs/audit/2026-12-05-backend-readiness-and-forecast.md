@@ -13,8 +13,9 @@ Audit du dépôt GitHub et lectures Supabase uniquement. Aucun appel de fonction
 
 - PR #280 est fusionnée dans `main`.
 - Les workflows de qualité et de file persistante sont passés.
-- Le workflow GitHub Pages a publié puis validé le HTML et les ressources statiques du site.
-- Cette validation ne prouve pas l'authentification Telegram, les fonctions Edge, les paiements, les récompenses ni les flux OWNER.
+- Le workflow GitHub Pages du run `47565285100` a construit le projet, passé les smoke tests UX/wallet et Offerwall, puis préparé et téléversé un artefact.
+- L'étape `Publish to GitHub Pages` a été ignorée (`skipped`) : ce run ne prouve donc pas une nouvelle publication.
+- Cette validation de build ne prouve pas l'authentification Telegram, les fonctions Edge, les paiements, les récompenses ni les flux OWNER.
 
 ### Écart code / fonctions Supabase
 
@@ -113,7 +114,7 @@ Lecture seule du catalogue de production : les cinq codes attendus sont actifs :
 
 Cela confirme que les droits nécessaires existent dans le catalogue. Cela ne prouve pas qu'ils sont attribués aux agents : la correction de la PR #285 les contrôle au moment de chaque opération. Aucun grant n'a été ajouté.
 
-La CI de la PR #285 a réussi sur le commit final contrôlé : typage des fonctions Edge, cinq tests de plan de permissions/périmètre de lecture, audit des dépendances et build. La PR reste en brouillon et n'est pas fusionnée.
+La CI de la PR #285 a réussi sur le commit final contrôlé : typage des fonctions Edge, cinq tests de plan de permissions/périmètre de lecture, audit des dépendances et build. La PR #285 a ensuite été fusionnée le 2026-12-05 à 20:29:11Z ; commit de fusion `cd808b262224b0f0fcb5e2ab6c3c810176a90bcb`.
 
 ### Grants mémoire observés
 
@@ -130,3 +131,18 @@ La comparaison ne s'arrête pas au journal des migrations : les objets distants 
 - La file contient actuellement une seule tâche `FONCTIONNALITE / REQUESTED`.
 
 Ces écarts confirment que les trois migrations ci-dessus ne sont pas simplement absentes du journal : leurs changements attendus ne sont pas présents dans les objets vérifiés. Le scheduler reste absent, donc il ne faut surtout pas l'activer avant la réconciliation. Le worker existant doit également être vérifié contre ces contrats avant toute activation de nouveaux flux.
+
+
+## Mise à jour après fusion de la PR #285 — 2026-12-05
+
+- La correction de périmètre mémoire est maintenant présente sur `main` via la PR #285 fusionnée. Le contrôle CI final associé au commit de branche `5ddee64aeec67067410086d077d0e8c67c5bc618` est vert : typage Edge, cinq tests mémoire, audit des dépendances et build.
+- La lecture de la fonction Edge `ai-memory` en production montre toujours la version 3 et l'ancien contenu : les imports `getAiMemoryPermissionPlan` / `getAiMemoryReadScopePlan` et les vérifications distinctes `memory.read.shared`, `memory.write.shared` et `memory.delete` sont absents.
+- Il existe donc une différence confirmée entre le code fusionné et le code actuellement déployé. La fusion GitHub n'a pas déployé la fonction Supabase.
+- Aucun déploiement n'a été exécuté. L'application du correctif reste une opération de production distincte, à préparer avec tests de compatibilité, revue des secrets et autorisation OWNER explicite.
+- Le workflow Pages du même run a construit et téléversé un artefact, mais la tâche de publication a été ignorée ; aucune publication ne doit être déduite de ce run.
+
+## Statut des PR après contrôle
+
+- PR #284 : toujours ouverte en brouillon ; sa base est le commit #280. Elle doit être relue et actualisée avant toute fusion.
+- PR #285 : fusionnée ; ne plus la traiter comme une PR en attente.
+- PR #281 : branche historique obsolète ; ne pas la fusionner.
