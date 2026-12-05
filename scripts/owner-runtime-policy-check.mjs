@@ -16,7 +16,7 @@ assert.match(command, /hasAal2\(token\)/);
 assert.match(command, /resolveOwnerAccountId/);
 assert.match(command, /owner_agent_tasks/);
 assert.match(command, /owner_agent_task_events/);
-assert.match(command, /ORDER_RECEIVED/);
+assert.match(migration, /ORDER_RECEIVED/);
 assert.match(command, /source_device/);
 assert.match(command, /owner-control-agent/);
 assert.match(command, /owner_agent_owner_transition_task/);
