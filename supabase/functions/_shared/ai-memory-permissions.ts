@@ -25,3 +25,8 @@ export function getAiMemoryPermissionPlan(action: string, scope?: unknown): AiMe
   }
   return { required: [], optional: [] };
 }
+
+/** Prevent shared-scope records from leaking into private-only memory reads. */
+export function getAiMemoryReadScopePlan(canReadShared: boolean): "PRIVATE_ONLY" | "PRIVATE_AND_SHARED" {
+  return canReadShared ? "PRIVATE_AND_SHARED" : "PRIVATE_ONLY";
+}
