@@ -77,3 +77,8 @@ Deux révisions locales mentionnées dans ce relevé ont été identifiées comm
 - `20261204080000_harden_security_definer_search_path.sql` est supersédée par `20261204180648_normalize_security_definer_search_paths.sql`, qui préserve les fonctions dont le `search_path` vide est volontaire et ajoute une assertion de régression.
 
 Les deux sources locales ont été archivées intégralement hors de `supabase/migrations` afin d'éviter leur application comme migrations nouvelles. Ce relevé du 4 décembre reste un instantané historique ; l'état actualisé est documenté dans `docs/audit/2026-12-05-duplicate-migration-archive.md`. Aucune migration de production n'a été exécutée.
+
+
+## Mise à jour du 5 décembre 2026 — contrôle OWNER/AAL2
+
+Le fichier local `20261204070000_owner_rpc_require_aal2.sql` a été archivé hors de `supabase/migrations` après comparaison avec les définitions de production. Les helpers `is_owner()` et `is_privileged()` appliquent déjà le claim AAL2 et l'appartenance `owner_account_members`; les 16 RPC ciblées utilisent ces helpers. La définition de `is_owner_aal2()` dans le fichier local ne vérifiait que le rôle du profil et AAL2, sans la contrainte d'appartenance partagée. L'appliquer après l'état actuel aurait pu affaiblir le garde-fou OWNER. La source complète est conservée dans `docs/audit/20261204070000_owner_rpc_require_aal2.sql.archived`. Aucun changement de production n'a été effectué.
