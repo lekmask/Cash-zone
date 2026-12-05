@@ -35,7 +35,7 @@ export default function MemoryCloud({ onNotice }) {
   const [accountForm, setAccountForm] = useState({ label: "", bucket: "", accessKeyId: "", secretAccessKey: "" });
 
   const invoke = useCallback(async (action, payload = {}) => {
-    const { data, error: invokeError } = await supabase.functions.invoke("memory-cloud", { body: { action, ...payload } });
+    const { data, error: invokeError } = await supabase.functions.invoke("memory-cloud-multi", { body: { action, ...payload } });
     if (invokeError) throw invokeError;
     if (data?.error) throw new Error(data.error);
     return data;
@@ -99,26 +99,35 @@ export default function MemoryCloud({ onNotice }) {
     event.preventDefault();
     if (!file || busy) return;
     if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour écrire sur la clé USB cloud."); return; }
-    if (file.size > 4 * 1024 * 1024) { setError("Le fichier dépasse la limite provisoire de 4 Mio."); return; }
+    if (file.size > 4 * 1024 * 1024 - 34) { setError("Le fichier dépasse la limite chiffrée de 4 Mio."); return; }
     setBusy(true); setError("");
     try {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user?.id) throw new Error("Session OWNER introuvable. Reconnecte-toi.");
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "archive";
       const key = `${space.toLowerCase()}/${user.id}/${crypto.randomUUID()}-${safeName}`;
-      const signed = await invoke("create-upload", { key, contentType: file.type || "application/octet-stream", size: file.size, label: file.name, space });
-      const response = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream", "x-amz-server-side-encryption": "AES256" }, body: file });
-      if (!response.ok) throw new Error(`Échec du transfert Blomp (HTTP ${response.status}).`);
-      await invoke("complete-upload", { key, label: file.name, contentType: file.type || "application/octet-stream", size: file.size, space });
-      setFile(null); event.currentTarget.reset(); onNotice?.("Fichier transféré vers le stockage Blomp."); await refresh();
+      const namespaceBySpace = { OWNER: "OWNER", IA_ASSISTANT: "IA_MEMORY", IA_AGENT: "AGENTS_IA", SHARED: "DATA_ARCHIVES" };
+      const form = new FormData();
+      form.append("action", "upload"); form.append("key", key); form.append("space", space);
+      form.append("namespace", namespaceBySpace[space]); form.append("label", file.name); form.append("file", file, safeName);
+      const { data, error: uploadError } = await supabase.functions.invoke("memory-cloud-multi", { body: form });
+      if (uploadError) throw uploadError;
+      if (data?.error) throw new Error(data.error);
+      setFile(null); event.currentTarget.reset(); onNotice?.("Fichier chiffré transféré vers le compte Blomp affecté."); await refresh();
     } catch (err) { setError(err?.message || "Le transfert a échoué."); }
     finally { setBusy(false); }
   };
 
   const downloadObject = async object => {
     if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour lire la clé USB cloud."); return; }
-    try { const result = await invoke("download", { key: object.object_key }); window.open(result.downloadUrl, "_blank", "noopener,noreferrer"); }
-    catch (err) { setError(err?.message || "Téléchargement impossible."); }
+    try {
+      const { data, error: downloadError } = await supabase.functions.invoke("memory-cloud-multi", { body: { action: "download", key: object.object_key } });
+      if (downloadError) throw downloadError;
+      if (!(data instanceof Blob)) throw new Error("Le serveur n’a pas renvoyé un fichier lisible.");
+      const url = URL.createObjectURL(data); const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = String(object.label || "archive").replace(/[^A-Za-z0-9._-]/g, "_");
+      document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+    } catch (err) { setError(err?.message || "Téléchargement impossible."); }
   };
 
   const deleteObject = async object => {
@@ -157,7 +166,7 @@ export default function MemoryCloud({ onNotice }) {
     <div className="mc-provider-grid">
       <article className="mc-provider-card">
         <div className="mc-provider-icon"><Cloud size={22}/></div>
-        <div><small>MÊME ESPACE SUR LES DEUX TÉLÉPHONES</small><h2>Blomp · clé USB cloud</h2><p>{status?.blomp?.configured ? status.blomp.bucket : "Identifiants serveur requis"}</p></div>
+        <div><small>MÊME ESPACE SUR LES DEUX TÉLÉPHONES</small><h2>Blomp · clé USB cloud</h2><p>{status?.blomp?.verified_accounts_count ? `${status.blomp.verified_accounts_count} compte(s) vérifié(s)` : "Aucun compte Blomp vérifié"}</p></div>
         <span className={status?.blomp?.configured && status?.uploads_enabled ? "mc-status good" : "mc-status pending"}>{status?.uploads_enabled ? "ACTIF" : "DÉSACTIVÉ"}</span>
       </article>
       <article className="mc-provider-card">
