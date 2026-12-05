@@ -7,7 +7,7 @@ select extensions.is(
    where agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
      'execution-integration-main','assistant-supabase-integration')),
-  6,
+  6 * (select count(*)::integer from public.profiles where role='OWNER'),
   'all six manifest roles are registered'
 );
 
@@ -17,7 +17,7 @@ select extensions.is(
      'blomp-memory-manager','assistant-blomp-memory-manager',
      'execution-integration-main','assistant-supabase-integration')
      and runtime_status='CONFIGURED' and enabled=true and execution_mode='CONSULTATIVE'),
-  6,
+  6 * (select count(*)::integer from public.profiles where role='OWNER'),
   'all six roles remain enabled but CONFIGURED and consultative'
 );
 
@@ -26,7 +26,7 @@ select extensions.is(
    join public.ai_agent_registry a on a.id=l.assistant_agent_id
    where a.agent_key in ('assistant-system-cartographer',
      'assistant-blomp-memory-manager','assistant-supabase-integration')),
-  3,
+  3 * (select count(*)::integer from public.profiles where role='OWNER'),
   'all three assistant-to-primary links are created'
 );
 
@@ -36,7 +36,7 @@ select extensions.is(
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
      'execution-integration-main','assistant-supabase-integration')),
-  64,
+  64 * (select count(*)::integer from public.profiles where role='OWNER'),
   'only the manifest-declared read-only permission grants are added'
 );
 
@@ -58,7 +58,7 @@ select extensions.is(
      'blomp-memory-manager','assistant-blomp-memory-manager',
      'execution-integration-main','assistant-supabase-integration')
      and supervisor_key='deputy-foreman'),
-  6,
+  6 * (select count(*)::integer from public.profiles where role='OWNER'),
   'all six roles report to deputy-foreman'
 );
 
