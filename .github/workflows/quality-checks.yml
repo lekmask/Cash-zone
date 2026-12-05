@@ -20,6 +20,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Verify OWNER runtime independence from iPhone terminals
+        run: npm run test:owner-terminal-detachment
+      - name: Test ChatGPT conversation export importer
+        run: npm run test:chat-import
+      - name: Verify OWNER Blomp archive success and data-safety policy
+        run: npm run test:owner-chat-archive-policy
       - name: Verify off-site backup encryption and activation safeguards
         run: npm run test:backup-policy
       - name: Test Cloudflare AI adapter security and free-quota behavior
