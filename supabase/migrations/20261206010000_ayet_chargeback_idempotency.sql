@@ -40,7 +40,7 @@ declare
   v_inserted integer := 0;
   v_new_balance numeric(18,4);
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(auth.jwt()->>'role', '') <> 'service_role' then
     raise exception 'Service role required';
   end if;
   if p_transaction_id is null or length(p_transaction_id) < 8 or length(p_transaction_id) > 200 then
