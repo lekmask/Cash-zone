@@ -71,6 +71,11 @@ Le schéma décrit l'architecture cible. Il ne prouve pas que chaque liaison, co
 ## 4. Séparation des identités et des secrets
 
 - Les deux projets conservent leurs propres identifiants, rôles, politiques, secrets, journaux et données.
+- **Consigne OWNER : CENTRAL BLUMP est le système désigné pour la gestion des secrets.** Cette responsabilité ne fusionne pas les deux projets : toute utilisation par CASH ZONE doit passer par une passerelle serveur explicite, authentifiée, limitée, auditée et validée en AAL2.
+- **Blomp FTP/S3 reste un stockage de fichiers et de mémoires**, distinct de CENTRAL BLUMP. Les noms Blomp et BLUMP ne désignent pas le même composant.
+- **Écart technique actuel à ne pas masquer :** le gestionnaire de comptes Blomp de CASH ZONE conserve encore les identifiants techniques et la clé de chiffrement des comptes de stockage dans Supabase Vault via `vault_secret_id`, afin d'amorcer les connexions Blomp. Ce coffre technique n'est pas encore remplacé par une intégration CENTRAL BLUMP. Ne supprimer ni migrer ces entrées avant d'avoir conçu la passerelle, validé la rotation et réussi un test de restauration.
+- Les interfaces et exports d'architecture n'affichent jamais les valeurs de secrets ; seuls les noms de services, références opaques, états et journaux non sensibles peuvent être visibles.
+
 - Aucune clé `service_role`, clé fournisseur, jeton Telegram ou mot de passe Blomp ne doit être partagé entre le navigateur et les projets.
 - Aucun accès direct d'un téléphone au stockage fournisseur : les opérations passent par les fonctions serveur, les contrôles OWNER/MFA et les permissions correspondantes.
 - La passerelle doit authentifier l'appelant, vérifier la portée et l'autorisation, limiter les données transmises, journaliser l'opération et exiger une approbation OWNER pour les actions sensibles.
