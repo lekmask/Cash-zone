@@ -12,7 +12,9 @@ Blomp sert uniquement de stockage de fichiers. Supabase reste la base opération
 - Ajouter autant de comptes Blomp que nécessaire, sans plafond logiciel arbitraire.
 - Chaque entrée représente un accès S3 Blomp et un bucket existant.
 - L'endpoint est fixé à `https://storage.blomp.com`, région `us-east-1`.
-- Les Access Key ID et Secret Access Key sont transmis en HTTPS à une Edge Function, puis chiffrés dans Supabase Vault.
+- Les Access Key ID, Secret Access Key et clé de chiffrement AES-256 par compte sont générés ou transmis côté serveur puis chiffrés dans Supabase Vault.
+- Chaque objet est chiffré en AES-256-GCM avant transfert vers Blomp. L'IV aléatoire et l'identité du compte sont authentifiés ; un objet déplacé vers un autre compte ou modifié ne se déchiffre pas.
+- Le déchiffrement se fait uniquement dans les Edge Functions autorisées. Le navigateur ne reçoit que le fichier déchiffré demandé par l'OWNER.
 - La base applicative ne conserve que l'identifiant du secret Vault et les métadonnées du compte.
 - Les rôles `anon` et `authenticated` ne peuvent pas lire les secrets déchiffrés. Les wrappers SQL Vault sont réservés à `service_role`.
 - L'interface ne reçoit jamais les clés enregistrées.
@@ -35,11 +37,12 @@ Les routes secondaires restent enregistrées pour permettre un changement de com
 
 - Chaque action du gestionnaire exige un utilisateur authentifié, le rôle OWNER et le niveau MFA AAL2.
 - Les métadonnées et les routes sont privées à l'API ; seuls les Edge Functions avec `service_role` y accèdent.
-- Les identifiants sont stockés dans Supabase Vault, pas dans les tables applicatives.
-- Chaque compte doit réussir un test S3 de type aller-retour : écriture d'un fichier témoin, lecture/comparaison, puis suppression.
+- Les identifiants et les clés de chiffrement sont stockés dans Supabase Vault, pas dans les tables applicatives.
+- Chaque compte doit réussir un test S3 chiffré de type aller-retour : écriture d'un fichier témoin AES-256-GCM, lecture, déchiffrement/comparaison, puis suppression.
 - Chaque espace doit avoir un compte principal actif et testé avant activation des écritures.
 - Un changement de route ou la désactivation d'un compte reverrouille automatiquement les écritures jusqu'à nouvelle validation.
 - Les transferts de fichiers sont proxifiés par l'Edge Function pour éviter de dépendre de la configuration CORS du bucket.
+- Le chiffrement des objets ne dépend pas d'une option SSE propre au fournisseur Blomp ; il est effectué dans le service CASH ZONE.
 - Limite provisoire des fichiers Memory Cloud : 4 Mio par fichier ; la mémoire IA est limitée à 64 Kio par entrée.
 - Les écritures et suppressions restent désactivées tant que l'OWNER n'a pas terminé la configuration et l'activation dans l'interface.
 
