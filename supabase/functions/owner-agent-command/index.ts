@@ -78,7 +78,7 @@ Deno.serve(async request => {
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const category = typeof body.category === "string" ? body.category.toUpperCase() : "";
     const device = DEVICES.has(body.source_device) ? body.source_device : "unknown";
-    const agentKey = typeof body.agent_key === "string" ? body.agent_key : "automation";
+    const agentKey = typeof body.agent_key === "string" ? body.agent_key : "owner-control-agent";
     if (!UUID.test(requestId) || title.length < 2 || title.length > 160
       || prompt.length < 5 || prompt.length > 5000 || !CATEGORIES.has(category)
       || !/^[a-zA-Z0-9._:-]{1,100}$/.test(agentKey)) {
