@@ -193,6 +193,9 @@ Deno.serve(async request => {
           .update({ status: "DISABLED" }).eq("id", accountId).eq("owner_id", ownerId);
         if (updateError) throw new Error("STORAGE_ACCOUNT_DISABLE_FAILED");
         await admin.from("memory_storage_routes").delete().eq("owner_id", ownerId).eq("storage_account_id", accountId);
+        await admin.from("memory_storage_settings").update({
+          writes_enabled: false, ai_memory_writes_enabled: false
+        }).eq("owner_id", ownerId);
         await audit(admin, ownerId, accountId, "ACCOUNT_DISABLE", "SUCCESS");
         return json({ ok: true, message: "Compte désactivé. Les identifiants restent conservés dans le coffre pour éviter toute perte accidentelle." }, 200, headers);
       }
@@ -223,10 +226,13 @@ Deno.serve(async request => {
             .update({ status: "ACTIVE", last_verified_at: verifiedAt, roundtrip_verified_at: verifiedAt })
             .eq("id", accountId).eq("owner_id", ownerId);
           if (accountUpdateError) throw new Error("BLOMP_RESTORE_METADATA_FAILED");
-          const { error: settingsError } = await admin.from("memory_storage_settings").upsert({
-            owner_id: ownerId, roundtrip_verified_at: verifiedAt
-          }, { onConflict: "owner_id" });
-          if (settingsError) throw new Error("BLOMP_RESTORE_SETTINGS_FAILED");
+          const { data: existingSettings, error: settingsLookupError } = await admin.from("memory_storage_settings")
+            .select("owner_id").eq("owner_id", ownerId).maybeSingle();
+          if (settingsLookupError) throw new Error("BLOMP_SETTINGS_LOOKUP_FAILED");
+          const settingsWrite = existingSettings
+            ? await admin.from("memory_storage_settings").update({ roundtrip_verified_at: verifiedAt }).eq("owner_id", ownerId)
+            : await admin.from("memory_storage_settings").insert({ owner_id: ownerId, roundtrip_verified_at: verifiedAt });
+          if (settingsWrite.error) throw new Error("BLOMP_RESTORE_SETTINGS_FAILED");
           await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "SUCCESS", { restore_check: true });
           return json({ ok: true, roundtrip_verified_at: verifiedAt, message: "Écriture, lecture, comparaison et suppression du fichier de test vérifiées." }, 200, headers);
         }
@@ -250,8 +256,11 @@ Deno.serve(async request => {
         p_owner_id: ownerId, p_namespace: namespace, p_storage_account_id: accountId
       });
       if (error) return json({ error: "Impossible d'affecter ce compte à cet espace. Vérifie qu'il est actif." }, 409, headers);
+      await admin.from("memory_storage_settings").update({
+        writes_enabled: false, ai_memory_writes_enabled: false
+      }).eq("owner_id", ownerId);
       await audit(admin, ownerId, accountId, "ROUTE_SET", "SUCCESS", { namespace });
-      return json({ ok: true, namespace, storage_account_id: accountId }, 200, headers);
+      return json({ ok: true, namespace, storage_account_id: accountId, writes_disabled_until_revalidation: true }, 200, headers);
     }
 
     if (action === "set-writes") {
@@ -274,12 +283,17 @@ Deno.serve(async request => {
         }
         if (aiMemoryWritesEnabled && !routeMap.has("IA_MEMORY")) return json({ error: "Aucun compte n'est affecté à la mémoire IA." }, 409, headers);
       }
-      const { error } = await admin.from("memory_storage_settings").upsert({
-        owner_id: ownerId,
-        writes_enabled: writesEnabled,
-        ai_memory_writes_enabled: aiMemoryWritesEnabled
-      }, { onConflict: "owner_id" });
-      if (error) throw new Error("STORAGE_SETTINGS_UPDATE_FAILED");
+      const { data: existingSettings, error: settingsLookupError } = await admin.from("memory_storage_settings")
+        .select("owner_id").eq("owner_id", ownerId).maybeSingle();
+      if (settingsLookupError) throw new Error("STORAGE_SETTINGS_LOOKUP_FAILED");
+      const settingsWrite = existingSettings
+        ? await admin.from("memory_storage_settings").update({
+            writes_enabled: writesEnabled, ai_memory_writes_enabled: aiMemoryWritesEnabled
+          }).eq("owner_id", ownerId)
+        : await admin.from("memory_storage_settings").insert({
+            owner_id: ownerId, writes_enabled: writesEnabled, ai_memory_writes_enabled: aiMemoryWritesEnabled
+          });
+      if (settingsWrite.error) throw new Error("STORAGE_SETTINGS_UPDATE_FAILED");
       await audit(admin, ownerId, null, "WRITE_POLICY", "SUCCESS", { writes_enabled: writesEnabled, ai_memory_writes_enabled: aiMemoryWritesEnabled });
       return json({ ok: true, writes_enabled: writesEnabled, ai_memory_writes_enabled: aiMemoryWritesEnabled }, 200, headers);
     }
