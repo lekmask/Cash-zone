@@ -27,17 +27,11 @@ export default function MemoryCloud({ onNotice }) {
   const [blompAccounts, setBlompAccounts] = useState([]);
   const [blompRoutes, setBlompRoutes] = useState([]);
   const [blompNamespaces, setBlompNamespaces] = useState([]);
-  const [routeNamespace, setRouteNamespace] = useState("DATA_ARCHIVES");
-  const [routeAccountId, setRouteAccountId] = useState("");
-  const [writesEnabled, setWritesEnabled] = useState(false);
-  const [aiMemoryWritesEnabled, setAiMemoryWritesEnabled] = useState(false);
-  const [conversationArchiveBusy, setConversationArchiveBusy] = useState(false);
-  const [blompRoutes, setBlompRoutes] = useState([]);
-  const [blompNamespaces, setBlompNamespaces] = useState([]);
   const [blompSettings, setBlompSettings] = useState({ writes_enabled: false, ai_memory_writes_enabled: false });
   const [routeForm, setRouteForm] = useState({ namespace: "", accountId: "" });
   const [writesEnabled, setWritesEnabled] = useState(false);
   const [aiWritesEnabled, setAiWritesEnabled] = useState(false);
+  const [conversationArchiveBusy, setConversationArchiveBusy] = useState(false);
   const [accountForm, setAccountForm] = useState({ label: "", bucket: "", accessKeyId: "", secretAccessKey: "" });
 
   const invoke = useCallback(async (action, payload = {}) => {
@@ -70,10 +64,6 @@ export default function MemoryCloud({ onNotice }) {
       setStatus(health);
       setObjects(Array.isArray(inventory.objects) ? inventory.objects : []);
       setBlompAccounts(Array.isArray(manager.accounts) ? manager.accounts : []);
-      setBlompRoutes(Array.isArray(manager.routes) ? manager.routes : []);
-      setBlompNamespaces(Array.isArray(manager.namespaces) ? manager.namespaces : []);
-      setWritesEnabled(manager.settings?.writes_enabled === true);
-      setAiMemoryWritesEnabled(manager.settings?.ai_memory_writes_enabled === true);
       setBlompRoutes(Array.isArray(manager.routes) ? manager.routes : []);
       setBlompNamespaces(Array.isArray(manager.namespaces) ? manager.namespaces : []);
       setBlompSettings(manager.settings || { writes_enabled: false, ai_memory_writes_enabled: false });
@@ -109,51 +99,27 @@ export default function MemoryCloud({ onNotice }) {
     event.preventDefault();
     if (!file || busy) return;
     if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour écrire sur la clé USB cloud."); return; }
-    if (file.size > 4 * 1024 * 1024) {
-      setError("Le fichier dépasse la limite provisoire de 4 Mio.");
-      return;
-    }
+    if (file.size > 4 * 1024 * 1024) { setError("Le fichier dépasse la limite provisoire de 4 Mio."); return; }
     setBusy(true); setError("");
     try {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user?.id) throw new Error("Session OWNER introuvable. Reconnecte-toi.");
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "archive";
       const key = `${space.toLowerCase()}/${user.id}/${crypto.randomUUID()}-${safeName}`;
-      const namespaceBySpace = { OWNER: "OWNER", IA_ASSISTANT: "IA_MEMORY", IA_AGENT: "AGENTS_IA", SHARED: "DATA_ARCHIVES" };
-      const namespace = namespaceBySpace[space];
-      if (!namespace) throw new Error("Espace mémoire non pris en charge.");
-      const form = new FormData();
-      form.append("action", "upload");
-      form.append("key", key);
-      form.append("space", space);
-      form.append("namespace", namespace);
-      form.append("label", file.name);
-      form.append("file", file, safeName);
-      const { error: uploadError } = await supabase.functions.invoke("memory-cloud", { body: form });
-      if (uploadError) throw uploadError;
-      setFile(null);
-      event.currentTarget.reset();
-      onNotice?.("Fichier transféré vers le stockage Blomp.");
-      await refresh();
-    } catch (err) {
-      setError(err?.message || "Le transfert a échoué.");
-    } finally { setBusy(false); }
+      const signed = await invoke("create-upload", { key, contentType: file.type || "application/octet-stream", size: file.size, label: file.name, space });
+      const response = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream", "x-amz-server-side-encryption": "AES256" }, body: file });
+      if (!response.ok) throw new Error(`Échec du transfert Blomp (HTTP ${response.status}).`);
+      await invoke("complete-upload", { key, label: file.name, contentType: file.type || "application/octet-stream", size: file.size, space });
+      setFile(null); event.currentTarget.reset(); onNotice?.("Fichier transféré vers le stockage Blomp."); await refresh();
+    } catch (err) { setError(err?.message || "Le transfert a échoué."); }
+    finally { setBusy(false); }
   };
 
   const downloadObject = async object => {
     if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour lire la clé USB cloud."); return; }
     try {
-      const { data, error: downloadError } = await supabase.functions.invoke("memory-cloud", { body: { action: "download", key: object.object_key } });
-      if (downloadError) throw downloadError;
-      if (!(data instanceof Blob)) throw new Error("Le serveur n'a pas renvoyé un fichier lisible.");
-      const url = URL.createObjectURL(data);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = String(object.label || "archive").replace(/[^A-Za-z0-9._-]/g, "_");
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
+      const result = await invoke("download", { key: object.object_key });
+      window.open(result.downloadUrl, "_blank", "noopener,noreferrer");
     } catch (err) { setError(err?.message || "Téléchargement impossible."); }
   };
 
@@ -161,11 +127,8 @@ export default function MemoryCloud({ onNotice }) {
     if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour modifier la clé USB cloud."); return; }
     if (!window.confirm(`Supprimer définitivement « ${object.label || object.object_key} » du stockage Blomp ?`)) return;
     setBusy(true); setError("");
-    try {
-      await invoke("delete", { key: object.object_key });
-      await refresh();
-      onNotice?.("Fichier supprimé du stockage Blomp.");
-    } catch (err) { setError(err?.message || "Suppression impossible."); }
+    try { await invoke("delete", { key: object.object_key }); await refresh(); onNotice?.("Fichier supprimé du stockage Blomp."); }
+    catch (err) { setError(err?.message || "Suppression impossible."); }
     finally { setBusy(false); }
   };
 
@@ -242,21 +205,6 @@ export default function MemoryCloud({ onNotice }) {
         </article>)}
         {!blompAccounts.length && <p className="mc-empty">Aucun compte Blomp enregistré.</p>}
       </div>
-      <div className="mc-panel-heading"><div><span className="eyebrow">RÉPARTITION DES ESPACES</span><h3>Routage multi-comptes</h3></div></div>
-      <div className="mc-config-grid">
-        <label><small>ESPACE MÉMOIRE</small><select value={routeNamespace} onChange={event=>setRouteNamespace(event.target.value)}>{blompNamespaces.map(namespace=><option key={namespace} value={namespace}>{namespace}</option>)}</select></label>
-        <label><small>COMPTE BLOMP ACTIF ET TESTÉ</small><select value={routeAccountId} onChange={event=>setRouteAccountId(event.target.value)}><option value="">Choisir un compte</option>{blompAccounts.filter(account=>account.status==="ACTIVE"&&account.roundtrip_verified_at).map(account=><option key={account.id} value={account.id}>{account.label} · {account.bucket}</option>)}</select></label>
-      </div>
-      <button type="button" className="secondary-button" disabled={busy||!online||!routeAccountId||!routeNamespace} onClick={async()=>{setBusy(true);setError("");try{await manageBlomp("set-route",{namespace:routeNamespace,accountId:routeAccountId});onNotice?.("Routage enregistré. Les écritures restent désactivées jusqu’à revalidation.");await refresh();}catch(err){setError(err?.message||"Impossible d’affecter cet espace.");}finally{setBusy(false);}}}>Affecter le compte à cet espace</button>
-      <div className="mc-object-list">
-        {blompRoutes.map(route=><div className="mc-object" key={route.namespace}><div className="mc-object-info"><strong>{route.namespace}</strong><small>{blompAccounts.find(account=>account.id===route.storage_account_id)?.label||"Compte indisponible"} · {route.is_primary?"Principal":"Secondaire"}</small></div></div>)}
-        {!blompRoutes.length&&<p className="mc-empty">Aucun routage configuré.</p>}
-      </div>
-      <div className="mc-panel-heading"><div><span className="eyebrow">POLITIQUE DE STOCKAGE</span><h3>Autorisation des écritures</h3></div></div>
-      <label><input type="checkbox" checked={writesEnabled} onChange={event=>setWritesEnabled(event.target.checked)}/> Autoriser les écritures Blomp</label>
-      <label><input type="checkbox" checked={aiMemoryWritesEnabled} onChange={event=>setAiMemoryWritesEnabled(event.target.checked)}/> Autoriser les archives mémoire IA</label>
-      <button type="button" className="primary-button" disabled={busy||!online} onClick={async()=>{if(!window.confirm("Enregistrer cette politique ? Le serveur vérifiera tous les routages et tests chiffrés obligatoires."))return;setBusy(true);setError("");try{await manageBlomp("set-writes",{writesEnabled,aiMemoryWritesEnabled});onNotice?.("Politique de stockage enregistrée.");await refresh();}catch(err){setError(err?.message||"Politique refusée par les contrôles de sécurité.");await refresh();}finally{setBusy(false);}}}>Enregistrer la politique</button>
-      <small>Le serveur refuse l’activation si un espace obligatoire n’a pas de compte actif avec test chiffré aller-retour réussi. Désactiver un compte supprime ses routages et coupe les écritures sans supprimer ses fichiers.</small>
     </article>
     <article className="mc-panel">
       <div className="mc-panel-heading"><div><span className="eyebrow">02 · JOURNAL PARTAGÉ</span><h2>Conversation du contremaître</h2></div><Archive size={20}/></div>
