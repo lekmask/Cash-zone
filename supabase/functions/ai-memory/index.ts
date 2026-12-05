@@ -80,6 +80,7 @@ Deno.serve(async request => {
     }
   };
 
+
   const enforceRequiredPermissions = async (agentKey: string, permissions: string[]) => {
     for (const permission of permissions) {
       const blocked = await permissionFailure(agentKey, permission);
@@ -138,9 +139,8 @@ Deno.serve(async request => {
       const sharedBlocked = plan.optional.includes("memory.read.shared")
         ? await permissionFailure(agent, "memory.read.shared")
         : null;
-      const readScope = getAiMemoryReadScopePlan(
-        plan.optional.includes("memory.read.shared") && sharedBlocked === null
-      );
+      const includeShared = plan.optional.includes("memory.read.shared") && sharedBlocked === null;
+      const readScope = getAiMemoryReadScopePlan(includeShared);
       const limit = Math.min(20, Math.max(1, Number(body?.limit) || 8));
       let memoryQuery = admin.from("ai_memory_records")
         .select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,storage_account_id,created_at,updated_at")
