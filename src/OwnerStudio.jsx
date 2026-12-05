@@ -6,6 +6,7 @@ import {
   Search, Sparkles, Terminal, Workflow, X
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import extractChatGPTPairs from "./chat-import.js";
 import "./owner-studio.css";
 import "./cash-zone-experience-refresh.css";
 
@@ -129,6 +130,9 @@ export default function OwnerStudio() {
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
   const [chatArchiveBusy, setChatArchiveBusy] = useState(false);
+  const [chatExportBusy, setChatExportBusy] = useState(false);
+  const [chatImportBusy, setChatImportBusy] = useState(false);
+  const [chatImportPreview, setChatImportPreview] = useState(null);
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [orchestrationMode, setOrchestrationMode] = useState("supervised");
@@ -600,6 +604,82 @@ export default function OwnerStudio() {
       setChatArchiveBusy(false);
     }
   };
+
+  const exportSharedConversation = async () => {
+    if (!chatConversationId || !supabase || chatExportBusy) return;
+    setChatExportBusy(true); setChatError("");
+    try {
+      const { data, error } = await supabase.from("assistant_messages")
+        .select("id,request_id,role,content,created_at").eq("conversation_id", chatConversationId)
+        .order("created_at", { ascending: true }).limit(2000);
+      if (error) throw error;
+      const blob = new Blob([JSON.stringify({ format: "cash-zone-owner-conversation-v1", exported_at: new Date().toISOString(), conversation_id: chatConversationId, messages: data || [] }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob); const link = document.createElement("a");
+      link.href = url; link.download = "cash-zone-owner-conversation-" + new Date().toISOString().slice(0,10) + ".json";
+      link.click(); URL.revokeObjectURL(url);
+    } catch (error) { setChatError(error?.message || "Export de l’historique impossible."); }
+    finally { setChatExportBusy(false); }
+  };
+
+  const prepareChatGPTImport = async event => {
+    const file = event.target.files?.[0]; event.target.value = "";
+    if (!file || !supabase || !chatConversationId || chatImportBusy || chatLoading) return;
+    if (file.size > 25 * 1024 * 1024) { setChatError("Le fichier d’export dépasse la limite de 25 Mio."); return; }
+    setChatImportBusy(true); setChatError("");
+    try {
+      const raw = await file.text();
+      const pairs = extractChatGPTPairs(JSON.parse(raw));
+      if (!pairs.length) throw new Error("Aucun échange exploitable. Sélectionne conversations.json extrait de ton export ChatGPT.");
+      if (pairs.length > 200) throw new Error("Import limité à 200 échanges par opération. Sépare ton export en plusieurs fichiers.");
+      const seen = new Set();
+      for (let index = 0; index + 1 < chat.length; index += 1) {
+        if (chat[index].role === "user" && chat[index + 1].role === "assistant") seen.add(JSON.stringify([chat[index].text, chat[index + 1].text]));
+      }
+      const uniquePairs = [];
+      for (const pair of pairs) {
+        const key = JSON.stringify([pair.user, pair.assistant]);
+        if (!seen.has(key)) { seen.add(key); uniquePairs.push(pair); }
+      }
+      const fingerprintBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)));
+      const fingerprint = [...fingerprintBytes].map(value => value.toString(16).padStart(2, "0")).join("");
+      setChatImportPreview({ fileName: file.name, pairs: uniquePairs, duplicateCount: pairs.length - uniquePairs.length, fingerprint });
+      if (!uniquePairs.length) setNotice("Tous les échanges de cet export sont déjà présents dans la conversation.");
+    } catch (error) { setChatError(error?.message || "Import ChatGPT impossible. Vérifie le format JSON."); }
+    finally { setChatImportBusy(false); }
+  };
+
+  const confirmChatGPTImport = async () => {
+    if (!chatImportPreview?.pairs?.length || !chatConversationId || !supabase || chatImportBusy) return;
+    setChatImportBusy(true); setChatError("");
+    try {
+      const stableRequestId = async seed => {
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed)));
+        const bytes = Array.from(digest.slice(0, 16));
+        bytes[6] = (bytes[6] & 15) | 80; bytes[8] = (bytes[8] & 63) | 128;
+        const hex = bytes.map(value => value.toString(16).padStart(2, "0")).join("");
+        return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+      };
+      for (let index = 0; index < chatImportPreview.pairs.length; index += 1) {
+        const pair = chatImportPreview.pairs[index];
+        const requestId = await stableRequestId(chatImportPreview.fingerprint + ":" + index + ":" + pair.user + ":" + pair.assistant);
+        const { error } = await supabase.rpc("append_assistant_messages", {
+          p_conversation_id: chatConversationId, p_request_id: requestId,
+          p_user_content: pair.user, p_assistant_content: pair.assistant
+        });
+        if (error) throw error;
+      }
+      const { data, error } = await supabase.from("assistant_messages")
+        .select("id,request_id,role,content,created_at").eq("conversation_id", chatConversationId)
+        .order("created_at", { ascending: true }).limit(2000);
+      if (error) throw error;
+      setChat((data || []).map(row => ({ id: row.id, request_id: row.request_id, role: row.role, text: row.content, created_at: row.created_at })));
+      setNotice(chatImportPreview.pairs.length + " échanges importés dans l’historique partagé CASH ZONE.");
+      setChatImportPreview(null);
+    } catch (error) { setChatError(error?.message || "Import partiel ou impossible. Tu peux réessayer sans créer de doublons."); }
+    finally { setChatImportBusy(false); }
+  };
+
+  const cancelChatGPTImport = () => setChatImportPreview(null);
 
   const signInOwner = async event => {
     event.preventDefault();
