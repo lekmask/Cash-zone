@@ -1,0 +1,62 @@
+# Gestionnaire Blomp multi-comptes et mémoire persistante
+
+Date : 5 décembre 2026  
+Projet : CASH ZONE CLOUD
+
+## Objectif
+
+Blomp sert uniquement de stockage de fichiers. Supabase reste la base opérationnelle pour les comptes, les portefeuilles, les transactions, les permissions et les index de mémoire. Les Edge Functions exécutent la logique serveur. Aucun secret Blomp ne doit être envoyé dans le code React, le stockage local du navigateur ou une conversation.
+
+## Gestion des comptes
+
+- Ajouter autant de comptes Blomp que nécessaire, sans plafond logiciel arbitraire.
+- Chaque entrée représente un accès S3 Blomp et un bucket existant.
+- L'endpoint est fixé à `https://storage.blomp.com`, région `us-east-1`.
+- Les Access Key ID et Secret Access Key sont transmis en HTTPS à une Edge Function, puis chiffrés dans Supabase Vault.
+- La base applicative ne conserve que l'identifiant du secret Vault et les métadonnées du compte.
+- Les rôles `anon` et `authenticated` ne peuvent pas lire les secrets déchiffrés. Les wrappers SQL Vault sont réservés à `service_role`.
+- L'interface ne reçoit jamais les clés enregistrées.
+- La désactivation d'un compte ne supprime ni les objets ni les identifiants chiffrés.
+
+## Espaces logiques
+
+Chaque espace peut être routé vers un compte principal différent. Un même compte peut être affecté à plusieurs espaces.
+
+1. `IA_MEMORY` : souvenirs privés des agents IA et assistants.
+2. `BACKUP` : sauvegardes chiffrées et points de restauration.
+3. `DEVELOPMENT` : sources, prototypes et artefacts.
+4. `AGENTS_IA` : définitions, assistants et journaux d'agents.
+5. `OWNER` : documents et configuration OWNER.
+6. `DATA_ARCHIVES` : archives et exports.
+
+Les routes secondaires restent enregistrées pour permettre un changement de compte principal. Le routage actif utilise une seule route principale par espace.
+
+## Sécurité et activation
+
+- Chaque action du gestionnaire exige un utilisateur authentifié, le rôle OWNER et le niveau MFA AAL2.
+- Les métadonnées et les routes sont privées à l'API ; seuls les Edge Functions avec `service_role` y accèdent.
+- Les identifiants sont stockés dans Supabase Vault, pas dans les tables applicatives.
+- Chaque compte doit réussir un test S3 de type aller-retour : écriture d'un fichier témoin, lecture/comparaison, puis suppression.
+- Chaque espace doit avoir un compte principal actif et testé avant activation des écritures.
+- Un changement de route ou la désactivation d'un compte reverrouille automatiquement les écritures jusqu'à nouvelle validation.
+- Les transferts de fichiers sont proxifiés par l'Edge Function pour éviter de dépendre de la configuration CORS du bucket.
+- Limite provisoire des fichiers Memory Cloud : 4 Mio par fichier ; la mémoire IA est limitée à 64 Kio par entrée.
+- Les écritures et suppressions restent désactivées tant que l'OWNER n'a pas terminé la configuration et l'activation dans l'interface.
+
+## Mémoire IA
+
+- Les contenus sont stockés dans Blomp ; Supabase conserve l'index, les métadonnées et l'audit.
+- Chaque agent IA spécialisé possède un espace mémoire privé, y compris ses assistants dédiés.
+- Les opérations de lecture/écriture sont contrôlées par les permissions `memory.read.own` et `memory.write.own`.
+- Les mémoires partagées exigent une validation OWNER explicite.
+- L'interface de mémoire charge le registre des agents IA, au lieu d'une liste fixe de six agents.
+- Les six agents d'automatisation déterministe ne reçoivent pas automatiquement des droits de mémoire IA.
+
+## État de livraison
+
+- Schéma multi-comptes et fonctions Vault : préparés dans une migration additive, non appliquée en production.
+- Gestionnaire OWNER : code préparé, non déployé.
+- Edge Functions Memory Cloud et AI Memory : code préparé, non déployé.
+- Comptes Blomp : aucun identifiant demandé ni enregistré dans cette étape.
+- Activation des écritures : désactivée par défaut.
+- Tests CI et migrations locales : requis avant toute application de la migration et tout déploiement des fonctions.
