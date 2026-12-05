@@ -1,7 +1,7 @@
 -- AYET chargeback idempotency and non-negative wallet contract.
 -- These assertions run only against the disposable local Supabase database.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(19);
+select extensions.plan(20);
 
 select extensions.ok(
   (select array_agg(a.attname::text order by k.ordinality) = array['transaction_id','callback_type']::text[]
@@ -26,6 +26,13 @@ select extensions.ok(
   (select prosecdef and array_to_string(proconfig,',') like '%search_path=pg_catalog, public, auth, pg_temp%'
    from pg_proc where oid='public.apply_ayet_reward(text,uuid,text,text,numeric,numeric,text,text,jsonb)'::regprocedure),
   'reward mutation RPC remains SECURITY DEFINER with a pinned search_path'
+);
+
+select extensions.ok(
+  (select count(*)=2 from pg_constraint
+   where conrelid='public.ayet_reward_events'::regclass and contype='c'
+     and pg_get_constraintdef(oid) in ('CHECK (recovery_due >= 0)','CHECK (recovered_amount >= 0)')),
+  'recovery debt and recovered amount are constrained to non-negative values'
 );
 
 select extensions.ok(
