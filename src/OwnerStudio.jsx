@@ -101,7 +101,7 @@ function Status({ value }) {
 }
 
 export default function OwnerStudio() {
-  const [section, setSection] = useState(() => { const requested = new URLSearchParams(window.location.search).get("ownerSection"); return OWNER_SECTIONS.has(requested) ? requested : "Vue générale"; });
+  const [section, setSection] = useState(() => { const requested = new URLSearchParams(window.location.search).get("ownerSection"); return OWNER_SECTIONS.has(requested) ? requested : "Tableaux de bord"; });
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [authState, setAuthState] = useState("checking");
