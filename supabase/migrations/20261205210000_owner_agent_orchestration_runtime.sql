@@ -24,7 +24,7 @@ create table if not exists public.owner_agent_task_events (
   request_id uuid,
   event_type text not null check (event_type in (
     'ORDER_RECEIVED', 'ORDER_DEDUPLICATED', 'TASK_CLAIMED',
-    'AGENT_SELECTED', 'AGENT_BLOCKED', 'EXECUTION_STARTED',
+    'AGENT_SELECTED', 'AGENT_BLOCKED', 'EXECUTION_STARTED', 'AGENT_EXECUTION_COMPLETED',
     'EXECUTION_RETRIED', 'TASK_COMPLETED', 'TASK_FAILED',
     'RESULT_DELIVERED'
   )),
