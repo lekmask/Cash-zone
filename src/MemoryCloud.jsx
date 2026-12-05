@@ -190,7 +190,7 @@ export default function MemoryCloud({ onNotice }) {
       const projectUrl = import.meta.env.VITE_SUPABASE_URL;
       const publicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
       if (!projectUrl || !publicKey) throw new Error("Configuration Supabase publique indisponible.");
-      const response = await fetch(`${projectUrl.replace(/\\/$/, "")}/functions/v1/memory-cloud`, {
+      const response = await fetch(`${projectUrl.replace(/\/$/, "")}/functions/v1/memory-cloud`, {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${sessionData.session.access_token}`,
