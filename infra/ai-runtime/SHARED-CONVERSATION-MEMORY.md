@@ -12,7 +12,7 @@ Provide one OWNER-only conversation journal that can be continued from the iPhon
 ## Storage architecture
 - Blomp is the durable object store for transcript payloads and versioned snapshots.
 - Supabase stores only conversation metadata, object references, ownership/ACL, sync cursors, content hashes, and audit events.
-- Use the existing Blomp account as the initial target. A future multi-account Blomp registry may distribute new objects across configured accounts; it must not imply that separate quotas become one physical quota.
+- The production Blomp multi-account registry and `blomp-account-manager` Edge Function are now deployed, but the live account/route/settings tables are empty and the MemoryCloud UI does not yet expose the manager. Add the OWNER UI and complete real account verification before routing transcript objects. Multiple accounts distribute objects; they do not merge separate provider quotas into one physical quota.
 - Keep Blomp credentials encrypted server-side with a dedicated encryption key. Never expose credentials or signed storage secrets to browser code, logs, Git, or chat messages.
 - Do not write transcript payloads to localStorage or IndexedDB. No offline transcript access: the cloud journal is available only while the device is online and authenticated.
 
@@ -40,4 +40,4 @@ Provide one OWNER-only conversation journal that can be continued from the iPhon
 7. Deploy only after CI, security review, migration reconciliation, and two-device acceptance tests pass.
 
 ## Current status
-This document is the implementation contract only. It does not mean the API, schema, import flow, Blomp multi-account registry, or production synchronization is implemented or deployed. The existing production migration-history discrepancy remains a blocker for schema changes.
+The production `user-assistant` Edge Function (v3) already persists CASH ZONE chat turns to `assistant_conversations` / `assistant_messages` in Supabase via `append_assistant_messages`. At the 2026-12-05 read-only audit those tables contained zero rows. This does not yet archive those messages to Blomp, import the private ChatGPT app history, or prove that both iPhones can resume the same conversation end-to-end. The Blomp account registry/functions are deployed but no Blomp account, route, or write policy is configured; the account-management UI is still missing. The live migration history has 59 applied entries through `20261205165504`; exact local SQL-vs-production reconciliation remains required before further DDL. This document remains an implementation contract, not evidence that the Blomp transcript journal or two-device acceptance tests are complete.
