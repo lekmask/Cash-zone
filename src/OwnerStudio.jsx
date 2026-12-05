@@ -6,6 +6,7 @@ import {
   Search, Sparkles, Terminal, Workflow, X
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import extractChatGPTPairs from "./chat-import.js";
 import "./owner-studio.css";
 import "./cash-zone-experience-refresh.css";
 
@@ -126,6 +127,10 @@ export default function OwnerStudio() {
   const [chatPrompt, setChatPrompt] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [chatArchiveBusy, setChatArchiveBusy] = useState(false);
+  const [chatExportBusy, setChatExportBusy] = useState(false);
+  const [chatImportBusy, setChatImportBusy] = useState(false);
+  const [chatImportPreview, setChatImportPreview] = useState(null);
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [orchestrationMode, setOrchestrationMode] = useState("supervised");
@@ -533,6 +538,136 @@ export default function OwnerStudio() {
     }
   };
 
+  const archiveOwnerConversation = async () => {
+    if (!supabase || !session?.user?.id || !chatConversationId || chatArchiveBusy) return;
+    setChatArchiveBusy(true);
+    setChatError("");
+    try {
+      const { data: messages, error: historyError } = await supabase
+        .from("assistant_messages")
+        .select("id,request_id,role,content,created_at")
+        .eq("conversation_id", chatConversationId)
+        .order("created_at", { ascending: true })
+        .limit(1000);
+      if (historyError) throw historyError;
+      if (!messages?.length) throw new Error("La conversation ne contient encore aucun message à archiver.");
+      const archive = {
+        format: "cash-zone-owner-conversation",
+        version: 1,
+        source: "cash-zone-owner-foreman",
+        conversation_id: chatConversationId,
+        exported_at: new Date().toISOString(),
+        message_count: messages.length,
+        messages
+      };
+      const exportedAt = new Date().toISOString().replace(/[:.]/g, "-");
+      const filename = `cash-zone-owner-conversation-${exportedAt}.json`;
+      const file = new File([JSON.stringify(archive, null, 2)], filename, { type: "application/json" });
+      if (file.size > 4 * 1024 * 1024) throw new Error("Cette archive dépasse la limite de 4 Mio. Réduis la période avant de réessayer.");
+      const key = `owner/${session.user.id}/${crypto.randomUUID()}-foreman-chat.json`;
+      const form = new FormData();
+      form.append("action", "upload");
+      form.append("key", key);
+      form.append("space", "OWNER");
+      form.append("namespace", "OWNER");
+      form.append("label", filename);
+      form.append("file", file, filename);
+      const { data, error: uploadError } = await supabase.functions.invoke("memory-cloud", { body: form });
+      if (uploadError) throw uploadError;
+      if (data?.error) throw new Error(data.error);
+      if (data?.ok !== true || Number(data.size_bytes) !== file.size) {
+        throw new Error("Le serveur n’a pas confirmé l’enregistrement complet de l’archive chiffrée.");
+      }
+      setNotice("Copie chiffrée de la conversation enregistrée dans Blomp.");
+    } catch (error) {
+      setChatError(error?.message || "Archivage Blomp de la conversation impossible.");
+    } finally {
+      setChatArchiveBusy(false);
+    }
+  };
+
+  const exportSharedConversation = async () => {
+    if (!chatConversationId || !supabase || chatExportBusy) return;
+    setChatExportBusy(true); setChatError("");
+    try {
+      const { data, error } = await supabase.from("assistant_messages")
+        .select("id,request_id,role,content,created_at").eq("conversation_id", chatConversationId)
+        .order("created_at", { ascending: true }).limit(2000);
+      if (error) throw error;
+      const blob = new Blob([JSON.stringify({ format: "cash-zone-owner-conversation-v1", exported_at: new Date().toISOString(), conversation_id: chatConversationId, messages: data || [] }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob); const link = document.createElement("a");
+      link.href = url; link.download = "cash-zone-owner-conversation-" + new Date().toISOString().slice(0,10) + ".json";
+      link.click(); URL.revokeObjectURL(url);
+    } catch (error) { setChatError(error?.message || "Export de l’historique impossible."); }
+    finally { setChatExportBusy(false); }
+  };
+
+  const prepareChatGPTImport = async event => {
+    const file = event.target.files?.[0]; event.target.value = "";
+    if (!file || !supabase || !chatConversationId || chatImportBusy || chatLoading) return;
+    if (file.size > 25 * 1024 * 1024) { setChatError("Le fichier d’export dépasse la limite de 25 Mio."); return; }
+    setChatImportBusy(true); setChatError("");
+    try {
+      const raw = await file.text();
+      const pairs = extractChatGPTPairs(JSON.parse(raw));
+      if (!pairs.length) throw new Error("Aucun échange exploitable. Sélectionne conversations.json extrait de ton export ChatGPT.");
+      if (pairs.length > 200) throw new Error("Import limité à 200 échanges par opération. Sépare ton export en plusieurs fichiers.");
+      const { data: existingMessages, error: existingError } = await supabase.from("assistant_messages")
+        .select("role,content").eq("conversation_id", chatConversationId)
+        .order("created_at", { ascending: true }).limit(2000);
+      if (existingError) throw existingError;
+      const seen = new Set();
+      for (let index = 0; index + 1 < (existingMessages || []).length; index += 1) {
+        if (existingMessages[index].role === "user" && existingMessages[index + 1].role === "assistant") {
+          seen.add(JSON.stringify([existingMessages[index].content, existingMessages[index + 1].content]));
+        }
+      }
+      const uniquePairs = [];
+      for (const pair of pairs) {
+        const key = JSON.stringify([pair.user, pair.assistant]);
+        if (!seen.has(key)) { seen.add(key); uniquePairs.push(pair); }
+      }
+      const fingerprintBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)));
+      const fingerprint = [...fingerprintBytes].map(value => value.toString(16).padStart(2, "0")).join("");
+      setChatImportPreview({ fileName: file.name, pairs: uniquePairs, duplicateCount: pairs.length - uniquePairs.length, fingerprint });
+      if (!uniquePairs.length) setNotice("Tous les échanges de cet export sont déjà présents dans la conversation.");
+    } catch (error) { setChatError(error?.message || "Import ChatGPT impossible. Vérifie le format JSON."); }
+    finally { setChatImportBusy(false); }
+  };
+
+  const confirmChatGPTImport = async () => {
+    if (!chatImportPreview?.pairs?.length || !chatConversationId || !supabase || chatImportBusy) return;
+    setChatImportBusy(true); setChatError("");
+    try {
+      const stableRequestId = async seed => {
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed)));
+        const bytes = Array.from(digest.slice(0, 16));
+        bytes[6] = (bytes[6] & 15) | 80; bytes[8] = (bytes[8] & 63) | 128;
+        const hex = bytes.map(value => value.toString(16).padStart(2, "0")).join("");
+        return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+      };
+      for (let index = 0; index < chatImportPreview.pairs.length; index += 1) {
+        const pair = chatImportPreview.pairs[index];
+        const requestId = await stableRequestId(chatImportPreview.fingerprint + ":" + index + ":" + pair.user + ":" + pair.assistant);
+        const { error } = await supabase.rpc("append_assistant_messages", {
+          p_conversation_id: chatConversationId, p_request_id: requestId,
+          p_user_content: pair.user, p_assistant_content: pair.assistant
+        });
+        if (error) throw error;
+      }
+      const { data, error } = await supabase.from("assistant_messages")
+        .select("id,request_id,role,content,created_at").eq("conversation_id", chatConversationId)
+        .order("created_at", { ascending: true }).limit(2000);
+      if (error) throw error;
+      setChat((data || []).map(row => ({ id: row.id, request_id: row.request_id, role: row.role, text: row.content, created_at: row.created_at })));
+      setNotice(chatImportPreview.pairs.length + " échanges importés dans l’historique partagé CASH ZONE.");
+      setChatImportPreview(null);
+    } catch (error) { setChatError(error?.message || "Import partiel ou impossible. Tu peux réessayer sans créer de doublons."); }
+    finally { setChatImportBusy(false); }
+  };
+
+  const cancelChatGPTImport = () => setChatImportPreview(null);
+
   const signInOwner = async event => {
     event.preventDefault();
     if (!supabase || loginBusy) return;
@@ -813,7 +948,13 @@ export default function OwnerStudio() {
       {section === "Assistant OWNER" && <div className="om-page">
         <div className="om-section-intro"><div><span className="om-eyebrow">AI COMMAND DESK</span><h2>Parler au contremaître</h2><p>Une demande est distribuée aux cinq responsables et aux dix sous-agents, puis consolidée par le contremaître si la fonction serveur est activée.</p></div></div>
         <section className="om-panel om-chat">
-          <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · consultation parallèle</small></div><span className="om-pill pending">Lecture seule</span></div>
+          <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · historique partagé</small></div><span className="om-pill pending">Lecture seule</span><div className="om-chat-actions"><button type="button" className="om-button secondary" onClick={exportSharedConversation} disabled={chatExportBusy||chatLoading||!chatConversationId}>{chatExportBusy?"Export…":"Exporter JSON"}</button><label className="om-button secondary">Importer export ChatGPT<input type="file" accept=".json,application/json" onChange={prepareChatGPTImport} disabled={chatImportBusy||chatLoading||!chatConversationId} hidden/></label><button type="button" className="om-button secondary" onClick={archiveOwnerConversation} disabled={chatArchiveBusy||chatLoading||!chatConversationId||chat.length===0}><Archive size={15}/>{chatArchiveBusy?"Archivage…":"Archiver dans Blomp"}</button></div></div>
+          {chatImportPreview && <div className="om-chat-import-preview" role="region" aria-label="Prévisualisation de l’import ChatGPT">
+            <div><b>Vérifier avant import : {chatImportPreview.fileName}</b><p>{chatImportPreview.pairs.length} nouvel échange(s) · {chatImportPreview.duplicateCount} doublon(s) ignoré(s)</p></div>
+            {chatImportPreview.pairs.length > 0 ? <ol>{chatImportPreview.pairs.slice(0,3).map((pair,index)=><li key={index}><strong>OWNER</strong><p>{pair.user}</p><strong>ChatGPT</strong><p>{pair.assistant}</p></li>)}</ol> : <p>Aucun nouvel échange à ajouter.</p>}
+            <div className="om-chat-import-actions"><button type="button" className="om-button secondary" onClick={cancelChatGPTImport} disabled={chatImportBusy}>Annuler</button><button type="button" className="om-button" onClick={confirmChatGPTImport} disabled={chatImportBusy||chatImportPreview.pairs.length===0}>{chatImportBusy?"Import…":"Confirmer l’import"}</button></div>
+            <small>Seuls les échanges prévisualisés seront ajoutés. Le même fichier peut être réessayé sans réinsérer les requêtes déjà enregistrées.</small>
+          </div>}
           <div className="om-chat-body">{chatLoading&&<p className="om-muted">Chargement de la discussion synchronisée…</p>}
             {chat.length===0&&!chatLoading&&<div className="om-chat-empty"><Sparkles size={25}/><b>Quelle mission doit-on organiser ?</b><p>Demande un audit, une correction proposée, un plan de test ou une revue d'architecture.</p>
               <div className="om-chat-quick-actions">
