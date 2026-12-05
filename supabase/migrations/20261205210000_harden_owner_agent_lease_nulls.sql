@@ -10,7 +10,7 @@ create or replace function public.owner_agent_acquire_resource_lock(
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
 declare
   v_task public.owner_agent_tasks%rowtype;
@@ -66,7 +66,7 @@ create or replace function public.owner_agent_heartbeat_task(
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
 begin
   if coalesce(auth.role(), '') <> 'service_role' then
