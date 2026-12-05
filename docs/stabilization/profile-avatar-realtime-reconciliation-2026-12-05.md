@@ -102,4 +102,4 @@ Sur les deux appareils, relever iOS, navigateur, URL et commit/build; ouvrir la 
 - Tests Realtime exécutés dans les deux sens sur iPhone SE et iPhone 13.
 - Aucun déploiement ni changement de production dans cette PR.
 
-Les tests physiques iPhone et les tests Storage/Reatime isolés restent en attente jusqu'à exécution réelle; ils ne sont pas déclarés réussis par ce document.
+Les tests physiques iPhone et les tests Storage/Realtime isolés restent en attente jusqu'à exécution réelle; ils ne sont pas déclarés réussis par ce document.
