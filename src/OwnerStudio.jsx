@@ -56,6 +56,29 @@ function Status({ value }) {
   return <span className={`om-status ${tone}`}>{STATUS_LABELS[value] || value || "Inconnu"}</span>;
 }
 
+const extractChatGPTPairs = payload => {
+  const conversations = Array.isArray(payload) ? payload : Array.isArray(payload?.conversations) ? payload.conversations : [payload];
+  const pairs = [];
+  for (const conversation of conversations) {
+    const mapping = conversation?.mapping;
+    if (!mapping || typeof mapping !== "object") continue;
+    const messages = Object.values(mapping).map(node => node?.message).filter(Boolean).map(message => {
+      const role = message?.author?.role;
+      const parts = message?.content?.parts;
+      const content = Array.isArray(parts) ? parts.map(part => typeof part === "string" ? part : part?.text || "").join("\n").trim()
+        : typeof message?.content?.text === "string" ? message.content.text.trim() : "";
+      return { role, content, createdAt: Number(message.create_time || 0) };
+    }).filter(message => ["user", "assistant"].includes(message.role) && message.content)
+      .sort((a, b) => a.createdAt - b.createdAt);
+    let pendingUser = "";
+    for (const message of messages) {
+      if (message.role === "user") pendingUser = pendingUser ? `${pendingUser}\n\n${message.content}` : message.content;
+      else if (pendingUser) { pairs.push({ user: pendingUser.slice(0, 5000), assistant: message.content.slice(0, 12000) }); pendingUser = ""; }
+    }
+  }
+  return pairs;
+};
+
 export default function OwnerStudio() {
   const [section, setSection] = useState("Vue générale");
   const [session, setSession] = useState(null);
@@ -79,6 +102,10 @@ export default function OwnerStudio() {
   const [specialistRoster, setSpecialistRoster] = useState([]);
   const [taskAction, setTaskAction] = useState("");
   const [chat, setChat] = useState([]);
+  const [chatConversationId, setChatConversationId] = useState("");
+  const [chatHistoryLoading, setChatHistoryLoading] = useState(false);
+  const [chatImportBusy, setChatImportBusy] = useState(false);
+  const [chatArchiveBusy, setChatArchiveBusy] = useState(false);
   const [chatPrompt, setChatPrompt] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
@@ -266,6 +293,37 @@ export default function OwnerStudio() {
     if (authState === "owner") loadTasks();
   }, [authState, loadTasks]);
 
+  useEffect(() => {
+    if (authState !== "owner" || !supabase) return undefined;
+    let alive = true;
+    let channel = null;
+    const loadSharedConversation = async () => {
+      setChatHistoryLoading(true); setChatError("");
+      try {
+        const { data: conversationId, error: conversationError } = await supabase.rpc("get_or_create_assistant_conversation", { p_scope: "foreman" });
+        if (conversationError) throw conversationError;
+        if (!conversationId) throw new Error("La conversation partagée n'a pas pu être ouverte.");
+        const { data: rows, error: historyError } = await supabase.from("assistant_messages")
+          .select("id,role,content,created_at").eq("conversation_id", conversationId)
+          .order("created_at", { ascending: true }).limit(2000);
+        if (historyError) throw historyError;
+        if (!alive) return;
+        setChatConversationId(conversationId);
+        setChat((rows || []).map(row => ({ id: row.id, role: row.role, text: row.content, created_at: row.created_at })));
+        channel = supabase.channel(`cash-zone-foreman-${conversationId}`)
+          .on("postgres_changes", { event: "INSERT", schema: "public", table: "assistant_messages", filter: `conversation_id=eq.${conversationId}` }, payload => {
+            const row = payload.new;
+            if (!row?.id || !alive) return;
+            setChat(current => current.some(item => item.id === row.id) ? current : [...current, { id: row.id, role: row.role, text: row.content, created_at: row.created_at }]);
+          }).subscribe();
+      } catch (error) {
+        if (alive) setChatError(error?.message || "Impossible de charger l'historique partagé OWNER.");
+      } finally { if (alive) setChatHistoryLoading(false); }
+    };
+    loadSharedConversation();
+    return () => { alive = false; if (channel) supabase.removeChannel(channel); };
+  }, [authState]);
+
   const counts = useMemo(() => ({
     total: tasks.length,
     requested: tasks.filter(task => task.status === "REQUESTED").length,
@@ -392,27 +450,88 @@ export default function OwnerStudio() {
   const sendToAgent = async event => {
     event.preventDefault();
     const message = chatPrompt.trim();
-    if (!message || chatBusy || !supabase) return;
-    setChat([...chat, { role: "user", text: message }]);
-    setChatPrompt("");
-    setChatBusy(true);
-    setChatError("");
+    if (!message || chatBusy || !supabase || !chatConversationId) return;
+    setChatPrompt(""); setChatBusy(true); setChatError("");
     try {
-      const { data, error } = await supabase.functions.invoke("owner-control-agent", {
-        body: { message, trigger_source: "owner_action" }
-      });
+      const { data, error } = await supabase.functions.invoke("owner-control-agent", { body: { message, trigger_source: "owner_action" } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      setChat(current => [...current, {
-        role: "assistant",
-        text: data?.text || "Le contremaître n’a pas renvoyé de synthèse.",
-        hierarchy: data?.hierarchy
-      }]);
+      const assistantText = data?.text || "Le contremaître n’a pas renvoyé de synthèse.";
+      const { error: persistError } = await supabase.rpc("append_assistant_messages", {
+        p_conversation_id: chatConversationId, p_request_id: crypto.randomUUID(),
+        p_user_content: message, p_assistant_content: assistantText.slice(0, 12000)
+      });
+      if (persistError) throw persistError;
+      setChat(current => [...current, { role: "assistant", text: assistantText, hierarchy: data?.hierarchy }]);
     } catch (error) {
-      setChatError(error?.message || "Agent OWNER indisponible. Vérifie les secrets serveur et OWNER_AGENT_ENABLED.");
-    } finally {
-      setChatBusy(false);
+      setChatError(error?.message || "Agent OWNER indisponible ou enregistrement partagé impossible.");
+    } finally { setChatBusy(false); }
+  };
+
+  const exportSharedConversation = async () => {
+    if (!chatConversationId || !supabase || chatArchiveBusy) return;
+    setChatArchiveBusy(true); setChatError("");
+    try {
+      const { data, error } = await supabase.from("assistant_messages").select("id,role,content,created_at,request_id")
+        .eq("conversation_id", chatConversationId).order("created_at", { ascending: true }).limit(2000);
+      if (error) throw error;
+      const blob = new Blob([JSON.stringify({ format: "cash-zone-conversation-v1", exported_at: new Date().toISOString(), conversation_id: chatConversationId, messages: data || [] }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob); const link = document.createElement("a");
+      link.href = url; link.download = `cash-zone-conversation-${new Date().toISOString().slice(0,10)}.json`;
+      link.click(); URL.revokeObjectURL(url);
+    } catch (error) { setChatError(error?.message || "Export de l'historique impossible."); }
+    finally { setChatArchiveBusy(false); }
+  };
+
+  const importChatGPTExport = async event => {
+    const file = event.target.files?.[0]; event.target.value = "";
+    if (!file || !supabase || !chatConversationId || chatImportBusy) return;
+    if (file.size > 25 * 1024 * 1024) { setChatError("Le fichier d'export dépasse la limite de 25 Mio."); return; }
+    setChatImportBusy(true); setChatError("");
+    try {
+      const pairs = extractChatGPTPairs(JSON.parse(await file.text()));
+      if (!pairs.length) throw new Error("Aucun échange exploitable. Sélectionne conversations.json extrait de ton export ChatGPT.");
+      if (pairs.length > 200) throw new Error("Import limité à 200 échanges par opération. Sépare ton export en plusieurs fichiers.");
+      for (const pair of pairs) {
+        const { error } = await supabase.rpc("append_assistant_messages", {
+          p_conversation_id: chatConversationId, p_request_id: crypto.randomUUID(),
+          p_user_content: pair.user, p_assistant_content: pair.assistant
+        });
+        if (error) throw error;
+      }
+      setNotice(`${pairs.length} échanges importés dans l'historique partagé CASH ZONE.`);
+    } catch (error) { setChatError(error?.message || "Import ChatGPT impossible. Vérifie le format JSON."); }
+    finally {
+      setChatImportBusy(false);
+      const { data } = await supabase.from("assistant_messages").select("id,role,content,created_at")
+        .eq("conversation_id", chatConversationId).order("created_at", { ascending: true }).limit(2000);
+      if (data) setChat(data.map(row => ({ id: row.id, role: row.role, text: row.content, created_at: row.created_at })));
     }
+  };
+
+  const archiveConversationToBlomp = async () => {
+    if (!chatConversationId || !supabase || chatArchiveBusy) return;
+    setChatArchiveBusy(true); setChatError("");
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user?.id) throw new Error("Session OWNER introuvable.");
+      const { data: rows, error: rowsError } = await supabase.from("assistant_messages").select("id,role,content,created_at,request_id")
+        .eq("conversation_id", chatConversationId).order("created_at", { ascending: true }).limit(2000);
+      if (rowsError) throw rowsError;
+      const payload = JSON.stringify({ format: "cash-zone-conversation-v1", archived_at: new Date().toISOString(), conversation_id: chatConversationId, messages: rows || [] });
+      const size = new Blob([payload]).size;
+      if (size > 4 * 1024 * 1024) throw new Error("Archive supérieure à 4 Mio : exporte-la puis découpe-la avant archivage.");
+      const key = `owner/${user.id}/conversation-${chatConversationId}-${Date.now()}.json`;
+      const { data: signed, error: signError } = await supabase.functions.invoke("memory-cloud", { body: { action: "create-upload", key, contentType: "application/json", size, label: "Historique conversation CASH ZONE", space: "OWNER" } });
+      if (signError) throw signError;
+      if (signed?.error) throw new Error(signed.error);
+      const upload = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/json", "x-amz-server-side-encryption": "AES256" }, body: payload });
+      if (!upload.ok) throw new Error(`Blomp a refusé l'archive (HTTP ${upload.status}).`);
+      const { error: completeError } = await supabase.functions.invoke("memory-cloud", { body: { action: "complete-upload", key, label: "Historique conversation CASH ZONE", contentType: "application/json", size, space: "OWNER" } });
+      if (completeError) throw completeError;
+      setNotice("Archive de conversation transférée vers Blomp.");
+    } catch (error) { setChatError(error?.message || "Archivage Blomp indisponible. Vérifie la configuration et l'activation sécurisée du stockage."); }
+    finally { setChatArchiveBusy(false); }
   };
 
   const signInOwner = async event => {
@@ -692,12 +811,21 @@ export default function OwnerStudio() {
         <div className="om-section-intro"><div><span className="om-eyebrow">AI COMMAND DESK</span><h2>Parler au contremaître</h2><p>Une demande est distribuée aux cinq responsables et aux dix sous-agents, puis consolidée par le contremaître si la fonction serveur est activée.</p></div></div>
         <section className="om-panel om-chat">
           <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · consultation parallèle</small></div><span className="om-pill pending">Lecture seule</span></div>
-          <div className="om-chat-body">{chat.length===0&&<div className="om-chat-empty"><Sparkles size={25}/><b>Quelle mission doit-on organiser ?</b><p>Demande un audit, une correction proposée, un plan de test ou une revue d'architecture.</p></div>}
-            {chat.map((item,index)=><article className={item.role} key={index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}</article>)}
+          <div className="om-chat-tools">
+            <small>{chatHistoryLoading ? "Chargement de l'historique partagé…" : chatConversationId ? "Historique synchronisé via Supabase Realtime entre appareils connectés" : "Conversation partagée indisponible"}</small>
+            <div className="om-chat-actions">
+              <button type="button" className="secondary-button" onClick={exportSharedConversation} disabled={!chatConversationId || chatArchiveBusy}>Exporter JSON</button>
+              <button type="button" className="secondary-button" onClick={archiveConversationToBlomp} disabled={!chatConversationId || chatArchiveBusy}>Archiver sur Blomp</button>
+              <label className="secondary-button">Importer export ChatGPT<input type="file" accept=".json,application/json" onChange={importChatGPTExport} disabled={!chatConversationId || chatImportBusy} hidden/></label>
+            </div>
+            <small>Importe conversations.json extrait de ton export ChatGPT. L'application ChatGPT n'est pas lue automatiquement.</small>
+          </div>
+          <div className="om-chat-body">{chat.length===0&&!chatHistoryLoading&&<div className="om-chat-empty"><Sparkles size={25}/><b>Quelle mission doit-on organiser ?</b><p>Cette conversation est partagée entre les appareils connectés au même compte OWNER.</p></div>}
+            {chat.map((item,index)=><article className={item.role} key={item.id || index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}</article>)}
             {chatBusy&&<p className="om-muted">Les équipes analysent en parallèle et consolident leurs rapports…</p>}
           </div>
           {chatError&&<p className="om-error" role="alert">{chatError}</p>}
-          <form className="om-chat-form" onSubmit={sendToAgent}><textarea value={chatPrompt} onChange={event=>setChatPrompt(event.target.value)} maxLength={5000} rows={3} placeholder="Décris le travail à répartir…" disabled={chatBusy}/><button type="submit" disabled={chatBusy||!chatPrompt.trim()}><Send size={17}/></button></form>
+          <form className="om-chat-form" onSubmit={sendToAgent}><textarea value={chatPrompt} onChange={event=>setChatPrompt(event.target.value)} maxLength={5000} rows={3} placeholder="Décris le travail à répartir…" disabled={chatBusy || !chatConversationId}/><button type="submit" disabled={chatBusy||!chatPrompt.trim()||!chatConversationId}><Send size={17}/></button></form>
           <small className="om-form-help">Aucun agent ne peut modifier la production, les secrets ou les soldes. Les résultats restent consultatifs.</small>
         </section>
       </div>}
