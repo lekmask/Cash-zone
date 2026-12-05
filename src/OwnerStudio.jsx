@@ -102,7 +102,7 @@ function Status({ value }) {
 }
 
 export default function OwnerStudio() {
-  const [section, setSection] = useState(() => { const requested = new URLSearchParams(window.location.search).get("ownerSection"); return OWNER_SECTIONS.has(requested) ? requested : "Vue générale"; });
+  const [section, setSection] = useState(() => { const requested = new URLSearchParams(window.location.search).get("ownerSection"); return OWNER_SECTIONS.has(requested) ? requested : "Tableaux de bord"; });
   const [session, setSession] = useState(null);
   const [canonicalOwnerId, setCanonicalOwnerId] = useState("");
   const [profile, setProfile] = useState(null);
@@ -536,12 +536,6 @@ export default function OwnerStudio() {
     <aside className="om-sidebar">
       <a className="om-brand" href={OWNER_STUDIO_URL}>CASH ZONE <i>/</i> MANAGER</a>
       <div className="om-user"><span>{(profile?.display_name || "OWNER").slice(0,1).toUpperCase()}</span><div><b>{profile?.display_name || "OWNER"}</b><small>Accès propriétaire vérifié</small></div></div>      <nav>{NAV.map(([label, Icon]) => <button key={label} className={section === label ? "selected" : ""} onClick={() => setSection(label)}><Icon size={17}/>{label}<ChevronRight size={14}/></button>)}</nav>
-      <div className="om-cross-console-links">
-        <b>ACCÈS RAPIDES OWNER</b>
-        {OWNER_DASHBOARDS.filter(item => ["business", "manager", "ai-overview", "ai-live", "ai-architecture", "ai-memory", "keys", "mail", "predictions"].includes(item.id)).map(item => (
-          <a key={item.id} href={ownerDashboardHref(item)}>{item.label}<ArrowRight size={13}/></a>
-        ))}
-      </div>
       <div className="om-sidebar-bottom"><span className="om-live-dot"/> Session sécurisée <button onClick={signOut}><LogOut size={14}/> Déconnexion</button></div>
     </aside>
 
@@ -762,5 +756,17 @@ export default function OwnerStudio() {
       {taskError && section !== "Tâches" && <p className="om-error">{taskError}</p>}
       <footer className="om-footer"><span>CASH ZONE OWNER MANAGER</span><span>Session et rôle vérifiés par Supabase</span></footer>
     </section>
+    <aside className="om-rightbar" aria-label="Navigation des tableaux de bord">
+      <div className="om-rightbar-heading"><Grid2X2 size={15}/><span>TABLEAUX DE BORD</span></div>
+      <nav>
+        {OWNER_DASHBOARDS.map(item => {
+          const Icon = item.icon;
+          return <a key={item.id} href={ownerDashboardHref(item)} title={item.description}>
+            <Icon size={15}/><span>{item.label}</span><ArrowRight size={12}/>
+          </a>;
+        })}
+      </nav>
+      <p>Accès directs aux consoles existantes. Les droits de chaque espace restent appliqués.</p>
+    </aside>
   </main>;
 }

@@ -2640,6 +2640,7 @@ export default function App() {
         ["Gestionnaire IA", "Centre de contrôle complet : bots, modèles, mémoire, automatisations et sécurité", "AI Command Center"],
         ...(memoryCloudEnabled ? [["Memory Cloud", "Stockage expérimental des archives OWNER", "Memory Cloud"]] : []),
         ["Clés et accès", "État des intégrations et configuration sécurisée", "Clés & accès"],
+        ["Tableaux de bord OWNER", "Ouvrir directement le hub avec tous les tableaux de bord et leurs liens", "OWNER Dashboard Hub"],
         ["Espace OWNER", "Gestion et suivi de la plateforme", "Espace OWNER"]
       ] : []),
       ["Support", "Assistance et notifications", "Assistant"]
@@ -2660,7 +2661,17 @@ export default function App() {
                 <button
                   type="button"
                   className="secondary-button plus-card-open"
-                  onClick={() => navigateToPage(destination)}
+                  onClick={() => {
+                    if (destination === "OWNER Dashboard Hub" && isOwner) {
+                      const url = new URL(window.location.href);
+                      url.search = "";
+                      url.hash = "";
+                      url.searchParams.set("owner", "1");
+                      window.location.assign(url.toString());
+                      return;
+                    }
+                    navigateToPage(destination);
+                  }}
                   aria-label={`Ouvrir ${title}`}
                 >
                   Ouvrir <ArrowRight size={15} />
@@ -3574,26 +3585,9 @@ export default function App() {
             </button>
           );
         })}
-        <button type="button" className={quickMenuOpen ? "active nav-more-trigger" : "nav-more-trigger"} onClick={() => setQuickMenuOpen(open => !open)} aria-expanded={quickMenuOpen} aria-label="Ouvrir toutes les fonctions">
-          {quickMenuOpen ? <X size={19} /> : <Menu size={19} />}<span>Plus</span>
+        <button type="button" className={activePage === "Plus" ? "active nav-more-trigger" : "nav-more-trigger"} onClick={() => navigateToPage("Plus")} aria-label="Ouvrir tous les services" aria-current={activePage === "Plus" ? "page" : undefined}>
+          <Gift size={19} /><span>Plus</span>
         </button>
-        {quickMenuOpen && (
-          <div className="bottom-nav-more-menu" role="menu" aria-label="Autres fonctions">
-            {[
-              ["Casino", Dices],
-              ["Parrainage", Users],
-              ["Roue", RotateCw],
-              ["Gains", Banknote],
-              ["Pronos", Target],
-              ["Plus", Gift],
-              ...(isOwner ? [["Espace OWNER", Crown], ["AI Command Center", Cpu], ["Clés & accès", LockKeyhole]] : [])
-            ].map(([destination, Icon]) => (
-              <button key={destination} type="button" role="menuitem" className={activePage === destination ? "active" : ""} onClick={() => { setQuickMenuOpen(false); navigateToPage(destination); }}>
-                <Icon size={17} /><span>{destination === "AI Command Center" ? "Gestion IA" : destination}</span><ChevronRight size={15} />
-              </button>
-            ))}
-          </div>
-        )}
       </nav>
 
       {isOwner && (
