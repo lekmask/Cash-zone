@@ -94,10 +94,12 @@ export async function resolveBlompStorageAccount(
 
 export async function encryptBlompPayload(
   account: Pick<ResolvedBlompAccount, "id" | "encryptionKey">,
-  plaintext: Uint8Array
+  plaintext: Uint8Array,
+  objectKey: string
 ): Promise<Uint8Array> {
   const iv = crypto.getRandomValues(new Uint8Array(OBJECT_IV_BYTES));
-  const additionalData = new TextEncoder().encode(`CASH_ZONE:${account.id}`);
+  if (!objectKey || objectKey.length > 1024) throw new Error("BLOMP_OBJECT_KEY_INVALID");
+  const additionalData = new TextEncoder().encode(`CASH_ZONE:${account.id}:${objectKey}`);
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData, tagLength: 128 },
     account.encryptionKey,
@@ -112,7 +114,8 @@ export async function encryptBlompPayload(
 
 export async function decryptBlompPayload(
   account: Pick<ResolvedBlompAccount, "id" | "encryptionKey">,
-  encrypted: Uint8Array
+  encrypted: Uint8Array,
+  objectKey: string
 ): Promise<Uint8Array> {
   const minimumLength = OBJECT_MAGIC.length + OBJECT_IV_BYTES + 16;
   if (encrypted.byteLength < minimumLength) throw new Error("BLOMP_OBJECT_TOO_SHORT");
