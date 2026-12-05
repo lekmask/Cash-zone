@@ -57,12 +57,12 @@ CREATE OR REPLACE FUNCTION public.cash_zone_touch_profile_updated_at()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog
-AS $
+AS $cash_zone_profile_updated_at$
 BEGIN
   NEW.updated_at := pg_catalog.now();
   RETURN NEW;
 END;
-$;
+$cash_zone_profile_updated_at$;
 
 REVOKE ALL ON FUNCTION public.cash_zone_touch_profile_updated_at() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS cash_zone_profiles_updated_at ON public.profiles;
