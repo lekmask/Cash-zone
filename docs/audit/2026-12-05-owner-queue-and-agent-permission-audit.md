@@ -80,9 +80,9 @@ Le snapshot `remote-history.json` n'associe pas ces quatre fichiers à une versi
 - Aucune synchronisation, inspection avec effet secondaire, activation, migration ou appel de worker n'a été exécuté pendant cette étape.
 
 ### Conditions préalables au scheduler
-- La fonction `owner-agent-scheduler` n'est pas déployée et la table `owner_agent_scheduler_runs` est absente.
+- La fonction `owner-agent-scheduler` n'est pas déployée et la table `owner_agent_scheduler_runs` est absente. Contrôle Cloudflare en lecture seule : le compte ne liste que les Workers `cash-zone` et `spring-forest-a369`; `cash-zone-owner-scheduler` n'existe pas et l'API renvoie 404 sur ses Cron Schedules. Le `wrangler.toml` du dépôt prévoit pourtant `*/15 * * * *` : c'est une configuration de dépôt, pas une planification active.
 - Préconditions du code : secret de signature, variables Supabase, clé d'ingestion de l'inspecteur, drapeaux serveur `OWNER_AGENT_ENABLED=true` et `OWNER_AGENT_SCHEDULER_ENABLED=true`, fournisseur IA sans dépense explicitement autorisé, unique compte OWNER, permissions `automation.workflow.run` et `owner-control-agent.models.select`, table anti-rejeu présente.
-- Les valeurs des secrets et drapeaux n'ont pas été lues. Il n'y a pas de tentative d'activation.
+- Le Worker Cloudflare prévu utilise `SCHEDULER_ENDPOINT` et `SCHEDULER_SHARED_SECRET`, puis envoie un HMAC à chaque tick de 15 minutes. Côté Supabase, le vérificateur exige `OWNER_AGENT_SCHEDULER_SECRET` identique, signature HMAC, horodatage et identifiant d'invocation. Les valeurs des secrets et drapeaux n'ont pas été lues. Il n'y a pas de tentative d'activation.
 
 ## État de validation et interdictions
 
