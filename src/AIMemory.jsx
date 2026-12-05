@@ -14,6 +14,7 @@ const FALLBACK_AGENTS = [
 export default function AIMemory({ onNotice }) {
   const [agent, setAgent] = useState("assistant");
   const [agents, setAgents] = useState(FALLBACK_AGENTS.map(([agent_key, display_name]) => ({ agent_key, display_name })));
+  const [agentsLoaded, setAgentsLoaded] = useState(false);
   const [memories, setMemories] = useState([]);
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -35,19 +36,24 @@ export default function AIMemory({ onNotice }) {
   useEffect(() => {
     let active = true;
     const loadAgents = async () => {
-      const { data, error: invokeError } = await supabase.functions.invoke("ai-memory", {
-        body: { action: "agents", agent_key: "assistant" }
-      });
-      if (invokeError) throw invokeError;
-      if (data?.error) throw new Error(data.error);
-      const roster = Array.isArray(data?.agents) ? data.agents : [];
-      if (!active || !roster.length) return;
-      setAgents(roster);
-      setAgent(current => roster.some(item => item.agent_key === current) ? current : roster[0].agent_key);
+      try {
+        const { data, error: invokeError } = await supabase.functions.invoke("ai-memory", {
+          body: { action: "agents", agent_key: "assistant" }
+        });
+        if (invokeError) throw invokeError;
+        if (data?.error) throw new Error(data.error);
+        const roster = Array.isArray(data?.agents) ? data.agents : [];
+        if (active && roster.length) {
+          setAgents(roster);
+          setAgent(current => roster.some(item => item.agent_key === current) ? current : roster[0].agent_key);
+        }
+      } catch (err) {
+        if (active) setError(err?.message || "Liste des agents indisponible.");
+      } finally {
+        if (active) setAgentsLoaded(true);
+      }
     };
-    loadAgents().catch(err => {
-      if (active) setError(err?.message || "Liste des agents indisponible.");
-    });
+    loadAgents();
     return () => { active = false; };
   }, []);
 
@@ -66,7 +72,7 @@ export default function AIMemory({ onNotice }) {
     } finally { setLoading(false); }
   }, [invoke]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { if (agentsLoaded) refresh(); }, [agentsLoaded, refresh]);
 
   const save = async event => {
     event.preventDefault();
