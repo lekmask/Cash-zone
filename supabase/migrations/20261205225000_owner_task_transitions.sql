@@ -46,7 +46,7 @@ begin
   if p_owner_id is null or p_actor_user_id is null or p_task_id is null then
     raise exception 'Task transition identifiers are required' using errcode = '22023';
   end if;
-  if p_source_device not in ('iphone-se', 'iphone-13', 'unknown') then
+  if p_source_device is null or p_source_device not in ('iphone-se', 'iphone-13', 'unknown') then
     raise exception 'Invalid source device' using errcode = '22023';
   end if;
   if not (
@@ -87,6 +87,95 @@ begin
     v_task.status, v_task.result, v_task.error_code, v_task.created_at, v_task.updated_at;
 end
 $function$;
+
+create or replace function public.owner_agent_owner_submit_task(
+  p_owner_id uuid,
+  p_actor_user_id uuid,
+  p_request_id uuid,
+  p_title text,
+  p_prompt text,
+  p_category text,
+  p_agent_key text,
+  p_source_device text default 'unknown'
+)
+returns table (
+  id uuid,
+  title text,
+  status text,
+  created_at timestamptz,
+  agent_id text,
+  source_device text,
+  deduplicated boolean
+)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, pg_temp
+as $function$
+declare
+  v_task public.owner_agent_tasks%rowtype;
+  v_deduplicated boolean := false;
+begin
+  if auth.role() is distinct from 'service_role' then
+    raise exception 'Service role required' using errcode = '42501';
+  end if;
+  if p_owner_id is null or p_actor_user_id is null or p_request_id is null then
+    raise exception 'Task submission identifiers are required' using errcode = '22023';
+  end if;
+  if length(btrim(coalesce(p_title,''))) not between 2 and 160
+     or length(btrim(coalesce(p_prompt,''))) not between 5 and 5000
+     or p_category not in ('CONTENU','APPARENCE','ERREUR','FONCTIONNALITE','GENERAL')
+     or p_agent_key is distinct from 'owner-control-agent'
+     or p_source_device is null
+     or p_source_device not in ('iphone-se','iphone-13','unknown') then
+    raise exception 'Task submission payload is invalid' using errcode = '22023';
+  end if;
+
+  insert into public.owner_agent_tasks(
+    owner_id, task_key, title, prompt, category, agent_id, source_device,
+    requested_by, status, priority, resource_keys
+  ) values (
+    p_owner_id, p_request_id::text, btrim(p_title), btrim(p_prompt), p_category,
+    p_agent_key, p_source_device, p_actor_user_id, 'REQUESTED', 100,
+    array['owner-command:' || p_agent_key]
+  )
+  on conflict (owner_id, task_key) where task_key is not null do nothing
+  returning * into v_task;
+
+  if not found then
+    select * into v_task
+    from public.owner_agent_tasks
+    where owner_id = p_owner_id and task_key = p_request_id::text
+    for update;
+    if not found then
+      raise exception 'Idempotent task record could not be resolved' using errcode = '40001';
+    end if;
+    v_deduplicated := true;
+  end if;
+
+  insert into public.owner_agent_task_events(
+    owner_id, task_id, request_id, event_type, actor_type, actor_key, source_device, details
+  ) values (
+    p_owner_id, v_task.id, p_request_id,
+    case when v_deduplicated then 'ORDER_DEDUPLICATED' else 'ORDER_RECEIVED' end,
+    'OWNER', p_actor_user_id::text, p_source_device,
+    jsonb_build_object(
+      'title', btrim(p_title),
+      'category', p_category,
+      'agent_key', p_agent_key,
+      'prompt_length', length(btrim(p_prompt)),
+      'duplicate_request', v_deduplicated
+    )
+  );
+
+  return query select v_task.id, v_task.title, v_task.status, v_task.created_at,
+    v_task.agent_id, v_task.source_device, v_deduplicated;
+end
+$function$;
+
+revoke all on function public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)
+  from public, anon, authenticated;
+grant execute on function public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)
+  to service_role;
 
 revoke all on function public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)
   from public, anon, authenticated;
