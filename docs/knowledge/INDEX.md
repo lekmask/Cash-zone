@@ -24,3 +24,9 @@
 4. Ne jamais écrire de secrets, tokens, clés, données de compte, identifiants personnels, KYC, soldes ou historique financier.
 5. Les agents lisent ces documents ; ils ne doivent pas les modifier automatiquement sans validation et PR.
 6. Cette mémoire documentaire ne constitue pas un runtime d'agents ni une base de données transactionnelle.
+
+
+## CASH ZONE CLOUD V2
+
+- [Audit Supabase complémentaire du 5 décembre 2026](../AUDIT-ADDENDUM-SUPABASE-2026-12-05.md)
+- [Architecture mémoire persistante et gestionnaire Blomp multi-comptes](../BLOMP-MULTI-ACCOUNT-MEMORY-ARCHITECTURE.md)
