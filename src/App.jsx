@@ -2472,6 +2472,34 @@ export default function App() {
             <span className={`profile-role ${isOwner ? "profile-role-owner" : ""}`}>{isOwner ? <><Crown size={13} /> OWNER</> : "MEMBRE"}</span>
           </article>
 
+          <article className="profile-panel profile-shortcuts-panel">
+            <div className="profile-panel-heading">
+              <span className="profile-panel-icon"><Gift size={18} /></span>
+              <div><h2>Accès rapides</h2><p>Retrouve tes espaces et tes outils depuis ton profil.</p></div>
+            </div>
+            <div className="profile-action-grid">
+              {[
+                ["Portefeuille", Wallet, "Portefeuille"],
+                ["Missions", Target, "Missions"],
+                ["Parrainage", Users, "Parrainage"],
+                ["Roue de la fortune", RotateCw, "Roue"],
+                ["Mes gains", Banknote, "Gains"],
+                ["Pronostics IA", Sparkles, "Pronos"],
+                ["Assistant IA", MessageCircle, "Assistant"],
+                ["Tous les services", Gift, "Plus"],
+                ...(isOwner ? [
+                  ["Espace OWNER", Crown, "Espace OWNER"],
+                  ["Command Center IA", Cpu, "AI Command Center"],
+                  ["Clés et connexions", LockKeyhole, "Clés & accès"]
+                ] : [])
+              ].map(([label, Icon, destination]) => (
+                <button key={destination} type="button" className="profile-action-button" onClick={() => navigateToPage(destination)}>
+                  <Icon size={17} /><span>{label}</span><ChevronRight size={15} />
+                </button>
+              ))}
+            </div>
+          </article>
+
           <div className="profile-grid">
             <article className="profile-panel">
               <div className="profile-panel-heading">
@@ -2577,14 +2605,16 @@ export default function App() {
 
   const renderPlus = () => {
     const items = [
+      ["Missions", "Découvrir les missions disponibles et leur validation", "Missions"],
       ["Vidéos gratuites", "Contenus éducatifs sans récompense", "Vidéos"],
       ["Publicités rémunérées", "En attente d’un partenaire publicitaire approuvé", "Gains"],
-      ["Parrainage", "Lien unique et commissions proportionnelles aux revenus vérifiés", null],
-      ["Machine à sous", "Jeu de démonstration avec jetons POKER sans valeur monétaire", null],
-      ["Poker gratuit", "Texas Hold’em avec points POKER — prestataire whitelabel à sélectionner", null],
-      ["Poker réel", "WhiteCasino à valider — jeu et paiements réels désactivés", null],
-      ["Retraits", "Demandes en euros", null],
-      ["Historique", "Toutes les transactions", null],
+      ["Parrainage", "Lien unique et commissions proportionnelles aux revenus vérifiés", "Parrainage"],
+      ["Roue de la fortune", "Consulter la roue et ses règles de récompense", "Roue"],
+      ["Machine à sous", "Jeu de démonstration avec jetons POKER sans valeur monétaire", "Casino"],
+      ["Poker gratuit", "Texas Hold’em avec points POKER — prestataire whitelabel à sélectionner", "Casino"],
+      ["Poker réel", "WhiteCasino à valider — jeu et paiements réels désactivés", "Casino"],
+      ["Retraits", "Consulter le portefeuille et les opérations disponibles", "Portefeuille"],
+      ["Historique", "Toutes les transactions", "Portefeuille"],
       ["CASH ZONE MAIL", "Messagerie interne et passerelle e-mail externe", "Cash Zone Mail"],
       ["Pronostics IA", "Analyses indicatives et sources vérifiables", "Pronos"],
       ["Laboratoire crypto", "Simulations éducatives sans valeur monétaire", "Crypto"],
@@ -2597,7 +2627,7 @@ export default function App() {
         ["Clés et accès", "État des intégrations et configuration sécurisée", "Clés & accès"],
         ["Espace OWNER", "Gestion et suivi de la plateforme", "Espace OWNER"]
       ] : []),
-      ["Support", "Assistance et notifications", null]
+      ["Support", "Assistance et notifications", "Assistant"]
     ];
     return (
       <section className="page-section">
