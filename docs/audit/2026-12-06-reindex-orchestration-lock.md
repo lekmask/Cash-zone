@@ -135,7 +135,7 @@ La documentation communautaire décrit également un accès Swift v2 via `https:
 
 ## 4. Verrouillage serveur appliqué à CASH ZONE
 
-Migration appliquée : `20261205234948_freeze_ai_orchestration_structure`.
+Migrations appliquées : `20261205234948_freeze_ai_orchestration_structure` et `20261205235728_freeze_owner_specialist_roster`.
 
 Tables désormais en lecture seule pour les rôles API et `service_role` :
 - `ai_agent_registry`
@@ -144,6 +144,9 @@ Tables désormais en lecture seule pour les rôles API et `service_role` :
 - `ai_permission_catalog`
 - `owner_architecture_configs`
 - `owner_architecture_config_revisions`
+- `owner_agent_specialists` (registre secondaire des spécialistes)
+
+Le RPC `owner_architecture_inspect` a également perdu EXECUTE pour `service_role`, afin qu'il ne puisse plus resynchroniser le registre secondaire. Un futur inspecteur devra séparer strictement les instantanés de diagnostic de toute écriture de roster.
 
 Le rôle `service_role` conserve SELECT pour les écrans de consultation et les audits, mais n'a plus INSERT/UPDATE/DELETE. Les fonctions serveur qui pouvaient réécrire l'organisation ont perdu EXECUTE pour `service_role` :
 - `owner_save_architecture_config`
@@ -151,12 +154,12 @@ Le rôle `service_role` conserve SELECT pour les écrans de consultation et les 
 - `owner_sync_ai_agent_permissions_base`
 
 Résultat du contrôle post-migration :
-- RLS toujours activé sur les six tables.
+- RLS toujours activé sur les sept tables.
 - SELECT serveur : autorisé.
 - INSERT/UPDATE/DELETE serveur : refusés.
-- EXECUTE serveur sur les trois RPC de modification : refusé.
+- EXECUTE serveur sur les quatre RPC de modification/inspection : refusé.
 - Droits d'écriture `anon` et `authenticated` : refusés.
-- Comptages après migration : 56 agents, 618 grants, 27 liens, 0 config et 0 révision — aucune ligne modifiée.
+- Comptages après migration : 56 agents, 618 grants, 27 liens, 0 config, 0 révision et 0 spécialiste dérivé — aucune ligne modifiée.
 
 Cette protection s'applique aux chemins applicatifs/API et aux Edge Functions utilisant `service_role`. Un administrateur PostgreSQL ou une migration privilégiée peut techniquement modifier les privilèges ; toute évolution future doit donc passer par une PR et une migration approuvées par OWNER. Les écrans de consultation restent disponibles ; les fonctions de sauvegarde/synchronisation de la structure sont volontairement bloquées.
 
