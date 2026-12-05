@@ -26,6 +26,7 @@ create policy owner_revenue_ideas_owner_read
 create policy owner_revenue_ideas_owner_insert
   on public.owner_revenue_ideas for insert to authenticated
   with check (owner_id = (select auth.uid())
+    and coalesce((select auth.jwt() ->> 'aal'), '') = 'aal2'
     and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'OWNER'));
 
 create table if not exists public.owner_agent_research_reports (
