@@ -224,6 +224,21 @@ export default function MemoryCloud({ onNotice }) {
         </article>)}
         {!blompAccounts.length && <p className="mc-empty">Aucun compte Blomp enregistré.</p>}
       </div>
+      <div className="mc-panel-heading"><div><span className="eyebrow">RÉPARTITION DES ESPACES</span><h3>Routage multi-comptes</h3></div></div>
+      <div className="mc-config-grid">
+        <label><small>ESPACE MÉMOIRE</small><select value={routeNamespace} onChange={event=>setRouteNamespace(event.target.value)}>{blompNamespaces.map(namespace=><option key={namespace} value={namespace}>{namespace}</option>)}</select></label>
+        <label><small>COMPTE BLOMP ACTIF ET TESTÉ</small><select value={routeAccountId} onChange={event=>setRouteAccountId(event.target.value)}><option value="">Choisir un compte</option>{blompAccounts.filter(account=>account.status==="ACTIVE"&&account.roundtrip_verified_at).map(account=><option key={account.id} value={account.id}>{account.label} · {account.bucket}</option>)}</select></label>
+      </div>
+      <button type="button" className="secondary-button" disabled={busy||!online||!routeAccountId||!routeNamespace} onClick={async()=>{setBusy(true);setError("");try{await manageBlomp("set-route",{namespace:routeNamespace,accountId:routeAccountId});onNotice?.("Routage enregistré. Les écritures restent désactivées jusqu’à revalidation.");await refresh();}catch(err){setError(err?.message||"Impossible d’affecter cet espace.");}finally{setBusy(false);}}}>Affecter le compte à cet espace</button>
+      <div className="mc-object-list">
+        {blompRoutes.map(route=><div className="mc-object" key={route.namespace}><div className="mc-object-info"><strong>{route.namespace}</strong><small>{blompAccounts.find(account=>account.id===route.storage_account_id)?.label||"Compte indisponible"} · {route.is_primary?"Principal":"Secondaire"}</small></div></div>)}
+        {!blompRoutes.length&&<p className="mc-empty">Aucun routage configuré.</p>}
+      </div>
+      <div className="mc-panel-heading"><div><span className="eyebrow">POLITIQUE DE STOCKAGE</span><h3>Autorisation des écritures</h3></div></div>
+      <label><input type="checkbox" checked={writesEnabled} onChange={event=>setWritesEnabled(event.target.checked)}/> Autoriser les écritures Blomp</label>
+      <label><input type="checkbox" checked={aiMemoryWritesEnabled} onChange={event=>setAiMemoryWritesEnabled(event.target.checked)}/> Autoriser les archives mémoire IA</label>
+      <button type="button" className="primary-button" disabled={busy||!online} onClick={async()=>{if(!window.confirm("Enregistrer cette politique ? Le serveur vérifiera tous les routages et tests chiffrés obligatoires."))return;setBusy(true);setError("");try{await manageBlomp("set-writes",{writesEnabled,aiMemoryWritesEnabled});onNotice?.("Politique de stockage enregistrée.");await refresh();}catch(err){setError(err?.message||"Politique refusée par les contrôles de sécurité.");await refresh();}finally{setBusy(false);}}}>Enregistrer la politique</button>
+      <small>Le serveur refuse l’activation si un espace obligatoire n’a pas de compte actif avec test chiffré aller-retour réussi. Désactiver un compte supprime ses routages et coupe les écritures sans supprimer ses fichiers.</small>
     </article>
     <article className="mc-panel">
       <div className="mc-panel-heading"><div><span className="eyebrow">02 · ARCHIVES</span><h2>Transférer un fichier</h2></div><Upload size={20}/></div>
