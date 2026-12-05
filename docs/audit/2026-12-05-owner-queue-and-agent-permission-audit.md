@@ -139,7 +139,7 @@ Le snapshot `remote-history.json` n'associe pas ces quatre fichiers à une versi
 
 ### Corrélation finale des sept HTTP 503 — journaux unifiés (lecture seule)
 
-- Projet Supabase confirmé : `gsybqmxspsuvtypmhtwr` (cash-zone, eu-west-3). Les sept POST 503 sont corrélés à des identifiants de requête et d'exécution Edge distincts dans `function_edge_logs` :
+- Projet Supabase confirmé : `gsybqmxspsuvtypmhtwr` (cash-zone, eu-west-3). Les sept POST 503 ont des identifiants de requête distincts et six execution_id uniques dans `function_edge_logs` (les deux derniers POST inspecteur, espacés de 18,4 s, partagent le même execution_id) :
   - Inspecteur v10 : 2026-12-04 22:01:37.504 UTC, 34 ms, 112 octets.
   - Contremaître v25 : 2026-12-04 22:02:18.462 UTC, 32 ms, 107 octets.
   - Inspecteur v10 : 2026-12-05 02:20:17.166 UTC, 26 ms, 112 octets.
