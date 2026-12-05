@@ -1,0 +1,16 @@
+name = "cash-zone-owner-gateway"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+OWNER_RUNTIME_ENDPOINT = "https://gsybqmxspsuvtypmhtwr.supabase.co/functions/v1/owner-agent-runtime"
+OWNER_COMMAND_ORIGIN_ALLOWLIST = "https://lekmask.github.io,https://cash-zone.krs93bangbang.workers.dev"
+
+# Configure these as Worker secrets/variables outside source control:
+# SUPABASE_URL
+# SUPABASE_PUBLISHABLE_KEY
+# OWNER_RUNTIME_SHARED_SECRET (32+ random characters)
