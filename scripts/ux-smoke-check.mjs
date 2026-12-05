@@ -8,6 +8,7 @@ const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8")
 const aiConsole = await readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8");
 const memoryCloud = await readFile(new URL("../src/MemoryCloud.jsx", import.meta.url), "utf8");
 const blompManager = await readFile(new URL("../supabase/functions/blomp-account-manager/index.ts", import.meta.url), "utf8");
+const blompStorageRuntime = await readFile(new URL("../supabase/functions/_shared/blomp-storage-runtime.ts", import.meta.url), "utf8");
 const memoryCloudFunction = await readFile(new URL("../supabase/functions/memory-cloud/index.ts", import.meta.url), "utf8");
 const aiMemory = await readFile(new URL("../supabase/functions/ai-memory/index.ts", import.meta.url), "utf8");
 const blompMigration = await readFile(new URL("../supabase/migrations/20261205020000_blomp_multi_account_manager.sql", import.meta.url), "utf8");
@@ -69,7 +70,7 @@ assert.ok(aiConsole.includes('lazy(() => import("./MemoryCloud"))'), "Memory Clo
 assert.ok(memoryCloud.includes("aucune limite logicielle fixe"), "The Blomp account manager must not impose an arbitrary software account cap");
 assert.ok(memoryCloud.includes("verify-roundtrip") && memoryCloud.includes("set-writes"), "Storage writes must require round-trip verification and explicit OWNER activation");
 assert.ok(blompManager.includes('profile?.role !== "OWNER"') && blompManager.includes("hasAal2(token)"), "Blomp account management must require OWNER role and AAL2");
-assert.ok(blompManager.includes("owner_store_blomp_secret") && blompManager.includes("owner_read_blomp_secret"), "Blomp credentials must be stored and read through Supabase Vault RPCs");
+assert.ok(blompManager.includes("owner_store_blomp_secret") && blompStorageRuntime.includes("owner_read_blomp_secret"), "Blomp credentials must be stored and read through Supabase Vault RPCs");
 for (const source of [aiMemory, blompManager, memoryCloudFunction]) {
   assert.ok(source.includes("Bearer\\s+"), "Edge Functions must parse a Bearer token using whitespace");
   assert.ok(!source.includes("Bearer\\\\s+"), "Edge Functions must not look for a literal backslash before the token");
