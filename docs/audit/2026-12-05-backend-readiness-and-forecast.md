@@ -31,8 +31,8 @@ Le code fusionné de l'inspecteur et du Contremaître inclut les contrôles de h
 ### Registre des agents et hiérarchie
 
 Comparaison du manifeste Git (`owner-agent-domains.json`) et du registre Supabase :
-- 54 profils déclarés dans le manifeste.
-- 6 profils déclarés mais absents du registre : `system-cartographer`, `assistant-system-cartographer`, `blomp-memory-manager`, `assistant-blomp-memory-manager`, `execution-integration-main`, `assistant-supabase-integration`.
+- 62 rôles déclarés au total dans le manifeste : 54 spécialistes, 1 `lead_agent` et 7 agents classiques `normal_agents`.
+- Le registre contient 56 rôles ; le rapprochement des trois sections du manifeste confirme exactement 6 profils déclarés mais absents du registre : `system-cartographer`, `assistant-system-cartographer`, `blomp-memory-manager`, `assistant-blomp-memory-manager`, `execution-integration-main`, `assistant-supabase-integration`.
 - Le rôle `owner-control-agent` n'est pas un orphelin : il est déclaré séparément dans la propriété `lead_agent` du même manifeste ; les sept rôles AUTOMATION sont déclarés dans `normal_agents`.
 - Les trois liens d'assistant correspondant aux profils absents ne peuvent pas être résolus vers un assistant et son parent existants.
 
