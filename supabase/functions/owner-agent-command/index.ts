@@ -151,7 +151,7 @@ Deno.serve(async request => {
       const prompt = typeof message.body === "string" ? message.body.trim() : "";
       if (prompt.length < 5 || prompt.length > 5000) { failed++; continue; }
       const metadata = message.metadata && typeof message.metadata === "object" ? message.metadata as Json : {};
-      const sourceDevice = DEVICES.has(metadata.source_device) ? metadata.source_device : "unknown";
+      const sourceDevice = typeof metadata.source_device === "string" && DEVICES.has(metadata.source_device) ? metadata.source_device : "unknown";
       const { data, error } = await admin.rpc("owner_agent_owner_submit_task", {
         p_owner_id: ownerId,
         p_actor_user_id: auth.user.id,
