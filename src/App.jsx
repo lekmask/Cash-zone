@@ -44,6 +44,7 @@ import {
   Workflow
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import { normalizeProfileUsername } from "./profileUsername.js";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
@@ -1529,12 +1530,12 @@ export default function App() {
 
     const form = new FormData(event.currentTarget);
     const displayName = String(form.get("displayName") || "").trim();
-    const username = String(form.get("username") || "").trim();
+    const username = normalizeProfileUsername(form.get("username"));
     if (!displayName) {
       setNotice("Le nom affiché ne peut pas être vide.");
       return;
     }
-    if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) {
+    if (!username) {
       setNotice("Le pseudo doit contenir 3 à 24 caractères : lettres, chiffres ou underscore.");
       return;
     }
