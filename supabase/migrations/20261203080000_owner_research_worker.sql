@@ -196,19 +196,23 @@ begin
      or pg_catalog.pg_column_size(p_report) > 65536 then
     raise exception 'Invalid research report payload' using errcode = '22023';
   end if;
-  if not exists (
-    select 1 from public.owner_agent_tasks t
-    where t.id = p_task_id and t.owner_id = p_owner_id
-      and t.agent_id = 'revenue-web-researcher'
-      and t.status = 'PROCESSING' and t.locked_by = p_worker_id
-      and t.lock_expires_at > pg_catalog.now()
-  ) then
+  -- Lock the task row while validating the lease. This serializes report insertion
+  -- against heartbeat, finish and reclaim so an expired/replaced worker cannot append.
+  perform 1 from public.owner_agent_tasks t
+  where t.id = p_task_id and t.owner_id = p_owner_id
+    and t.agent_id = 'revenue-web-researcher'
+    and t.status = 'PROCESSING' and t.locked_by = p_worker_id
+    and t.lock_expires_at > pg_catalog.now()
+  for update;
+  if not found then
     raise exception 'Valid researcher lease required' using errcode = '42501';
   end if;
-  if not exists (
-    select 1 from public.owner_revenue_ideas i
-    where i.id = p_idea_id and i.owner_id = p_owner_id and i.workstream_id = 'SHARED'
-  ) then
+  -- Keep the idea SHARED for the duration of the append-only report write.
+  perform 1 from public.owner_revenue_ideas i
+  where i.id = p_idea_id and i.owner_id = p_owner_id
+    and i.workstream_id = 'SHARED' and i.status = 'SHARED'
+  for key share;
+  if not found then
     raise exception 'Only explicitly shared ideas may be reported' using errcode = '42501';
   end if;
   insert into public.owner_agent_research_reports
