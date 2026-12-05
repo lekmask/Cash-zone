@@ -56,6 +56,8 @@ assert.match(worker, /\["\*\/5 \* \* \* \*"/);
 assert.match(ownerStudio, /owner-agent-command/);
 assert.doesNotMatch(ownerStudio, /\.from\(["']owner_agent_tasks["']\)/);
 assert.doesNotMatch(ownerStudio, /\.rpc\(["']current_owner_account_id["']\)/);
+assert.doesNotMatch(ownerStudio, /owner-agent-worker/);
+assert.match(ownerStudio, /Traitement en attente d’activation/);
 assert.match(transitions, /owner_agent_owner_transition_task/);
 assert.match(transitions, /for update/i);
 assert.match(transitions, /TASK_CANCELLED/);
