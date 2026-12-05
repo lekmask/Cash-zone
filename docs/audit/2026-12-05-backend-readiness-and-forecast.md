@@ -33,12 +33,12 @@ Le code fusionné de l'inspecteur et du Contremaître inclut les contrôles de h
 Comparaison du manifeste Git (`owner-agent-domains.json`) et du registre Supabase :
 - 54 profils déclarés dans le manifeste.
 - 6 profils déclarés mais absents du registre : `system-cartographer`, `assistant-system-cartographer`, `blomp-memory-manager`, `assistant-blomp-memory-manager`, `execution-integration-main`, `assistant-supabase-integration`.
-- 1 entrée de registre hors manifeste : `owner-control-agent`.
+- Le rôle `owner-control-agent` n'est pas un orphelin : il est déclaré séparément dans la propriété `lead_agent` du même manifeste ; les sept rôles AUTOMATION sont déclarés dans `normal_agents`.
 - Les trois liens d'assistant correspondant aux profils absents ne peuvent pas être résolus vers un assistant et son parent existants.
 
-Les profils manquants sont consultatifs dans le manifeste. Leur absence du registre signifie que les contrôles d'autorisation doivent continuer à échouer de manière fermée.
+Les profils manquants sont consultatifs dans le manifeste. Leur absence du registre signifie que les contrôles d'autorisation doivent continuer à échouer de manière fermée. Le rapprochement correct doit comparer `specialists`, `lead_agent` et `normal_agents`, et non uniquement `specialists`.
 
-**Solution préparée, non exécutée :** générer et comparer le payload complet de synchronisation pour tous les agents et toutes les permissions, détecter les suppressions/remplacements de grants, puis faire valider le diff par l'OWNER. Ne jamais synchroniser seulement les six ajouts : l'API remplace les grants des agents inclus et exige une authentification OWNER récente AAL2. Vérifier également l'entrée historique `owner-control-agent` hors manifeste avant de décider si elle doit être conservée ou documentée.
+**Solution préparée, non exécutée :** générer et comparer le payload complet de synchronisation pour tous les agents et toutes les permissions, détecter les suppressions/remplacements de grants, puis faire valider le diff par l'OWNER. Ne jamais synchroniser seulement les six ajouts : l'API remplace les grants des agents inclus et exige une authentification OWNER récente AAL2. Inclure les sections `lead_agent` et `normal_agents` dans la comparaison de parité du manifeste.
 
 ### Scheduler
 
