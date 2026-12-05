@@ -146,7 +146,7 @@ Deno.serve(async request => {
       const account = await resolveBlompStorageAccount(admin, ownerId, namespace);
       try {
         const bytes = new Uint8Array(await uploadedFile.arrayBuffer());
-        const encrypted = await encryptBlompPayload(account, bytes);
+        const encrypted = await encryptBlompPayload(account, bytes, key);
         await account.client.send(new PutObjectCommand({
           Bucket: account.bucket,
           Key: key,
@@ -191,7 +191,7 @@ Deno.serve(async request => {
         const storedObject = await account.client.send(new GetObjectCommand({ Bucket: account.bucket, Key: key }));
         const storedBytes = await storedObject.Body?.transformToByteArray();
         if (!storedBytes) return json({ error: "Fichier distant vide ou illisible." }, 502);
-        const plaintext = await decryptBlompPayload(account, new Uint8Array(storedBytes));
+        const plaintext = await decryptBlompPayload(account, new Uint8Array(storedBytes), key);
         if (plaintext.byteLength !== Number(record.size_bytes)) return json({ error: "La taille du fichier déchiffré ne correspond pas à son index." }, 409);
         const { error: auditError } = await admin.from("memory_storage_audit").insert({
           owner_id: ownerId, action: "DOWNLOAD", provider: "blomp_s3",
