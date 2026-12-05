@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowRight, Bot, CheckCircle2, ChevronRight, CircleAlert, Grid2X2,
+  Activity, ArrowRight, Bot, Cable, CheckCircle2, ChevronRight, CircleAlert, Grid2X2,
   Cloud, Code2, Crown, Database, GitBranch, GitPullRequest, LayoutDashboard,
   LockKeyhole, LogOut, MessageSquare, Plus, RefreshCw, Send, ShieldCheck,
   Search, Sparkles, Terminal, Workflow, X
