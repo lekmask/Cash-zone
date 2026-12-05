@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
+import { getAiMemoryPermissionPlan } from "../_shared/ai-memory-permissions.ts";
 import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
@@ -79,6 +80,14 @@ Deno.serve(async request => {
     }
   };
 
+  const enforceRequiredPermissions = async (agentKey: string, permissions: string[]) => {
+    for (const permission of permissions) {
+      const blocked = await permissionFailure(agentKey, permission);
+      if (blocked) return blocked;
+    }
+    return null;
+  };
+
   try {
     const body = await request.json();
     const action = clean(body?.action, 30);
@@ -120,13 +129,24 @@ Deno.serve(async request => {
     }
 
     if (action === "context" || action === "list") {
-      const blocked = await permissionFailure(agent, "memory.read.own");
+      const plan = getAiMemoryPermissionPlan(action);
+      const blocked = await enforceRequiredPermissions(agent, plan.required);
       if (blocked) return blocked;
+
+      // Shared orchestrator memories are included only after a separate grant check.
+      // A denied or unavailable shared grant never broadens the private-memory query.
+      const sharedBlocked = plan.optional.includes("memory.read.shared")
+        ? await permissionFailure(agent, "memory.read.shared")
+        : null;
+      const includeShared = plan.optional.includes("memory.read.shared") && sharedBlocked === null;
       const limit = Math.min(20, Math.max(1, Number(body?.limit) || 8));
-      const { data: rows, error } = await admin.from("ai_memory_records")
+      let memoryQuery = admin.from("ai_memory_records")
         .select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,storage_account_id,created_at,updated_at")
-        .eq("owner_id", ownerId)
-        .or(`agent_key.eq.${agent},and(scope.eq.SHARED,agent_key.eq.orchestrator)`)
+        .eq("owner_id", ownerId);
+      memoryQuery = includeShared
+        ? memoryQuery.or(`agent_key.eq.${agent},and(scope.eq.SHARED,agent_key.eq.orchestrator)`)
+        : memoryQuery.eq("agent_key", agent);
+      const { data: rows, error } = await memoryQuery
         .order("updated_at", { ascending: false }).limit(limit);
       if (error) throw error;
       const memories = [];
@@ -151,7 +171,9 @@ Deno.serve(async request => {
     }
 
     if (action === "remember") {
-      const blocked = await permissionFailure(agent, "memory.write.own");
+      const scope = body?.scope === "SHARED" ? "SHARED" : "PRIVATE";
+      const plan = getAiMemoryPermissionPlan(action, scope);
+      const blocked = await enforceRequiredPermissions(agent, plan.required);
       if (blocked) return blocked;
       if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true) {
         return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Écriture mémoire verrouillée. Vérifie les comptes, les routes et le test de aller-retour dans Memory Cloud." }, 503);
@@ -160,7 +182,6 @@ Deno.serve(async request => {
       const content = clean(body?.content, 8000);
       const summary = clean(body?.summary, 1200);
       const type = clean(body?.memory_type, 30) || "fact";
-      const scope = body?.scope === "SHARED" ? "SHARED" : "PRIVATE";
       const allowedTypes = new Set(["fact", "preference", "decision", "task_summary", "knowledge", "instruction"]);
       if (title.length < 1 || content.length < 1 || !allowedTypes.has(type)) {
         return json({ error: "Titre, contenu ou type mémoire invalide." }, 400);
@@ -204,6 +225,9 @@ Deno.serve(async request => {
     }
 
     if (action === "delete") {
+      const plan = getAiMemoryPermissionPlan(action);
+      const blocked = await enforceRequiredPermissions(agent, plan.required);
+      if (blocked) return blocked;
       if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true) {
         return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Suppression mémoire verrouillée tant que les écritures mémoire IA ne sont pas activées." }, 503);
       }
