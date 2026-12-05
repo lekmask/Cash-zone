@@ -1,4 +1,3 @@
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { S3Client } from "npm:@aws-sdk/client-s3";
 import {
   BLOMP_S3_ENDPOINT,
@@ -16,7 +15,7 @@ export type ResolvedBlompAccount = {
 };
 
 export async function resolveBlompStorageAccount(
-  admin: SupabaseClient,
+  admin: any,
   ownerId: string,
   namespace: BlompNamespace,
   requestedAccountId?: string
