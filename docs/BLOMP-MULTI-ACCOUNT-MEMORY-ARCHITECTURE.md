@@ -52,8 +52,8 @@ Les routes secondaires restent enregistrées pour permettre un changement de com
 - Chaque agent IA spécialisé possède un espace mémoire privé, y compris ses assistants dédiés.
 - Les opérations de lecture/écriture sont contrôlées par les permissions `memory.read.own` et `memory.write.own`.
 - Les mémoires partagées exigent une validation OWNER explicite.
-- L'interface de mémoire charge le registre des agents IA, au lieu d'une liste fixe de six agents.
-- Les six agents d'automatisation déterministe ne reçoivent pas automatiquement des droits de mémoire IA.
+- L'interface de mémoire charge le registre des agents IA autorisés à utiliser la mémoire, au lieu d'une liste fixe de six agents (agents IA spécialisés, assistants et agent d'automatisation autorisé).
+- Les autres agents déterministes ne reçoivent pas automatiquement des droits de mémoire IA ; seul l'agent d'automatisation explicitement autorisé possède les permissions mémoire nécessaires au worker.
 
 ## État de livraison
 
