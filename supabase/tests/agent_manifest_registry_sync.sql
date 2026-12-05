@@ -115,14 +115,19 @@ begin
 end;
 $$;
 
-select extensions.is(
+select extensions.ok(
   (select count(*)::integer from public.ai_agent_registry a
    join agent_manifest_test_owner o on o.id = a.owner_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration')),
-  6,
-  'retries remain idempotent without duplicate role rows'
+     'execution-integration-main','assistant-supabase-integration')) = 6
+  and (select count(*)::integer from public.ai_agent_permission_grants g
+   join agent_manifest_test_owner o on o.id = g.owner_id
+   join public.ai_agent_registry a on a.id = g.agent_id
+   where a.agent_key in ('system-cartographer','assistant-system-cartographer',
+     'blomp-memory-manager','assistant-blomp-memory-manager',
+     'execution-integration-main','assistant-supabase-integration')) = 60,
+  'retries remain idempotent without duplicate role rows or permission grants'
 );
 
 select extensions.ok(
