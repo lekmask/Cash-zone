@@ -9,14 +9,16 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  position('if v_poker.id is null then' in lower(pg_get_functiondef(
-    'public.convert_free_to_poker(numeric)'::regprocedure
-  ))) > 0
-  and position('if v_poker.id is null then' in lower(pg_get_functiondef(
-    'public.convert_free_to_poker(numeric)'::regprocedure
-  ))) < position('update public.wallets' in lower(pg_get_functiondef(
-    'public.convert_free_to_poker(numeric)'::regprocedure
-  )),
+  (
+    select position('if v_poker.id is null then' in lower(definition)) > 0
+       and position('if v_poker.id is null then' in lower(definition))
+           < position('update public.wallets' in lower(definition))
+    from (
+      select pg_get_functiondef(
+        'public.convert_free_to_poker(numeric)'::regprocedure
+      ) as definition
+    ) as function_source
+  ),
   'missing POKER wallet is rejected before any wallet balance update'
 );
 
