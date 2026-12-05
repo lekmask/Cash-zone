@@ -2,7 +2,9 @@ export const MEMORY_CLOUD_MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 const DEFAULT_ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
-  "https://cash-zone.krs93bangbang.workers.dev"
+  "https://cash-zone.krs93bangbang.workers.dev",
+  "https://cash-zone-taupe.vercel.app",
+  "https://cash-zone-krs93bangbang-8237.vercel.app"
 ]);
 
 const SPACE_PREFIXES: Record<string, string> = {
