@@ -33,3 +33,12 @@ Deploy only after the additive migration has been reviewed and tested on a dispo
 ## Scope and limits
 
 The command gateway and runtime are isolated. Existing Auth, wallet, missions, withdrawals and product data flows are not silently rewritten. Existing configured AI profiles do not automatically become autonomous processes. Each executor must be allowlisted and permission-checked; unsupported classic agents remain blocked instead of being simulated. External GitHub adapters are read-only. No code writes, PR merges, deployments, financial operations, permission changes or data deletion are available to agents.
+
+## Explicit readiness boundary
+
+This PR supplies the backend gateway and orchestration runtime, but does not silently declare the whole app migrated:
+- The existing `App.jsx` / `OwnerStudio.jsx` screens still contain direct Supabase client calls. Their command/task UI must be switched to this gateway in a separate reviewed frontend change before claiming that both phones use the gateway exclusively.
+- `source_device` is a client-declared label, not cryptographic device attestation. The OWNER JWT identifies the authenticated account; a per-device enrollment/registration handshake remains future hardening.
+- The foreman can dispatch only the currently ACTIVE classic agents with registered read-only GitHub adapters. AI specialist profiles still marked CONFIGURED and classic agents marked CONFIGURED/PLANNED are logged as blocked, never promoted automatically.
+- The current adapters collect read-only GitHub evidence. They do not run CI, write code, open/merge PRs, deploy, edit permissions, or perform financial actions. Additional deterministic adapters need their own schemas, least-privilege permissions, tests and review.
+- No migration, secret, Cloudflare Worker, Edge Function or Cron trigger is applied/enabled by this PR. Production readiness requires staging tests, frontend gateway integration, device enrollment, secret configuration and explicit OWNER approval.
