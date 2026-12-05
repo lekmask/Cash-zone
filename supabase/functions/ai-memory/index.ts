@@ -84,7 +84,7 @@ Deno.serve(async request => {
     if (!/^[A-Za-z0-9._:-]{1,100}$/.test(agent)) return json({ error: "Identifiant agent invalide." }, 400);
 
     const { data: settings, error: settingsError } = await admin.from("memory_storage_settings")
-      .select("writes_enabled,ai_memory_writes_enabled,restore_verified_at")
+      .select("writes_enabled,ai_memory_writes_enabled,roundtrip_verified_at")
       .eq("owner_id", ownerId).maybeSingle();
     if (settingsError) return json({ error: "État de la mémoire distante indisponible." }, 503);
 
@@ -102,7 +102,7 @@ Deno.serve(async request => {
         agent_key: agent,
         scopes: ["PRIVATE", "SHARED"],
         writes_enabled: configured && settings?.writes_enabled === true && settings?.ai_memory_writes_enabled === true,
-        restore_verified_at: settings?.restore_verified_at || null
+        roundtrip_verified_at: settings?.roundtrip_verified_at || null
       });
     }
 
@@ -139,7 +139,7 @@ Deno.serve(async request => {
       const blocked = await permissionFailure(agent, "memory.write.own");
       if (blocked) return blocked;
       if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true) {
-        return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Écriture mémoire verrouillée. Vérifie les comptes, les routes et le test de restauration dans Memory Cloud." }, 503);
+        return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Écriture mémoire verrouillée. Vérifie les comptes, les routes et le test de aller-retour dans Memory Cloud." }, 503);
       }
       const title = clean(body?.title, 180);
       const content = clean(body?.content, 8000);
