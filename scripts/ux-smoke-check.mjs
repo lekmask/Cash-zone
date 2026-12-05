@@ -83,10 +83,10 @@ assert.ok(conversionMigration.includes("v_poker_amount := p_free / 2"), "FREE-to
 assert.ok(conversionMigration.includes("for update"), "Wallet conversion must lock balances during the transaction");
 
 const ownerStudio = await readFile(new URL("../src/OwnerStudio.jsx", import.meta.url), "utf8");
-const ownerStudioImport = ownerStudio.match(/import\\s*{([\\s\\S]*?)}\\s*from "lucide-react"/);
+const ownerStudioImport = ownerStudio.match(/import\s*{([\s\S]*?)}\s*from "lucide-react"/);
 assert.ok(ownerStudioImport, "OWNER dashboard icon imports must exist");
-const ownerStudioIcons = new Set(ownerStudioImport[1].split(",").map(value => value.trim().split(/\\s+as\\s+/)[0]).filter(Boolean));
-const dashboardIconNames = [...ownerStudio.matchAll(/icon:\\s*([A-Z][A-Za-z0-9_]*)/g)].map(match => match[1]);
+const ownerStudioIcons = new Set(ownerStudioImport[1].split(",").map(value => value.trim().split(/\s+as\s+/)[0]).filter(Boolean));
+const dashboardIconNames = [...ownerStudio.matchAll(/icon:\s*([A-Z][A-Za-z0-9_]*)/g)].map(match => match[1]);
 for (const iconName of dashboardIconNames) {
   assert.ok(ownerStudioIcons.has(iconName), `OWNER dashboard icon must be imported: ${iconName}`);
 }
