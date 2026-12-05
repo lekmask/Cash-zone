@@ -564,6 +564,8 @@ export default function OwnerStudio() {
       const filename = `cash-zone-owner-conversation-${exportedAt}.json`;
       const file = new File([JSON.stringify(archive, null, 2)], filename, { type: "application/json" });
       if (file.size > 4 * 1024 * 1024) throw new Error("Cette archive dépasse la limite de 4 Mio. Réduis la période avant de réessayer.");
+      const expectedChecksum = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())))
+        .map(value => value.toString(16).padStart(2, "0")).join("");
       const key = `owner/${session.user.id}/${crypto.randomUUID()}-foreman-chat.json`;
       const form = new FormData();
       form.append("action", "upload");
@@ -575,7 +577,7 @@ export default function OwnerStudio() {
       const { data, error: uploadError } = await supabase.functions.invoke("memory-cloud", { body: form });
       if (uploadError) throw uploadError;
       if (data?.error) throw new Error(data.error);
-      if (data?.ok !== true || Number(data.size_bytes) !== file.size) {
+      if (data?.ok !== true || Number(data.size_bytes) !== file.size || data.checksum_sha256 !== expectedChecksum) {
         throw new Error("Le serveur n’a pas confirmé l’enregistrement complet de l’archive chiffrée.");
       }
       setNotice("Copie chiffrée de la conversation enregistrée dans Blomp.");
