@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -43,7 +43,7 @@ function makeS3(accessKeyId: string, secretAccessKey: string) {
   });
 }
 
-async function readCredentials(admin: ReturnType<typeof createClient>, secretId: string) {
+async function readCredentials(admin: SupabaseClient, secretId: string) {
   const { data, error } = await admin.rpc("owner_read_blomp_secret", { p_secret_id: secretId });
   if (error || typeof data !== "string") throw new Error("STORAGE_CREDENTIAL_READ_FAILED");
   let parsed: unknown;
@@ -57,7 +57,7 @@ async function readCredentials(admin: ReturnType<typeof createClient>, secretId:
 }
 
 async function audit(
-  admin: ReturnType<typeof createClient>,
+  admin: SupabaseClient,
   ownerId: string,
   accountId: string | null,
   action: "ACCOUNT_ADD" | "ACCOUNT_TEST" | "ACCOUNT_DISABLE" | "ROUTE_SET" | "WRITE_POLICY",
