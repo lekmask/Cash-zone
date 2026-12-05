@@ -5,7 +5,7 @@ select extensions.plan(12);
 create temporary table agent_manifest_test_owner (id uuid primary key) on commit preserve rows;
 create temporary table agent_manifest_test_non_owner (id uuid primary key) on commit preserve rows;
 
-do $
+do $fixture$
 declare
   v_owner_id uuid := gen_random_uuid();
 begin
@@ -36,7 +36,7 @@ begin
   );
   insert into agent_manifest_test_non_owner(id) values (v_owner_id);
 end;
-$;
+$fixture$;
 
 select extensions.ok(
   to_regprocedure('public.owner_reconcile_manifest_roles(uuid)') is not null,
@@ -60,7 +60,7 @@ select extensions.ok(
 );
 
 select extensions.throws_ok(
-  $ select public.owner_reconcile_manifest_roles((select id from agent_manifest_test_non_owner)) $,
+  $query$ select public.owner_reconcile_manifest_roles((select id from agent_manifest_test_non_owner)) $query$,
   'P0001', 'OWNER profile required',
   'reconciliation rejects an existing non-OWNER profile'
 );
