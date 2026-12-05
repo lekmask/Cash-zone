@@ -24,7 +24,7 @@ Fichiers locaux absents du manifeste de correspondance :
 2. `20261203070000_ai_memory_blomp.sql`
 3. `20261203080000_owner_research_worker.sql`
 4. `20261203120000_offerwall_gg_rewards.sql`
-5. `20261203130000_optimize_remaining_auth_rls_policies.sql`
+5. `20261204112831_optimize_remaining_auth_rls_policies.sql`
 
 Ces fichiers ne doivent pas être poussés automatiquement en production. Étapes sûres :
 - examiner le SQL, les dépendances et l'idempotence de chaque fichier ;
