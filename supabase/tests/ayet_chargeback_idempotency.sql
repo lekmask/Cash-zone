@@ -23,7 +23,7 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  (select prosecdef and array_to_string(proconfig,',') like '%search_path=pg_catalog, public, auth%'
+  (select prosecdef and array_to_string(proconfig,',') like '%search_path=pg_catalog, public, auth, pg_temp%'
    from pg_proc where oid='public.apply_ayet_reward(text,uuid,text,text,numeric,numeric,text,text,jsonb)'::regprocedure),
   'reward mutation RPC remains SECURITY DEFINER with a pinned search_path'
 );
