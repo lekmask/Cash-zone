@@ -136,7 +136,7 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
         <div className="owner-governor-hero-copy">
           <span className="owner-governor-kicker"><ShieldCheck size={14}/> OWNER ROOT · GOUVERNANCE CENTRALE</span>
           <h2 id="owner-governor-title">Agent IA <em>Gouverneur</em></h2>
-          <p>Poste de commandement du Contremaître. Toutes les commandes passent par la passerelle serveur sécurisée.</p>
+          <p>Canal partagé iPhone SE / iPhone 13 : les deux appareils transmettent leurs ordres au même Contremaître via la passerelle serveur sécurisée.</p>
         </div>
         <button type="button" className="owner-governor-refresh" onClick={refresh} disabled={loading}>
           <RefreshCw size={15} className={loading ? "is-spinning" : ""}/> {loading ? "Lecture…" : "Actualiser"}
@@ -202,7 +202,7 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
           <div className="owner-governor-panel-head"><div><span className="owner-governor-kicker">FILE DE TRAVAIL</span><h3>Dernières missions</h3></div><Workflow size={19}/></div>
           <div className="owner-governor-task-list">
             {tasks.map(task => <article key={task.id} className="owner-governor-task">
-              <div><strong>{task.title}</strong><small>{task.category} · {formatDate(task.created_at)}</small></div>
+              <div><strong>{task.title}</strong><small>{task.category} · {task.source_device || "unknown"} · {formatDate(task.created_at)}</small></div>
               <span className={"owner-governor-task-state state-" + String(task.status).toLowerCase()}>{statusLabel(task.status)}</span>
               {task.result && <p>{task.result}</p>}
               {task.error_code && <small>Code : {task.error_code}</small>}
