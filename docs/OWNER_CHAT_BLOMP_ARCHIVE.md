@@ -55,3 +55,25 @@ This archives the CASH ZONE OWNER/foreman conversation. It does not automaticall
 - Confirm `source_device` is audit metadata only, never an authorization, routing, worker-selection, or scheduling condition.
 - Confirm no conversation transcript, task queue, worker lease, or memory archive is persisted in browser local storage. The only current local-storage use found in `src/App.jsx` is the optional draggable assistant-position preference `cash-zone-owner-assistant-position`.
 - Physical iOS/Telegram checks require the actual devices and cannot be certified by CI or static source inspection.
+
+
+## Verrou architectural OWNER — Blomp et terminaux iPhone (décision du 2026-12-06)
+
+Cette règle est une contrainte d'architecture, pas une préférence facultative :
+
+1. **iPhone SE et iPhone 13 sont des terminaux distants uniquement.** Aucun traitement d'agent, orchestration, scheduler, worker, indexation, archivage ou conservation de mémoire ne doit être exécuté sur les téléphones.
+2. **Calcul et orchestration côté serveur.** Les commandes sont envoyées à une passerelle authentifiée ; les tâches sont exécutées par les workers cloud et leur état est persisté côté serveur. Le traitement doit continuer lorsque les deux téléphones sont éteints ou hors ligne.
+3. **Blomp est le stockage persistant choisi pour les fichiers de mémoire IA, archives conversationnelles et artefacts qui lui sont affectés.** Les objets sont chiffrés côté serveur, versionnés, non écrasables, vérifiés par SHA-256 et restaurables. Aucun fournisseur de remplacement ne peut être adopté sans décision OWNER explicite.
+4. **Supabase reste le plan de contrôle**, limité aux comptes, rôles, permissions, index/métadonnées, conversations partagées, files de tâches et états d'exécution. Il ne remplace pas Blomp pour les fichiers mémoire persistants.
+5. **Aucune donnée métier ne doit être mise en cache durablement sur iOS ou dans le navigateur.** Pas de file locale, de transcript local, de mémoire locale, de synchronisation en arrière-plan ni de polling agressif. Les terminaux ne téléchargent que les données nécessaires à l'écran demandé ; les mises à jour passent par événements/realtime ou rafraîchissement à la demande. La préférence purement visuelle de position du bouton flottant reste l'unique exception locale documentée.
+6. **Mode hors ligne :** aucune écriture métier locale ni rejeu automatique depuis un cache. Une commande hors ligne attend une reconnexion avant envoi ; les tâches déjà acceptées continuent côté serveur.
+7. **Verrou de changement :** toute modification qui réintroduit une dépendance au téléphone, au navigateur, au stockage local, à un calcul local ou à un fournisseur mémoire autre que Blomp doit échouer aux contrôles CI et être refusée en revue. Une dérogation exige une décision OWNER explicite et documentée.
+
+### Critères de preuve avant activation réelle
+- Tests CI vérifiant l'absence de calcul et de persistance métier locale dans les deux parcours clients et dans tous les workers/schedulers.
+- Tests réseau montrant qu'aucun polling ou téléchargement massif n'a lieu en arrière-plan ; mesure du volume de données par commande et par session.
+- Test d'indépendance : tâche acceptée, deux iPhones déconnectés, exécution et archivage serveur confirmés par journaux et identifiants de tâche.
+- Compte Blomp configuré et validé par un round-trip chiffré autorisé, puis test d'archive/restauration isolé avec comparaison SHA-256.
+- Tests physiques iPhone SE et iPhone 13, puis revue OWNER+AAL2. Tant que ces preuves manquent, la règle est documentée dans la branche mais le basculement opérationnel Blomp n'est pas déclaré terminé.
+
+**Interdictions maintenues :** aucun secret lu ou exposé, aucun compte créé, aucun objet envoyé, aucune écriture activée, aucune migration, aucun déploiement et aucun changement de production dans le cadre de cette étape.
