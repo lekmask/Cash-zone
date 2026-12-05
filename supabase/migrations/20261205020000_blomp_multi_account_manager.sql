@@ -15,6 +15,7 @@ create table if not exists public.memory_storage_accounts (
   status text not null default 'PENDING'
     check (status in ('PENDING','ACTIVE','DISABLED','ERROR')),
   last_verified_at timestamptz,
+  restore_verified_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint memory_storage_accounts_active_secret_check
