@@ -66,7 +66,7 @@ Le snapshot `remote-history.json` n'associe pas ces quatre fichiers à une versi
 - Les codes 503 connus dans le code incluent configuration manquante, erreur de lecture du profil OWNER, RPC d'inspection indisponible, registre illisible et paramètres de concurrence absents. Une instrumentation serveur structurée (étape + code Supabase, sans contenu utilisateur ni secrets) est nécessaire pour trancher.
 
 ### Permissions effectives des six profils manquants
-- Requête SQL directe en lecture seule : les six clés sont absentes de `ai_agent_registry`; elles ont chacune zéro ligne de grant et donc aucune permission effective.
+- Comparaison SQL exacte des 54 entrées du manifeste : 48 enregistrées, 6 absentes, 0 divergence de relation parent/enfant parmi les profils enregistrés, 0 profil enregistré désactivé et 0 profil enregistré sans `models.select`. Les six clés absentes ont chacune zéro ligne de grant et donc aucune permission effective.
 - Les 49 lignes `AI_SPECIALIST` présentes sont toutes `enabled=true`, `runtime_status=CONFIGURED`, et possèdent `models.select` ainsi que `tools.invoke.read`.
 - Les 7 lignes `AUTOMATION` sont réparties en 4 ACTIVE, 1 CONFIGURED et 2 PLANNED. Le rôle `automation` est PLANNED et possède une attribution `workflow.run`, mais `owner_can_agent_perform` exige explicitement `runtime_status='ACTIVE'` pour cette permission : le worker manuel et le scheduler ne peuvent donc pas obtenir ce droit tant que ce rôle reste PLANNED.
 - Les profils manquants sont : `system-cartographer`, `assistant-system-cartographer`, `blomp-memory-manager`, `assistant-blomp-memory-manager`, `execution-integration-main`, `assistant-supabase-integration`.
