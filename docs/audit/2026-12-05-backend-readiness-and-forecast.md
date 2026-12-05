@@ -244,3 +244,16 @@ Vérification SQL en lecture seule du registre et de la fonction `owner_can_agen
 - Le scheduler Supabase n'est pas déployé ; aucun cron actif n'a été confirmé.
 
 **Décision :** ne pas activer `automation`, ne pas changer son statut et ne pas modifier ses grants dans cet audit. La tâche en attente est bloquée par conception jusqu'à une activation OWNER explicite, puis devra encore passer les contrôles d'inspection, de permissions, de bail et d'approbation.
+
+## Validation locale des migrations — résultat final
+
+Le workflow `Supabase local migration test` du HEAD `f3797b3ad16e3a0b39a5145fcf3a04b5185d01a7` s'est terminé avec succès :
+
+- vérification des noms/alias par rapport au snapshot distant : SUCCESS ;
+- démarrage d'une instance Supabase jetable : SUCCESS ;
+- rejeu complet de toutes les migrations locales : SUCCESS ;
+- assertions de sécurité et de schéma pgTAP : SUCCESS ;
+- vérification de l'historique local : SUCCESS ;
+- arrêt de l'instance jetable : SUCCESS.
+
+Ce résultat valide le rejeu propre du dépôt dans une base jetable. Il ne valide pas l'application des migrations manquantes à la base de production, ni l'équivalence des données et permissions déjà présentes à distance. Aucune migration de production n'a été exécutée.
