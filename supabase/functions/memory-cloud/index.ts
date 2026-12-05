@@ -199,7 +199,9 @@ Deno.serve(async request => {
         });
         if (auditError) throw auditError;
         const safeFilename = String(record.label || "archive").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "archive";
-        return new Response(plaintext, {
+        const responseBody = new ArrayBuffer(plaintext.byteLength);
+        new Uint8Array(responseBody).set(plaintext);
+        return new Response(responseBody, {
           status: 200,
           headers: {
             ...headers,
