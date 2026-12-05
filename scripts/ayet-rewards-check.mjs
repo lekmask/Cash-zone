@@ -31,6 +31,7 @@ for (const token of [
   "auth.jwt()->>'role'",
   "on conflict (transaction_id, callback_type) do nothing",
   "recovery_due",
+  "recovery_due = greatest(0, abs(amount) - abs(wallet_delta))",
   "recovered_amount",
   "Original conversion not found",
   "v_credit.user_id <> p_user_id",
