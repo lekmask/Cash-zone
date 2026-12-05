@@ -82,4 +82,19 @@ assert.ok(walletMigration.includes("'payment_processed', false"), "Demo deposits
 assert.ok(conversionMigration.includes("v_poker_amount := p_free / 2"), "FREE-to-POKER conversion must preserve the configured 2:1 ratio");
 assert.ok(conversionMigration.includes("for update"), "Wallet conversion must lock balances during the transaction");
 
+const ownerStudio = await readFile(new URL("../src/OwnerStudio.jsx", import.meta.url), "utf8");
+const ownerStudioImport = ownerStudio.match(/import\s*{([\s\S]*?)}\s*from "lucide-react"/);
+assert.ok(ownerStudioImport, "OWNER dashboard icon imports must exist");
+const ownerStudioIcons = new Set(ownerStudioImport[1].split(",").map(value => value.trim().split(/\s+as\s+/)[0]).filter(Boolean));
+const dashboardIconNames = [...ownerStudio.matchAll(/icon:\s*([A-Z][A-Za-z0-9_]*)/g)].map(match => match[1]);
+for (const iconName of dashboardIconNames) {
+  assert.ok(ownerStudioIcons.has(iconName), `OWNER dashboard icon must be imported: ${iconName}`);
+}
+assert.ok(ownerStudio.includes('tab: "integrations", icon: Cable'), "AI integrations dashboard must use a loaded icon");
+assert.ok(ownerStudio.includes('url.searchParams.set("owner", "1")'), "OWNER section shortcuts must open the protected OWNER Studio route");
+assert.ok(ownerStudio.includes('url.searchParams.set("ownerPage", item.page)'), "Cross-console shortcuts must resolve through OWNER app pages");
+assert.ok(main.includes('routeParams.get("owner") === "1"'), "OWNER Studio query route must be recognized by the application entry point");
+assert.ok(main.includes("const hasOwnerPageRoute = routeParams.has(\"ownerPage\")"), "Cross-console routes must stay in the main application shell");
+assert.ok(aiConsole.includes('NAV.some(([id]) => id === initialTab) ? initialTab : "overview"'), "AI dashboard deep links must resolve only to supported tabs");
+
 console.log("CASH ZONE UX smoke checks passed.");
