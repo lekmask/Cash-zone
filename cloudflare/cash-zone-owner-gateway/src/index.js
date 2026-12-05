@@ -46,8 +46,8 @@ export default {
       return json(400, { error: "Corps de requête invalide." });
     }
 
-    // The phone talks only to this Worker. The user JWT is forwarded for server-side
-    // OWNER/AAL2 validation; the publishable key is held by the Worker, never the phone.
+    // Optional Cloudflare HTTP front door. OwnerStudio currently calls the same
+    // authenticated Edge Function directly; both paths rely on server-side OWNER/AAL2 validation.
     const upstream = await fetch(`${env.SUPABASE_URL.replace(/\/$/, "")}/functions/v1/owner-agent-command`, {
       method: "POST",
       headers: {
