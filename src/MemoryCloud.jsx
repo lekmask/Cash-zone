@@ -25,6 +25,12 @@ export default function MemoryCloud({ onNotice }) {
   const [online, setOnline] = useState(typeof navigator !== "undefined" && navigator.onLine);
   const [cloudReachable, setCloudReachable] = useState(false);
   const [blompAccounts, setBlompAccounts] = useState([]);
+  const [blompRoutes, setBlompRoutes] = useState([]);
+  const [blompNamespaces, setBlompNamespaces] = useState([]);
+  const [blompSettings, setBlompSettings] = useState({ writes_enabled: false, ai_memory_writes_enabled: false });
+  const [routeForm, setRouteForm] = useState({ namespace: "", accountId: "" });
+  const [writesEnabled, setWritesEnabled] = useState(false);
+  const [aiWritesEnabled, setAiWritesEnabled] = useState(false);
   const [accountForm, setAccountForm] = useState({ label: "", bucket: "", accessKeyId: "", secretAccessKey: "" });
 
   const invoke = useCallback(async (action, payload = {}) => {
@@ -57,6 +63,12 @@ export default function MemoryCloud({ onNotice }) {
       setStatus(health);
       setObjects(Array.isArray(inventory.objects) ? inventory.objects : []);
       setBlompAccounts(Array.isArray(manager.accounts) ? manager.accounts : []);
+      setBlompRoutes(Array.isArray(manager.routes) ? manager.routes : []);
+      setBlompNamespaces(Array.isArray(manager.namespaces) ? manager.namespaces : []);
+      setBlompSettings(manager.settings || { writes_enabled: false, ai_memory_writes_enabled: false });
+      setWritesEnabled(manager.settings?.writes_enabled === true);
+      setAiWritesEnabled(manager.settings?.ai_memory_writes_enabled === true);
+      setRouteForm(current => ({ namespace: current.namespace || manager.namespaces?.[0] || "", accountId: current.accountId || manager.accounts?.find(account => account.status === "ACTIVE" && account.roundtrip_verified_at)?.id || "" }));
       setCloudReachable(true);
     } catch (err) {
       setCloudReachable(false);
@@ -214,6 +226,22 @@ export default function MemoryCloud({ onNotice }) {
         <button type="submit" className="primary-button" disabled={!file || busy || !online || !cloudReachable || !status?.blomp?.configured || !status?.uploads_enabled}>{busy ? "Transfert en cours…" : "Envoyer vers Blomp"}</button>
         {!status?.uploads_enabled && <small>Transferts désactivés : validation des quotas gratuits, de la taille réellement imposée par S3 et de la restauration encore requise.</small>}
       </form>
+
+      <div className="mc-panel-heading"><div><span className="eyebrow">01 TER · ROUTAGE & AUTORISATIONS</span><h2>Répartition des espaces</h2></div></div>
+      <p>Chaque espace est affecté à un compte Blomp vérifié. Toute modification désactive automatiquement les écritures jusqu'à revalidation côté serveur.</p>
+      <div className="mc-config-grid">
+        <div><small>ESPACE MÉMOIRE</small><select value={routeForm.namespace} onChange={event=>setRouteForm(v=>({...v,namespace:event.target.value}))}><option value="">Choisir un espace</option>{blompNamespaces.map(namespace=><option key={namespace} value={namespace}>{namespace}</option>)}</select></div>
+        <div><small>COMPTE BL0MP VÉRIFIÉ</small><select value={routeForm.accountId} onChange={event=>setRouteForm(v=>({...v,accountId:event.target.value}))}><option value="">Choisir un compte</option>{blompAccounts.filter(account=>account.status==="ACTIVE" && account.roundtrip_verified_at).map(account=><option key={account.id} value={account.id}>{account.label} · {account.bucket}</option>)}</select></div>
+      </div>
+      <button type="button" className="secondary-button" disabled={busy || !online || !routeForm.namespace || !routeForm.accountId} onClick={async()=>{setBusy(true);setError("");try{await manageBlomp("set-route",{namespace:routeForm.namespace,accountId:routeForm.accountId});onNotice?.("Routage enregistré. Les écritures restent désactivées jusqu'à revalidation.");await refresh();}catch(e){setError(e?.message||"Routage impossible.");}finally{setBusy(false);}}}>Affecter l'espace au compte</button>
+      <div className="mc-object-list">{blompRoutes.map(route=><div className="mc-object" key={route.namespace}><div className="mc-object-info"><strong>{route.namespace}</strong><small>{blompAccounts.find(account=>account.id===route.storage_account_id)?.label || route.storage_account_id}</small></div></div>)}{!blompRoutes.length && <p className="mc-empty">Aucun routage configuré.</p>}</div>
+      <div className="mc-config-grid">
+        <label><input type="checkbox" checked={writesEnabled} onChange={event=>setWritesEnabled(event.target.checked)}/> Autoriser les écritures de fichiers</label>
+        <label><input type="checkbox" checked={aiWritesEnabled} onChange={event=>setAiWritesEnabled(event.target.checked)}/> Autoriser les archives mémoire IA</label>
+      </div>
+      <small>Le serveur refuse l'activation si chaque espace requis ne pointe pas vers un compte actif ayant réussi le test chiffré aller-retour.</small>
+      <button type="button" className="primary-button" disabled={busy || !online} onClick={async()=>{if(!window.confirm("Confirmer cette politique ? Le serveur vérifiera tous les routages et tests de stockage."))return;setBusy(true);setError("");try{const result=await manageBlomp("set-writes",{writesEnabled,aiMemoryWritesEnabled:aiWritesEnabled});setBlompSettings(result);onNotice?.("Politique d'écriture enregistrée par le serveur.");await refresh();}catch(e){setError(e?.message||"Activation refusée par les contrôles du serveur.");await refresh();}finally{setBusy(false);}}}>Enregistrer la politique d'écriture</button>
+      <p><strong>État actuel :</strong> fichiers {blompSettings.writes_enabled ? "autorisés" : "bloqués"} · mémoire IA {blompSettings.ai_memory_writes_enabled ? "autorisée" : "bloquée"}</p>
     </article>
 
     <article className="mc-panel">
