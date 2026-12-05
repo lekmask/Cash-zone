@@ -22,6 +22,9 @@
     "private-chat": {
       "verify_jwt": true
     },
+    "user-assistant": {
+      "verify_jwt": true
+    },
     "owner-control-agent": {
       "verify_jwt": true
     },
