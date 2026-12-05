@@ -71,7 +71,9 @@ assert.match(transitions, /TASK_REQUEUED/);
 // Phones are remote command clients only; runtime execution must not depend on either device.
 assert.match(command, /const DEVICES = new Set\(\["iphone-se", "iphone-13", "unknown"\]\)/);
 assert.match(command, /source_device: device/);
-assert.doesNotMatch(runtime, /iphone-se|iphone-13/);
+assert.doesNotMatch(runtime, /iphone-se|iphone-13/, "runtime must not route work based on phone model");
+assert.match(runtime, /source_device: task\.source_device \|\| "unknown"/, "runtime may retain the source-device label as audit metadata only");
+assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|source_device.{0,100}(?:===|!==|\.eq\()/, "source-device metadata must not control runtime authorization or routing");
 assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);
 assert.match(taskWorker, /Deno\.serve\(async request/);
 assert.doesNotMatch(worker, /iphone-se|iphone-13/);
