@@ -60,7 +60,7 @@ Cloud hosting and open-source software do not imply zero infrastructure cost. GP
 
 ## Shared online-only memory drive for iPhone SE and iPhone 13
 
-`src/MemoryCloud.jsx` contains the first online-only shared-drive UI layer: same CASH ZONE OWNER account + AAL2, default `SHARED` space, 20-second inventory refresh and reconnect refresh, with no offline mirror. This is not yet a production-ready drive: the connected production project has an ACTIVE `ai-memory` Edge Function but no deployed `memory-cloud` Edge Function, so this UI endpoint is not available in production yet. Assistant conversation memory and the local Architecture Live graph are still separate systems. Uploads remain disabled pending endpoint deployment, Blomp credential verification, provider-limit checks and backup/restore tests. The secure multi-account extension contract is documented in `BLOMP_MULTI_ACCOUNT_DESIGN.md`; multiple accounts are not implemented or operational yet.
+`src/MemoryCloud.jsx` contains an online-only shared-drive UI layer for the same CASH ZONE OWNER account + AAL2, with a 20-second inventory refresh and no offline mirror. A fresh production inspection on 2026-12-05 confirms `memory-cloud` (v2) and `blomp-account-manager` (v2) are ACTIVE Edge Functions, and the multi-account registry tables/migration are present. However, the production `memory_storage_accounts`, `memory_storage_objects`, `memory_storage_routes` and `memory_storage_settings` tables currently have zero rows: no Blomp account, route, or write policy has been configured, and no encrypted storage round-trip has been verified. The current UI still does not expose the multi-account manager controls. Do not enable writes until an OWNER+AAL2 session adds an account, verifies connectivity, runs the encrypted write/read/decrypt/delete round-trip, configures every required namespace route, and explicitly enables writes. The production functions enforce OWNER/AAL2; do not bypass them or loosen RLS. The account registry is deployed, but real Blomp storage is not yet operational.
 
 ## Real-time Architecture Live persistence
 
@@ -73,7 +73,7 @@ The existing graph editor is local-only. The target server-backed design is addi
 - append immutable audit snapshots for graph changes;
 - keep secrets, API keys and private endpoint credentials out of graph JSON.
 
-No migration is included in this foundation because the production migration history currently needs reconciliation. Do not apply a schema change until the migration replay and negative permission tests pass.
+Production schema additions for `owner_architecture_configs`, `assistant_conversations` and `assistant_messages` are now present in the live migration history. The `user-assistant` Edge Function (v3) persists CASH ZONE chat turns through `append_assistant_messages`; the production conversation/message tables were empty at the time of this read-only check. This history does not itself implement Blomp archival of chat transcripts: messages currently persist in Supabase, and the Blomp-backed journal/export/import path remains a separate delivery item. The live project reports 59 applied migrations through `20261205165504`; compare every local migration filename and SQL body against production before further DDL. Never replay, fake-mark, or delete migrations merely to make counts match.
 
 ## Migration history reconciliation — blocking
 
@@ -84,7 +84,8 @@ A fresh read-only check on 2026-12-05 confirms that production already has `memo
 - [ ] Confirm cloud provider, region and monthly spend limit.
 - [ ] Verify current PR 165 and 166 work; do not merge them as a batch.
 - [ ] Reconcile exact local/production migration contents and run disposable Supabase replay/pgTAP.
-- [ ] Implement and test encrypted multi-account Blomp registry in a disposable Supabase branch; keep production writes disabled.
+- [ ] Add OWNER UI controls for the already-deployed Blomp account manager; add a Blomp account only through the authenticated UI and never paste credentials into chat/GitHub.
+- [ ] Implement and test Blomp archival of assistant conversation transcripts, including explicit ChatGPT export/import; keep the ChatGPT app boundary explicit.
 - [ ] Add and test the dedicated graph-state migration.
 - [ ] Add LiteLLM adapter and provider tests without changing the existing provider defaults.
 - [ ] Validate each engine with a health check and a harmless synthetic prompt.
