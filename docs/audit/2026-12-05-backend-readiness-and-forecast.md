@@ -92,15 +92,18 @@ Ces prévisions sont des appréciations qualitatives basées sur les constats pr
 
 ## Vérification complémentaire — historique des migrations
 
-Le journal Supabase lu en production s'arrête actuellement à la migration `20261205165504`. Trois migrations présentes dans le dépôt après la fusion #280 n'apparaissent pas dans l'historique distant :
-- `20261203080000_owner_research_worker`
-- `20261205200000_align_owner_task_categories`
-- `20261205210000_harden_owner_agent_lease_nulls`
+Le relevé Supabase distant contient 59 versions. Une comparaison tenant compte des neuf alias `local_file` documentés dans `supabase/migrations/remote-history.json` rapproche 59 des 65 fichiers SQL locaux. **Six fichiers SQL locaux restent sans version distante ni alias** :
 
-La première est une migration antérieure de worker de recherche ; les deux suivantes concernent l'alignement des catégories de tâches et le refus des durées de lease NULL. Leur absence de l'historique est confirmée, mais leur applicabilité et l'état réel du schéma distant doivent être réconciliés avant toute action. Ne pas appliquer ces migrations directement en production et ne pas les marquer artificiellement comme appliquées.
+- `20261203080000_owner_research_worker.sql` — tables et RPC de recherche absentes du schéma distant.
+- `20261203120000_offerwall_gg_rewards.sql` — tables/RPC attendues et fonction Edge Offerwall absentes.
+- `20261204170000_owner_rpc_require_aal2.sql` — non présente dans l'historique ; toutefois, les helpers distants `is_owner()` et `is_privileged()` appliquent déjà l'appartenance OWNER et le claim AAL2. Cette migration est donc potentiellement redondante et ne doit pas être poussée sans comparaison SQL et replay.
+- `20261204193000_owner_agent_scheduler_run_ledger.sql` — table anti-rejeu absente ; scheduler Edge absent.
+- `20261205200000_align_owner_task_categories.sql` — la contrainte distante n'autorise encore que les cinq catégories historiques.
+- `20261205210000_harden_owner_agent_lease_nulls.sql` — les deux RPC distantes de lease/heartbeat ne rejettent pas explicitement `p_lease_seconds IS NULL`.
 
-**Solution préparée :** rejouer les migrations dans l'ordre sur une base Supabase jetable, comparer les définitions de fonctions, contraintes et index avec la production en lecture seule, puis produire un plan d'application séparé avec sauvegarde et retour arrière documentés.
+Les neuf écarts de timestamp restants sont des alias locaux explicitement documentés et ne sont pas des migrations manquantes. Ce rapprochement compare les noms/versions, pas les empreintes cryptographiques des scripts SQL. Les cinq écarts fonctionnels ci-dessus ont des effets attendus absents dans les objets vérifiés ; la migration AAL2 est un cas distinct à traiter comme candidate redondante.
 
+Ne pas appliquer directement ces six fichiers en production et ne pas marquer artificiellement des versions comme appliquées. Le prochain contrôle doit être un replay complet sur une base Supabase locale jetable, puis une comparaison des définitions SQL, contraintes, index, politiques et grants.
 ## PR #281 — statut et stratégie
 
 La PR #281 `[DRAFT] Enforce AI memory scope and deletion permissions` a une CI historique réussie, mais sa branche est divergente de `main` : 6 commits en avance et 47 en retard au moment du contrôle. Elle ne doit pas être fusionnée telle quelle. Son correctif mémoire a été repris sur une branche neuve issue du `main` courant dans la PR #285, avec tests dédiés.
