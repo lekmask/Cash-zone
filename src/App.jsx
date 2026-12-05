@@ -960,6 +960,9 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [authInitializing, setAuthInitializing] = useState(true);
   const [profile, setProfile] = useState(null);
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
   const [wallets, setWallets] = useState(emptyWallets);
   const [transactions, setTransactions] = useState([]);
   const [missions, setMissions] = useState([]);
@@ -1046,6 +1049,7 @@ export default function App() {
 
   const clearUserData = () => {
     setProfile(null);
+    setAvatarUrl("");
     setWallets(emptyWallets);
     setTransactions([]);
     setMissions([]);
@@ -1505,33 +1509,70 @@ export default function App() {
     setActivePage("Accueil");
   };
 
+  useEffect(() => {
+    let cancelled = false;
+    const loadAvatar = async () => {
+      if (!session?.user?.id || !profile?.avatar_path || !supabaseConfigured) {
+        setAvatarUrl("");
+        return;
+      }
+      const { data, error } = await supabase.storage.from("avatars").createSignedUrl(profile.avatar_path, 3600);
+      if (!cancelled) setAvatarUrl(error ? "" : data?.signedUrl || "");
+    };
+    loadAvatar();
+    return () => { cancelled = true; };
+  }, [session?.user?.id, profile?.avatar_path]);
+
   const updateProfile = async event => {
     event.preventDefault();
-    if (!session || !supabaseConfigured) {
-      setNotice("Connecte-toi pour modifier ton profil.");
+    if (!session || !supabaseConfigured || profileBusy) {
+      if (!session) setNotice("Connecte-toi pour modifier ton profil.");
       return;
     }
-
     const form = new FormData(event.currentTarget);
     const displayName = String(form.get("displayName") || "").trim();
-    if (!displayName) {
-      setNotice("Le nom affiché ne peut pas être vide.");
+    const username = String(form.get("username") || "").trim().toLowerCase();
+    if (!displayName) { setNotice("Le nom affiché ne peut pas être vide."); return; }
+    if (username && !/^[a-z0-9_]{3,24}$/.test(username)) {
+      setNotice("Le pseudo doit contenir 3 à 24 caractères : lettres minuscules, chiffres ou tiret bas.");
       return;
     }
+    setProfileBusy(true);
+    try {
+      const { data, error } = await runSupabase(supabase.from("profiles")
+        .update({ display_name: displayName, username: username || null })
+        .eq("id", session.user.id).select("*").single());
+      if (error) {
+        setNotice(error.code === "23505" ? "Ce pseudo est déjà utilisé. Choisis-en un autre." : formatBackendError(error));
+        return;
+      }
+      setProfile(data);
+      setNotice("Ton profil a été mis à jour.");
+    } finally { setProfileBusy(false); }
+  };
 
-    const { data, error } = await runSupabase(supabase
-      .from("profiles")
-      .update({ display_name: displayName })
-      .eq("id", session.user.id)
-      .select("*")
-      .single());
-    if (error) {
-      setNotice(formatBackendError(error));
+  const uploadAvatar = async event => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file || !session || avatarBusy) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setNotice("Choisis une image JPG, PNG ou WebP de 5 Mo maximum.");
       return;
     }
-
-    setProfile(data);
-    setNotice("Ton profil a été mis à jour.");
+    setAvatarBusy(true);
+    try {
+      const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const path = session.user.id + "/avatar-" + Date.now() + "." + extension;
+      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, file, { cacheControl: "3600", contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data, error } = await supabase.from("profiles").update({ avatar_path: path }).eq("id", session.user.id).select("*").single();
+      if (error) { await supabase.storage.from("avatars").remove([path]); throw error; }
+      const oldPath = profile?.avatar_path;
+      setProfile(data);
+      if (oldPath && oldPath !== path) await supabase.storage.from("avatars").remove([oldPath]);
+      setNotice("Photo de profil mise à jour.");
+    } catch (error) { setNotice(formatBackendError(error)); }
+    finally { setAvatarBusy(false); }
   };
 
   const handleRecoveryPassword = async event => {
@@ -2494,7 +2535,7 @@ export default function App() {
       ) : (
         <>
           <article className="profile-identity-card">
-            <span className="profile-large-avatar">{profile?.display_name?.charAt(0)?.toUpperCase() || session.user.email?.charAt(0)?.toUpperCase() || "C"}</span>
+            {avatarUrl ? <img className="profile-large-avatar profile-avatar-image" src={avatarUrl} alt="Photo de profil" /> : <span className="profile-large-avatar">{profile?.display_name?.charAt(0)?.toUpperCase() || session.user.email?.charAt(0)?.toUpperCase() || "C"}</span>}
             <div className="profile-identity-copy">
               <p className="eyebrow">PROFIL PERSONNEL</p>
               <h2>{profile?.display_name || "Compte Cash Zone"}</h2>
@@ -2535,13 +2576,18 @@ export default function App() {
             <article className="profile-panel">
               <div className="profile-panel-heading">
                 <span className="profile-panel-icon"><UserRound size={18} /></span>
-                <div><h2>Informations personnelles</h2><p>Modifie le nom associé à ton compte.</p></div>
+                <div><h2>Informations personnelles</h2><p>Modifie ton pseudo, ton nom et ta photo de profil.</p></div>
               </div>
               {profile ? (
                 <form className="profile-form" onSubmit={updateProfile}>
+                  <label>Pseudo unique<input name="username" defaultValue={profile.username || ""} minLength="3" maxLength="24" pattern="[a-z0-9_]{3,24}" autoCapitalize="none" autoCorrect="off" placeholder="ex. cashzone_93" /></label>
+                  <small className="profile-field-hint">3 à 24 caractères : lettres minuscules, chiffres et tiret bas.</small>
                   <label>Nom affiché<input name="displayName" defaultValue={profile.display_name || ""} maxLength="60" autoComplete="nickname" required /></label>
+                  <label>Photo de profil<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadAvatar} disabled={avatarBusy} /></label>
+                  <small className="profile-field-hint">{avatarBusy ? "Envoi de la photo…" : "JPG, PNG ou WebP · 5 Mo maximum · photo privée."}</small>
+                  <label>Identifiant CASH ZONE<span className="profile-readonly">{session.user.id}</span></label>
                   <label>Adresse e-mail<span className="profile-readonly"><Mail size={15} />{session.user.email}</span></label>
-                  <button className="primary-button" type="submit"><Save size={16} /> Enregistrer le profil</button>
+                  <button className="primary-button" type="submit" disabled={profileBusy}><Save size={16} /> {profileBusy ? "Enregistrement…" : "Enregistrer le profil"}</button>
                 </form>
               ) : <p className="profile-loading">Chargement des informations du compte…</p>}
             </article>
