@@ -16,6 +16,11 @@ export type ResolvedBlompAccount = {
 };
 
 const OBJECT_MAGIC = new TextEncoder().encode("CZENC1");
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(copy).set(bytes);
+  return copy;
+}
 const OBJECT_IV_BYTES = 12;
 
 export async function resolveBlompStorageAccount(
@@ -66,7 +71,7 @@ export async function resolveBlompStorageAccount(
   } catch { throw new Error("BLOMP_ENCRYPTION_KEY_INVALID"); }
   if (rawEncryptionKey.byteLength !== 32) throw new Error("BLOMP_ENCRYPTION_KEY_INVALID");
   const encryptionKey = await crypto.subtle.importKey(
-    "raw", rawEncryptionKey, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]
+    "raw", toArrayBuffer(rawEncryptionKey), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]
   );
 
   return {
@@ -96,7 +101,7 @@ export async function encryptBlompPayload(
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData, tagLength: 128 },
     account.encryptionKey,
-    plaintext
+    toArrayBuffer(plaintext)
   ));
   const output = new Uint8Array(OBJECT_MAGIC.length + iv.length + ciphertext.length);
   output.set(OBJECT_MAGIC, 0);
@@ -121,9 +126,9 @@ export async function decryptBlompPayload(
   const additionalData = new TextEncoder().encode(`CASH_ZONE:${account.id}`);
   try {
     return new Uint8Array(await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv, additionalData, tagLength: 128 },
+      { name: "AES-GCM", iv: toArrayBuffer(iv), additionalData: toArrayBuffer(additionalData), tagLength: 128 },
       account.encryptionKey,
-      ciphertext
+      toArrayBuffer(ciphertext)
     ));
   } catch {
     throw new Error("BLOMP_OBJECT_AUTH_FAILED");
