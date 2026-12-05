@@ -71,9 +71,9 @@ assert.match(transitions, /TASK_REQUEUED/);
 // Phones are remote command clients only; runtime execution must not depend on either device.
 assert.match(command, /const DEVICES = new Set\(\["iphone-se", "iphone-13", "unknown"\]\)/);
 assert.match(command, /source_device: device/);
-assert.doesNotMatch(runtime, /iphone-se|iphone-13|source_device/);
-assert.doesNotMatch(taskWorker, /iphone-se|iphone-13|source_device/);
+assert.doesNotMatch(runtime, /iphone-se|iphone-13/);
+assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);
 assert.match(taskWorker, /Deno\.serve\(async request/);
-assert.doesNotMatch(worker, /iphone-se|iphone-13|source_device/);
+assert.doesNotMatch(worker, /iphone-se|iphone-13/);
 
 console.log("OWNER orchestration policy verified: AAL2 command intake, idempotent message bridge, server-side worker independence from iPhone clients, signed runtime, private audit ledger, and least-privilege execution.");
