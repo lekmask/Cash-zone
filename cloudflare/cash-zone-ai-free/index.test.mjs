@@ -84,7 +84,7 @@ test("returns Responses-compatible output for OWNER AAL2 and never calls OpenAI"
     } } });
     const data = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+    assert.equal(model, "@cf/qwen/qwen3.8-27b");
     assert.equal(data.output_text, "Réponse de test.");
     assert.equal(data.output[0].content[0].type, "output_text");
   } finally {
