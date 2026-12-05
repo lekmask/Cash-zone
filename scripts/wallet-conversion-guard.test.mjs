@@ -21,8 +21,8 @@ test("both wallet rows are locked before the conversion writes", () => {
   const pokerLock = fn.indexOf("wallet_type='POKER'");
   const firstUpdate = fn.indexOf("update public.wallets");
   assert.ok(freeLock >= 0 && pokerLock > freeLock && firstUpdate > pokerLock);
-  assert.match(fn, /where user_id=auth\(\) and wallet_type='FREE'\s+for update/);
-  assert.match(fn, /where user_id=auth\(\) and wallet_type='POKER'\s+for update/);
+  assert.match(fn, /where user_id=auth\.uid\(\) and wallet_type='FREE'\s+for update/);
+  assert.match(fn, /where user_id=auth\.uid\(\) and wallet_type='POKER'\s+for update/);
 });
 
 test("conversion preserves the existing 2:1 ratio and transaction ledger", () => {
