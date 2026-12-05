@@ -135,7 +135,8 @@ Deno.serve(async request => {
       ].join(" "),
       input: messages.map(message => ({ role: message.role, content: message.content })),
       maxOutputTokens: 700,
-      signal: controller.signal
+      signal: controller.signal,
+      authToken: token
     });
     return respond(200, { text: result.text });
   } catch (error) {
