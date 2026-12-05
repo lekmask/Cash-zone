@@ -49,9 +49,9 @@ Vérifications effectuées :
 - `extensions.gen_random_bytes(integer)` est disponible.
 - La fonction de roue existante authentifie l'utilisateur, verrouille son portefeuille, contrôle le quota quotidien et exige des probabilités totalisant 100 %.
 
-Une migration additive propose de remplacer uniquement la source d'aléa par 32 bits provenant de `extensions.gen_random_bytes(4)`, sans changer les règles métier, les tables, les soldes ou les privilèges. Elle se trouve dans `supabase/migrations/20261205010000_secure_wheel_randomness.sql`.
+Une migration additive a remplacé uniquement la source d'aléa par 32 bits provenant de `extensions.gen_random_bytes(4)`, sans changer les règles métier, les tables, les soldes ou les privilèges. Elle se trouve dans `supabase/migrations/20261205010000_secure_wheel_randomness.sql`.
 
-**Statut :** correction préparée dans une PR dédiée ; non appliquée à la base de production. Elle doit passer les contrôles CI et la revue SQL avant préproduction.
+**Statut :** PR #223 fusionnée après contrôles CI ; migration appliquée au projet Supabase le 5 décembre 2026. Vérification SQL post-déploiement : la fonction utilise `extensions.gen_random_bytes(4)`, conserve `SECURITY DEFINER` et reste exécutable par `authenticated` mais pas par `anon`. Aucun portefeuille ni historique n'a été modifié par cette migration.
 
 ## 4. Points qui restent P0
 
