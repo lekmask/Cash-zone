@@ -174,6 +174,36 @@ export default function MemoryCloud({ onNotice }) {
     </article>
 
     <article className="mc-panel">
+      <div className="mc-panel-heading"><div><span className="eyebrow">01 BIS · STOCKAGE EXTENSIBLE</span><h2>Comptes Blomp</h2></div><span className="mc-count">{blompAccounts.length} compte(s)</span></div>
+      <p>Identifiants transmis à la fonction sécurisée OWNER+AAL2, jamais réaffichés.</p>
+      <form className="mc-upload-form" onSubmit={async event => {
+        event.preventDefault(); if (busy) return; setBusy(true); setError("");
+        try {
+          await manageBlomp("add", accountForm);
+          setAccountForm({ label: "", bucket: "", accessKeyId: "", secretAccessKey: "" });
+          onNotice?.("Compte ajouté au coffre chiffré. Lance les tests avant toute écriture.");
+          await refresh();
+        } catch (err) { setError(err?.message || "Ajout du compte impossible."); }
+        finally { setBusy(false); }
+      }}>
+        <label>Nom du compte</label><input required maxLength={60} value={accountForm.label} onChange={e=>setAccountForm(v=>({...v,label:e.target.value}))} placeholder="Blomp principal"/>
+        <label>Bucket</label><input required maxLength={63} value={accountForm.bucket} onChange={e=>setAccountForm(v=>({...v,bucket:e.target.value}))}/>
+        <label>Access Key ID</label><input required autoComplete="off" value={accountForm.accessKeyId} onChange={e=>setAccountForm(v=>({...v,accessKeyId:e.target.value}))}/>
+        <label>Secret Access Key</label><input required type="password" autoComplete="new-password" value={accountForm.secretAccessKey} onChange={e=>setAccountForm(v=>({...v,secretAccessKey:e.target.value}))}/>
+        <small>Ne colle jamais ces identifiants dans le chat. Utilise uniquement cette interface sécurisée lorsque tu seras connecté OWNER avec AAL2.</small>
+        <button type="submit" className="primary-button" disabled={busy || !online || !cloudReachable}>Ajouter le compte Blomp</button>
+      </form>
+      <div className="mc-object-list">
+        {blompAccounts.map(account=><article className="mc-object" key={account.id}>
+          <div className="mc-object-info"><strong>{account.label} · {account.bucket}</strong><small>{account.status} · connexion {formatDate(account.last_verified_at)} · aller-retour {formatDate(account.roundtrip_verified_at)}</small></div>
+          <button type="button" className="secondary-button" disabled={busy || !online} onClick={async()=>{setBusy(true);setError("");try{await manageBlomp("test",{accountId:account.id});await refresh();}catch(e){setError(e?.message||"Test de connexion impossible.");}finally{setBusy(false);}}>Tester</button>
+          <button type="button" className="secondary-button" disabled={busy || !online} onClick={async()=>{setBusy(true);setError("");try{await manageBlomp("verify-roundtrip",{accountId:account.id});await refresh();}catch(e){setError(e?.message||"Test aller-retour impossible.");}finally{setBusy(false);}}>Test complet</button>
+          <button type="button" className="secondary-button" disabled={busy || !online || account.status==="DISABLED"} onClick={async()=>{if(!window.confirm("Désactiver ce compte sans supprimer ses fichiers ?"))return;setBusy(true);try{await manageBlomp("disable",{accountId:account.id});await refresh();}catch(e){setError(e?.message||"Désactivation impossible.");}finally{setBusy(false);}}>Désactiver</button>
+        </article>)}
+        {!blompAccounts.length && <p className="mc-empty">Aucun compte Blomp enregistré.</p>}
+      </div>
+    </article>
+    <article className="mc-panel">
       <div className="mc-panel-heading"><div><span className="eyebrow">02 · ARCHIVES</span><h2>Transférer un fichier</h2></div><Upload size={20}/></div>
       <form className="mc-upload-form" onSubmit={uploadFile}>
         <label htmlFor="mc-space">Espace mémoire partagé entre les deux téléphones</label>
