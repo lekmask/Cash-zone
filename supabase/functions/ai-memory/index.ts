@@ -185,7 +185,7 @@ Deno.serve(async request => {
         const { data: row, error } = await admin.from("ai_memory_records").insert({
           id, owner_id: ownerId, agent_key: agent, scope, memory_type: type,
           title, summary, tags: Array.isArray(body?.tags)
-            ? body.tags.filter((value: unknown): value is string => typeof value === "string").slice(0, 12).map(value => value.slice(0, 40))
+            ? body.tags.filter((value: unknown): value is string => typeof value === "string").slice(0, 12).map((value: string) => value.slice(0, 40))
             : [],
           object_key: key, content_bytes: bytes.byteLength, storage_account_id: account.id
         }).select("id,agent_key,scope,memory_type,title,summary,tags,storage_account_id,created_at,updated_at").single();
