@@ -31,7 +31,7 @@ Les sept agents d'automatisation sont présents dans le registre mais sont décl
 - La fonction `owner_can_agent_perform` est `SECURITY DEFINER`, mais son exécution est refusée aux rôles `authenticated` et exige `service_role`.
 - Les appels observés à `requireAgentPermission` dans les fonctions déployées se trouvent dans `ai-memory`, `owner-agent-worker` et `owner-control-agent`.
 - `owner-agent-worker` contrôle `automation / workflow.run`; `owner-control-agent` contrôle `models.select` pour le contremaître et les spécialistes.
-- Le panneau `ai-permission-control` expose explicitement `server_enforced:false) et indique que chaque outil d'exécution doit encore appeler le contrôle de permission. L'enforcement global n'est donc pas démontré.
+- Le panneau `ai-permission-control` expose explicitement `server_enforced:false` et indique que chaque outil d'exécution doit encore appeler le contrôle de permission. L'enforcement global n'est donc pas démontré.
 - Les autres fonctions OWNER examinées (`blomp-account-manager`, `memory-cloud`, `owner-architecture-config`, `owner-architecture-inspector`, `integration-control-agent)) utilisent des contrôles OWNER/AAL2 ou une clé de service CI dédiée ; elles ne sont pas des routeurs d'outils d'agent.
 - Les fonctions présentes dans le dépôt mais absentes du déploiement actuel (`owner-agent-scheduler`, `owner-research-worker`, `offerwall-gg-rewards`) ne sont pas comptées comme chemins d'exécution actifs.
 
