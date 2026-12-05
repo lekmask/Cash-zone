@@ -260,7 +260,7 @@ export default function MemoryCloud({ onNotice }) {
         <input id="mc-secret-key" type="password" autoComplete="new-password" value={secretAccessKey} onChange={event => setSecretAccessKey(event.target.value)} required/>
         <small>Les identifiants sont transmis uniquement au serveur via HTTPS, chiffrés dans Vault et jamais renvoyés à l'interface. N'envoie jamais ces clés dans le chat.</small>
         <button type="submit" className="primary-button" disabled={accountBusy || !label.trim() || !bucket.trim() || !accessKeyId || !secretAccessKey}>
-          {accountBusy ? "Vérification et enregistrement…" : "Vérifier et ajouter le compte"}
+          {accountBusy ? "Vérification et enregistrement…" : "Enregistrer le compte"}
         </button>
       </form>
     </article>
