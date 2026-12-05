@@ -2,10 +2,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   PutObjectCommand,
   GetObjectCommand,
-  HeadObjectCommand,
   DeleteObjectCommand
 } from "npm:@aws-sdk/client-s3";
-import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 import {
