@@ -22,7 +22,8 @@ export async function resolveBlompStorageAccount(
   admin: any,
   ownerId: string,
   namespace: BlompNamespace,
-  requestedAccountId?: string
+  requestedAccountId?: string,
+  allowNonActive = false
 ): Promise<ResolvedBlompAccount> {
   let accountId = requestedAccountId || "";
   if (!accountId) {
@@ -41,7 +42,7 @@ export async function resolveBlompStorageAccount(
     .eq("id", accountId)
     .eq("owner_id", ownerId)
     .maybeSingle();
-  if (accountError || !account || account.status !== "ACTIVE" || !account.vault_secret_id) {
+  if (accountError || !account || (!allowNonActive && account.status !== "ACTIVE") || !account.vault_secret_id) {
     throw new Error("BLOMP_ACCOUNT_UNAVAILABLE");
   }
 
