@@ -49,6 +49,41 @@ Le snapshot `remote-history.json` n'associe pas ces quatre fichiers à une versi
 - La liste Edge Functions distante comporte les fonctions de contrôle OWNER, worker manuel, inspecteur, mémoire, etc. Les slugs `owner-agent-scheduler`, `owner-research-worker` et `offerwall-gg-rewards` ne sont pas déployés/actifs. La tâche en attente n'a donc pas de planificateur distant actif confirmé.
 - L'inspecteur Edge Function déployé embarque déjà les 54 entrées spécialistes et 30 assistants du manifeste actuel, mais les six clés ci-dessus ne sont pas encore présentes dans `ai_agent_registry`. Les contrôles de permission empêcheront leur exécution tant que les droits ne seront pas synchronisés.
 
+
+## Suite de l'audit — 503, assistants et dérive du code déployé
+
+### Erreurs 503 observées dans les logs distants (fenêtre par défaut des dernières 24 h)
+- 6 réponses HTTP 503 sur `owner-architecture-inspector`, version déployée 10, de 2026-12-04 22:01:37 à 2026-12-05 19:23:52 UTC.
+- 1 réponse HTTP 503 sur `owner-control-agent`, version 25, le 2026-12-04 22:02:18 UTC.
+- Les sept réponses portent le code de passerelle `EDGE_FUNCTION_ERROR`. Les logs internes de ces exécutions ne contiennent que Boot/Shutdown (`EarlyDrop`) et aucun message d'exception/stack. Cause racine non établie; ne pas attribuer arbitrairement ces erreurs à une migration ou à une variable d'environnement.
+- Le code worker manuel et le Contremaître renvoient eux-mêmes 503 lorsque l'inspecteur ne répond pas en 2xx. Le 503 du Contremaître est donc compatible avec une propagation de l'indisponibilité de l'inspecteur, sans corrélation causale prouvée.
+- La RPC `owner_architecture_inspect(uuid,text,text,jsonb,jsonb)`, la table `owner_agent_specialists`, la table `ai_agent_assistant_links` et la RPC `owner_sync_ai_agent_permissions` existent bien dans la base distante. Les logs ne permettent pas de départager une exception d'exécution, une configuration manquante ou un échec d'accès aux données. Les valeurs de secrets n'ont pas été consultées.
+
+### Six profils absents du registre : permissions déclarées vs effectives
+- Clés absentes de `ai_agent_registry` : `system-cartographer`, `assistant-system-cartographer`, `blomp-memory-manager`, `assistant-blomp-memory-manager`, `execution-integration-main`, `assistant-supabase-integration`.
+- Les six sont déclarés dans le manifeste en mode `CONSULTATIVE`, sous `deputy-foreman`. Les trois assistants pointent vers leur parent déclaré dans le même manifeste.
+- Leurs permissions déclarées sont toutes dans l'allowlist SQL AI_SPECIALIST (lecture, recherche, catalogues, sélection de modèle, classification et mémoire propre). Aucune permission sensible de type `workflow.run`, écriture métier ou paiement n'est déclarée.
+- Aucun droit effectif ne peut leur être accordé actuellement : sans ligne de registre, aucune ligne de `ai_agent_permission_grants` ne peut les viser et `owner_can_agent_perform` renvoie false. Ne pas les traiter comme activés.
+- Les 27 liens assistant/parent distants sont cohérents : 27 assistants, 27 lignes de lien, parents présents, zéro relation orpheline.
+
+### Chemins d'exécution et dérive de version
+- Le Contremaître prend d'abord les profils principaux, associe les assistants des parents sélectionnés, puis limite la sélection à un seul assistant; chaque profil retenu doit passer `requireAgentPermission(..., "models.select")` avant l'appel IA groupé.
+- `ai-memory` exige AAL2 et contrôle `memory.read.own` / `memory.write.own` pour la clé fournie; les assistants ne reçoivent pas de droit mémoire global.
+- Le worker manuel vérifie `automation.workflow.run` avant d'appeler l'inspecteur, ce qui protège l'effet secondaire de synchronisation de la table des spécialistes.
+- Dérive constatée : la fonction distante `owner-architecture-inspector` v10 n'importe pas `enrichSpecialistRoster` et renvoie des spécialistes sans les drapeaux `registered`, `enabled`, `runtime_status` et `hierarchy_match`. Le Contremaître v26 utilise pourtant `eligibleSpecialists`, qui exige ces drapeaux. Le contrat distant actuel fait donc échouer le filtre de tous les spécialistes même si l'inspection réussit.
+- La branche isolée contient déjà le correctif : l'inspecteur enrichit le roster avec les données du registre et le manifeste; les profils absents, désactivés ou dont la hiérarchie diverge sont exclus. Des tests couvrent les six clés absentes, les permissions allowlistées, la cohérence parent/assistant et le branchement des deux fonctions. Le code distant n'a pas été modifié.
+
+### Procédure de synchronisation — non exécutée
+- L'inspecteur appelle `owner_architecture_inspect`, qui ne met à jour que `owner_agent_specialists`; elle ne répare pas les six lignes de gouvernance.
+- La synchronisation de `ai_agent_registry`, des attributions et des liens assistants passe par `ai-permission-control?action=sync`, puis par `owner_sync_ai_agent_permissions`. L'endpoint exige un JWT OWNER avec AAL2 récent (5 minutes); la RPC est réservée à `service_role`, vérifie l'OWNER, valide le payload et les permissions, remplace les grants des agents fournis, et écrit un événement d'audit.
+- Cette synchronisation est transactionnelle et peut remplacer les grants des agents envoyés. Avant toute future approbation, il faut comparer l'ensemble complet agents/grants, le nombre de permissions, les clés parentales et les permissions de chaque profil; ne jamais envoyer seulement les six ajouts si l'interface remplace les attributions des rôles présents.
+- Aucune synchronisation, inspection avec effet secondaire, activation, migration ou appel de worker n'a été exécuté pendant cette étape.
+
+### Conditions préalables au scheduler
+- La fonction `owner-agent-scheduler` n'est pas déployée et la table `owner_agent_scheduler_runs` est absente.
+- Préconditions du code : secret de signature, variables Supabase, clé d'ingestion de l'inspecteur, drapeaux serveur `OWNER_AGENT_ENABLED=true` et `OWNER_AGENT_SCHEDULER_ENABLED=true`, fournisseur IA sans dépense explicitement autorisé, unique compte OWNER, permissions `automation.workflow.run` et `owner-control-agent.models.select`, table anti-rejeu présente.
+- Les valeurs des secrets et drapeaux n'ont pas été lues. Il n'y a pas de tentative d'activation.
+
 ## État de validation et interdictions
 
 - CI qualité/build sur le commit de correction : réussite.
