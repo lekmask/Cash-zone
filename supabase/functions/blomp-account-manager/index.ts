@@ -22,6 +22,8 @@ const env = (name: string) => Deno.env.get(name) || "";
 const ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
   "https://cash-zone.krs93bangbang.workers.dev",
+  "https://cash-zone-taupe.vercel.app",
+  "https://cash-zone-krs93bangbang-8237.vercel.app",
   "https://web.telegram.org",
   "https://telegram.org"
 ]);
