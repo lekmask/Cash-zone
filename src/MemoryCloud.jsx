@@ -20,8 +20,10 @@ export default function MemoryCloud({ onNotice }) {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [file, setFile] = useState(null);
-  const [space, setSpace] = useState("OWNER");
+  const [space, setSpace] = useState("SHARED");
   const [search, setSearch] = useState("");
+  const [online, setOnline] = useState(typeof navigator !== "undefined" && navigator.onLine);
+  const [cloudReachable, setCloudReachable] = useState(false);
 
   const invoke = useCallback(async (action, payload = {}) => {
     const { data, error: invokeError } = await supabase.functions.invoke("memory-cloud", { body: { action, ...payload } });
@@ -31,24 +33,49 @@ export default function MemoryCloud({ onNotice }) {
   }, []);
 
   const refresh = useCallback(async () => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setOnline(false);
+      setCloudReachable(false);
+      setLoading(false);
+      setError("Téléphone hors ligne : la clé USB cloud est inaccessible jusqu’à la reconnexion.");
+      return;
+    }
+    setOnline(true);
     setLoading(true);
     setError("");
     try {
       const [health, inventory] = await Promise.all([invoke("status"), invoke("list")]);
       setStatus(health);
       setObjects(Array.isArray(inventory.objects) ? inventory.objects : []);
+      setCloudReachable(true);
     } catch (err) {
+      setCloudReachable(false);
       setError(err?.message || "Le service Memory Cloud est indisponible.");
     } finally {
       setLoading(false);
     }
   }, [invoke]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    const handleOnline = () => { setOnline(true); refresh(); };
+    const handleOffline = () => { setOnline(false); setCloudReachable(false); setError("Téléphone hors ligne : aucune copie locale n’est utilisée. Reconnecte-toi pour retrouver la mémoire partagée."); };
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    refresh();
+    const syncTimer = window.setInterval(() => {
+      if (navigator.onLine) refresh();
+    }, 20000);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.clearInterval(syncTimer);
+    };
+  }, [refresh]);
 
   const uploadFile = async event => {
     event.preventDefault();
     if (!file || busy) return;
+    if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour écrire sur la clé USB cloud."); return; }
     if (file.size > 4 * 1024 * 1024) {
       setError("Le fichier dépasse la limite provisoire de 4 Mio.");
       return;
@@ -73,6 +100,7 @@ export default function MemoryCloud({ onNotice }) {
   };
 
   const downloadObject = async object => {
+    if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour lire la clé USB cloud."); return; }
     try {
       const result = await invoke("download", { key: object.object_key });
       window.open(result.downloadUrl, "_blank", "noopener,noreferrer");
@@ -80,6 +108,7 @@ export default function MemoryCloud({ onNotice }) {
   };
 
   const deleteObject = async object => {
+    if (!navigator.onLine) { setOnline(false); setError("Connexion Internet requise pour modifier la clé USB cloud."); return; }
     if (!window.confirm(`Supprimer définitivement « ${object.label || object.object_key} » du stockage Blomp ?`)) return;
     setBusy(true); setError("");
     try {
@@ -100,18 +129,25 @@ export default function MemoryCloud({ onNotice }) {
     <div className="page-heading">
       <p className="eyebrow">ESPACE OWNER · INFRASTRUCTURE IA</p>
       <h1>Memory Cloud</h1>
-      <p>Module expérimental de stockage OWNER. Aucun flux métier ni mémoire IA n’y est connecté tant que les quotas, la restauration et la sécurité ne sont pas validés.</p>
+      <p>Une seule mémoire cloud commune aux deux téléphones. Les fichiers restent sur Blomp : aucun miroir local indépendant n’est créé.</p>
+    </div>
+
+    <div className={`mc-sync-status ${online && cloudReachable ? "is-connected" : "is-disconnected"}`} role="status">
+      <span className="mc-sync-dot" />
+      <div><strong>{online && cloudReachable ? "CLÉ USB CLOUD CONNECTÉE" : online ? "CLOUD NON JOIGNABLE" : "TÉLÉPHONE HORS LIGNE"}</strong>
+      <small>iPhone SE ↔ iPhone 13 · synchronisation automatique toutes les 20 secondes quand le cloud est joignable</small></div>
+      <button className="secondary-button" type="button" onClick={refresh} disabled={loading || !online}><RefreshCw size={15}/> Synchroniser</button>
     </div>
 
     <div className="mc-provider-grid">
       <article className="mc-provider-card">
         <div className="mc-provider-icon"><Cloud size={22}/></div>
-        <div><small>STOCKAGE UNIQUE DES FICHIERS & MÉMOIRES</small><h2>Blomp · S3</h2><p>{status?.blomp?.configured ? status.blomp.bucket : "Identifiants serveur requis"}</p></div>
+        <div><small>MÊME ESPACE SUR LES DEUX TÉLÉPHONES</small><h2>Blomp · clé USB cloud</h2><p>{status?.blomp?.configured ? status.blomp.bucket : "Identifiants serveur requis"}</p></div>
         <span className={status?.blomp?.configured && status?.uploads_enabled ? "mc-status good" : "mc-status pending"}>{status?.uploads_enabled ? "ACTIF" : "DÉSACTIVÉ"}</span>
       </article>
       <article className="mc-provider-card">
         <div className="mc-provider-icon"><ShieldCheck size={22}/></div>
-        <div><small>COMPTES & INDEX</small><h2>Supabase</h2><p>Authentification, droits et métadonnées</p></div>
+        <div><small>COMPTES & INDEX</small><h2>Supabase</h2><p>Compte OWNER commun, droits et index</p></div>
         <span className="mc-status good">ACTIF</span>
       </article>
     </div>
@@ -130,12 +166,12 @@ export default function MemoryCloud({ onNotice }) {
     <article className="mc-panel">
       <div className="mc-panel-heading"><div><span className="eyebrow">02 · ARCHIVES</span><h2>Transférer un fichier</h2></div><Upload size={20}/></div>
       <form className="mc-upload-form" onSubmit={uploadFile}>
-        <label htmlFor="mc-space">Espace mémoire</label>
+        <label htmlFor="mc-space">Espace mémoire partagé entre les deux téléphones</label>
         <select id="mc-space" value={space} onChange={event => setSpace(event.target.value)}><option value="OWNER">OWNER</option><option value="IA_ASSISTANT">IA Assistant</option><option value="IA_AGENT">IA Agent</option><option value="SHARED">Partagé</option></select>
         <label htmlFor="mc-file">Fichier à archiver</label>
         <input id="mc-file" type="file" onChange={event => { setFile(event.target.files?.[0] || null); setError(""); }} />
-        <small>Limite provisoire par fichier : 4 Mio. Ne transfère aucun document sensible pendant la phase de test.</small>
-        <button type="submit" className="primary-button" disabled={!file || busy || !status?.blomp?.configured || !status?.uploads_enabled}>{busy ? "Transfert en cours…" : "Envoyer vers Blomp"}</button>
+        <small>Par défaut : PARTAGÉ. Les deux iPhone doivent être connectés au même compte CASH ZONE OWNER avec authentification AAL2. Les données restent dans le cloud et ne sont pas accessibles hors connexion.</small>
+        <button type="submit" className="primary-button" disabled={!file || busy || !online || !cloudReachable || !status?.blomp?.configured || !status?.uploads_enabled}>{busy ? "Transfert en cours…" : "Envoyer vers Blomp"}</button>
         {!status?.uploads_enabled && <small>Transferts désactivés : validation des quotas gratuits, de la taille réellement imposée par S3 et de la restauration encore requise.</small>}
       </form>
     </article>
@@ -146,12 +182,12 @@ export default function MemoryCloud({ onNotice }) {
       <div className="mc-filters">
         {[["all","Tous"],["OWNER","OWNER"],["IA_ASSISTANT","Assistant"],["IA_AGENT","Agent"],["SHARED","Partagés"]].map(([value,label])=><button type="button" key={value} className={filter===value?"active":""} onClick={()=>setFilter(value)}>{label}</button>)}
       </div>
-      {loading ? <p className="mc-empty">Chargement de l’inventaire…</p> : visibleObjects.length ? <div className="mc-object-list">{visibleObjects.map(object=><article className="mc-object" key={object.id}><span className="mc-file-icon"><File size={18}/></span><div className="mc-object-info"><strong>{object.label || object.object_key}</strong><small>{object.space} · {formatBytes(object.size_bytes)} · {formatDate(object.created_at)}</small></div><button type="button" className="mc-icon-button" aria-label="Télécharger" onClick={()=>downloadObject(object)}><Download size={17}/></button><button type="button" className="mc-icon-button danger" aria-label="Supprimer" onClick={()=>deleteObject(object)} disabled={busy}><Trash2 size={17}/></button></article>)}</div> : <p className="mc-empty">Aucun fichier archivé dans cet espace.</p>}
+      {loading ? <p className="mc-empty">Chargement de l’inventaire…</p> : visibleObjects.length ? <div className="mc-object-list">{visibleObjects.map(object=><article className="mc-object" key={object.id}><span className="mc-file-icon"><File size={18}/></span><div className="mc-object-info"><strong>{object.label || object.object_key}</strong><small>{object.space} · {formatBytes(object.size_bytes)} · {formatDate(object.created_at)}</small></div><button type="button" className="mc-icon-button" aria-label="Télécharger" onClick={()=>downloadObject(object)} disabled={!online || !cloudReachable}><Download size={17}/></button><button type="button" className="mc-icon-button danger" aria-label="Supprimer" onClick={()=>deleteObject(object)} disabled={busy || !online || !cloudReachable}><Trash2 size={17}/></button></article>)}</div> : <p className="mc-empty">Aucun fichier archivé dans cet espace.</p>}
     </article>
 
     <div className="mc-feature-grid">
       <article className="mc-feature"><Archive size={20}/><h3>Sauvegardes & versions</h3><p>Prévoir les snapshots, la rotation et la restauration des archives.</p><span>Module à relier au planificateur serveur</span></article>
-      <article className="mc-feature"><RefreshCw size={20}/><h3>Stockage expérimental Blomp</h3><p>Le raccordement des mémoires, conversations et pièces jointes reste à réaliser après validation du fournisseur et de la restauration.</p><span>Non activé en production</span></article>
+      <article className="mc-feature"><RefreshCw size={20}/><h3>Stockage expérimental Blomp</h3><p>Le dossier partagé synchronise les fichiers des deux téléphones. La mémoire conversationnelle des assistants sera reliée séparément après validation de ses migrations.</p><span>Non activé en production</span></article>
       <article className="mc-feature"><Activity size={20}/><h3>Quotas & surveillance</h3><p>Suivi des volumes, erreurs, transferts et consommation par IA.</p><span>Mesures disponibles après connexion</span></article>
       <article className="mc-feature"><LockKeyhole size={20}/><h3>Chiffrement</h3><p>Chiffrement serveur côté stockage S3. Chiffrement applicatif des mémoires à ajouter avant d’y placer des données sensibles.</p><span>Ne pas archiver de secrets en clair</span></article>
     </div>
