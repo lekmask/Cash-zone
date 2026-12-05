@@ -115,7 +115,7 @@ assert.ok(ownerStudioLayout.includes('page: "Memory Cloud", icon: Cloud'), "Memo
 assert.ok(app.includes("beginOwnerAssistantDrag") && app.includes("moveOwnerAssistant") && app.includes("endOwnerAssistantDrag"), "OWNER assistant launcher must support pointer dragging");
 assert.ok(app.includes('cash-zone-owner-assistant-position'), "OWNER assistant position must persist between visits");
 assert.ok(app.includes('setOwnerAssistantOpen(false); navigateToPage("Plus")'), "Plus navigation must close the assistant before opening services");
-assert.ok(ownerCss.includes("touch-action: none") && ownerCss.includes(".bottom-nav { z-index: 30; }"), "OWNER assistant must not block Telegram bottom navigation");
+assert.ok(theme.includes("touch-action: none") && theme.includes(".bottom-nav { z-index: 30; }"), "OWNER assistant must not block Telegram bottom navigation");
 console.log("CASH ZONE UX smoke checks passed.");
 
 const plusButtonBlock = app.match(/className={activePage === "Plus" \? "active nav-more-trigger" : "nav-more-trigger"}[\s\S]*?<\/button>/);
