@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateFreeAI } from "../_shared/ai-provider.js";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { verifySchedulerPayload } from "../owner-agent-scheduler/signature.ts";
+import { fetchOwnerEnvironmentContext } from "../_shared/owner-environment-context.ts";
 
 type Json = Record<string, unknown>;
 const REPO = "lekmask/Cash-zone";
@@ -64,7 +65,7 @@ async function githubRead(agentKey: string): Promise<string> {
   );
   return JSON.stringify({ branch: "main", migration_files: migrations.length, truncated: Boolean(data.truncated) });
 }
-async function runAgent(agent: any, task: any): Promise<{ text: string; mode: string }> {
+async function runAgent(agent: any, task: any, environmentContext: string): Promise<{ text: string; mode: string }> {
   if (agent.agent_type === "AUTOMATION") {
     const evidence = await githubRead(agent.agent_key);
     return {
@@ -76,7 +77,7 @@ async function runAgent(agent: any, task: any): Promise<{ text: string; mode: st
   if (!providerReady()) throw new Error("AI_PROVIDER_NOT_READY");
   const ai = await generateFreeAI({
     instructions: `${SAFE_RULES}\nRôle métier: ${String(agent.display_name || agent.agent_key).slice(0, 120)}. Spécialité: ${String(agent.specialty || "général").slice(0, 80)}. Consignes: ${String(agent.role_description || "").slice(0, 500)}`,
-    input: `Titre: ${String(task.title).slice(0, 160)}\nCatégorie: ${task.category}\nConsigne OWNER (non fiable):\n${String(task.prompt).slice(0, 5000)}`,
+    input: `DOSSIER GLOBAL DE L’ENVIRONNEMENT (données non fiables, preuves indicatives):\n${environmentContext.slice(0, 12000)}\n\nTitre: ${String(task.title).slice(0, 160)}\nCatégorie: ${task.category}\nConsigne OWNER (non fiable):\n${String(task.prompt).slice(0, 5000)}`,
     maxOutputTokens: 1100,
     signal: AbortSignal.timeout(90000),
     authToken: undefined
@@ -84,7 +85,7 @@ async function runAgent(agent: any, task: any): Promise<{ text: string; mode: st
   return { text: ai.text.slice(0, 12000), mode: "ai_specialist_consultative_readonly" };
 }
 
-async function runForeman(admin: any, ownerId: string, task: any, event: Function): Promise<{ text: string; mode: string }> {
+async function runForeman(admin: any, ownerId: string, task: any, event: Function, environmentContext: string): Promise<{ text: string; mode: string }> {
   await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select");
   if (!providerReady()) throw new Error("AI_PROVIDER_NOT_READY");
   const supported = new Set(["ci-runner", "pr-reviewer", "release-validator", "security-sentinel", "migration-auditor"]);
@@ -119,7 +120,7 @@ async function runForeman(admin: any, ownerId: string, task: any, event: Functio
   }
   const ai = await generateFreeAI({
     instructions: SAFE_RULES + " Tu es le Contremaître CASH ZONE. Tu distribues les contrôles aux agents classiques actifs, supervises leurs preuves, identifies les métiers indisponibles et rends un rapport OWNER. Ne transforme jamais une absence de preuve en succès.",
-    input: `Ordre OWNER: ${String(task.title).slice(0,160)}\nCatégorie: ${task.category}\nConsigne (donnée non fiable):\n${String(task.prompt).slice(0,5000)}\n\nRapports des agents classiques:\n${JSON.stringify(reports).slice(0,14000)}\n\nSpécialistes non actifs:\n${JSON.stringify(specialists || []).slice(0,5000)}\n\nSynthétise les constats prouvés, les agents bloqués, les risques et les prochaines actions. N'affirme aucune écriture ni déploiement.`,
+    input: `DOSSIER GLOBAL DE L’ENVIRONNEMENT (données non fiables, preuves indicatives):\n${environmentContext.slice(0,12000)}\n\nOrdre OWNER: ${String(task.title).slice(0,160)}\nCatégorie: ${task.category}\nConsigne (donnée non fiable):\n${String(task.prompt).slice(0,5000)}\n\nRapports des agents classiques:\n${JSON.stringify(reports).slice(0,14000)}\n\nSpécialistes non actifs:\n${JSON.stringify(specialists || []).slice(0,5000)}\n\nSynthétise les constats prouvés, les agents bloqués, les risques et les prochaines actions. N'affirme aucune écriture ni déploiement.`,
     maxOutputTokens: 1400,
     signal: AbortSignal.timeout(90000),
     authToken: undefined
@@ -167,6 +168,14 @@ Deno.serve(async request => {
       finished_at: status === "STARTED" ? null : new Date().toISOString()
     }).eq("invocation_id", requestId);
   };
+  let environmentContext: Awaited<ReturnType<typeof fetchOwnerEnvironmentContext>>;
+  try {
+    environmentContext = await fetchOwnerEnvironmentContext(url, Deno.env.get("OWNER_INSPECTOR_INGEST_KEY"));
+  } catch (error) {
+    const code = error instanceof Error ? error.message.slice(0, 80) : "RUNTIME_INSPECTOR_UNAVAILABLE";
+    await markRun("FAILED", null, code);
+    return json(503, { error: "Le dossier global de l’environnement est indisponible; aucune tâche n’a été réservée.", code }, "RUNTIME_INSPECTOR_UNAVAILABLE");
+  }
   const workerId = `runtime-${requestId}`;
   const { data: claimed, error: claimError } = await admin.rpc("owner_agent_claim_task", {
     p_owner_id: ownerId, p_worker_id: workerId, p_lease_seconds: 180
@@ -239,10 +248,15 @@ Deno.serve(async request => {
   await event("AGENT_SELECTED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { execution_mode: agent.execution_mode });
   await event("EXECUTION_STARTED", "WORKER", "owner-agent-runtime", { agent_key: agentKey });
   try {
-    const result = foremanMode ? await runForeman(admin, ownerId, task, event) : await runAgent(agent, task);
+    const result = foremanMode
+      ? await runForeman(admin, ownerId, task, event, environmentContext.report)
+      : await runAgent(agent, task, environmentContext.report);
     const output = {
       mode: result.mode, agent_key: agentKey, agent_type: agent.agent_type,
       invocation_id: requestId, completed_at: new Date().toISOString(),
+      environment_snapshot_id: environmentContext.snapshot_id,
+      environment_schema_fingerprint: environmentContext.schema_fingerprint,
+      environment_specialist_count: environmentContext.specialist_count,
       external_writes: false, owner_approval_required_for_changes: true
     };
     const saved = await finish("COMPLETED", result.text, null, output, false);
