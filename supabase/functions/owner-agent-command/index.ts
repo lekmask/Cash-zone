@@ -1,0 +1,143 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
+import { requireAgentPermission } from "../_shared/ai-permissions.ts";
+
+type Json = Record<string, unknown>;
+const CATEGORIES = new Set(["CONTENU", "APPARENCE", "ERREUR", "FONCTIONNALITE", "GENERAL"]);
+const DEVICES = new Set(["iphone-se", "iphone-13", "unknown"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const publishableKey = () => {
+  const raw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (raw) {
+    try {
+      const keys = JSON.parse(raw);
+      if (typeof keys.default === "string") return keys.default;
+    } catch { console.error("Publishable key map is invalid."); }
+  }
+  return Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+};
+const allowedOrigins = new Set([
+  "https://lekmask.github.io",
+  "https://cash-zone.krs93bangbang.workers.dev",
+  ...(Deno.env.get("OWNER_AGENT_ALLOWED_ORIGINS") || "").split(",").map(x => x.trim()).filter(Boolean)
+]);
+const cors = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin"
+});
+const response = (status: number, body: Json, headers: HeadersInit = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
+
+Deno.serve(async request => {
+  const origin = request.headers.get("Origin");
+  const headers = cors(origin);
+  if (origin && !allowedOrigins.has(origin)) return response(403, { error: "Origine non autorisée." }, headers);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (request.method !== "POST") return response(405, { error: "Méthode non autorisée." }, headers);
+
+  const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = publishableKey();
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!token || !url || !anon || !serviceKey) return response(503, { error: "Passerelle OWNER indisponible." }, headers);
+
+  let body: any;
+  try {
+    const raw = await request.text();
+    if (raw.length > 12000) return response(413, { error: "Ordre trop volumineux." }, headers);
+    body = JSON.parse(raw);
+  } catch { return response(400, { error: "JSON invalide." }, headers); }
+
+  const user = createClient(url, anon, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: { Authorization: `Bearer ${token}` } }
+  });
+  const { data: auth, error: authError } = await user.auth.getUser(token);
+  if (authError || !auth.user) return response(401, { error: "Session invalide." }, headers);
+  const { data: profile, error: profileError } = await user.from("profiles")
+    .select("role").eq("id", auth.user.id).maybeSingle();
+  if (profileError) return response(503, { error: "Contrôle OWNER indisponible." }, headers);
+  if (profile?.role !== "OWNER") return response(403, { error: "Accès réservé à OWNER." }, headers);
+  if (!hasAal2(token)) return response(403, {
+    code: "OWNER_MFA_REQUIRED", error: "Une session OWNER AAL2 récente est requise."
+  }, headers);
+
+  const ownerId = await resolveOwnerAccountId(user);
+  if (!ownerId) return response(403, { error: "Compte OWNER partagé indisponible." }, headers);
+  const admin = createClient(url, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+
+  if (body?.action === "submit") {
+    const requestId = typeof body.request_id === "string" ? body.request_id : "";
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+    const category = typeof body.category === "string" ? body.category.toUpperCase() : "";
+    const device = DEVICES.has(body.source_device) ? body.source_device : "unknown";
+    const agentKey = typeof body.agent_key === "string" ? body.agent_key : "automation";
+    if (!UUID.test(requestId) || title.length < 2 || title.length > 160
+      || prompt.length < 5 || prompt.length > 5000 || !CATEGORIES.has(category)
+      || !/^[a-zA-Z0-9._:-]{1,100}$/.test(agentKey)) {
+      return response(400, { error: "Ordre invalide ou champs hors limites." }, headers);
+    }
+    try {
+      await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select");
+    } catch {
+      return response(503, { error: "Le contrôle des permissions du Contremaître est indisponible ou refusé." }, headers);
+    }
+
+    let task: any = null;
+    const { data: existing, error: existingError } = await admin.from("owner_agent_tasks")
+      .select("id,title,status,created_at,agent_id,source_device")
+      .eq("owner_id", ownerId).eq("task_key", requestId).maybeSingle();
+    if (existingError) return response(503, { error: "La file OWNER est indisponible." }, headers);
+    if (existing) {
+      task = existing;
+      await admin.from("owner_agent_task_events").insert({
+        owner_id: ownerId, task_id: task.id, request_id: requestId,
+        event_type: "ORDER_DEDUPLICATED", actor_type: "OWNER",
+        actor_key: auth.user.id, source_device: device,
+        details: { title, duplicate_request: true }
+      });
+    } else {
+      const { data: inserted, error: insertError } = await admin.from("owner_agent_tasks").insert({
+        owner_id: ownerId, task_key: requestId, title, prompt, category,
+        agent_id: agentKey, source_device: device, requested_by: auth.user.id,
+        status: "REQUESTED", priority: 100, resource_keys: ["owner-command:" + agentKey]
+      }).select("id,title,status,created_at,agent_id,source_device").single();
+      if (insertError) {
+        if (insertError.code === "23505") {
+          const { data: duplicate } = await admin.from("owner_agent_tasks")
+            .select("id,title,status,created_at,agent_id,source_device")
+            .eq("owner_id", ownerId).eq("task_key", requestId).maybeSingle();
+          if (duplicate) task = duplicate;
+          else return response(503, { error: "L'ordre n'a pas pu être enregistré." }, headers);
+        } else return response(503, { error: "L'ordre n'a pas pu être enregistré." }, headers);
+      } else task = inserted;
+      await admin.from("owner_agent_task_events").insert({
+        owner_id: ownerId, task_id: task.id, request_id: requestId,
+        event_type: "ORDER_RECEIVED", actor_type: "OWNER",
+        actor_key: auth.user.id, source_device: device,
+        details: { title, category, agent_key: agentKey, prompt_length: prompt.length }
+      });
+    }
+    return response(202, { accepted: true, task, request_id: requestId, source_device: device }, headers);
+  }
+
+  if (body?.action === "status" || body?.action === "events") {
+    const limit = Math.min(100, Math.max(1, Number(body.limit) || 30));
+    const query = admin.from(body.action === "events" ? "owner_agent_task_events" : "owner_agent_tasks")
+      .select(body.action === "events"
+        ? "id,task_id,request_id,event_type,actor_type,actor_key,source_device,details,created_at"
+        : "id,title,category,status,result,error_code,agent_id,source_device,created_at,updated_at,started_at,completed_at,attempt_count")
+      .eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(limit);
+    const { data, error } = await query;
+    if (error) return response(503, { error: "Le journal OWNER est indisponible." }, headers);
+    return response(200, { ok: true, items: data || [], owner_id: ownerId }, headers);
+  }
+  return response(400, { error: "Action inconnue." }, headers);
+});
