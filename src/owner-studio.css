@@ -119,3 +119,8 @@
 .om-dashboard-copy small{color:var(--om-muted);font-size:9px;line-height:1.5}
 .om-dashboard-card>svg:last-child{flex:0 0 auto;color:var(--om-green)}
 @media(max-width:760px){.om-dashboard-hub{padding:14px}.om-dashboard-hub-heading{flex-direction:column}.om-dashboard-hub-heading h2{font-size:19px}.om-dashboard-grid{grid-template-columns:1fr}}
+
+.om-chat-quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.18)}
+.om-chat-quick-actions button{min-height:34px;border:1px solid rgba(245,197,66,.35);border-radius:9px;padding:6px 9px;background:rgba(245,197,66,.08);color:#f5d77b;font:inherit;font-size:10px;font-weight:750;cursor:pointer}
+.om-chat-quick-actions button:disabled{opacity:.5;cursor:wait}
+@media(max-width:620px){.om-chat-quick-actions{grid-template-columns:1fr}.om-chat-quick-actions button{width:100%;text-align:left}}
