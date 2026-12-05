@@ -46,6 +46,12 @@
     "owner-agent-scheduler": {
       "verify_jwt": false
     },
+    "owner-agent-runtime": {
+      "verify_jwt": false
+    },
+    "owner-agent-command": {
+      "verify_jwt": true
+    },
     "integration-control-agent": {
       "verify_jwt": true
     },
