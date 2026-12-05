@@ -18,6 +18,7 @@ Un fournisseur ne devient pas « actif » simplement parce que son nom apparaît
 
 | Prestataire | Rôle | Preuve vérifiée | État |
 |---|---|---|---|
+| Bolt.new | Environnement de développement assisté ; connecteur GitHub complémentaire | Interface et procédure OWNER documentées ; compte Bolt et autorisations à vérifier | Préparé, connexion réelle non confirmée |
 | GitHub | Code, branches, PR, CI | Dépôt public `lekmask/Cash-zone`, branche `main` | Référence canonique |
 | GitHub Pages | Publication web de secours | Workflow `deploy-pages.yml` et publication de `main` | Déployé ; recette utilisateur complète à poursuivre |
 | Cloudflare Workers | Hébergement cible | Worker `cash-zone` présent ; sous-domaine Workers activé ; déploiement du 4 décembre | Déployé, mais pas de domaine personnalisé |
