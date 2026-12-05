@@ -50,7 +50,7 @@ cross join (values
 where owner_profile.role = 'OWNER'
 on conflict (owner_id, agent_key) do nothing;
 
-with owner as (
+with owner_profile as (
   select id from public.profiles where role = 'OWNER'
 ), role_permissions(agent_key, permission_code) as (
   values
@@ -89,7 +89,7 @@ with owner as (
 )
 insert into public.ai_agent_permission_grants(owner_id,agent_id,permission_code,granted_by)
 select owner_profile.id, agent.id, role_permissions.permission_code, owner_profile.id
-from owner
+from owner_profile
 join public.ai_agent_registry agent on agent.owner_id=owner_profile.id
 join role_permissions on role_permissions.agent_key=agent.agent_key
 join public.ai_permission_catalog catalog
