@@ -121,7 +121,7 @@ Deno.serve(async request => {
       return json({ objects: data || [] });
     }
 
-    if (action === "create-upload" || action === "complete-upload" || action === "delete") {
+    if (action === "upload" || action === "create-upload" || action === "complete-upload" || action === "delete") {
       const { data: settings, error: settingsError } = await admin.from("memory_storage_settings")
         .select("writes_enabled").eq("owner_id", ownerId).maybeSingle();
       if (settingsError) return json({ error: "État d'activation du stockage indisponible." }, 503);
