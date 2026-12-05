@@ -33,4 +33,4 @@ Ces deux sources ne sont pas identiques octet pour octet ; elles ont été exami
   - `20261203120000_offerwall_gg_rewards.sql`
   - `20261204193000_owner_agent_scheduler_run_ledger.sql`
 
-Aucun SQL unique n'a été supprimé : toutes les sources archivées sont conservées intégralement dans ce dossier. Aucune migration, donnée, permission, fonction, solde ou transaction de production n'a été modifiée. Le succès des tests locaux ne vaut pas autorisation de pousser les quatre fichiers restants.
+Aucun SQL unique n'a été supprimé : toutes les sources archivées sont conservées intégralement dans ce dossier. Aucune migration, donnée, permission, fonction, solde ou transaction de production n'a été modifiée. Le succès des tests locaux ne vaut pas autorisation de pousser les trois fichiers restants.
