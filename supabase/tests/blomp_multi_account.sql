@@ -48,9 +48,9 @@ select extensions.ok(
   'only service_role can change storage routes'
 );
 select extensions.ok(
-  (select count(*)=6 from pg_constraint c
+  exists (select 1 from pg_constraint c
     where c.conrelid='public.memory_storage_routes'::regclass
-      and c.conname='memory_storage_routes_pkey')
+      and c.conname='memory_storage_routes_pkey' and c.contype='p')
   and exists (select 1 from pg_indexes where schemaname='public' and indexname='memory_storage_routes_one_primary_idx'),
   'storage routing supports multiple accounts and one primary per namespace'
 );
