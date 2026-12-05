@@ -209,6 +209,21 @@
     {
       "version": "20261205004232",
       "name": "ai_memory_blomp_metadata"
+    },
+    {
+      "version": "20261205010637",
+      "name": "blomp_multi_account_manager_20261205",
+      "local_file": "20261205020000_blomp_multi_account_manager.sql"
+    },
+    {
+      "version": "20261205020928",
+      "name": "user_assistant_quota_20261205",
+      "local_file": "20261205030000_user_assistant_quota.sql"
+    },
+    {
+      "version": "20261205020930",
+      "name": "prediction_runs_history_20261205",
+      "local_file": "20261205030100_prediction_runs_history.sql"
     }
   ]
 }
