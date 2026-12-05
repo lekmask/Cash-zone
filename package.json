@@ -14,7 +14,7 @@
     "supabase:push": "bash scripts/supabase-push.sh",
     "supabase:deploy": "bash scripts/supabase-deploy.sh",
     "audit:dependencies": "npm audit --audit-level=moderate",
-    "check:ci": "npm run build && node scripts/ux-smoke-check.mjs && node scripts/cash-zone-mail-check.mjs && npm run offerwall:check && npm run ayet:check && npm run test:cloudflare-ai && npm run test:free-ai && npm run test:ai-policy && npm run test:owner-scheduler && npm run test:owner-scheduler-policy && npm run test:backup-policy",
+    "check:ci": "npm run build && node scripts/ux-smoke-check.mjs && node scripts/cash-zone-mail-check.mjs && npm run offerwall:check && npm run ayet:check && npm run test:cloudflare-ai && npm run test:free-ai && npm run test:ai-policy && npm run test:owner-scheduler && npm run test:owner-scheduler-policy && npm run test:backup-policy && npm run test:chat-import",
     "offerwall:check": "node scripts/offerwall-gg-check.mjs",
     "ayet:check": "node scripts/ayet-rewards-check.mjs",
     "test:cloudflare-ai": "node --test cloudflare/cash-zone-ai-free/index.test.mjs",
@@ -22,7 +22,8 @@
     "test:ai-policy": "node scripts/ai-provider-policy-check.mjs",
     "test:owner-scheduler": "node --test cloudflare/cash-zone-owner-scheduler/signature.test.mjs",
     "test:owner-scheduler-policy": "node scripts/owner-scheduler-policy-check.mjs",
-    "test:backup-policy": "node scripts/backup-policy-check.mjs"
+    "test:backup-policy": "node scripts/backup-policy-check.mjs",
+    "test:chat-import": "node --test scripts/chat-import.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
