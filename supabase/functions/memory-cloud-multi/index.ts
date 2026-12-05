@@ -1,8 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
-import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount, type BlompNamespace } from "../_shared/blomp-storage-runtime.ts";
-import { isBlompNamespace } from "../_shared/blomp-account-security.ts";
+import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { isBlompNamespace, type BlompNamespace } from "../_shared/blomp-account-security.ts";
 import { isAllowedMemoryCloudOrigin, isValidMemoryObjectKey, MEMORY_CLOUD_MAX_UPLOAD_BYTES } from "../_shared/memory-cloud-security.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
