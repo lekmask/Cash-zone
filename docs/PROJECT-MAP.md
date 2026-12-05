@@ -142,3 +142,44 @@ Les documents de conception et les fonctions utiles doivent être repris proprem
 7. N'activer les paiements, retraits monétaires et jeux d'argent qu'après validation juridique, contractuelle, KYC/AML et des prestataires autorisés.
 
 **Règle de fin :** un écran, une table, une fonction déployée ou un nom de partenaire ne suffit pas à déclarer une fonctionnalité opérationnelle. Il faut une configuration confirmée, un test de bout en bout réussi et une preuve de rapprochement.
+
+
+## 9. Livraison fonctionnelle du 5 décembre 2026
+
+**Commit de production :** `2ba7e11062100fced0c1aa05a75e66c638754ddf`  
+**PR de livraison :** [#234](https://github.com/lekmask/Cash-zone/pull/234) — fusionnée.
+
+### Vérifications de livraison
+
+- Contrôles qualité sur `main` : succès.
+- Build Vite de production : succès.
+- Contrôles UX, navigation, accessibilité et sécurité des portefeuilles : succès.
+- Publication GitHub Pages et vérification des fichiers publiés : succès.
+- Fonctions Supabase `user-assistant` v1 et `prediction-agent` v20 : actives, JWT obligatoire.
+- Migrations Supabase : quotas assistant utilisateur et historique des prévisions appliqués.
+- Relevé de conservation après migration : 2 profils, 3 portefeuilles et 4 transactions ; aucune de ces données n'a été modifiée par la livraison.
+
+### Fonctionnalités retirées ou conservées
+
+- Les écrans, états et actions d'achat des cartes cadeaux ont été retirés de `src/App.jsx` et du panel OWNER.
+- Les tables `gift_catalogs`, `gift_cards`, `gift_orders`, leurs RPC et leurs migrations restent dans la base et dans le dépôt. Aucune suppression physique n'a été faite.
+- Le responsive mobile et le client web nécessaires à Telegram restent en place. Aucun projet natif iOS/Android n'a été ajouté.
+- L'application Web autonome reste en attente ; GitHub Pages sert ici l'interface web hébergeant le client de la Mini App, et ne constitue pas une décision de lancer une seconde application autonome.
+
+### État réel des modules IA
+
+- Assistant utilisateur : endpoint séparé, authentification, contrôle du rôle `USER` et quota de 15 messages par jour. L'endpoint est déployé ; la configuration d'un fournisseur IA gratuit et de ses secrets serveur doit encore être confirmée pour garantir des réponses LLM. En l'absence de configuration, le service répond proprement qu'il n'est pas prêt.
+- Assistant OWNER : endpoint privé existant conservé, avec contrôle OWNER et MFA AAL2.
+- Pronostics météo : prévisions Open-Meteo sur trois jours, traitement côté serveur, citations de la source et sauvegarde des analyses dans `prediction_runs`.
+- Pronostics sportifs : volontairement bloqués jusqu'à raccordement et validation d'une source sportive officielle ou licenciée. Aucun résultat n'est simulé.
+- L'historique des prévisions est stocké pour permettre une évaluation ultérieure ; le processus de rapprochement automatique avec les résultats réels reste à construire.
+
+### Points de production non déclarés comme terminés
+
+- Configuration BotFather / URL Mini App de `@Czfr65bot` non modifiée ni vérifiée dans cette livraison.
+- Configuration des secrets du fournisseur IA non inspectée.
+- Poker en argent réel et autres jeux de casino restent désactivés tant que les autorisations, contrôles territoriaux, KYC/AML, jeu responsable et contrats fournisseurs ne sont pas validés.
+- Les intégrations publicitaires et PPC ne sont pas considérées comme actives sans compte partenaire, secrets, callbacks vérifiés et événements rapprochés.
+- Les avertissements Supabase préexistants sur les fonctions `SECURITY DEFINER`, les tables internes sans politiques RLS et la protection des mots de passe compromis restent à traiter individuellement. Aucun privilège global n'a été révoqué.
+
+Cette section décrit les éléments effectivement fusionnés, déployés ou observés ; elle ne certifie pas les parcours de paiement, les partenaires, les secrets externes ou les connexions BotFather non vérifiés.
