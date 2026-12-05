@@ -168,6 +168,7 @@ Deno.serve(async request => {
   }
 
   return jsonResponse(200, {
+    user_id: userId,
     email,
     token_hash: linkData.properties.hashed_token
   });

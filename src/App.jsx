@@ -1121,9 +1121,13 @@ export default function App() {
           if (!telegramAuth?.token_hash || !telegramAuth?.email) {
             throw new Error("La connexion Telegram n’a pas fourni les informations de session attendues.");
           }
-          const linkedEmail = String(telegramAuth.email).trim().toLowerCase();
-          const activeEmail = String(activeSession?.user?.email || "").trim().toLowerCase();
-          if (!activeSession || activeEmail !== linkedEmail) {
+          const linkedUserId = String(telegramAuth.user_id || "").trim();
+          if (!linkedUserId) {
+            throw new Error("La connexion Telegram n’a pas identifié le compte CASH ZONE associé.");
+          }
+          // Compare immutable auth user IDs, not emails: legacy Telegram sessions can
+          // share a Telegram identity while using a synthetic email on a duplicate profile.
+          if (!activeSession || activeSession.user.id !== linkedUserId) {
             const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
               token_hash: telegramAuth.token_hash,
               type: "magiclink"
