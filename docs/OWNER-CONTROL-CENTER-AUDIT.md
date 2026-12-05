@@ -114,3 +114,46 @@ Audit documentaire et statique du dépôt. Il ne certifie pas l'état actuel des
 ## 8. Décision d'architecture
 
 Garder l'Owner Control Center comme point d'entrée unifié, mais séparer les espaces fonctionnels. Ajouter d'abord les fonctions transversales de santé, incidents, approbations, rapports et recherche. Les intégrer ensuite aux modules métier existants. Les données réelles doivent toujours afficher leur source et leur heure de mesure.
+
+## 9. Vérification cloud en direct — 5 décembre 2026
+
+Contrôles non destructifs effectués sur les connexions accessibles pendant cet audit.
+
+### Supabase
+- Projet `cash-zone` (`gsybqmxspsuvtypmhtwr`) : état fournisseur `ACTIVE_HEALTHY`, région `eu-west-3` (Paris), PostgreSQL 17.
+- Historique des migrations accessible ; les migrations présentes dans l'historique distant vont jusqu'à `blomp_multi_account_manager_20261205`. Cela ne remplace pas la comparaison des migrations locales avec Git.
+- Fonctions Edge déployées et marquées `ACTIVE`, notamment `blomp-account-manager` et `memory-cloud`.
+- Journaux unifiés disponibles : événements Edge, Postgres, Realtime, Auth, PostgREST, fonctions et Storage présents sur la période exposée.
+- Les contrôles Supabase signalent des avertissements de sécurité, dont la protection contre les mots de passe compromis désactivée et des fonctions `SECURITY DEFINER` exécutables par les utilisateurs authentifiés. Ils nécessitent un examen fonction par fonction avant toute modification.
+
+### Blomp / Memory Cloud
+- Comptes Blomp enregistrés : **0**.
+- Comptes Blomp actifs : **0**.
+- Routes de stockage : **0**.
+- Objets stockés indexés : **0**.
+- Paramètres autorisant les écritures : **0**.
+- Paramètres avec test aller-retour validé : **0**.
+- Les Edge Functions `blomp-account-manager` et `memory-cloud` sont déployées, mais aucun compte Blomp n'est configuré. Les fonctions seules ne prouvent donc pas une connexion de stockage opérationnelle.
+- Conclusion : **Blomp non opérationnel de bout en bout / non configuré**. Aucun téléversement, lecture ou test de restauration réel n'a été lancé, car aucun compte n'est enregistré.
+
+### Cloudflare
+- Connexion API authentifiée ; un compte Cloudflare est accessible.
+- Worker `cash-zone` présent dans la liste des scripts.
+- Sous-domaine Workers.dev activé pour le script.
+- Observabilité/logpush du Worker non activée dans ses paramètres consultés.
+- MFA/2FA obligatoire au niveau du compte : désactivée (`enforce_twofactor=false`).
+- Aucun domaine/zone Cloudflare n'est retourné dans la liste des zones de ce compte.
+- Conclusion : le Worker est présent et son sous-domaine est activé ; la disponibilité publique de l'application, ses parcours métier et ses dépendances n'ont pas été validés par un test utilisateur complet. Activer la MFA et la journalisation avant de considérer l'exploitation comme durcie.
+
+### Vercel
+- L'espace Vercel consulté ne retourne aucun projet Git lié. Cela ne prouve pas l'absence de déploiement dans un autre espace ou fournisseur.
+- Le déploiement Cloudflare Worker est le seul déploiement d'application identifié par les connexions consultées.
+
+### Décision / actions restantes
+1. Ajouter et vérifier au moins un compte Blomp dans le gestionnaire OWNER, puis exécuter le test aller-retour (écriture, HEAD/lecture, checksum) avant d'activer les écritures.
+2. Ne pas activer les écritures de mémoire IA ni les routes par défaut tant que le test aller-retour et un test de restauration isolé ne sont pas validés.
+3. Activer la MFA Cloudflare et la journalisation/observabilité du Worker.
+4. Tester le Worker public, les appels Edge Functions avec une session OWNER AAL2, puis les parcours Telegram Mini App.
+5. Corréler les erreurs des fonctions Edge avec les journaux unifiés avant de déclarer les services sains.
+
+Aucune donnée, aucun secret, aucun compte, aucune migration ni aucun paramètre de production n'a été modifié par cette vérification.
