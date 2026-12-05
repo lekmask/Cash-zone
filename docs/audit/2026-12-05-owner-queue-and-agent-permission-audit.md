@@ -42,7 +42,7 @@ Le snapshot `remote-history.json` n'associe pas ces quatre fichiers à une versi
 
 ## Vérifications directes Supabase — lecture seule
 
-- La liste distante contient 58 migrations. Les quatre migrations en attente listées plus haut ne sont pas présentes dans l'historique distant.
+- La liste distante contient 59 migrations (l'ancien document AI_MEMORY en compte encore 58). Les quatre migrations en attente listées plus haut ne sont pas présentes dans l'historique distant.
 - Le helper `public.is_owner()` vérifie déjà le rôle OWNER, l'appartenance `owner_account_members` et le claim JWT `aal2`. `public.is_privileged()` délègue à `public.is_owner()`. Les 16 RPC ciblées par la migration AAL2 utilisent 13 fois `is_owner()` et 3 fois `is_privileged()`; les 21 politiques RLS qui utilisent ces helpers héritent donc aussi du contrôle AAL2. La migration `20261204170000_owner_rpc_require_aal2.sql` est une explicitation/défense en profondeur, pas un trou AAL1 constaté dans l'état distant actuel.
 - Le registre distant contient 49 rôles AI_SPECIALIST tous `CONFIGURED`, 7 rôles AUTOMATION (4 `ACTIVE`, 1 `CONFIGURED`, 2 `PLANNED`). Le registre `owner_agent_specialists` contient 0 ligne ACTIVE. L'inspecteur déployé peut peupler ce registre à partir de son manifeste lors d'une inspection OWNER; je n'ai pas déclenché cette écriture.
 - La file distante contient 1 tâche `REQUESTED`, 0 `PROCESSING`, 0 `FAILED`, 0 `COMPLETED`; aucun verrou de ressource n'est actif ou expiré. Le registre `owner_agent_scheduler_runs` n'existe pas.
