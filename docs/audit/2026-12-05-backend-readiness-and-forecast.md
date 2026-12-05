@@ -257,3 +257,29 @@ Le workflow `Supabase local migration test` du HEAD `f3797b3ad16e3a0b39a5145fcf3
 - arrêt de l'instance jetable : SUCCESS.
 
 Ce résultat valide le rejeu propre du dépôt dans une base jetable. Il ne valide pas l'application des migrations manquantes à la base de production, ni l'équivalence des données et permissions déjà présentes à distance. Aucune migration de production n'a été exécutée.
+
+## Addendum — RLS, SECURITY DEFINER et barrières financières
+
+### SECURITY DEFINER
+
+L'inventaire Supabase remonte 35 fonctions `SECURITY DEFINER` exécutables par `authenticated`. Le contrôle structurel de leurs définitions montre que les 35 ont un `search_path` épinglé et qu'elles comportent soit une vérification d'identité `auth.uid()`, soit un appel à un helper OWNER (`is_owner`, `is_owner_aal2`, `is_privileged`). `is_privileged()` délègue à `is_owner()`, qui exige l'appartenance OWNER et le claim AAL2. Ce constat réduit le risque de fonctions manifestement non protégées, mais ne remplace pas la revue métier complète de chaque corps SQL ; ne pas révoquer en masse les RPC utilisateur légitimes.
+
+### Politiques permissives
+
+Le linter signale 17 tables avec des politiques permissives multiples. La revue des tables financières et OWNER montre principalement des combinaisons intentionnelles : lecture de ses propres lignes et lecture/gestion OWNER via `is_owner()` ou `is_privileged()` (qui est AAL2). Les tables poker publiques sont limitées aux parties/tables `FREE`; l'accès `REAL` est restreint à OWNER et à `real_money_authorized=true`. Une politique SELECT OWNER de `owner_bonuses` duplique exactement la condition de la politique OWNER `ALL` : nettoyage possible, sans urgence de contournement. Les lectures publiques de `compliance_settings` et `wheel_configurations` sont `USING true` ; confirmer qu'aucune donnée secrète n'est stockée dans ces tables.
+
+### Paramètres d'authentification
+
+Le conseiller Supabase signale `Leaked Password Protection Disabled`. Il s'agit d'un réglage Auth du projet, pas d'une migration SQL. Le changement n'a pas été effectué ; il doit être planifié dans les paramètres Auth après revue d'impact.
+
+### Poker, retraits et portefeuille
+
+Lecture SQL de production, sans lire les soldes :
+
+- Fournisseur poker : `not_configured`, environnement `sandbox`, jeu gratuit activé, argent réel désactivé, KYC fournisseur désactivé et portefeuille fournisseur désactivé.
+- Conformité FR : argent réel désactivé, revue juridique requise, vérification d'âge requise et KYC requis.
+- Tables poker : 0 ; parties : 0 ; demandes de retrait : 0 ; bonus OWNER : 0.
+- La fonction `request_withdrawal` bloque les retraits si la revue juridique est requise, puis vérifie pays, âge et KYC. Les retraits sont donc bloqués dans la configuration FR actuelle.
+- `simulate_poker_deposit` écrit explicitement une transaction de simulation avec `payment_processed=false` ; ce n'est pas un dépôt réel.
+- `spin_wheel` utilise `extensions.gen_random_bytes(4)`, vérifie la limite quotidienne et le total des probabilités avant d'enregistrer le résultat.
+- La conversion FREE→POKER conserve le ratio 2:1, mais une revue a détecté l'absence de garde explicite si le portefeuille POKER cible manque. Aucun compte actuel n'a FREE sans POKER ; un correctif défensif est préparé séparément dans la PR brouillon #287. Aucun portefeuille ni solde n'a été modifié.
