@@ -61,7 +61,9 @@ assert.ok(app.includes('authMessage && <p className={`auth-message') && app.incl
 assert.ok(app.includes('over_email_send_rate_limit') && app.includes("La limite d’envoi d’e-mails est atteinte"), "Email provider rate limits must have actionable inline feedback");
 assert.ok(app.includes('error?.code === "otp_disabled"') && app.includes("La connexion par lien ou code e-mail est désactivée"), "Disabled email OTP must have actionable inline feedback");
 assert.ok(app.includes('disabled={authBusy}'), "Auth submit controls must prevent duplicate submissions while busy");
-assert.ok(aiConsole.includes('["memory", "Mémoire Cloud", Cloud]'), "OWNER must be able to open the multi-account Memory Cloud manager");
+assert.ok(app.includes('["Memory Cloud", "Gestionnaire multi-comptes Blomp, mémoire et sauvegardes", "Memory Cloud"]'), "The OWNER dashboard must expose the Memory Cloud manager");
+assert.ok(app.includes('if (activePage === "Memory Cloud" && !isOwner) return renderHome();'), "Memory Cloud must remain OWNER-only");
+assert.ok(aiConsole.includes('...(memoryCloudEnabled ? [["memory", "Mémoire Cloud", Cloud]] : [])'), "The nested AI-console storage tab must remain explicitly opt-in");
 assert.ok(aiConsole.includes('lazy(() => import("./MemoryCloud"))'), "Memory Cloud must remain lazy-loaded");
 assert.ok(memoryCloud.includes("aucune limite logicielle fixe"), "The Blomp account manager must not impose an arbitrary software account cap");
 assert.ok(memoryCloud.includes("verify-roundtrip") && memoryCloud.includes("set-writes"), "Storage writes must require round-trip verification and explicit OWNER activation");
