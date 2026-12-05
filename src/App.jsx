@@ -46,7 +46,6 @@ import { supabase, supabaseConfigured } from "./supabase";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
-const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 const AI_DASHBOARD_ROUTES = Object.freeze({
   "Vue générale IA": "overview",
   "Diagnostic live": "operations",
@@ -2705,7 +2704,7 @@ export default function App() {
           "Accès direct à cette page de pilotage, réservé au compte OWNER",
           label
         ]),
-        ...(memoryCloudEnabled ? [["Memory Cloud", "Stockage expérimental des archives OWNER", "Memory Cloud"]] : []),
+        ["Memory Cloud", "Gestionnaire multi-comptes Blomp, mémoire et sauvegardes", "Memory Cloud"],
         ["Clés et accès", "État des intégrations et configuration sécurisée", "Clés & accès"],
         ["Espace OWNER", "Gestion et suivi de la plateforme", "Espace OWNER"]
       ] : []),
@@ -3563,7 +3562,7 @@ export default function App() {
     if (activePage === "Parrainage") return renderReferral();
     if (activePage === "Espace OWNER") return renderOwner();
     if (activePage === "Clés & accès") return <IntegrationAccessAgent />;
-    if (activePage === "Memory Cloud" && (!isOwner || !memoryCloudEnabled)) return renderHome();
+    if (activePage === "Memory Cloud" && !isOwner) return renderHome();
     if (activePage === "Memory Cloud") return (
       <Suspense fallback={<section className="page-section" role="status"><p>Chargement du module Memory Cloud…</p></section>}>
         <MemoryCloud onNotice={setNotice} />
