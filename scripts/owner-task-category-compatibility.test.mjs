@@ -16,7 +16,9 @@ test("scheduler categories are all accepted by the post-migration task constrain
   const schedulerCategories = quotedValues(scheduler, /const ALLOWED_CATEGORIES = new Set\(\[([\s\S]*?)\]\)/);
   const databaseCategories = quotedValues(alignmentMigration, /check \(category in \(([\s\S]*?)\)\)/);
   assert.deepEqual(databaseCategories, [...new Set(databaseCategories)].sort());
-  assert.deepEqual(schedulerCategories, databaseCategories);
+  for (const category of schedulerCategories) {
+    assert.ok(databaseCategories.includes(category), `scheduler category rejected by database: ${category}`);
+  }
 });
 
 test("category alignment preserves every category accepted by the original schema", () => {
