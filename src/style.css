@@ -577,6 +577,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .private-chat-bubble.user { align-self: flex-end; border-color: rgba(245,197,66,.28); background: rgba(245,197,66,.08); }
 .private-chat-bubble small { color: #f5c542; font-size: 7px; font-weight: 800; letter-spacing: .8px; }
 .private-chat-bubble p { margin: 5px 0 0; color: #d6deea; font-size: 11px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-quick-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; padding-top: 9px; border-top: 1px solid rgba(148,163,184,.16); }
+.assistant-quick-actions button { min-height: 32px; border: 1px solid rgba(245,197,66,.35); border-radius: 9px; padding: 6px 9px; background: rgba(245,197,66,.08); color: #f5d77b; font: inherit; font-size: 9px; font-weight: 750; cursor: pointer; }
+.assistant-quick-actions button:hover:not(:disabled) { background: rgba(245,197,66,.16); border-color: rgba(245,197,66,.65); }
+.assistant-quick-actions button:disabled { opacity: .5; cursor: wait; }
+@media (max-width: 520px) { .assistant-quick-actions { display: grid; grid-template-columns: 1fr; } .assistant-quick-actions button { width: 100%; text-align: left; } }
 .private-chat-form { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 9px; padding: 13px 15px 8px; border-top: 1px solid #263248; }
 .private-chat-form textarea { width: 100%; min-width: 0; resize: vertical; border: 1px solid #39465b; border-radius: 10px; background: #080c16; color: #f7f8fb; padding: 10px 11px; font: inherit; font-size: 11px; line-height: 1.5; }
 .private-chat-form textarea::placeholder { color: #8290a4; }
