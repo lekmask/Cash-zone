@@ -57,6 +57,7 @@ assert.ok(app.includes('const emptyWallets = { FREE: 0, POKER: 0, REWARD: 0 }'),
 assert.ok(css.includes(":focus-visible"), "Visible keyboard focus styles must exist");
 assert.ok(css.includes("prefers-reduced-motion"), "Reduced-motion preference must be respected");
 assert.ok(css.includes("env(safe-area-inset-bottom"), "iOS safe-area support must exist");
+assert.ok(theme.includes("--tg-safe-area-inset-top") && theme.includes("--tg-safe-area-inset-bottom"), "Telegram native safe-area insets must be applied on iOS and Android Mini Apps");
 assert.ok(theme.includes("CASH ZONE premium neon-green and metallic-gold refresh"), "Premium neon-green and gold visual layer must exist");
 assert.ok(theme.includes("repeat(7,minmax(0,1fr))"), "Seven-item mobile navigation must fit narrow screens");
 
