@@ -47,7 +47,23 @@ import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
 const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
-const OWNER_APP_PAGES = new Set(["Espace OWNER", "AI Command Center", "Clés & accès", "Cash Zone Mail", "Pronos", "Memory Cloud", "Assistant"]);
+const AI_DASHBOARD_ROUTES = Object.freeze({
+  "Vue générale IA": "overview",
+  "Diagnostic live": "operations",
+  "Agents & métiers": "bots",
+  "Laboratoire IA": "studio",
+  "Automatisations IA": "workflows",
+  "Architecture IA": "architecture",
+  "Mémoire IA": "ai-memory",
+  "Connexions IA": "integrations",
+  "Sécurité IA": "security",
+  "Réglages IA": "settings",
+  "Journaux système": "logs"
+});
+const OWNER_APP_PAGES = new Set([
+  "Espace OWNER", "AI Command Center", "Clés & accès", "Cash Zone Mail", "Pronos", "Memory Cloud", "Assistant",
+  ...Object.keys(AI_DASHBOARD_ROUTES)
+]);
 
 function PasskeyPanel() {
   const [passkeys, setPasskeys] = useState([]);
@@ -1005,8 +1021,8 @@ export default function App() {
       setAuthOpen(true);
       return;
     }
-    if (page === "AI Command Center" && !isOwner) {
-      setNotice("Le centre de commande IA est réservé au compte OWNER.");
+    if ((page === "AI Command Center" || Object.hasOwn(AI_DASHBOARD_ROUTES, page)) && !isOwner) {
+      setNotice("Ce tableau de bord est réservé au compte OWNER.");
       return;
     }
     if (page === "Espace OWNER" && !isOwner) {
@@ -3511,8 +3527,9 @@ export default function App() {
         <MemoryCloud onNotice={setNotice} />
       </Suspense>
     );
-    if (activePage === "AI Command Center") {
-      const initialTab = new URLSearchParams(window.location.search).get("ownerTab") || "overview";
+    if (activePage === "AI Command Center" || Object.hasOwn(AI_DASHBOARD_ROUTES, activePage)) {
+      const requestedTab = new URLSearchParams(window.location.search).get("ownerTab");
+      const initialTab = AI_DASHBOARD_ROUTES[activePage] || requestedTab || "overview";
       return isOwner ? <AICommandCenter onNotice={setNotice} supabase={supabase} session={session} initialTab={initialTab} /> : renderHome();
     }
     if (activePage === "Profil") return renderProfile();

@@ -44,3 +44,36 @@ Aucune tâche de test n'a été créée sur la base connectée pendant le dével
 Depuis le 5 décembre 2026, l'espace OWNER contient un onglet dédié **Tableaux de bord**. Il centralise les liens profonds vers les consoles existantes : console métier, Manager avancé, équipes IA, contremaître, file de tâches, services, sécurité, Assistant OWNER, chaque vue du AI Command Center, clés et accès, messagerie et pronostics.
 
 Cette centralisation est une navigation commune : elle ne copie pas les données et ne fusionne pas les permissions des modules. Chaque destination conserve son composant, son authentification et ses contrôles OWNER/AAL2. Les fonctions qui dépendent d'un partenaire ou d'une configuration externe conservent leur état réel.
+
+
+## Pages individuelles des tableaux de bord
+
+Chaque carte du hub ouvre désormais une destination dédiée dans CASH ZONE. Les sections Manager utilisent la route OWNER Studio avec `ownerSection`; les vues du centre IA utilisent chacune une valeur `ownerPage` distincte et ouvrent l'onglet métier correspondant. Cela conserve les composants, les données et les contrôles d'accès d'origine sans recopier ni mélanger les modules.
+
+| Page | Destination |
+|---|---|
+| Console métier | Espace OWNER |
+| Manager avancé | OWNER Studio — Vue générale |
+| Équipes IA | OWNER Studio — Équipes IA |
+| Contremaître | OWNER Studio — Contremaître |
+| File de tâches OWNER | OWNER Studio — Tâches |
+| Services & environnements | OWNER Studio — Services |
+| Sécurité du Manager | OWNER Studio — Sécurité |
+| Assistant OWNER | OWNER Studio — Assistant OWNER |
+| Vue générale IA | Centre IA — overview |
+| Diagnostic live | Centre IA — operations |
+| Agents & métiers | Centre IA — bots |
+| Laboratoire IA | Centre IA — studio |
+| Automatisations IA | Centre IA — workflows |
+| Architecture IA | Centre IA — architecture |
+| Mémoire IA | Centre IA — ai-memory |
+| Mémoire Cloud | Module Memory Cloud indépendant, si activé |
+| Connexions IA | Centre IA — integrations |
+| Sécurité IA | Centre IA — security |
+| Réglages IA | Centre IA — settings |
+| Journaux système | Centre IA — logs |
+| Clés & accès | Gestionnaire sécurisé des intégrations |
+| CASH ZONE MAIL | Messagerie |
+| Pronostics IA | Pronostics |
+
+Les vues du centre IA ont chacune une URL profonde distincte, mais réutilisent le même composant et les mêmes contrôles OWNER. Les accès restent protégés par le profil OWNER et les exigences MFA existantes. Aucune permission serveur, donnée financière, clé, migration ou déploiement n'est modifié par cette séparation de navigation.

@@ -6,6 +6,7 @@ const css = await readFile(new URL("../src/ux-polish.css", import.meta.url), "ut
 const theme = await readFile(new URL("../src/style.css", import.meta.url), "utf8");
 const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8");
 const aiConsole = await readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8");
+const ownerStudioLayout = await readFile(new URL("../src/OwnerStudio.jsx", import.meta.url), "utf8");
 const memoryKnowledge = await readFile(new URL("../docs/knowledge/INDEX.md", import.meta.url), "utf8");
 const walletMigration = await readFile(new URL("../supabase/migrations/20261130193643_008_simulated_poker_deposits.sql", import.meta.url), "utf8");
 const conversionMigration = await readFile(new URL("../supabase/migrations/20261130193707_016_validate_wallet_amounts.sql", import.meta.url), "utf8");
@@ -101,6 +102,15 @@ assert.ok(ownerStudio.includes('url.searchParams.set("ownerPage", item.page)'), 
 assert.ok(main.includes('routeParams.get("owner") === "1"'), "OWNER Studio query route must be recognized by the application entry point");
 assert.ok(main.includes("const hasOwnerPageRoute = routeParams.has(\"ownerPage\")"), "Cross-console routes must stay in the main application shell");
 assert.ok(aiConsole.includes('NAV.some(([id]) => id === initialTab) ? initialTab : "overview"'), "AI dashboard deep links must resolve only to supported tabs");
+const aiDashboardRoutes = ["Vue générale IA", "Diagnostic live", "Agents & métiers", "Laboratoire IA", "Automatisations IA", "Architecture IA", "Mémoire IA", "Connexions IA", "Sécurité IA", "Réglages IA", "Journaux système"];
+for (const route of aiDashboardRoutes) {
+  assert.ok(app.includes(`"${route}"`), `Dedicated OWNER dashboard route must be registered: ${route}`);
+  assert.ok(ownerStudioLayout.includes(`page: "${route}"`), `Dashboard hub must link to its own page: ${route}`);
+}
+assert.ok(app.includes("Object.hasOwn(AI_DASHBOARD_ROUTES, activePage)"), "Dedicated AI dashboards must render independently from their deep links");
+assert.ok(ownerStudioLayout.includes('page: "Memory Cloud", icon: Cloud'), "Memory Cloud must open its own module page rather than an AI console tab");
+
+
 
 console.log("CASH ZONE UX smoke checks passed.");
 
@@ -108,7 +118,6 @@ const plusButtonBlock = app.match(/className={activePage === "Plus" \? "active n
 assert.ok(plusButtonBlock && plusButtonBlock[0].includes('navigateToPage("Plus")'), "Plus must open the full services page instead of an empty popover");
 assert.ok(app.includes('["Tableaux de bord OWNER", "Ouvrir directement le hub'), "OWNER Plus directory must expose a direct dashboard hub link");
 assert.ok(app.includes('url.searchParams.set("owner", "1")'), "Plus dashboard hub link must open OWNER Studio");
-const ownerStudioLayout = await readFile(new URL("../src/OwnerStudio.jsx", import.meta.url), "utf8");
 const ownerCss = await readFile(new URL("../src/owner-studio.css", import.meta.url), "utf8");
 assert.ok(ownerStudioLayout.includes('return OWNER_SECTIONS.has(requested) ? requested : "Tableaux de bord"'), "OWNER Studio must open on the dashboard hub by default");
 assert.ok(ownerStudioLayout.includes('className="om-rightbar"'), "OWNER Studio must provide a right-side dashboard navigation bar");
