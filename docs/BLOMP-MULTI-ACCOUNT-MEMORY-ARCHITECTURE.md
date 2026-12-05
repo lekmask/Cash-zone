@@ -58,9 +58,9 @@ Les routes secondaires restent enregistrées pour permettre un changement de com
 ## État de livraison
 
 - Les tables de métadonnées mémoire existantes (`memory_storage_objects`, `memory_storage_audit`, `ai_memory_records`, `ai_memory_audit`) sont déjà présentes en production et vides.
-- Schéma multi-comptes et fonctions Vault : préparés dans une migration additive, non appliquée en production.
+- Schéma multi-comptes et fonctions Vault : migration `20261205010637` appliquée à Supabase production le 5 décembre 2026 ; tables de comptes, routes et paramètres créées, encore vides.
 - Gestionnaire OWNER : code préparé, non déployé.
-- Edge Functions Memory Cloud et AI Memory : code préparé, non déployé ; l'interface mémoire IA existante ne peut donc pas encore effectuer ses opérations distantes.
+- Edge Functions actives : `ai-memory` v3, `blomp-account-manager` v2, `memory-cloud` v2 et `owner-agent-worker` v7, toutes avec JWT obligatoire.
 - Comptes Blomp : aucun identifiant demandé ni enregistré dans cette étape.
 - Activation des écritures : désactivée par défaut.
 - Tests CI et migrations locales : requis avant toute application de la migration et tout déploiement des fonctions.
