@@ -52,7 +52,7 @@ create table if not exists public.memory_storage_accounts_audit (
   id bigint generated always as identity primary key,
   owner_id uuid not null references auth.users(id) on delete cascade,
   storage_account_id uuid,
-  action text not null check (action in ('ACCOUNT_ADD','ACCOUNT_TEST','ACCOUNT_DISABLE','ROUTE_SET')),
+  action text not null check (action in ('ACCOUNT_ADD','ACCOUNT_TEST','ACCOUNT_DISABLE','ROUTE_SET','WRITE_POLICY')),
   outcome text not null check (outcome in ('SUCCESS','FAILURE')),
   details jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
