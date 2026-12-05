@@ -26,6 +26,50 @@ const NAV = [
   ["Assistant OWNER", MessageSquare]
 ];
 
+const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
+const OWNER_SECTIONS = new Set(["Vue générale", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
+const OWNER_DASHBOARDS = [
+  { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
+  { id: "manager", label: "Manager avancé", description: "Vue générale du poste de pilotage et des équipes", section: "Vue générale", icon: Crown },
+  { id: "teams", label: "Équipes IA", description: "Hiérarchie, spécialistes et capacités", section: "Équipes IA", icon: Bot },
+  { id: "foreman", label: "Contremaître", description: "Coordination, arbitrage et supervision", section: "Contremaître", icon: Crown },
+  { id: "tasks", label: "File de tâches OWNER", description: "Créer, suivre et contrôler les missions", section: "Tâches", icon: Workflow },
+  { id: "services", label: "Services & environnements", description: "GitHub, Supabase, Cloudflare et hébergement", section: "Services", icon: Cloud },
+  { id: "manager-security", label: "Sécurité du Manager", description: "MFA, accès et garde-fous", section: "Sécurité", icon: ShieldCheck },
+  { id: "foreman-chat", label: "Assistant OWNER", description: "Interroger le contremaître", section: "Assistant OWNER", icon: MessageSquare },
+  { id: "ai-overview", label: "AI Command Center", description: "Vue générale de l'écosystème IA", page: "AI Command Center", tab: "overview", icon: Sparkles },
+  { id: "ai-live", label: "Diagnostic live", description: "État vérifié des services et de la mémoire", page: "AI Command Center", tab: "operations", icon: Activity },
+  { id: "ai-agents", label: "Agents & métiers", description: "Registre, profils et outils autorisés", page: "AI Command Center", tab: "bots", icon: Bot },
+  { id: "ai-lab", label: "Laboratoire IA", description: "Paramètres et configuration de l'IA", page: "AI Command Center", tab: "studio", icon: Sparkles },
+  { id: "ai-workflows", label: "Automatisations", description: "Workflows et règles de validation", page: "AI Command Center", tab: "workflows", icon: Workflow },
+  { id: "ai-architecture", label: "Architecture IA", description: "Cartographie des agents, systèmes et permissions", page: "AI Command Center", tab: "architecture", icon: GitBranch },
+  { id: "ai-memory", label: "Mémoire IA", description: "Mémoire des agents et espaces de travail", page: "AI Command Center", tab: "ai-memory", icon: Database },
+  ...(memoryCloudEnabled ? [{ id: "memory-cloud", label: "Mémoire Cloud", description: "Gestionnaire de stockage et d'archives", page: "AI Command Center", tab: "memory", icon: Cloud }] : []),
+  { id: "ai-integrations", label: "Connexions IA", description: "Fournisseurs, API et intégrations", page: "AI Command Center", tab: "integrations", icon: Cable },
+  { id: "ai-security", label: "Sécurité IA", description: "Permissions et authentification OWNER", page: "AI Command Center", tab: "security", icon: ShieldCheck },
+  { id: "ai-settings", label: "Réglages IA", description: "Paramètres généraux du centre IA", page: "AI Command Center", tab: "settings", icon: LockKeyhole },
+  { id: "ai-logs", label: "Journaux système", description: "Événements et traces du centre IA", page: "AI Command Center", tab: "logs", icon: Activity },
+  { id: "keys", label: "Clés & accès", description: "État des intégrations et opérations protégées", page: "Clés & accès", icon: LockKeyhole },
+  { id: "mail", label: "CASH ZONE MAIL", description: "Messagerie et passerelles", page: "Cash Zone Mail", icon: MessageSquare },
+  { id: "predictions", label: "Pronostics IA", description: "Analyses sourcées et historique", page: "Pronos", icon: Sparkles }
+];
+
+function ownerDashboardHref(item) {
+  const url = new URL(APP_HOME || "/", window.location.origin);
+  url.searchParams.delete("owner");
+  url.searchParams.delete("ownerSection");
+  url.searchParams.delete("ownerPage");
+  url.searchParams.delete("ownerTab");
+  if (item.section) {
+    url.searchParams.set("owner", "1");
+    url.searchParams.set("ownerSection", item.section);
+  } else {
+    url.searchParams.set("ownerPage", item.page);
+    if (item.tab) url.searchParams.set("ownerTab", item.tab);
+  }
+  return url.toString();
+}
+
 const TEAMS = [
   { id: "github", name: "GitHub & ingénierie", icon: Code2, lead: "Responsable code", agents: ["Audit fichiers et dépendances", "CI, tests et qualité"] },
   { id: "data", name: "Supabase & données", icon: Database, lead: "Responsable données", agents: ["Schéma, index et RLS", "RPC, Edge Functions et migrations"] },
@@ -57,7 +101,7 @@ function Status({ value }) {
 }
 
 export default function OwnerStudio() {
-  const [section, setSection] = useState("Vue générale");
+  const [section, setSection] = useState(() => { const requested = new URLSearchParams(window.location.search).get("ownerSection"); return OWNER_SECTIONS.has(requested) ? requested : "Vue générale"; });
   const [session, setSession] = useState(null);
   const [canonicalOwnerId, setCanonicalOwnerId] = useState("");
   const [profile, setProfile] = useState(null);
@@ -492,18 +536,10 @@ export default function OwnerStudio() {
       <a className="om-brand" href={OWNER_STUDIO_URL}>CASH ZONE <i>/</i> MANAGER</a>
       <div className="om-user"><span>{(profile?.display_name || "OWNER").slice(0,1).toUpperCase()}</span><div><b>{profile?.display_name || "OWNER"}</b><small>Accès propriétaire vérifié</small></div></div>      <nav>{NAV.map(([label, Icon]) => <button key={label} className={section === label ? "selected" : ""} onClick={() => setSection(label)}><Icon size={17}/>{label}<ChevronRight size={14}/></button>)}</nav>
       <div className="om-cross-console-links">
-        <b>TOUS LES ESPACES OWNER</b>
-        {[
-          ["Console métier", "Espace OWNER"],
-          ["Centre de commande IA", "AI Command Center"],
-          ["Clés & accès", "Clés & accès"],
-          ["Pronostics IA", "Pronos"],
-          ["Messagerie", "Cash Zone Mail"]
-        ].map(([label, page]) => {
-          const url = new URL(APP_HOME || "/", window.location.origin);
-          url.searchParams.set("ownerPage", page);
-          return <a key={page} href={url.toString()}>{label}<ArrowRight size={13}/></a>;
-        })}
+        <b>ACCÈS RAPIDES OWNER</b>
+        {OWNER_DASHBOARDS.filter(item => ["business", "manager", "ai-overview", "ai-live", "ai-architecture", "ai-memory", "keys", "mail", "predictions"].includes(item.id)).map(item => (
+          <a key={item.id} href={ownerDashboardHref(item)}>{item.label}<ArrowRight size={13}/></a>
+        ))}
       </div>
       <div className="om-sidebar-bottom"><span className="om-live-dot"/> Session sécurisée <button onClick={signOut}><LogOut size={14}/> Déconnexion</button></div>
     </aside>
@@ -533,6 +569,19 @@ export default function OwnerStudio() {
           <article><small>EN COURS</small><b>{counts.processing}</b><span>Réservées par un worker</span></article>
           <article><small>TERMINÉES</small><b>{counts.completed}</b><span>Résultats enregistrés</span></article>
         </div>
+        <section className="om-dashboard-hub">
+          <div className="om-dashboard-hub-heading"><div><span className="om-eyebrow">OWNER DASHBOARD HUB</span><h2>Tous tes tableaux de bord</h2><p>Un point d’entrée unique vers les consoles métier, les outils IA, les services et la sécurité.</p></div><span className="om-pill">ACCÈS CENTRALISÉS</span></div>
+          <div className="om-dashboard-grid">
+            {OWNER_DASHBOARDS.map(item => {
+              const Icon = item.icon;
+              return <a className="om-dashboard-card" href={ownerDashboardHref(item)} key={item.id}>
+                <span className="om-dashboard-icon"><Icon size={19}/></span>
+                <span className="om-dashboard-copy"><b>{item.label}</b><small>{item.description}</small></span>
+                <ArrowRight size={15}/>
+              </a>;
+            })}
+          </div>
+        </section>
         <div className="om-grid-two">
           <article className="om-panel"><header><div><small>GESTION IMMÉDIATE</small><h3>Actions du manager</h3></div><LayoutDashboard size={18}/></header>
             <button className="om-action-row" onClick={() => setSection("Tâches")}><Plus/>Créer et suivre une tâche<ArrowRight/></button>
