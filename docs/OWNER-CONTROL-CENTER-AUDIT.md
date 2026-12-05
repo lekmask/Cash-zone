@@ -1,3 +1,21 @@
+## 0. Cahier des charges — périmètre obligatoire validé par le propriétaire
+
+Décision du propriétaire : **toutes les fonctions recensées dans le présent audit font partie du cahier des charges de l'OWNER CONTROL CENTER**. Elles ne constituent pas une liste facultative d'idées. Elles doivent être planifiées, développées, intégrées à l'interface Telegram Mini App et testées jusqu'à leur recette.
+
+Cela comprend l'ensemble des éléments des sections 2 à 8, notamment :
+- toutes les fonctions existantes à préserver et à rendre cohérentes dans le centre unifié ;
+- tous les écarts du tableau de la section 3 ;
+- toutes les priorités P0, P1, P2 et P3, sans supprimer les éléments de moindre priorité ;
+- le contrat de données de surveillance et les états de santé explicites ;
+- les garde-fous de sécurité, de confidentialité, de validation OWNER, de sauvegarde et de non-régression ;
+- les limites de l'audit et les vérifications requises avant de déclarer un service opérationnel.
+
+**Règle de livraison :** chaque ligne du cahier des charges doit être suivie dans un registre de réalisation avec statut (à faire, en cours, bloqué, implémenté, testé, validé), dépendances, preuve de test et responsable. Une fonction ne sera déclarée « terminée » qu'après implémentation, test et vérification dans l'interface Telegram. Une fonction dépendant d'un fournisseur ou d'une autorisation indisponible reste explicitement « bloquée » ou « non configurée », mais demeure dans le cahier des charges.
+
+**Périmètre UI :** l'organisation de référence est l'Owner Control Center mobile Telegram validée dans la conversation : tableau de bord OWNER unifié, 15 centres de contrôle, 12 outils transversaux avancés à détailler et navigation adaptée à l'iPhone. Les 12 outils doivent être nommés précisément dans le registre fonctionnel avant leur recette ; les quatre entrées encore non détaillées dans la maquette ne doivent pas être inventées comme si elles avaient déjà été décidées.
+
+---
+
 # Audit fonctionnel — CASH ZONE OWNER CONTROL CENTER
 
 Date de l'audit : 5 décembre 2026  
