@@ -1,13 +1,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateFreeAI } from "../_shared/ai-provider.js";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { enrichSpecialistRoster } from "../_shared/owner-specialist-roster.js";
 import specialistManifest from "../_shared/owner-agent-domains.json" with { type: "json" };
 
 type Json = Record<string, unknown>;
 const manifest = specialistManifest as {
   version: number;
   specialists: Array<{
-    slug: string; name: string; team: string; instructions: string; source_ref: string; keywords: string[];
+    slug: string; name: string; team: string; instructions: string; source_ref: string; keywords: string[]; assistant_of?: string | null;
   }>;
 };
 
@@ -222,18 +223,18 @@ Deno.serve(async request => {
       .select("slug,name,team_key,instructions,keywords,version")
       .eq("status", "ACTIVE").order("team_key").order("slug"),
     admin.from("ai_agent_registry")
-      .select("agent_key,assistant_of")
+      .select("agent_key,assistant_of,enabled,runtime_status")
       .eq("owner_id", ownerId)
   ]);
   if (rosterError || rolesError) {
     console.error("Specialist or assistant registry could not be loaded.");
     return json(503, { error: "Registre des métiers indisponible. Vérifie les migrations de gouvernance." });
   }
-  const assistantBySlug = new Map((agentRoles || []).map(role => [role.agent_key, role.assistant_of]));
-  const enrichedRoster = (roster || []).map(specialist => ({
-    ...specialist,
-    assistant_of: assistantBySlug.get(specialist.slug) || null
-  }));
+  const enrichedRoster = enrichSpecialistRoster(roster || [], agentRoles || [], manifest.specialists);
+  const eligibleRoster = enrichedRoster.filter(specialist =>
+    specialist.registered && specialist.enabled && specialist.runtime_status !== "DISABLED"
+      && specialist.hierarchy_match
+  );
 
   const snapshot = inspection.snapshot;
   const gitEvidence = await loadGitEvidence(commitSha || snapshot?.source?.commit_sha || null);
@@ -279,8 +280,11 @@ Deno.serve(async request => {
       schema_fingerprint: inspection.schema_fingerprint,
       git_commit: gitEvidence.available ? gitEvidence.commit_sha : null,
       git_evidence_available: gitEvidence.available,
-      specialist_count: enrichedRoster.length,
-      specialists: enrichedRoster.map(({ slug, name, team_key, version, assistant_of }) => ({ slug, name, team_key, version, assistant_of })),
+      specialist_count: eligibleRoster.length,
+      configured_specialist_count: enrichedRoster.length,
+      eligible_specialist_count: eligibleRoster.length,
+      unregistered_specialist_count: enrichedRoster.filter(item => !item.registered).length,
+      specialists: enrichedRoster.map(({ slug, name, team_key, version, assistant_of, registered, enabled, runtime_status, hierarchy_match }) => ({ slug, name, team_key, version, assistant_of, registered, enabled, runtime_status, hierarchy_match })),
       report
     });
   } catch (error) {
