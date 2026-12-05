@@ -85,7 +85,7 @@ const clearConfig = () => {
   }
 };
 
-export default function AICommandCenter({ onNotice, supabase, session }) {
+export default function AICommandCenter({ onNotice, supabase, session, initialTab = "overview" }) {
   const [tab, setTab] = useState(() => NAV.some(([id]) => id === initialTab) ? initialTab : "overview");
   const [bots, setBots] = useState(() => readConfig()?.bots || DEFAULT_BOTS);
   const [settings, setSettings] = useState(() => readConfig()?.settings || {
@@ -417,9 +417,15 @@ export default function AICommandCenter({ onNotice, supabase, session }) {
 
       <div className="ai-console-layout">
         <nav className="ai-console-nav" aria-label="Navigation du centre IA">
-          {NAV.map(([id, label, Icon]) => <button key={id} className={tab===id?"active":""} onClick={()=>setTab(id)}><Icon size={17}/><span>{label}</span><ChevronRight size={14}/></button>)}
+          {NAV.map(([id, label, Icon]) => <button type="button" key={id} className={tab===id?"active":""} aria-current={tab===id?"page":undefined} onClick={()=>setTab(id)}><Icon size={17}/><span>{label}</span><ChevronRight size={14}/></button>)}
           <div className="ai-nav-foot"><ShieldCheck size={16}/> Espace privé OWNER</div>
         </nav>
+        <label className="ai-mobile-nav">
+          <span>Rubrique du centre OWNER</span>
+          <select value={tab} onChange={event=>setTab(event.target.value)}>
+            {NAV.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
 
         <section className="ai-console-content">
           {tab === "operations" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">SERVICE HEALTH</span><h2>Diagnostic live</h2><p>État vérifié depuis cette session, sans action destructive.</p></div><Gauge/></div><AIOperations/></>}
