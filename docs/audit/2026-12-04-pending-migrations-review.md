@@ -77,3 +77,8 @@ Deux révisions locales mentionnées dans ce relevé ont été identifiées comm
 - `20261204080000_harden_security_definer_search_path.sql` est supersédée par `20261204180648_normalize_security_definer_search_paths.sql`, qui préserve les fonctions dont le `search_path` vide est volontaire et ajoute une assertion de régression.
 
 Les deux sources locales ont été archivées intégralement hors de `supabase/migrations` afin d'éviter leur application comme migrations nouvelles. Ce relevé du 4 décembre reste un instantané historique ; l'état actualisé est documenté dans `docs/audit/2026-12-05-duplicate-migration-archive.md`. Aucune migration de production n'a été exécutée.
+
+
+## Mise à jour du 5 décembre 2026 — ordre OWNER/AAL2
+
+La migration locale OWNER/AAL2 a été renommée en `20261204170000_owner_rpc_require_aal2.sql` pour la placer après `20261204161514_shared_owner_account_members.sql`, qui crée la table requise par le contrôle OWNER partagé. La définition conserve la jointure `owner_account_members`, le rôle OWNER et le claim AAL2. Le nom précédent `20261204070000_owner_rpc_require_aal2.sql` est retiré du dossier des migrations afin qu'aucun rejeu ne tente d'utiliser la table avant sa création.

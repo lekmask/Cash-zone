@@ -48,7 +48,7 @@ Les quatre fichiers présents dans le dépôt mais absents de l'historique dista
 
 1. `20261203080000_owner_research_worker.sql`
 2. `20261203120000_offerwall_gg_rewards.sql`
-3. `20261204070000_owner_rpc_require_aal2.sql`
+3. `20261204170000_owner_rpc_require_aal2.sql`
 4. `20261204193000_owner_agent_scheduler_run_ledger.sql`
 
 Les migrations de stockage mémoire Blomp et Realtime sont déjà reliées à leurs versions distantes dans `remote-history.json`. Les révisions RLS, search_path, quota privé et validation de catalogue remplacées ou dupliquées ont été archivées hors de `supabase/migrations`.
