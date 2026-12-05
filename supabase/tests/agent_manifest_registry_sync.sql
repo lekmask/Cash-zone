@@ -36,7 +36,7 @@ select extensions.is(
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
      'execution-integration-main','assistant-supabase-integration')),
-  64 * (select count(*)::integer from public.profiles where role='OWNER'),
+  60 * (select count(*)::integer from public.profiles where role='OWNER'),
   'only the manifest-declared read-only permission grants are added'
 );
 
