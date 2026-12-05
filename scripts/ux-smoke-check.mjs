@@ -8,6 +8,7 @@ const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8")
 const aiConsole = await readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8");
 const memoryCloud = await readFile(new URL("../src/MemoryCloud.jsx", import.meta.url), "utf8");
 const blompManager = await readFile(new URL("../supabase/functions/blomp-account-manager/index.ts", import.meta.url), "utf8");
+const memoryCloudFunction = await readFile(new URL("../supabase/functions/memory-cloud/index.ts", import.meta.url), "utf8");
 const aiMemory = await readFile(new URL("../supabase/functions/ai-memory/index.ts", import.meta.url), "utf8");
 const blompMigration = await readFile(new URL("../supabase/migrations/20261205020000_blomp_multi_account_manager.sql", import.meta.url), "utf8");
 const memoryKnowledge = await readFile(new URL("../docs/knowledge/INDEX.md", import.meta.url), "utf8");
@@ -69,6 +70,10 @@ assert.ok(memoryCloud.includes("aucune limite logicielle fixe"), "The Blomp acco
 assert.ok(memoryCloud.includes("verify-roundtrip") && memoryCloud.includes("set-writes"), "Storage writes must require round-trip verification and explicit OWNER activation");
 assert.ok(blompManager.includes('profile?.role !== "OWNER"') && blompManager.includes("hasAal2(token)"), "Blomp account management must require OWNER role and AAL2");
 assert.ok(blompManager.includes("owner_store_blomp_secret") && blompManager.includes("owner_read_blomp_secret"), "Blomp credentials must be stored and read through Supabase Vault RPCs");
+for (const source of [aiMemory, blompManager, memoryCloudFunction]) {
+  assert.ok(source.includes("Bearer\\s+"), "Edge Functions must parse a Bearer token using whitespace");
+  assert.ok(!source.includes("Bearer\\\\s+"), "Edge Functions must not look for a literal backslash before the token");
+}
 assert.ok(blompMigration.includes("writes_enabled boolean not null default false") && blompMigration.includes("ai_memory_writes_enabled boolean not null default false"), "External storage and AI memory writes must remain disabled by default");
 assert.ok(aiMemory.includes('settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true'), "AI memory writes must stay locked until OWNER activates validated storage");
 assert.ok(memoryKnowledge.includes("aucune donnée privée ou secrète"), "Shared project knowledge must explicitly prohibit private data in the public repository");
