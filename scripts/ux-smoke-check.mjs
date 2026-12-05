@@ -8,6 +8,8 @@ const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8")
 const aiConsole = await readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8");
 const memoryCloud = await readFile(new URL("../src/MemoryCloud.jsx", import.meta.url), "utf8");
 const infrastructureEditor = await readFile(new URL("../src/InfrastructureLiveEditor.jsx", import.meta.url), "utf8");
+const architectureConfigFunction = await readFile(new URL("../supabase/functions/owner-architecture-config/index.ts", import.meta.url), "utf8");
+const architectureConfigMigration = await readFile(new URL("../supabase/migrations/20261205170000_owner_architecture_live_config.sql", import.meta.url), "utf8");
 const blompManager = await readFile(new URL("../supabase/functions/blomp-account-manager/index.ts", import.meta.url), "utf8");
 const blompStorageRuntime = await readFile(new URL("../supabase/functions/_shared/blomp-storage-runtime.ts", import.meta.url), "utf8");
 const memoryCloudFunction = await readFile(new URL("../supabase/functions/memory-cloud/index.ts", import.meta.url), "utf8");
@@ -84,6 +86,14 @@ assert.ok(infrastructureEditor.includes("Appliquer à la fiche") && infrastructu
 assert.ok(infrastructureEditor.includes("Aucun champ ne permet d'afficher ou d'exporter une valeur secrète"), "Infrastructure editor must never expose secret values");
 assert.ok(infrastructureEditor.includes("Brouillon local") && infrastructureEditor.includes("aucune modification serveur publiée"), "Infrastructure editor must distinguish local drafts from server changes");
 assert.ok(infrastructureEditor.includes("Telegram Mini App") && infrastructureEditor.includes("Blomp") && infrastructureEditor.includes("Supabase") && infrastructureEditor.includes("Cloudflare"), "Infrastructure inventory must include the main access and service layers");
+assert.ok(infrastructureEditor.includes('functions.invoke("owner-architecture-config"'), "Architecture Live must load and save its cloud configuration through the protected Edge Function");
+assert.ok(infrastructureEditor.includes("expected_revision") && infrastructureEditor.includes("chooseCloud") && infrastructureEditor.includes("keepLocal"), "Architecture Live must detect cross-device conflicts without overwriting either version");
+assert.ok(infrastructureConfigFunction.includes("OWNER_MFA_REQUIRED") && architectureConfigFunction.includes("hasAal2"), "Architecture cloud endpoint must require a verified AAL2 OWNER session");
+assert.ok(architectureConfigFunction.includes("owner_account_members") && architectureConfigFunction.includes("owner_save_architecture_config"), "Architecture cloud endpoint must resolve the canonical OWNER workspace and use the atomic save RPC");
+assert.ok(architectureConfigFunction.includes("validateConfig") && architectureConfigFunction.includes("unsafeValue"), "Architecture cloud endpoint must validate payloads and reject credential-like values");
+assert.ok(architectureConfigMigration.includes("enable row level security") && architectureConfigMigration.includes("revoke all") && architectureConfigMigration.includes("grant all"), "Architecture configuration and revisions must be inaccessible directly to public client roles");
+assert.ok(architectureConfigMigration.includes("pg_advisory_xact_lock") && architectureConfigMigration.includes("owner_architecture_config_revisions"), "Architecture cloud saves must be serialized and retain a bounded revision history");
+
 
 assert.ok(memoryCloud.includes("verify-roundtrip") && memoryCloud.includes("set-writes"), "Storage writes must require round-trip verification and explicit OWNER activation");
 assert.ok(blompManager.includes('profile?.role !== "OWNER"') && blompManager.includes("hasAal2(token)"), "Blomp account management must require OWNER role and AAL2");
