@@ -299,7 +299,19 @@ export default function OwnerStudio() {
             const row = payload.new;
             if (!row?.id || !alive) return;
             setChat(current => current.some(item => item.id === row.id) ? current : [...current, { id: row.id, role: row.role, text: row.content, created_at: row.created_at }]);
-          }).subscribe();
+          }).subscribe(status => {
+            if (status === "SUBSCRIBED") {
+              supabase.from("assistant_messages").select("id,role,content,created_at")
+                .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(2000)
+                .then(({ data: latestRows, error: latestError }) => {
+                  if (!alive) return;
+                  if (latestError) { setChatError("La synchronisation Realtime est active, mais le rechargement de contrôle a échoué."); return; }
+                  setChat((latestRows || []).map(row => ({ id: row.id, role: row.role, text: row.content, created_at: row.created_at })));
+                });
+            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+              if (alive) setChatError("La synchronisation instantanée est interrompue. Réessaie de te connecter au cloud.");
+            }
+          });
       } catch (error) {
         if (alive) setChatError(error?.message || "Impossible de charger l'historique partagé OWNER.");
       } finally { if (alive) setChatHistoryLoading(false); }
