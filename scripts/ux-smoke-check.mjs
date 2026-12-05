@@ -98,3 +98,14 @@ assert.ok(main.includes("const hasOwnerPageRoute = routeParams.has(\"ownerPage\"
 assert.ok(aiConsole.includes('NAV.some(([id]) => id === initialTab) ? initialTab : "overview"'), "AI dashboard deep links must resolve only to supported tabs");
 
 console.log("CASH ZONE UX smoke checks passed.");
+
+const plusButtonBlock = app.match(/className={activePage === "Plus" \? "active nav-more-trigger" : "nav-more-trigger"}[\\s\\S]*?<\\/button>/);
+assert.ok(plusButtonBlock && plusButtonBlock[0].includes('navigateToPage("Plus")'), "Plus must open the full services page instead of an empty popover");
+assert.ok(app.includes('["Tableaux de bord OWNER", "Ouvrir directement le hub'), "OWNER Plus directory must expose a direct dashboard hub link");
+assert.ok(app.includes('url.searchParams.set("owner", "1")'), "Plus dashboard hub link must open OWNER Studio");
+const ownerStudio = await readFile(new URL("../src/OwnerStudio.jsx", import.meta.url), "utf8");
+const ownerCss = await readFile(new URL("../src/owner-studio.css", import.meta.url), "utf8");
+assert.ok(ownerStudio.includes('return OWNER_SECTIONS.has(requested) ? requested : "Tableaux de bord"'), "OWNER Studio must open on the dashboard hub by default");
+assert.ok(ownerStudio.includes('className="om-rightbar"'), "OWNER Studio must provide a right-side dashboard navigation bar");
+assert.ok(ownerCss.includes('grid-template-columns:232px minmax(0,1fr) 238px'), "OWNER Studio must use left and right desktop navigation rails");
+assert.ok(ownerCss.includes('.om-rightbar nav{display:flex;overflow-x:auto'), "Right navigation must remain usable on mobile");
