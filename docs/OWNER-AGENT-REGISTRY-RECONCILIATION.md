@@ -36,7 +36,7 @@ The lead agent `owner-control-agent` is currently `CONFIGURED`. The `automation`
 
 ## Activation prerequisites
 
-- No separate staging Supabase project was found in the connected account; the OWNER must provide one before activation.
+- No dedicated CASH ZONE staging Supabase project was found. The connected account contains the CASH ZONE production project and a separate CENTRAL BLUMP project; CENTRAL BLUMP must not be used as CASH ZONE staging. The OWNER must provide a dedicated CASH ZONE staging project before activation.
 - Deploy the reviewed runtime and command Edge Functions to that dedicated staging project.
 - Configure HMAC and Supabase secrets through the secret manager; never store values in Git.
 - Activate `owner-control-agent` and the selected read-only agents only after explicit OWNER approval.
