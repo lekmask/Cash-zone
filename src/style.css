@@ -1055,8 +1055,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
    Telegram supplies --tg-viewport-height dynamically; normal browsers fall back to dvh/vh. */
 :root {
   --cash-zone-viewport-height: var(--tg-viewport-height, 100dvh);
-  --cash-zone-safe-top: env(safe-area-inset-top, 0px);
-  --cash-zone-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --cash-zone-safe-top: max(var(--tg-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  --cash-zone-safe-bottom: max(var(--tg-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
 }
 
 @supports not (height: 100dvh) {
