@@ -20,6 +20,9 @@ assert.match(command, /ORDER_RECEIVED/);
 assert.match(command, /source_device/);
 assert.match(command, /owner-control-agent/);
 assert.match(command, /owner_agent_owner_transition_task/);
+assert.match(command, /owner_agent_owner_submit_task/);
+assert.doesNotMatch(command, /\.from\(["']owner_agent_tasks["']\)\.insert/);
+assert.doesNotMatch(command, /\.from\(["']owner_agent_task_events["']\)\.insert/);
 assert.match(command, /body\?\.action === "transition"/);
 
 assert.match(runtime, /verifySchedulerPayload/);
