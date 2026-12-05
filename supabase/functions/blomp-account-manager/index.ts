@@ -36,30 +36,8 @@ const cors = (origin: string | null) => ({
 const json = (body: unknown, status: number, headers: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers: { ...headers, "Content-Type": "application/json" } });
 
-function makeS3(accessKeyId: string, secretAccessKey: string) {
-  return new S3Client({
-    region: BLOMP_S3_REGION,
-    endpoint: BLOMP_S3_ENDPOINT,
-    forcePathStyle: true,
-    credentials: { accessKeyId, secretAccessKey }
-  });
-}
-
-async function readCredentials(admin: SupabaseClient, secretId: string) {
-  const { data, error } = await admin.rpc("owner_read_blomp_secret", { p_secret_id: secretId });
-  if (error || typeof data !== "string") throw new Error("STORAGE_CREDENTIAL_READ_FAILED");
-  let parsed: unknown;
-  try { parsed = JSON.parse(data); } catch { throw new Error("STORAGE_CREDENTIAL_FORMAT_INVALID"); }
-  if (!parsed || typeof parsed !== "object") throw new Error("STORAGE_CREDENTIAL_FORMAT_INVALID");
-  const record = parsed as Record<string, unknown>;
-  if (!isValidBlompCredentials(record.accessKeyId, record.secretAccessKey)) {
-    throw new Error("STORAGE_CREDENTIAL_FORMAT_INVALID");
-  }
-  return { accessKeyId: record.accessKeyId as string, secretAccessKey: record.secretAccessKey as string };
-}
-
 async function audit(
-  admin: SupabaseClient,
+  admin: any,
   ownerId: string,
   accountId: string | null,
   action: "ACCOUNT_ADD" | "ACCOUNT_TEST" | "ACCOUNT_DISABLE" | "ROUTE_SET" | "WRITE_POLICY",
@@ -204,60 +182,58 @@ Deno.serve(async request => {
         return json({ ok: true, message: "Compte désactivé. Les identifiants restent conservés dans le coffre pour éviter toute perte accidentelle." }, 200, headers);
       }
 
-      if (!account.vault_secret_id) return json({ error: "Ce compte ne possède pas de secret chiffré." }, 409, headers);
-      const credentials = await readCredentials(admin, account.vault_secret_id);
-      const probe = makeS3(credentials.accessKeyId, credentials.secretAccessKey);
+      const storageAccount = await resolveBlompStorageAccount(admin, ownerId, "OWNER", accountId, true);
       try {
-        await probe.send(new HeadBucketCommand({ Bucket: account.bucket }));
+        await storageAccount.client.send(new HeadBucketCommand({ Bucket: storageAccount.bucket }));
         if (action === "verify-roundtrip") {
           const key = `owner/${ownerId}/health-checks/${crypto.randomUUID()}.txt`;
-          const expected = new TextEncoder().encode(`CASH ZONE Blomp round-trip verification ${crypto.randomUUID()}`);
+          const expected = new TextEncoder().encode(`CASH ZONE Blomp encrypted round-trip verification ${crypto.randomUUID()}`);
           let uploaded = false;
           try {
-            const encrypted = await encryptBlompPayload(
-              { id: account.id, encryptionKey: (await resolveBlompStorageAccount(admin, ownerId, "OWNER", accountId)).encryptionKey },
-              expected
-            );
-            await probe.send(new PutObjectCommand({
-              Bucket: account.bucket, Key: key, Body: encrypted,
+            const encrypted = await encryptBlompPayload(storageAccount, expected);
+            await storageAccount.client.send(new PutObjectCommand({
+              Bucket: storageAccount.bucket, Key: key, Body: encrypted,
               ContentType: "application/octet-stream", ContentLength: encrypted.byteLength
             }));
             uploaded = true;
-            const downloaded = await probe.send(new GetObjectCommand({ Bucket: account.bucket, Key: key }));
+            const downloaded = await storageAccount.client.send(new GetObjectCommand({
+              Bucket: storageAccount.bucket, Key: key
+            }));
             const stored = await downloaded.Body?.transformToByteArray();
             if (!stored) throw new Error("BLOMP_ROUNDTRIP_READ_FAILED");
-            const encryptionAccount = await resolveBlompStorageAccount(admin, ownerId, "OWNER", accountId);
-            try {
-              const decrypted = await decryptBlompPayload(encryptionAccount, new Uint8Array(stored));
-              if (new TextDecoder().decode(decrypted) !== new TextDecoder().decode(expected)) {
-                throw new Error("BLOMP_ROUNDTRIP_CHECK_MISMATCH");
-              }
-            } finally { encryptionAccount.client.destroy(); }
+            const decrypted = await decryptBlompPayload(storageAccount, new Uint8Array(stored));
+            if (new TextDecoder().decode(decrypted) !== new TextDecoder().decode(expected)) {
+              throw new Error("BLOMP_ROUNDTRIP_CHECK_MISMATCH");
+            }
           } finally {
-            if (uploaded) await probe.send(new DeleteObjectCommand({ Bucket: account.bucket, Key: key }));
+            if (uploaded) await storageAccount.client.send(new DeleteObjectCommand({
+              Bucket: storageAccount.bucket, Key: key
+            }));
           }
           const verifiedAt = new Date().toISOString();
           const { error: accountUpdateError } = await admin.from("memory_storage_accounts")
             .update({ status: "ACTIVE", last_verified_at: verifiedAt, roundtrip_verified_at: verifiedAt })
             .eq("id", accountId).eq("owner_id", ownerId);
-          if (accountUpdateError) throw new Error("BLOMP_RESTORE_METADATA_FAILED");
+          if (accountUpdateError) throw new Error("BLOMP_ROUNDTRIP_METADATA_FAILED");
           const { data: existingSettings, error: settingsLookupError } = await admin.from("memory_storage_settings")
             .select("owner_id").eq("owner_id", ownerId).maybeSingle();
           if (settingsLookupError) throw new Error("BLOMP_SETTINGS_LOOKUP_FAILED");
           const settingsWrite = existingSettings
             ? await admin.from("memory_storage_settings").update({ roundtrip_verified_at: verifiedAt }).eq("owner_id", ownerId)
             : await admin.from("memory_storage_settings").insert({ owner_id: ownerId, roundtrip_verified_at: verifiedAt });
-          if (settingsWrite.error) throw new Error("BLOMP_RESTORE_SETTINGS_FAILED");
-          await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "SUCCESS", { restore_check: true });
-          return json({ ok: true, roundtrip_verified_at: verifiedAt, message: "Écriture, lecture, comparaison et suppression du fichier de test vérifiées." }, 200, headers);
+          if (settingsWrite.error) throw new Error("BLOMP_ROUNDTRIP_SETTINGS_FAILED");
+          await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "SUCCESS", { encrypted_roundtrip: true });
+          return json({ ok: true, roundtrip_verified_at: verifiedAt, message: "Chiffrement, écriture, lecture, déchiffrement et suppression du fichier témoin vérifiés." }, 200, headers);
         }
-      } finally { probe.destroy(); }
 
-      const { error: updateError } = await admin.from("memory_storage_accounts")
-        .update({ status: "ACTIVE", last_verified_at: new Date().toISOString() })
-        .eq("id", accountId).eq("owner_id", ownerId);
-      if (updateError) throw new Error("STORAGE_ACCOUNT_UPDATE_FAILED");
-      await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "SUCCESS", { bucket: account.bucket });
+        const verifiedAt = new Date().toISOString();
+        const { error: updateError } = await admin.from("memory_storage_accounts")
+          .update({ status: "ACTIVE", last_verified_at: verifiedAt })
+          .eq("id", accountId).eq("owner_id", ownerId);
+        if (updateError) throw new Error("STORAGE_ACCOUNT_UPDATE_FAILED");
+        await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "SUCCESS", { bucket: account.bucket });
+        return json({ ok: true, message: "Connexion Blomp vérifiée." }, 200, headers);
+      } finally { storageAccount.client.destroy(); }
       return json({ ok: true, message: "Connexion Blomp vérifiée." }, 200, headers);
     }
 
