@@ -73,7 +73,7 @@ const SEED = [
     ["cloud-release","Déploiement Cloudflare","Publication du Worker et des assets.","Cloudflare","Vérifier le workflow et le commit effectivement déployé.","to_verify",["Cloudflare"],"Déploiement récent non confirmé."],
     ["native-release","Applications natives","Builds et publication stores.","Apple / Google","Signature, tests appareils et validation stores.","planned",["iOS","Android"],"Projets natifs non confirmés."]
   ]}
-].map(([id,name,icon,description,items])=>({id,name,icon,description,items:items.map(([key,label,role,owner,notes,status,dependencies,detail])=>({id:key,label,role,owner,notes,status,dependencies,detail}))}));
+].map(category=>({...category,items:category.items.map(([key,label,role,owner,notes,status,dependencies,detail])=>({id:key,label,role,owner,notes,status,dependencies,detail}))}));
 
 const IconFor = ({name,size=18}) => {
   const icons={Globe,Layers3,Server,Database,Bot,ShieldCheck,LockKeyhole,GitBranch};
