@@ -22,7 +22,9 @@ const cors = (origin: string | null) => ({
 const respond = (body: unknown, status: number, headers: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers: { ...headers, "Content-Type": "application/json" } });
 const sha256 = async (bytes: Uint8Array) => {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const digestInput = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(digestInput).set(bytes);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", digestInput));
   return [...digest].map(value => value.toString(16).padStart(2, "0")).join("");
 };
 
