@@ -1,13 +1,15 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [command, runtime, gateway, migration, config, worker] = await Promise.all([
+const [command, runtime, gateway, migration, config, worker, ownerStudio, transitions] = await Promise.all([
   readFile("supabase/functions/owner-agent-command/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/src/index.js", "utf8"),
   readFile("supabase/migrations/20261205200000_owner_agent_orchestration_runtime.sql", "utf8"),
   readFile("supabase/config.jsonc", "utf8"),
-  readFile("cloudflare/cash-zone-owner-gateway/wrangler.toml", "utf8")
+  readFile("cloudflare/cash-zone-owner-gateway/wrangler.toml", "utf8"),
+  readFile("src/OwnerStudio.jsx", "utf8"),
+  readFile("supabase/migrations/20261205233000_owner_task_transitions.sql", "utf8")
 ]);
 
 assert.match(command, /hasAal2\(token\)/);
@@ -17,6 +19,8 @@ assert.match(command, /owner_agent_task_events/);
 assert.match(command, /ORDER_RECEIVED/);
 assert.match(command, /source_device/);
 assert.match(command, /owner-control-agent/);
+assert.match(command, /owner_agent_owner_transition_task/);
+assert.match(command, /body\?\.action === "transition"/);
 
 assert.match(runtime, /verifySchedulerPayload/);
 assert.match(runtime, /OWNER_AGENT_RUNTIME_ENABLED/);
@@ -45,5 +49,14 @@ assert.doesNotMatch(migration, /wallets|transactions|withdrawals|delete from/i);
 assert.match(config, /"owner-agent-runtime":\s*\{\s*"verify_jwt": false\s*\}/);
 assert.match(config, /"owner-agent-command":\s*\{\s*"verify_jwt": true\s*\}/);
 assert.match(worker, /\["\*\/5 \* \* \* \*"/);
+
+assert.match(ownerStudio, /owner-agent-command/);
+assert.doesNotMatch(ownerStudio, /\.from\(["']owner_agent_tasks["']\)/);
+assert.doesNotMatch(ownerStudio, /\.rpc\(["']current_owner_account_id["']\)/);
+assert.match(transitions, /owner_agent_owner_transition_task/);
+assert.match(transitions, /for update/i);
+assert.match(transitions, /TASK_CANCELLED/);
+assert.match(transitions, /TASK_REQUEUED/);
+assert.match(transitions, /revoke all on function public\.owner_agent_owner_transition_task/);
 
 console.log("OWNER orchestration policy verified: AAL2 command intake, signed server runtime, private audit ledger, foreman dispatch, least-privilege read-only adapters, and no privileged key in the phone gateway.");
