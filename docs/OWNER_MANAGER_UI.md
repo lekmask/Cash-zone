@@ -37,3 +37,10 @@
 6. Vérifier la navigation sur iPhone, Android et desktop.
 
 Aucune tâche de test n'a été créée sur la base connectée pendant le développement de cette console.
+
+
+## Onglet unifié « Tableaux de bord »
+
+Depuis le 5 décembre 2026, l'espace OWNER contient un onglet dédié **Tableaux de bord**. Il centralise les liens profonds vers les consoles existantes : console métier, Manager avancé, équipes IA, contremaître, file de tâches, services, sécurité, Assistant OWNER, chaque vue du AI Command Center, clés et accès, messagerie et pronostics.
+
+Cette centralisation est une navigation commune : elle ne copie pas les données et ne fusionne pas les permissions des modules. Chaque destination conserve son composant, son authentification et ses contrôles OWNER/AAL2. Les fonctions qui dépendent d'un partenaire ou d'une configuration externe conservent leur état réel.
