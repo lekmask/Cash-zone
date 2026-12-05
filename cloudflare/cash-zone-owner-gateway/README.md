@@ -2,11 +2,13 @@
 
 This is an isolated Cloudflare Worker for OWNER command traffic. It is not the public app Worker and does not replace GitHub Pages or Vercel.
 
-## Phone-to-server path
+## OWNER command path
 
-iPhone SE / iPhone 13 -> Cloudflare Worker `POST /owner/commands` -> Supabase Edge Function `owner-agent-command` -> server-side OWNER checks and queue writes.
+`OwnerStudio` -> Supabase Edge Function `owner-agent-command` -> OWNER + AAL2 validation -> service-side RPC -> task and event journal.
 
-The phones do not receive a Supabase URL, publishable key, service-role key, or direct database credentials through this gateway. The source-device field is a client-declared label (`iphone-se` / `iphone-13`), while the authenticated OWNER JWT is the actual identity proof; cryptographic per-device enrollment is a later hardening step. The user's session JWT is forwarded for OWNER and AAL2 validation. This gateway covers the OWNER command channel only; it does not yet migrate the app's existing Auth or all product APIs away from their current Supabase client.
+The browser no longer writes directly to `owner_agent_tasks` or `owner_agent_task_events`. The Edge Function is the authoritative command gateway. The Cloudflare Worker also exposes an optional `POST /owner/commands` front door for deployments that want Cloudflare to proxy that channel; it is not required by the current OwnerStudio implementation.
+
+The authenticated OWNER JWT is the identity proof. The source-device field is currently a client-declared label (`iphone-se` / `iphone-13` / `unknown`), not cryptographic device attestation. This gateway covers the OWNER task channel only; it does not migrate the app's existing Auth or all product APIs away from their current Supabase client.
 
 ## Runtime path
 
@@ -37,7 +39,7 @@ The command gateway and runtime are isolated. Existing Auth, wallet, missions, w
 ## Explicit readiness boundary
 
 This PR supplies the backend gateway and orchestration runtime, but does not silently declare the whole app migrated:
-- The existing `App.jsx` / `OwnerStudio.jsx` screens still contain direct Supabase client calls. Their command/task UI must be switched to this gateway in a separate reviewed frontend change before claiming that both phones use the gateway exclusively.
+- The OWNER task queue in `OwnerStudio.jsx` now uses the authenticated `owner-agent-command` Edge Function and no longer writes task/event tables directly. Other product screens and Auth still use their existing Supabase client paths; this PR does not migrate every product API through Cloudflare.
 - `source_device` is a client-declared label, not cryptographic device attestation. The OWNER JWT identifies the authenticated account; a per-device enrollment/registration handshake remains future hardening.
 - The foreman can dispatch only the currently ACTIVE classic agents with registered read-only GitHub adapters. AI specialist profiles still marked CONFIGURED and classic agents marked CONFIGURED/PLANNED are logged as blocked, never promoted automatically.
 - The current adapters collect read-only GitHub evidence. They do not run CI, write code, open/merge PRs, deploy, edit permissions, or perform financial actions. Additional deterministic adapters need their own schemas, least-privilege permissions, tests and review.
