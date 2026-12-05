@@ -26,6 +26,7 @@ create policy owner_revenue_ideas_owner_read
 create policy owner_revenue_ideas_owner_insert
   on public.owner_revenue_ideas for insert to authenticated
   with check (owner_id = (select auth.uid())
+    and coalesce((select auth.jwt() ->> 'aal'), '') = 'aal2'
     and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'OWNER'));
 
 create table if not exists public.owner_agent_research_reports (
@@ -196,19 +197,23 @@ begin
      or pg_catalog.pg_column_size(p_report) > 65536 then
     raise exception 'Invalid research report payload' using errcode = '22023';
   end if;
-  if not exists (
-    select 1 from public.owner_agent_tasks t
-    where t.id = p_task_id and t.owner_id = p_owner_id
-      and t.agent_id = 'revenue-web-researcher'
-      and t.status = 'PROCESSING' and t.locked_by = p_worker_id
-      and t.lock_expires_at > pg_catalog.now()
-  ) then
+  -- Lock the task row while validating the lease. This serializes report insertion
+  -- against heartbeat, finish and reclaim so an expired/replaced worker cannot append.
+  perform 1 from public.owner_agent_tasks t
+  where t.id = p_task_id and t.owner_id = p_owner_id
+    and t.agent_id = 'revenue-web-researcher'
+    and t.status = 'PROCESSING' and t.locked_by = p_worker_id
+    and t.lock_expires_at > pg_catalog.now()
+  for update;
+  if not found then
     raise exception 'Valid researcher lease required' using errcode = '42501';
   end if;
-  if not exists (
-    select 1 from public.owner_revenue_ideas i
-    where i.id = p_idea_id and i.owner_id = p_owner_id and i.workstream_id = 'SHARED'
-  ) then
+  -- Hold a lock that prevents SHARED -> ARCHIVED while this report is appended.
+  perform 1 from public.owner_revenue_ideas i
+  where i.id = p_idea_id and i.owner_id = p_owner_id
+    and i.workstream_id = 'SHARED' and i.status = 'SHARED'
+  for share;
+  if not found then
     raise exception 'Only explicitly shared ideas may be reported' using errcode = '42501';
   end if;
   insert into public.owner_agent_research_reports
