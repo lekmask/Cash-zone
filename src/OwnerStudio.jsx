@@ -103,7 +103,6 @@ function Status({ value }) {
 export default function OwnerStudio() {
   const [section, setSection] = useState(() => { const requested = new URLSearchParams(window.location.search).get("ownerSection"); return OWNER_SECTIONS.has(requested) ? requested : "Tableaux de bord"; });
   const [session, setSession] = useState(null);
-  const [canonicalOwnerId, setCanonicalOwnerId] = useState("");
   const [profile, setProfile] = useState(null);
   const [authState, setAuthState] = useState("checking");
   const [authError, setAuthError] = useState("");
@@ -142,42 +141,41 @@ export default function OwnerStudio() {
   const [mfaSecret, setMfaSecret] = useState("");
 
   const loadTasks = useCallback(async () => {
-    if (!supabase || !canonicalOwnerId) return;
+    if (!supabase || !session?.access_token) return;
     setTasksLoading(true);
     setTaskError("");
     try {
-      const { data, error } = await supabase
-        .from("owner_agent_tasks")
-        .select("id,title,prompt,category,status,result,created_at,updated_at")
-        .eq("owner_id", canonicalOwnerId)
-        .order("created_at", { ascending: false })
-        .limit(100);
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: { action: "status", limit: 100 }
+      });
       if (error) throw error;
-      setTasks(data || []);
+      if (!data?.ok || !Array.isArray(data.items)) {
+        throw new Error(data?.error || "Réponse invalide de la passerelle OWNER.");
+      }
+      setTasks(data.items);
     } catch (error) {
       setTaskError(error?.message || "Impossible de charger la file de tâches.");
     } finally {
       setTasksLoading(false);
     }
-  }, [canonicalOwnerId]);
+  }, [session?.access_token]);
 
-  const resolveCanonicalOwner = async (fallbackUserId) => {
-    const { data, error } = await supabase.rpc("current_owner_account_id");
-    if (error?.code === "PGRST202" && fallbackUserId) {
-      setCanonicalOwnerId(fallbackUserId);
-      return fallbackUserId;
-    }
+  const resolveCanonicalOwner = async () => {
+    const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+      body: { action: "status", limit: 1 }
+    });
     if (error) throw error;
-    if (typeof data !== "string" || !data) throw new Error("Espace OWNER partagé indisponible : vérifie la MFA AAL2.");
-    setCanonicalOwnerId(data);
-    return data;
+    if (!data?.ok || typeof data.owner_id !== "string" || !data.owner_id) {
+      throw new Error(data?.error || "Espace OWNER partagé indisponible : vérifie la MFA AAL2.");
+    }
+    return data.owner_id;
   };
 
   const prepareOwnerSession = async (currentSession, currentProfile) => {
     const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (assuranceError) throw assuranceError;
     if (assurance?.currentLevel === "aal2") {
-      await resolveCanonicalOwner(currentSession.user.id);
+      await resolveCanonicalOwner();
       setSession(currentSession);
       setProfile(currentProfile);
       setAuthState("owner");
@@ -241,7 +239,7 @@ export default function OwnerStudio() {
       if (assurance?.currentLevel !== "aal2" || !sessionData?.session) {
         throw new Error("La session n'a pas atteint le niveau AAL2. Vérifie le code MFA puis réessaie.");
       }
-      await resolveCanonicalOwner(sessionData.session.user.id);
+      await resolveCanonicalOwner();
       setSession(sessionData.session);
       setMfaCode("");
       setMfaQrCode("");
@@ -428,20 +426,22 @@ export default function OwnerStudio() {
     setCreatingTask(true);
     setTaskError("");
     try {
-      const inspection = await runArchitectureInspection("task_created");
-      if (!inspection) throw new Error("Inspection obligatoire indisponible : la tâche n’a pas été créée.");
-      const { error } = await supabase.from("owner_agent_tasks").insert({
-        owner_id: canonicalOwnerId,
-        title,
-        prompt,
-        category: taskCategory,
-        resource_keys: [`domain:${taskCategory.toLowerCase()}`],
-        status: "REQUESTED"
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: {
+          action: "submit",
+          request_id: window.crypto.randomUUID(),
+          title,
+          prompt,
+          category: taskCategory,
+          agent_key: "owner-control-agent",
+          source_device: "unknown"
+        }
       });
       if (error) throw error;
+      if (!data?.accepted) throw new Error(data?.error || "La passerelle n'a pas accepté l'ordre.");
       setTaskTitle("");
       setTaskPrompt("");
-      setNotice("Tâche enregistrée après inspection complète de la base.");
+      setNotice("Ordre transmis au Contremaître et inscrit dans le journal sécurisé.");
       await loadTasks();
     } catch (error) {
       setTaskError(error?.message || "La tâche n’a pas pu être enregistrée.");
@@ -458,17 +458,20 @@ export default function OwnerStudio() {
     setTaskAction(task.id);
     setTaskError("");
     try {
-      const inspection = await runArchitectureInspection("task_updated");
-      if (!inspection) throw new Error("Inspection obligatoire indisponible : la tâche n’a pas été modifiée.");
-      const { error } = await supabase.from("owner_agent_tasks")
-        .update({ status: nextStatus, updated_at: new Date().toISOString() })
-        .eq("id", task.id)
-        .eq("owner_id", canonicalOwnerId)
-        .eq("status", task.status);
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: {
+          action: "transition",
+          task_id: task.id,
+          expected_status: task.status,
+          next_status: nextStatus,
+          source_device: "unknown"
+        }
+      });
       if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || "La transition n'a pas été acceptée.");
       setNotice(nextStatus === "CANCELLED"
-        ? "Tâche annulée après inspection complète."
-        : "Tâche remise en attente après inspection complète.");
+        ? "Tâche annulée et événement enregistré dans le journal sécurisé."
+        : "Tâche remise en attente et événement enregistré dans le journal sécurisé.");
       await loadTasks();
     } catch (error) {
       setTaskError(error?.message || "Impossible de modifier cette tâche.");
