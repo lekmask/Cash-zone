@@ -57,7 +57,7 @@ export async function generateFreeAI({ instructions, input, maxOutputTokens = 70
       const allowedHost = (env("LITELLM_ALLOWED_HOST") || "").toLowerCase();
       const hostLooksPrivate = allowedHost === "localhost" || allowedHost.endsWith(".localhost")
         || allowedHost.endsWith(".local") || allowedHost.endsWith(".internal")
-        || allowedHost.startsWith("[") || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(allowedHost);
+        || allowedHost.startsWith("[") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(allowedHost);
       if (gatewayUrl.protocol !== "https:" || gatewayUrl.hostname.toLowerCase() !== allowedHost
         || gatewayUrl.username || gatewayUrl.password || gatewayUrl.search || gatewayUrl.hash
         || gatewayUrl.pathname !== "/" || !allowedHost.includes(".") || hostLooksPrivate) throw new Error("invalid LiteLLM gateway URL");
