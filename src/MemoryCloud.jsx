@@ -111,10 +111,10 @@ export default function MemoryCloud({ onNotice }) {
   const verifyRestore = async accountId => {
     setAccountBusy(true); setError("");
     try {
-      const result = await invokeAccount("verify-restore", { accountId });
-      onNotice?.(result.message || "Test de restauration terminé.");
+      const result = await invokeAccount("verify-roundtrip", { accountId });
+      onNotice?.(result.message || "Test de aller-retour terminé.");
       await refresh();
-    } catch (err) { setError(err?.message || "Test de restauration impossible."); }
+    } catch (err) { setError(err?.message || "Test de aller-retour impossible."); }
     finally { setAccountBusy(false); }
   };
 
@@ -141,7 +141,7 @@ export default function MemoryCloud({ onNotice }) {
   };
 
   const setWritePolicy = async (writesEnabled, aiMemoryWritesEnabled) => {
-    if (writesEnabled && !window.confirm("Activer les écritures uniquement après vérification des six espaces et du test de restauration de chaque compte ?")) return;
+    if (writesEnabled && !window.confirm("Activer les écritures uniquement après vérification des six espaces et du test de aller-retour de chaque compte ?")) return;
     setAccountBusy(true); setError("");
     try {
       await invokeAccount("set-writes", { writesEnabled, aiMemoryWritesEnabled });
@@ -230,7 +230,7 @@ export default function MemoryCloud({ onNotice }) {
     </div>
 
     <article className="mc-panel">
-      <div className="mc-panel-heading"><div><span className="eyebrow">01 · COMPTES BL0MP</span><h2>Ajouter un compte de stockage</h2></div><Plus size={20}/></div>
+      <div className="mc-panel-heading"><div><span className="eyebrow">01 · COMPTES BLOMP</span><h2>Ajouter un compte de stockage</h2></div><Plus size={20}/></div>
       <form className="mc-upload-form" onSubmit={addAccount}>
         <label htmlFor="mc-label">Nom du compte</label>
         <input id="mc-label" value={label} onChange={event => setLabel(event.target.value)} maxLength={100} placeholder="Ex. Blomp principal" required/>
@@ -254,10 +254,10 @@ export default function MemoryCloud({ onNotice }) {
           <span className="mc-file-icon"><Database size={18}/></span>
           <div className="mc-object-info">
             <strong>{account.label}</strong>
-            <small>{account.bucket} · {account.status} · connexion : {formatDate(account.last_verified_at)} · restauration : {formatDate(account.restore_verified_at)}</small>
+            <small>{account.bucket} · {account.status} · connexion : {formatDate(account.last_verified_at)} · aller-retour : {formatDate(account.roundtrip_verified_at)}</small>
           </div>
           <button type="button" className="secondary-button" disabled={accountBusy} onClick={() => testAccount(account.id)}>Tester</button>
-          <button type="button" className="secondary-button" disabled={accountBusy || account.status !== "ACTIVE"} onClick={() => verifyRestore(account.id)}>Tester restauration</button>
+          <button type="button" className="secondary-button" disabled={accountBusy || account.status !== "ACTIVE"} onClick={() => verifyRestore(account.id)}>Tester aller-retour</button>
           <button type="button" className="text-button" disabled={accountBusy} onClick={() => disableAccount(account)}>Désactiver</button>
         </article>)}
       </div> : <p className="mc-empty">Aucun compte Blomp ajouté pour le moment.</p>}
@@ -276,7 +276,7 @@ export default function MemoryCloud({ onNotice }) {
               <option value="">Aucun compte affecté</option>
               {accounts.filter(item => item.status === "ACTIVE").map(item => <option key={item.id} value={item.id}>{item.label} · {item.bucket}</option>)}
             </select>
-            <small>{account?.restore_verified_at ? "Restauration testée" : "Restauration à tester"}</small>
+            <small>{account?.roundtrip_verified_at ? "Aller-retour testée" : "Aller-retour à tester"}</small>
           </div>;
         })}
       </div>
@@ -306,7 +306,7 @@ export default function MemoryCloud({ onNotice }) {
         <button type="submit" className="primary-button" disabled={!file || busy || !settings.writes_enabled || !routeByNamespace.get(namespace)}>
           {busy ? "Transfert en cours…" : "Envoyer vers le compte affecté"}
         </button>
-        {!settings.writes_enabled && <small>Transferts désactivés : termine les tests de restauration et active les écritures ci-dessus.</small>}
+        {!settings.writes_enabled && <small>Transferts désactivés : termine les tests de aller-retour et active les écritures ci-dessus.</small>}
       </form>
     </article>
 
@@ -327,7 +327,7 @@ export default function MemoryCloud({ onNotice }) {
     </article>
 
     <div className="mc-feature-grid">
-      <article className="mc-feature"><Archive size={20}/><h3>Sauvegardes & versions</h3><p>Espaces séparés, routes configurables et comptes multiples.</p><span>Restauration vérifiée avant activation</span></article>
+      <article className="mc-feature"><Archive size={20}/><h3>Sauvegardes & versions</h3><p>Espaces séparés, routes configurables et comptes multiples.</p><span>Aller-retour vérifiée avant activation</span></article>
       <article className="mc-feature"><RefreshCw size={20}/><h3>Agents & mémoire IA</h3><p>Chaque agent conserve son index et ses objets dans l'espace qui lui est affecté.</p><span>Index Supabase · fichiers Blomp</span></article>
       <article className="mc-feature"><Activity size={20}/><h3>Quotas & surveillance</h3><p>Les comptes sont gérés séparément ; les quotas réels restent ceux du fournisseur.</p><span>Pas de plafond logiciel arbitraire</span></article>
       <article className="mc-feature"><LockKeyhole size={20}/><h3>Chiffrement</h3><p>Clés Blomp dans Supabase Vault, chiffrement serveur S3 et accès OWNER AAL2.</p><span>Ne pas archiver de secrets en clair</span></article>
