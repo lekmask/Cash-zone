@@ -3,9 +3,10 @@ import {
   Activity, ArrowRight, Bot, Cable, CheckCircle2, ChevronRight, CircleAlert, Grid2X2,
   Cloud, Code2, Crown, Database, GitBranch, GitPullRequest, LayoutDashboard,
   LockKeyhole, LogOut, MessageSquare, Plus, RefreshCw, Send, ShieldCheck,
-  Search, Sparkles, Terminal, Workflow, X
+  Search, Sparkles, Smartphone, Terminal, Workflow, X
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import OwnerDeviceCommandCenter from "./OwnerDeviceCommandCenter.jsx";
 import "./owner-studio.css";
 import "./cash-zone-experience-refresh.css";
 
@@ -24,10 +25,11 @@ const NAV = [
   ["Tâches", Workflow],
   ["Services", Cloud],
   ["Sécurité", ShieldCheck],
-  ["Assistant OWNER", MessageSquare]
+  ["Assistant OWNER", MessageSquare],
+  ["Centre de commande", Smartphone]
 ];
 
-const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
+const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER", "Centre de commande"]);
 const OWNER_DASHBOARDS = [
   { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
   { id: "manager", label: "Manager avancé", description: "Vue générale du poste de pilotage et des équipes", section: "Vue générale", icon: Crown },
@@ -37,6 +39,7 @@ const OWNER_DASHBOARDS = [
   { id: "services", label: "Services & environnements", description: "GitHub, Supabase, Cloudflare et hébergement", section: "Services", icon: Cloud },
   { id: "manager-security", label: "Sécurité du Manager", description: "MFA, accès et garde-fous", section: "Sécurité", icon: ShieldCheck },
   { id: "foreman-chat", label: "Assistant OWNER", description: "Interroger le contremaître", section: "Assistant OWNER", icon: MessageSquare },
+  { id: "device-center", label: "Centre de commande", description: "Canal partagé iPhone SE / iPhone 13", section: "Centre de commande", icon: Smartphone },
   { id: "ai-overview", label: "Vue générale IA", description: "Vue générale de l'écosystème IA", page: "Vue générale IA", tab: "overview", icon: Sparkles },
   { id: "ai-live", label: "Diagnostic live", description: "État vérifié des services et de la mémoire", page: "Diagnostic live", tab: "operations", icon: Activity },
   { id: "ai-agents", label: "Agents & métiers", description: "Registre, profils et outils autorisés", page: "Agents & métiers", tab: "bots", icon: Bot },
@@ -809,6 +812,8 @@ export default function OwnerStudio() {
         </div>
         <div className="om-note"><LockKeyhole size={16}/> Les secrets ne sont jamais affichés. Les permissions SQL doivent être vérifiées individuellement ; aucune révocation globale n’est effectuée depuis cette console.</div>
       </div>}
+
+      {section === "Centre de commande" && <div className="om-page"><OwnerDeviceCommandCenter supabase={supabase} session={session}/></div>}
 
       {section === "Assistant OWNER" && <div className="om-page">
         <div className="om-section-intro"><div><span className="om-eyebrow">AI COMMAND DESK</span><h2>Parler au contremaître</h2><p>Une demande est distribuée aux cinq responsables et aux dix sous-agents, puis consolidée par le contremaître si la fonction serveur est activée.</p></div></div>
