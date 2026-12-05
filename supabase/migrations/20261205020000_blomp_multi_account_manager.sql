@@ -148,7 +148,7 @@ create or replace function public.owner_store_blomp_secret(
 returns uuid
 language plpgsql
 security definer
-set search_path to 'pg_catalog', 'vault', 'auth', 'pg_temp'
+set search_path to 'pg_catalog', 'public', 'auth', 'pg_temp'
 as $function$
 begin
   if coalesce(auth.role(), '') <> 'service_role' then
@@ -167,7 +167,7 @@ create or replace function public.owner_read_blomp_secret(p_secret_id uuid)
 returns text
 language plpgsql
 security definer
-set search_path to 'pg_catalog', 'vault', 'auth', 'pg_temp'
+set search_path to 'pg_catalog', 'public', 'auth', 'pg_temp'
 as $function$
 declare
   v_secret text;
