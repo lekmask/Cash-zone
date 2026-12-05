@@ -109,7 +109,7 @@ Deno.serve(async request => {
       const pageSize = 500;
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await admin.from("memory_storage_accounts")
-          .select("id,label,bucket,endpoint,region,status,last_verified_at,restore_verified_at,created_at,updated_at")
+          .select("id,label,bucket,endpoint,region,status,last_verified_at,roundtrip_verified_at,created_at,updated_at")
           .eq("owner_id", ownerId).order("created_at", { ascending: false })
           .range(offset, offset + pageSize - 1);
         if (error) throw new Error("STORAGE_ACCOUNT_LIST_FAILED");
@@ -127,12 +127,12 @@ Deno.serve(async request => {
         if (!data || data.length < pageSize) break;
       }
       const { data: settings } = await admin.from("memory_storage_settings")
-        .select("writes_enabled,ai_memory_writes_enabled,restore_verified_at")
+        .select("writes_enabled,ai_memory_writes_enabled,roundtrip_verified_at")
         .eq("owner_id", ownerId).maybeSingle();
       return json({
         accounts, routes, namespaces: BLOMP_NAMESPACES,
         software_account_limit: null,
-        settings: settings || { writes_enabled: false, ai_memory_writes_enabled: false, restore_verified_at: null }
+        settings: settings || { writes_enabled: false, ai_memory_writes_enabled: false, roundtrip_verified_at: null }
       }, 200, headers);
     }
 
@@ -171,7 +171,7 @@ Deno.serve(async request => {
       const { data: account, error: activateError } = await admin.from("memory_storage_accounts")
         .update({ vault_secret_id: secretId, status: "ACTIVE", last_verified_at: new Date().toISOString() })
         .eq("id", pending.id).eq("owner_id", ownerId)
-        .select("id,label,bucket,endpoint,region,status,last_verified_at,restore_verified_at,created_at").single();
+        .select("id,label,bucket,endpoint,region,status,last_verified_at,roundtrip_verified_at,created_at").single();
       if (activateError || !account) {
         await admin.from("memory_storage_accounts").update({ status: "ERROR" }).eq("id", pending.id).eq("owner_id", ownerId);
         await audit(admin, ownerId, pending.id, "ACCOUNT_ADD", "FAILURE", { reason: "metadata_activation_failed" });
@@ -181,7 +181,7 @@ Deno.serve(async request => {
       return json({ account, message: "Compte Blomp vérifié et enregistré dans le coffre chiffré." }, 201, headers);
     }
 
-    if (action === "test" || action === "verify-restore" || action === "disable") {
+    if (action === "test" || action === "verify-roundtrip" || action === "disable") {
       const accountId = typeof body?.accountId === "string" ? body.accountId : "";
       if (!/^[0-9a-f-]{36}$/i.test(accountId)) return json({ error: "Identifiant de compte invalide." }, 400, headers);
       const { data: account, error: accountError } = await admin.from("memory_storage_accounts")
@@ -202,7 +202,7 @@ Deno.serve(async request => {
       const probe = makeS3(credentials.accessKeyId, credentials.secretAccessKey);
       try {
         await probe.send(new HeadBucketCommand({ Bucket: account.bucket }));
-        if (action === "verify-restore") {
+        if (action === "verify-roundtrip") {
           const key = `owner/${ownerId}/health-checks/${crypto.randomUUID()}.txt`;
           const expected = `CASH ZONE Blomp restore verification ${crypto.randomUUID()}`;
           let uploaded = false;
@@ -220,15 +220,15 @@ Deno.serve(async request => {
           }
           const verifiedAt = new Date().toISOString();
           const { error: accountUpdateError } = await admin.from("memory_storage_accounts")
-            .update({ status: "ACTIVE", last_verified_at: verifiedAt, restore_verified_at: verifiedAt })
+            .update({ status: "ACTIVE", last_verified_at: verifiedAt, roundtrip_verified_at: verifiedAt })
             .eq("id", accountId).eq("owner_id", ownerId);
           if (accountUpdateError) throw new Error("BLOMP_RESTORE_METADATA_FAILED");
           const { error: settingsError } = await admin.from("memory_storage_settings").upsert({
-            owner_id: ownerId, restore_verified_at: verifiedAt
+            owner_id: ownerId, roundtrip_verified_at: verifiedAt
           }, { onConflict: "owner_id" });
           if (settingsError) throw new Error("BLOMP_RESTORE_SETTINGS_FAILED");
           await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "SUCCESS", { restore_check: true });
-          return json({ ok: true, restore_verified_at: verifiedAt, message: "Écriture, lecture, comparaison et suppression du fichier de test vérifiées." }, 200, headers);
+          return json({ ok: true, roundtrip_verified_at: verifiedAt, message: "Écriture, lecture, comparaison et suppression du fichier de test vérifiées." }, 200, headers);
         }
       } finally { probe.destroy(); }
 
@@ -267,10 +267,10 @@ Deno.serve(async request => {
         if (missing.length) return json({ error: "Affecte un compte vérifié à chaque espace avant activation.", missing_namespaces: missing }, 409, headers);
         const accountIds = [...new Set((routes || []).map((route: { storage_account_id: string }) => route.storage_account_id))];
         const { data: accounts, error: accountsError } = await admin.from("memory_storage_accounts")
-          .select("id,status,restore_verified_at").eq("owner_id", ownerId).in("id", accountIds);
+          .select("id,status,roundtrip_verified_at").eq("owner_id", ownerId).in("id", accountIds);
         if (accountsError) throw new Error("STORAGE_ACCOUNT_CHECK_FAILED");
-        if ((accounts || []).length !== accountIds.length || (accounts || []).some((account: { status: string; restore_verified_at: string | null }) => account.status !== "ACTIVE" || !account.restore_verified_at)) {
-          return json({ error: "Chaque compte affecté doit être actif et avoir réussi le test d'écriture/lecture/restauration." }, 409, headers);
+        if ((accounts || []).length !== accountIds.length || (accounts || []).some((account: { status: string; roundtrip_verified_at: string | null }) => account.status !== "ACTIVE" || !account.roundtrip_verified_at)) {
+          return json({ error: "Chaque compte affecté doit être actif et avoir réussi le test d'écriture/lecture/aller-retour." }, 409, headers);
         }
         if (aiMemoryWritesEnabled && !routeMap.has("IA_MEMORY")) return json({ error: "Aucun compte n'est affecté à la mémoire IA." }, 409, headers);
       }
