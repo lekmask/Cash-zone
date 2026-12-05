@@ -204,6 +204,8 @@ Deno.serve(async request => {
     }
 
     if (action === "delete") {
+      const blocked = await permissionFailure(agent, "memory.delete");
+      if (blocked) return blocked;
       if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true) {
         return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Suppression mémoire verrouillée tant que les écritures mémoire IA ne sont pas activées." }, 503);
       }
