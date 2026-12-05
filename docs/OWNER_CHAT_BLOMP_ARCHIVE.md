@@ -38,3 +38,20 @@ This archives the CASH ZONE OWNER/foreman conversation. It does not automaticall
 - Read-only metadata counts: 0 Blomp accounts, 0 active accounts, 0 namespace routes, 0 indexed objects, 0 audit events, 0 settings rows, 0 write-enabled rows, and 0 verified round-trips. No credential or encryption-key values were queried.
 - The remote `memory_storage_objects.checksum_sha256` column exists. The branch now reserves object metadata with INSERT (not UPSERT), stores the plaintext SHA-256, and checks it after server-side decryption. This branch code is not deployed.
 - Because no Blomp account or route is configured, a real read-only bucket inventory and the round-trip/restore test cannot be performed yet. Do not call `verify-roundtrip`, add credentials, create routes, or enable writes without an explicit next-step authorization.
+
+## Round-trip and restoration runbook (prepared, not executed)
+1. Read-only preflight: verify the OWNER storage-account list, namespace routes, write flags, indexed object count, and round-trip timestamps. Never return or log Vault payloads or credentials.
+2. Before any external write, require explicit OWNER approval and a recent AAL2 session. Confirm the selected bucket/account belongs to the OWNER and that no existing object key will be reused.
+3. Run the account manager's `verify-roundtrip` only after that approval. This is NOT read-only: it writes an encrypted random health-check object to Blomp, reads it back, decrypts it, compares the payload, deletes the temporary object, and updates Supabase verification metadata.
+4. Assign the required namespaces to an ACTIVE, round-trip-verified account. Keep both storage-write flags disabled until every route has been independently checked.
+5. For the archive acceptance test, upload one synthetic OWNER snapshot using a fresh UUID object key; verify the inventory row and SHA-256; download through `memory-cloud`; compare byte count and SHA-256 after decryption; restore only into an isolated temporary test workspace; verify JSON parse, message count and canonical content; do not overwrite or import into the live conversation.
+6. Disable writes again after the acceptance test, verify the flags are false, and retain the audit trail. Production AI-memory writes remain disabled until a separate OWNER approval.
+
+## iPhone SE / iPhone 13 detachment acceptance matrix (prepared, not physically executed)
+- On each phone, verify OWNER sign-in and AAL2, submit a harmless test command through the server gateway, and confirm the server returns a persisted task ID.
+- Close the browser/app and disconnect the phone completely. Confirm from server-side logs and queue state that the worker lease, task execution, inspector, and scheduler continue without any phone session or browser tab.
+- Reconnect from the other phone and verify it reads the same persisted task/event state through the server; neither phone may be required to complete the task.
+- Repeat with both phones offline. The server runtime must continue independently; commands may wait until a remote terminal reconnects, but task execution and memory storage must not stop.
+- Confirm `source_device` is audit metadata only, never an authorization, routing, worker-selection, or scheduling condition.
+- Confirm no conversation transcript, task queue, worker lease, or memory archive is persisted in browser local storage. The only current local-storage use found in `src/App.jsx` is the optional draggable assistant-position preference `cash-zone-owner-assistant-position`.
+- Physical iOS/Telegram checks require the actual devices and cannot be certified by CI or static source inspection.
