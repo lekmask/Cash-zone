@@ -13,7 +13,7 @@ Branche de production : `main`
 | Base, Auth et fonctions serveur | Supabase `cash-zone`, `gsybqmxspsuvtypmhtwr`, région `eu-west-3` | `ACTIVE_HEALTHY`, PostgreSQL 17 |
 | Publication de secours | [GitHub Pages](https://lekmask.github.io/Cash-zone/) | Workflow de publication configuré |
 | Worker | [Cloudflare Worker](https://cash-zone.krs93bangbang.workers.dev) | Script `cash-zone` présent, sous-domaine Workers activé, déploiement enregistré le 4 décembre |
-| Telegram | [@Czfr65bot](https://t.me/Agent_cashbot) | Fonctions Telegram déployées ; configuration BotFather et liaison OWNER à confirmer |
+| Telegram | [@Czfr65bot](https://t.me/Czfr65bot) | Fonctions Telegram déployées ; configuration BotFather et liaison OWNER à confirmer |
 | Partenaires et prestataires | [Registre des intégrations](./integrations/README.md) | Source de vérité des fournisseurs et de leurs états |
 
 Les anciennes URL Bolt, les branches Git et les archives ZIP ne sont pas des environnements de production supplémentaires. Ne pas créer de deuxième base ou de deuxième dépôt pour contourner une erreur.
@@ -42,7 +42,7 @@ Les anciennes URL Bolt, les branches Git et les archives ZIP ne sont pas des env
 
 ### Migrations : verrou maintenu
 
-Le snapshot `supabase/migrations/remote-history.json` est actualisé avec l'historique distant observé le 4 décembre. Il décrit les versions et leurs fichiers source ; il ne constitue pas une comparaison cryptographique du SQL.
+Le snapshot `supabase/migrations/remote-history.json` est actualisé avec l'historique distant observé le 5 décembre, y compris Blomp multi-comptes et les deux migrations de cette livraison. Il décrit les versions et leurs fichiers source ; il ne constitue pas une comparaison cryptographique du SQL.
 
 Les cinq fichiers présents dans le dépôt mais absents de l'historique distant observé sont :
 
@@ -58,18 +58,22 @@ La migration distante `20261204035149_owner_telegram_identity_link` est reliée 
 
 ### Fonctions serveur actives
 
-Les dix fonctions observées actives sont :
+Les quatorze fonctions observées actives au 5 décembre sont :
 
-- `ayet-rewards` v11
-- `integration-control-agent` v9
-- `prediction-agent` v14
-- `owner-agent-worker` v2
-- `owner-architecture-inspector` v4
-- `owner-control-agent` v19
-- `private-chat` v16
-- `telegram-auth` v14
-- `link-owner-telegram` v1
-- `ai-permission-control` v2
+- `ayet-rewards` v15
+- `integration-control-agent` v17
+- `prediction-agent` v20
+- `owner-agent-worker` v7
+- `owner-architecture-inspector` v10
+- `owner-control-agent` v25
+- `private-chat` v21
+- `user-assistant` v1
+- `telegram-auth` v19
+- `link-owner-telegram` v6
+- `ai-permission-control` v6
+- `ai-memory` v3
+- `memory-cloud` v2
+- `blomp-account-manager` v2
 
 Une fonction active n'est pas la preuve que ses secrets, comptes fournisseur, quotas et scénarios de bout en bout sont configurés.
 
@@ -84,18 +88,18 @@ Consulter le [registre détaillé des partenaires et prestataires](./integration
 | Domaine | Présence | État réel |
 |---|---|---|
 | Authentification e-mail | Frontend et Supabase Auth | URL de retour, SMTP et protection contre les mots de passe compromis à confirmer |
-| Telegram | `telegram-auth` v14 et `link-owner-telegram` v1 actifs | Aucune liaison OWNER enregistrée ; BotFather à vérifier |
+| Telegram | `telegram-auth` v19 et `link-owner-telegram` v6 actifs | Une association OWNER est enregistrée ; l’URL Mini App BotFather et le compte cible restent à confirmer |
 | AYET | Fonction `ayet-rewards` v11 active | Compte éditeur, secrets, adslots et test callback non confirmés ; zéro événement observé |
 | Offerwall.GG | Composant frontend et migration locale | Fonction distante absente ; migration non enregistrée à distance ; non opérationnel |
 | Publicités / PPC | Emplacements visuels de démonstration | Désactivés ; aucun partenaire confirmé |
-| Cartes cadeaux | Tables et écran OWNER présents | Zéro catalogue et zéro carte enregistrés ; aucun fournisseur confirmé |
+| Cartes cadeaux | Parcours UI et OWNER retirés lors de la livraison | Tables, RPC et migrations conservés ; zéro catalogue, carte et commande au relevé |
 | Retraits / paiements | Modèle de demandes et garde-fous présents | Aucun prestataire de paiement ou de virement confirmé |
 | Poker | Adaptateur et paramètres présents | `not_configured`, sandbox ; argent réel, KYC et wallet réel désactivés |
-| IA | Fonctions OWNER, chat privé et pronostics actives | Code courant basé sur OpenAI ; clé et quota non vérifiés. PR multi-fournisseurs #108 non fusionnée |
-| Mémoire Cloud | Écran et sources expérimentales présents | Fonction et migrations absentes de la production ; choix Blomp vs FTP/SFTP à réconcilier |
+| IA | `private-chat` v21, `user-assistant` v1 et `prediction-agent` v20 actifs | Assistant utilisateur séparé ; fournisseur IA gratuit à confirmer côté secrets ; météo Open-Meteo active, sport bloqué sans source autorisée |
+| Mémoire Cloud / Blomp | `memory-cloud` v2, `ai-memory` v3 et `blomp-account-manager` v2 actifs | Comptes Blomp, secrets et tests de stockage aller-retour à confirmer avant activation des écritures |
 | Google / Apple OAuth | Boutons conditionnels | Identifiants et fournisseurs Supabase non confirmés |
 | E-mail transactionnel | Messagerie interne présente | SMTP externe non confirmé |
-| iOS / Android | Architecture documentée | Aucun projet natif, binaire signé ou publication App Store / Play Store dans l'arborescence actuelle |
+| iOS / Android | Hors périmètre validé le 5 décembre | Aucun projet natif à conserver ou publier ; le responsive mobile Telegram reste maintenu |
 | Google Cloud | Terraform et procédures d'audit présents | Provisionnement et exécution en production non confirmés |
 
 ## 5. Espace OWNER et agents
@@ -104,7 +108,7 @@ Consulter le [registre détaillé des partenaires et prestataires](./integration
 - Le registre des spécialistes actifs `owner_agent_specialists` contient zéro entrée.
 - Le Contremaître `owner-control-agent` est actif. Le worker `owner-agent-worker` est déployé, mais son rôle d'automatisation reste bloqué tant que le rôle correspondant n'est pas activé selon les contrôles OWNER.
 - Les 56 rôles configurés ne signifient pas 56 processus autonomes exécutant des tâches. Les spécialistes restent consultatifs tant que leurs outils et autorisations d'exécution ne sont pas effectivement connectés.
-- La table `owner_telegram_links` contient zéro liaison : l'identité Telegram du propriétaire n'est pas encore associée à son compte CASH ZONE.
+- La table `owner_telegram_links` contient une association ; l'identité, la cible BotFather et le fonctionnement réel de la Mini App doivent encore être vérifiés de bout en bout.
 - Les opérations de secrets et de synchronisation sensibles gardent leurs exigences de session OWNER et MFA AAL2. Aucun contournement de sécurité n'est prévu.
 
 ## 6. Alertes de sécurité Supabase à traiter
