@@ -58,6 +58,7 @@ Deno.serve(async request => {
   let storage: Awaited<ReturnType<typeof resolveBlompStorageAccount>> | null = null;
   let objectKey = "";
   let objectUploaded = false;
+  let metadataCreated = false;
   try {
     const body = await request.json();
     const conversationId = typeof body?.conversation_id === "string" ? body.conversation_id : "";
@@ -134,14 +135,18 @@ Deno.serve(async request => {
       storage_account_id: storage.id
     });
     if (metadataError) throw new Error("CONVERSATION_ARCHIVE_METADATA_FAILED");
+    metadataCreated = true;
 
-    await admin.from("memory_storage_audit").insert({
+    const { error: auditError } = await admin.from("memory_storage_audit").insert({
       owner_id: ownerId,
       action: "UPLOAD",
       provider: "blomp_s3",
       object_key: objectKey,
-      outcome: "SUCCESS"
+      outcome: "SUCCESS",
+      storage_account_id: storage.id,
+      details: { namespace: "DATA_ARCHIVES", conversation_id: conversationId, message_count: messages.length, checksum_sha256: checksum }
     });
+    if (auditError) throw new Error("CONVERSATION_ARCHIVE_AUDIT_FAILED");
     return respond({
       ok: true,
       object_key: objectKey,
@@ -151,6 +156,11 @@ Deno.serve(async request => {
       message: "Historique OWNER archivé et chiffré sur Blomp. L’historique actif reste dans Supabase pour la synchronisation temps réel."
     }, 200, headers);
   } catch (error) {
+    if (metadataCreated && objectKey) {
+      const { error: cleanupMetadataError } = await admin.from("memory_storage_objects")
+        .delete().eq("owner_id", ownerId).eq("object_key", objectKey);
+      if (cleanupMetadataError) console.error("Conversation archive metadata cleanup failed.");
+    }
     if (objectUploaded && storage && objectKey) {
       try { await storage.client.send(new DeleteObjectCommand({ Bucket: storage.bucket, Key: objectKey })); }
       catch { console.error("Conversation archive cleanup failed."); }
