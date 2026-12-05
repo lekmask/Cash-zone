@@ -137,19 +137,7 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
         .eq("id", messageId)
         .eq("owner_id", session.user.id);
 
-      const { error: resultMessageError } = await supabase.from("owner_agent_messages").insert({
-        owner_id: session.user.id,
-        channel_key: "foreman",
-        sender_key: "owner-control-agent",
-        recipient_key: "owner",
-        message_type: "RESULT",
-        body: data.text,
-        status: "COMPLETED",
-        task_id: taskId
-      });
-      setNotice(resultMessageError
-        ? "Réponse reçue et tâche enregistrée. L'archivage du message de résultat a échoué."
-        : "Réponse du Contremaître reçue et enregistrée.");
+      setNotice("Réponse du Contremaître reçue et résultat enregistré dans la tâche.");
       setDraft("");
       await refresh();
     } catch (sendError) {
