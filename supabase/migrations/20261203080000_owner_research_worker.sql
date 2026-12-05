@@ -208,11 +208,11 @@ begin
   if not found then
     raise exception 'Valid researcher lease required' using errcode = '42501';
   end if;
-  -- Keep the idea SHARED for the duration of the append-only report write.
+  -- A concurrent archive/status update must wait until this report insert completes.
   perform 1 from public.owner_revenue_ideas i
   where i.id = p_idea_id and i.owner_id = p_owner_id
     and i.workstream_id = 'SHARED' and i.status = 'SHARED'
-  for key share;
+  for share;
   if not found then
     raise exception 'Only explicitly shared ideas may be reported' using errcode = '42501';
   end if;
