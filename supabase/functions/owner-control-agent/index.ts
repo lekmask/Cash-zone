@@ -299,10 +299,10 @@ Deno.serve(async request => {
     conversationId = typeof body?.conversation_id === "string" ? body.conversation_id : "";
     if (body?.trigger_source === "queue_worker") triggerSource = "queue_worker";
   } catch { return json(400, { error: "Requête JSON invalide." }); }
-  if (typeof prompt !== "string" || promptText.length < 2 || prompt.length > 5000) {
+  if (typeof prompt !== "string" || prompt.trim().length < 2 || prompt.length > 5000) {
     return json(400, { error: "La demande doit contenir entre 2 et 5000 caractères." });
   }
-  let promptText = promptText;
+  let promptText = prompt.trim();
   if (conversationId) {
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuidPattern.test(conversationId)) return json(400, { error: "Identifiant de conversation invalide." });
