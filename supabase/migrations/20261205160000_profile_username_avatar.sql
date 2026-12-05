@@ -7,7 +7,7 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS avatar_path text;
 
 UPDATE public.profiles
-SET username = 'membre_' || lower(substr(replace(id::text, '-', ''), 1, 8))
+SET username = 'membre_' || lower(substr(replace(id::text, '-', ''), 1, 12))
 WHERE username IS NULL OR btrim(username) = '';
 
 ALTER TABLE public.profiles
