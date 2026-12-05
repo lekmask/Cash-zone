@@ -143,6 +143,11 @@ Deno.serve(async request => {
         .select("id,space,object_key,label,content_type,checksum_sha256,namespace,storage_account_id")
         .eq("owner_id", ownerId).eq("object_key", key).maybeSingle();
       if (recordError || !record) return json({ error: "Fichier introuvable." }, 404, headers);
+      if (action === "delete") {
+        const { data: settings, error: settingsError } = await admin.from("memory_storage_settings").select("writes_enabled").eq("owner_id", ownerId).maybeSingle();
+        if (settingsError) throw new Error("MEMORY_STORAGE_SETTINGS_LOOKUP_FAILED");
+        if (settings?.writes_enabled !== true) return json({ error: "La suppression est bloquée tant que la politique d’écriture Blomp est désactivée." }, 409, headers);
+      }
       if (!record.storage_account_id || !record.namespace || !isBlompNamespace(record.namespace)) {
         return json({ error: "Ce fichier utilise encore l'ancien stockage simple. Il faut le migrer explicitement avant cette opération." }, 409, headers);
       }
