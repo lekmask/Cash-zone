@@ -103,7 +103,6 @@ function Status({ value }) {
 export default function OwnerStudio() {
   const [section, setSection] = useState(() => { const requested = new URLSearchParams(window.location.search).get("ownerSection"); return OWNER_SECTIONS.has(requested) ? requested : "Tableaux de bord"; });
   const [session, setSession] = useState(null);
-  const [canonicalOwnerId, setCanonicalOwnerId] = useState("");
   const [profile, setProfile] = useState(null);
   const [authState, setAuthState] = useState("checking");
   const [authError, setAuthError] = useState("");
@@ -117,7 +116,6 @@ export default function OwnerStudio() {
   const [taskPrompt, setTaskPrompt] = useState("");
   const [taskCategory, setTaskCategory] = useState("GENERAL");
   const [creatingTask, setCreatingTask] = useState(false);
-  const [workerBusy, setWorkerBusy] = useState(false);
   const [inspectionBusy, setInspectionBusy] = useState(false);
   const [lastInspection, setLastInspection] = useState(null);
   const [specialistRoster, setSpecialistRoster] = useState([]);
@@ -142,42 +140,41 @@ export default function OwnerStudio() {
   const [mfaSecret, setMfaSecret] = useState("");
 
   const loadTasks = useCallback(async () => {
-    if (!supabase || !canonicalOwnerId) return;
+    if (!supabase || !session?.access_token) return;
     setTasksLoading(true);
     setTaskError("");
     try {
-      const { data, error } = await supabase
-        .from("owner_agent_tasks")
-        .select("id,title,prompt,category,status,result,created_at,updated_at")
-        .eq("owner_id", canonicalOwnerId)
-        .order("created_at", { ascending: false })
-        .limit(100);
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: { action: "status", limit: 100 }
+      });
       if (error) throw error;
-      setTasks(data || []);
+      if (!data?.ok || !Array.isArray(data.items)) {
+        throw new Error(data?.error || "Réponse invalide de la passerelle OWNER.");
+      }
+      setTasks(data.items);
     } catch (error) {
       setTaskError(error?.message || "Impossible de charger la file de tâches.");
     } finally {
       setTasksLoading(false);
     }
-  }, [canonicalOwnerId]);
+  }, [session?.access_token]);
 
-  const resolveCanonicalOwner = async (fallbackUserId) => {
-    const { data, error } = await supabase.rpc("current_owner_account_id");
-    if (error?.code === "PGRST202" && fallbackUserId) {
-      setCanonicalOwnerId(fallbackUserId);
-      return fallbackUserId;
-    }
+  const resolveCanonicalOwner = async () => {
+    const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+      body: { action: "status", limit: 1 }
+    });
     if (error) throw error;
-    if (typeof data !== "string" || !data) throw new Error("Espace OWNER partagé indisponible : vérifie la MFA AAL2.");
-    setCanonicalOwnerId(data);
-    return data;
+    if (!data?.ok || typeof data.owner_id !== "string" || !data.owner_id) {
+      throw new Error(data?.error || "Espace OWNER partagé indisponible : vérifie la MFA AAL2.");
+    }
+    return data.owner_id;
   };
 
   const prepareOwnerSession = async (currentSession, currentProfile) => {
     const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (assuranceError) throw assuranceError;
     if (assurance?.currentLevel === "aal2") {
-      await resolveCanonicalOwner(currentSession.user.id);
+      await resolveCanonicalOwner();
       setSession(currentSession);
       setProfile(currentProfile);
       setAuthState("owner");
@@ -241,7 +238,7 @@ export default function OwnerStudio() {
       if (assurance?.currentLevel !== "aal2" || !sessionData?.session) {
         throw new Error("La session n'a pas atteint le niveau AAL2. Vérifie le code MFA puis réessaie.");
       }
-      await resolveCanonicalOwner(sessionData.session.user.id);
+      await resolveCanonicalOwner();
       setSession(sessionData.session);
       setMfaCode("");
       setMfaQrCode("");
@@ -412,10 +409,6 @@ export default function OwnerStudio() {
     }
   };
 
-  useEffect(() => {
-    if (authState === "owner") runArchitectureInspection("manual");
-  }, [authState]);
-
   const createTask = async event => {
     event.preventDefault();
     if (!supabase || !session?.user?.id || creatingTask) return;
@@ -428,20 +421,22 @@ export default function OwnerStudio() {
     setCreatingTask(true);
     setTaskError("");
     try {
-      const inspection = await runArchitectureInspection("task_created");
-      if (!inspection) throw new Error("Inspection obligatoire indisponible : la tâche n’a pas été créée.");
-      const { error } = await supabase.from("owner_agent_tasks").insert({
-        owner_id: canonicalOwnerId,
-        title,
-        prompt,
-        category: taskCategory,
-        resource_keys: [`domain:${taskCategory.toLowerCase()}`],
-        status: "REQUESTED"
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: {
+          action: "submit",
+          request_id: window.crypto.randomUUID(),
+          title,
+          prompt,
+          category: taskCategory,
+          agent_key: "owner-control-agent",
+          source_device: "unknown"
+        }
       });
       if (error) throw error;
+      if (!data?.accepted) throw new Error(data?.error || "La passerelle n'a pas accepté l'ordre.");
       setTaskTitle("");
       setTaskPrompt("");
-      setNotice("Tâche enregistrée après inspection complète de la base.");
+      setNotice("Ordre transmis au Contremaître et inscrit dans le journal sécurisé.");
       await loadTasks();
     } catch (error) {
       setTaskError(error?.message || "La tâche n’a pas pu être enregistrée.");
@@ -458,17 +453,20 @@ export default function OwnerStudio() {
     setTaskAction(task.id);
     setTaskError("");
     try {
-      const inspection = await runArchitectureInspection("task_updated");
-      if (!inspection) throw new Error("Inspection obligatoire indisponible : la tâche n’a pas été modifiée.");
-      const { error } = await supabase.from("owner_agent_tasks")
-        .update({ status: nextStatus, updated_at: new Date().toISOString() })
-        .eq("id", task.id)
-        .eq("owner_id", canonicalOwnerId)
-        .eq("status", task.status);
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: {
+          action: "transition",
+          task_id: task.id,
+          expected_status: task.status,
+          next_status: nextStatus,
+          source_device: "unknown"
+        }
+      });
       if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || "La transition n'a pas été acceptée.");
       setNotice(nextStatus === "CANCELLED"
-        ? "Tâche annulée après inspection complète."
-        : "Tâche remise en attente après inspection complète.");
+        ? "Tâche annulée et événement enregistré dans le journal sécurisé."
+        : "Tâche remise en attente et événement enregistré dans le journal sécurisé.");
       await loadTasks();
     } catch (error) {
       setTaskError(error?.message || "Impossible de modifier cette tâche.");
@@ -477,27 +475,7 @@ export default function OwnerStudio() {
     }
   };
 
-  const processNextTask = async () => {
-    if (!supabase || workerBusy) return;
-    setWorkerBusy(true);
-    setTaskError("");
-    setNotice("");
-    try {
-      const { data, error } = await supabase.functions.invoke("owner-agent-worker", { body: {} });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      if (data?.no_task) {
-        setNotice(data.message || "Aucune tâche éligible dans la file.");
-      } else {
-        setNotice(`Tâche « ${data?.title || "OWNER"} » terminée par les équipes IA.`);
-      }
-      await loadTasks();
-    } catch (error) {
-      setTaskError(error?.message || "Worker indisponible. Vérifie que la migration et la fonction serveur sont activées.");
-    } finally {
-      setWorkerBusy(false);
-    }
-  };
+
 
   const sendToAgent = async (event, suggestedText = null) => {
     event?.preventDefault?.();
@@ -786,7 +764,7 @@ export default function OwnerStudio() {
 
       {section === "Tâches" && <div className="om-page">
         {lastInspection && <div className="om-inspection-status">Dernière inspection : {new Date(lastInspection.at).toLocaleString("fr-FR")} · {lastInspection.specialists} métiers actifs · empreinte {lastInspection.fingerprint?.slice(0,12)}</div>}
-          <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" onClick={processNextTask} disabled={workerBusy || (counts.requested===0 && counts.processing===0)}>{workerBusy?"Traitement…":"Traiter la prochaine tâche"} <ArrowRight size={15}/></button></div></div>
+          <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" disabled title="Activation du runtime et validation OWNER requises">Traitement en attente d’activation <ArrowRight size={15}/></button></div></div>
         <div className="om-task-layout">
           <form className="om-panel om-task-form" onSubmit={createTask}>
             <header><div><small>NOUVELLE MISSION</small><h3>Donner une tâche au contremaître</h3></div><Plus size={18}/></header>
@@ -794,7 +772,7 @@ export default function OwnerStudio() {
             <label>Catégorie<select value={taskCategory} onChange={event=>setTaskCategory(event.target.value)}>{CATEGORIES.map(category=><option key={category} value={category}>{category}</option>)}</select></label>
             <label>Consigne détaillée<textarea value={taskPrompt} onChange={event=>setTaskPrompt(event.target.value)} maxLength={5000} rows={5} placeholder="Décris le résultat attendu, les limites et les critères de réussite…" required/></label>
             <button className="om-button" type="submit" disabled={creatingTask}>{creatingTask?"Enregistrement…": "Ajouter à la file"} <ArrowRight size={15}/></button>
-            <small className="om-form-help">La tâche est enregistrée avec le statut EN ATTENTE. Elle ne sera pas exécutée tant qu’un worker serveur n’est pas activé.</small>
+            <small className="om-form-help">La tâche est enregistrée et auditée. Son exécution reste bloquée jusqu’à l’activation contrôlée du runtime par l’OWNER.</small>
           </form>
           <section className="om-panel om-queue"><header><div><small>TRAVAIL ENREGISTRÉ</small><h3>Historique des tâches</h3></div><span>{counts.total} total</span></header>
             <div className="om-filter">{[["ALL","Toutes"],["REQUESTED","En attente"],["PROCESSING","En cours"],["COMPLETED","Terminées"],["FAILED","Échecs"],["CANCELLED","Annulées"]].map(([value,label])=><button key={value} className={filter===value?"selected":""} onClick={()=>setFilter(value)}>{label}</button>)}</div>
