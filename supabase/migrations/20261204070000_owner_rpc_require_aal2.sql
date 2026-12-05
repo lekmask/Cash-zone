@@ -1,6 +1,6 @@
 -- Require a verified AAL2 session for sensitive OWNER RPCs.
--- This migration is prepared on an isolated audit branch; do not apply to production
--- until the owner has enrolled MFA and the positive/negative tests have passed.
+-- This migration must pass disposable local replay and positive/negative OWNER tests
+-- before any production application. Preserve the live owner_account_members guard.
 
 create or replace function public.is_owner_aal2()
 returns boolean
@@ -13,8 +13,9 @@ as $$
      and coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
      and exists (
        select 1
-       from public.profiles p
-       where p.id = auth.uid()
+       from public.owner_account_members m
+       join public.profiles p on p.id = m.member_user_id
+       where m.member_user_id = auth.uid()
          and p.role = 'OWNER'
      );
 $$;
@@ -134,4 +135,4 @@ end;
 $$;
 
 comment on function public.is_owner_aal2() is
-  'True only for the authenticated OWNER when the JWT assurance level is aal2.';
+  'True only for a member of the OWNER account with a JWT assurance level of aal2.';
