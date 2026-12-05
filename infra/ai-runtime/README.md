@@ -8,10 +8,10 @@ Gateway: LiteLLM
 ## Existing resources verified
 
 - The production branch already contains `src/AIArchitecture.jsx` and `src/ai-architecture.css`.
-- The current graph editor saves its graph to browser `localStorage`; it is not yet a collaborative server-backed graph.
+- The current graph editor still saves its editable layout to browser `localStorage`; it is not yet a collaborative server-backed graph. This branch adds a live read-only event feed from the existing `owner_agent_messages` table, using the existing Realtime publication. That feed synchronizes foreman task/message status, not graph layout.
 - Supabase already contains the agent registry, permission catalog/grants, task queue, resource locks, agent messages and architecture audit snapshots.
 - The current `owner_architecture_snapshots` table is an audit snapshot store. Do not repurpose it as mutable graph state.
-- The existing shared AI provider adapter supports Groq, OpenRouter, Cloudflare and Ollama. Ollama requires a private HTTPS endpoint protected by Cloudflare Access. It does not yet support LiteLLM, llama.cpp, vLLM or LocalAI.
+- The shared AI provider adapter supports Groq, OpenRouter, Cloudflare and Ollama, and this branch adds a guarded LiteLLM gateway adapter for four fixed aliases. Ollama's direct provider path still requires a private HTTPS endpoint protected by Cloudflare Access. llama.cpp, vLLM and LocalAI still require deployed backend endpoints behind LiteLLM.
 - Google Cloud Terraform currently defines a read-only GitHub audit identity. It does not provision GPU/CPU inference capacity or deploy these engines.
 
 ## Target topology
@@ -70,6 +70,10 @@ The existing graph editor is local-only. The target server-backed design is addi
 - keep secrets, API keys and private endpoint credentials out of graph JSON.
 
 No migration is included in this foundation because the production migration history currently needs reconciliation. Do not apply a schema change until the migration replay and negative permission tests pass.
+
+## Migration history reconciliation — blocking
+
+A live comparison performed on 2026-12-05 found 62 SQL migration files in the GitHub branch versus 49 migration versions recorded in the connected Supabase project. Fourteen local migration versions are absent from the remote history, and one remote migration version is absent from the repository. Do not apply any migration or deploy schema changes until the mismatch is investigated and reconciled against the exact SQL contents and production schema. Do not mark migrations as applied or delete files merely to make counts match.
 
 ## Rollout gates
 
