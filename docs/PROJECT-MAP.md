@@ -44,7 +44,7 @@ Les anciennes URL Bolt, les branches Git et les archives ZIP ne sont pas des env
 
 Le snapshot `supabase/migrations/remote-history.json` est actualisé avec l'historique distant observé le 5 décembre, y compris Blomp multi-comptes et les deux migrations de cette livraison. Il décrit les versions et leurs fichiers source ; il ne constitue pas une comparaison cryptographique du SQL.
 
-Les quatre fichiers présents dans le dépôt mais absents de l'historique distant observé restent volontairement en attente :
+Les trois fichiers présents dans le dépôt mais absents de l'historique distant observé restent volontairement en attente :
 
 1. `20261203080000_owner_research_worker.sql`
 2. `20261203120000_offerwall_gg_rewards.sql`
@@ -55,7 +55,7 @@ Les migrations de stockage mémoire Blomp et Realtime sont déjà reliées à le
 
 La migration distante `20261204035149_owner_telegram_identity_link` est reliée au fichier local `20261204040000_011_owner_telegram_identity.sql` par un alias explicite. Ce décalage de nommage n'autorise pas à renommer ou rejouer une migration déjà appliquée.
 
-**Interdiction de livraison automatique :** ne pas exécuter `supabase db push`, `npm run supabase:push` ou `npm run supabase:deploy` tant que les quatre sources en attente n'ont pas été examinées, testées sur une base isolée, rapprochées du schéma distant et couvertes par une sauvegarde restaurable. Ne pas supprimer ni marquer manuellement des versions pour faire disparaître l'écart.
+**Interdiction de livraison automatique :** ne pas exécuter `supabase db push`, `npm run supabase:push` ou `npm run supabase:deploy` tant que les trois sources en attente n'ont pas été examinées, testées sur une base isolée, rapprochées du schéma distant et couvertes par une sauvegarde restaurable. Ne pas supprimer ni marquer manuellement des versions pour faire disparaître l'écart.
 
 ### Fonctions serveur actives
 
@@ -225,7 +225,7 @@ Cette section supersède les anciens nombres de tables, migrations et fonctions 
 
 - Supabase `cash-zone` : `ACTIVE_HEALTHY`, PostgreSQL 17.
 - Schéma `public` : **61 tables**, RLS activé sur **61/61**.
-- Historique distant : **59 migrations**. Dépôt : **63 fichiers SQL** après archivage de cinq doublons strictement identiques et de deux révisions locales supersédées par des migrations canoniques distantes. Le snapshot `supabase/migrations/remote-history.json` correspond aux 59 versions observées et conserve l'alias de la migration Realtime distante `20261205165504` vers `20261205190000_enable_rls_scoped_realtime_sync.sql`. Quatre fichiers SQL locaux restent sans correspondance distante ou alias explicite ; ils doivent être revus individuellement et ne doivent pas être poussés automatiquement. Les sources archivées sont conservées intégralement dans `docs/audit/`, hors du dossier des migrations.
+- Historique distant : **59 migrations**. Dépôt : **62 fichiers SQL** après archivage de cinq doublons strictement identiques et de trois révisions locales supersédées ou incompatibles avec les migrations canoniques de production. Le snapshot `supabase/migrations/remote-history.json` correspond aux 59 versions observées et conserve l'alias de la migration Realtime distante `20261205165504` vers `20261205190000_enable_rls_scoped_realtime_sync.sql`. Trois fichiers SQL locaux restent sans correspondance distante ou alias explicite ; ils doivent être revus individuellement et ne doivent pas être poussés automatiquement. Les sources archivées sont conservées intégralement dans `docs/audit/`, hors du dossier des migrations.
 - Edge Functions : **15 actives** au relevé.
 - Contrôles Supabase : avertissements sur la protection des mots de passe compromis désactivée, 35 fonctions `SECURITY DEFINER` appelables par `authenticated` et 17 tables avec plusieurs politiques permissives. Les contrôles sécurité, performance et santé ont répondu. Les fonctions OWNER échantillonnées vérifient `is_owner()`, qui impose l'identité OWNER et le niveau AAL2 ; les fonctions non OWNER doivent rester examinées individuellement. Aucun changement de privilèges n'est autorisé sur la seule base de l'avertissement agrégé.
 - Le schéma de sauvegarde `cashzone_backup_20261204_01` contient 50 tables avec RLS désactivé, mais les contrôles SQL confirment l'absence de privilège USAGE du schéma pour `anon` et `authenticated` et zéro privilège de table pour ces rôles. Ces tables ne sont donc pas accessibles via ces rôles dans l'état vérifié. Ne pas appliquer automatiquement le SQL de remédiation générique : cela pourrait verrouiller l'accès des outils de restauration.
