@@ -36,7 +36,7 @@ jobs:
         with:
           deno-version: 2.x
       - name: Type-check OWNER Edge Functions
-        run: deno check --node-modules-dir=auto supabase/functions/owner-control-agent/index.ts supabase/functions/owner-agent-worker/index.ts supabase/functions/ai-permission-control/index.ts supabase/functions/owner-research-worker/index.ts supabase/functions/owner-architecture-inspector/index.ts supabase/functions/owner-agent-scheduler/index.ts supabase/functions/integration-control-agent/index.ts supabase/functions/telegram-auth/index.ts supabase/functions/ayet-rewards/index.ts supabase/functions/prediction-agent/index.ts supabase/functions/private-chat/index.ts supabase/functions/memory-cloud/index.ts supabase/functions/conversation-archive-guarded/index.ts supabase/functions/offerwall-gg-rewards/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/owner-control-agent/index.ts supabase/functions/owner-agent-worker/index.ts supabase/functions/ai-permission-control/index.ts supabase/functions/owner-research-worker/index.ts supabase/functions/owner-architecture-inspector/index.ts supabase/functions/owner-agent-scheduler/index.ts supabase/functions/integration-control-agent/index.ts supabase/functions/telegram-auth/index.ts supabase/functions/ayet-rewards/index.ts supabase/functions/prediction-agent/index.ts supabase/functions/private-chat/index.ts supabase/functions/memory-cloud/index.ts supabase/functions/conversation-archive-guarded/index.ts supabase/functions/memory-cloud-multi/index.ts supabase/functions/offerwall-gg-rewards/index.ts
       - name: Test OWNER AAL2 claim guard and Telegram authentication
         run: deno test supabase/functions/_shared/owner-mfa.test.ts supabase/functions/_shared/memory-cloud-security.test.ts supabase/functions/_shared/research-safety_test.ts supabase/functions/_shared/telegram-init-data.test.ts
       - name: Verify partner callback safeguards (no real wallet writes)
@@ -62,7 +62,7 @@ jobs:
           text = re.sub(r",\s*([}\]])", r"\1", text)
           config = json.loads(text)
           assert config["project_id"] == "cash-zone"
-          expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "owner-agent-worker": True, "owner-architecture-inspector": False, "owner-agent-scheduler": False, "integration-control-agent": True, "memory-cloud": True, "blomp-account-manager": True, "conversation-archive-guarded": True}
+          expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "owner-agent-worker": True, "owner-architecture-inspector": False, "owner-agent-scheduler": False, "integration-control-agent": True, "memory-cloud": True, "blomp-account-manager": True, "conversation-archive-guarded": True, "memory-cloud-multi": True}
           for name, verify_jwt in expected.items():
               assert config["functions"][name]["verify_jwt"] is verify_jwt, name
           print("Active Supabase JSONC config and JWT settings are valid.")
