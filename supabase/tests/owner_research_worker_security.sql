@@ -19,10 +19,13 @@ select extensions.ok(
   position('STATUS = ''SHARED''' in upper(pg_get_functiondef(
     'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
   ))) > 0
+  and position('FOR SHARE' in upper(pg_get_functiondef(
+    'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
+  ))) > 0
   and position('FOR KEY SHARE' in upper(pg_get_functiondef(
     'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
-  ))) > 0,
-  'report writer only appends while the idea remains SHARED'
+  ))) = 0,
+  'report writer blocks concurrent status changes while appending a SHARED idea'
 );
 
 select extensions.ok(
