@@ -185,8 +185,33 @@ export default function MemoryCloud({ onNotice }) {
 
   const downloadObject = async object => {
     try {
-      const result = await invoke("download", { key: object.object_key });
-      window.open(result.downloadUrl, "_blank", "noopener,noreferrer");
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData?.session?.access_token) throw new Error("Session OWNER introuvable. Reconnecte-toi.");
+      const projectUrl = import.meta.env.VITE_SUPABASE_URL;
+      const publicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
+      if (!projectUrl || !publicKey) throw new Error("Configuration Supabase publique indisponible.");
+      const response = await fetch(`${projectUrl.replace(/\\/$/, "")}/functions/v1/memory-cloud`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${sessionData.session.access_token}`,
+          "apikey": publicKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ action: "download", key: object.object_key })
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload?.error || `Téléchargement impossible (HTTP ${response.status}).`);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = object.label || "archive";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
     } catch (err) { setError(err?.message || "Téléchargement impossible."); }
   };
 
