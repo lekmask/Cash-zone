@@ -85,6 +85,11 @@ jobs:
 
       - name: Run Offerwall.GG integration checks
         run: npm run offerwall:check
+      - name: Run ChatGPT export parser tests
+        run: npm run test:chat-import
+
+      - name: Verify local Supabase migration mapping
+        run: npm run supabase:migrations:verify
 
       - name: Prepare GitHub Pages artifact
         run: |
