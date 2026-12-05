@@ -1,10 +1,11 @@
 -- Exercise the manifest reconciliation against a real disposable OWNER fixture.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(11);
+select extensions.plan(12);
 
 create temporary table agent_manifest_test_owner (id uuid primary key) on commit preserve rows;
+create temporary table agent_manifest_test_non_owner (id uuid primary key) on commit preserve rows;
 
-do $$
+do $
 declare
   v_owner_id uuid := gen_random_uuid();
 begin
@@ -21,8 +22,21 @@ begin
   update public.profiles set role = 'OWNER' where id = v_owner_id;
   insert into agent_manifest_test_owner(id) values (v_owner_id);
   perform public.owner_reconcile_manifest_roles(v_owner_id);
+
+  v_owner_id := gen_random_uuid();
+  insert into auth.users (
+    id, instance_id, aud, role, email, encrypted_password,
+    email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) values (
+    v_owner_id, '00000000-0000-0000-0000-000000000000',
+    'authenticated', 'authenticated',
+    'cz-agent-registry-non-owner-' || v_owner_id::text || '@example.invalid',
+    '', now(), '{"provider":"email","providers":["email"]}'::jsonb,
+    '{"display_name":"Disposable non-OWNER test"}'::jsonb, now(), now()
+  );
+  insert into agent_manifest_test_non_owner(id) values (v_owner_id);
 end;
-$$;
+$;
 
 select extensions.ok(
   to_regprocedure('public.owner_reconcile_manifest_roles(uuid)') is not null,
@@ -36,10 +50,19 @@ select extensions.ok(
   'only service_role may execute manifest reconciliation'
 );
 
+select extensions.ok(
+  exists (
+    select 1 from public.profiles p
+    join agent_manifest_test_non_owner n on n.id = p.id
+    where p.role <> 'OWNER'
+  ),
+  'the negative fixture is a real non-OWNER profile'
+);
+
 select extensions.throws_ok(
-  $$ select public.owner_reconcile_manifest_roles('00000000-0000-0000-0000-000000000001'::uuid) $$,
+  $ select public.owner_reconcile_manifest_roles((select id from agent_manifest_test_non_owner)) $,
   'P0001', 'OWNER profile required',
-  'reconciliation rejects an id that is not an OWNER profile'
+  'reconciliation rejects an existing non-OWNER profile'
 );
 
 select extensions.is(
@@ -140,6 +163,11 @@ select extensions.ok(
   'reconciliation function is SECURITY DEFINER with a pinned search_path'
 );
 
-delete from auth.users where id = (select id from agent_manifest_test_owner);
+delete from auth.users where id in (
+  select id from agent_manifest_test_owner
+  union all
+  select id from agent_manifest_test_non_owner
+);
+drop table agent_manifest_test_non_owner;
 drop table agent_manifest_test_owner;
 select * from extensions.finish();
