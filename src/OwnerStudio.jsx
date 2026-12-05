@@ -128,6 +128,7 @@ export default function OwnerStudio() {
   const [chatPrompt, setChatPrompt] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [chatArchiveBusy, setChatArchiveBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [orchestrationMode, setOrchestrationMode] = useState("supervised");
@@ -555,6 +556,51 @@ export default function OwnerStudio() {
     }
   };
 
+  const archiveOwnerConversation = async () => {
+    if (!supabase || !session?.user?.id || !chatConversationId || chatArchiveBusy) return;
+    setChatArchiveBusy(true);
+    setChatError("");
+    try {
+      const { data: messages, error: historyError } = await supabase
+        .from("assistant_messages")
+        .select("id,request_id,role,content,created_at")
+        .eq("conversation_id", chatConversationId)
+        .order("created_at", { ascending: true })
+        .limit(1000);
+      if (historyError) throw historyError;
+      if (!messages?.length) throw new Error("La conversation ne contient encore aucun message à archiver.");
+      const archive = {
+        format: "cash-zone-owner-conversation",
+        version: 1,
+        source: "cash-zone-owner-foreman",
+        conversation_id: chatConversationId,
+        exported_at: new Date().toISOString(),
+        message_count: messages.length,
+        messages
+      };
+      const exportedAt = new Date().toISOString().replace(/[:.]/g, "-");
+      const filename = `cash-zone-owner-conversation-${exportedAt}.json`;
+      const file = new File([JSON.stringify(archive, null, 2)], filename, { type: "application/json" });
+      if (file.size > 4 * 1024 * 1024) throw new Error("Cette archive dépasse la limite de 4 Mio. Réduis la période avant de réessayer.");
+      const key = `owner/${session.user.id}/${crypto.randomUUID()}-foreman-chat.json`;
+      const form = new FormData();
+      form.append("action", "upload");
+      form.append("key", key);
+      form.append("space", "OWNER");
+      form.append("namespace", "OWNER");
+      form.append("label", filename);
+      form.append("file", file, filename);
+      const { data, error: uploadError } = await supabase.functions.invoke("memory-cloud", { body: form });
+      if (uploadError) throw uploadError;
+      if (data?.error) throw new Error(data.error);
+      setNotice("Copie chiffrée de la conversation enregistrée dans Blomp.");
+    } catch (error) {
+      setChatError(error?.message || "Archivage Blomp de la conversation impossible.");
+    } finally {
+      setChatArchiveBusy(false);
+    }
+  };
+
   const signInOwner = async event => {
     event.preventDefault();
     if (!supabase || loginBusy) return;
@@ -837,7 +883,7 @@ export default function OwnerStudio() {
       {section === "Assistant OWNER" && <div className="om-page">
         <div className="om-section-intro"><div><span className="om-eyebrow">AI COMMAND DESK</span><h2>Parler au contremaître</h2><p>Une demande est distribuée aux cinq responsables et aux dix sous-agents, puis consolidée par le contremaître si la fonction serveur est activée.</p></div></div>
         <section className="om-panel om-chat">
-          <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · consultation parallèle</small></div><span className="om-pill pending">Lecture seule</span></div>
+          <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · consultation parallèle</small></div><span className="om-pill pending">Lecture seule</span><button type="button" className="om-button secondary" onClick={archiveOwnerConversation} disabled={chatArchiveBusy||chatLoading||!chatConversationId||chat.length===0}><Archive size={15}/>{chatArchiveBusy?"Archivage…":"Archiver dans Blomp"}</button></div>
           <div className="om-chat-body">{chatLoading&&<p className="om-muted">Chargement de la discussion synchronisée…</p>}
             {chat.length===0&&!chatLoading&&<div className="om-chat-empty"><Sparkles size={25}/><b>Quelle mission doit-on organiser ?</b><p>Demande un audit, une correction proposée, un plan de test ou une revue d'architecture.</p>
               <div className="om-chat-quick-actions">
