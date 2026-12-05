@@ -30,6 +30,12 @@ jobs:
         run: npm run test:ai-policy
       - name: Test signed OWNER scheduler requests and replay protection
         run: npm run test:owner-scheduler && npm run test:owner-scheduler-policy
+
+      - name: Test OWNER orchestration runtime policy and security boundaries
+        run: npm run test:owner-runtime
+
+      - name: Test OWNER gateway HMAC signature
+        run: npm run test:owner-gateway
       - uses: denoland/setup-deno@4606d5cc6fb3f673efd4f594850e3f4b3e9d29cd # v2.0.0
         with:
           deno-version: 2.x
