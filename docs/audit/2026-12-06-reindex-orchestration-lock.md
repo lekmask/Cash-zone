@@ -115,7 +115,7 @@ Les tables `memory_storage_accounts`, `memory_storage_routes`, `memory_storage_o
 
 ### Edge Functions
 
-18 Edge Functions actives ont été recensées. Les fonctions avec `verify_jwt=false` incluent notamment `telegram-auth`, `ayet-rewards`, `link-owner-telegram` et `owner-architecture-inspector`. Certaines reposent sur des mécanismes d'authentification spécifiques (signature partenaire, initData Telegram ou contrôle applicatif) ; elles doivent être revues individuellement, sans conclure qu'elles sont vulnérables sur le seul indicateur `verify_jwt=false`.
+16 Edge Functions actives ont été recensées. Les fonctions avec `verify_jwt=false` incluent notamment `telegram-auth`, `ayet-rewards`, `link-owner-telegram` et `owner-architecture-inspector`. Certaines reposent sur des mécanismes d'authentification spécifiques (signature partenaire, initData Telegram ou contrôle applicatif) ; elles doivent être revues individuellement, sans conclure qu'elles sont vulnérables sur le seul indicateur `verify_jwt=false`.
 
 L'endpoint `ai-permission-control` expose encore `server_enforced=false` dans son état : les grants sont un registre de gouvernance, mais cela ne prouve pas qu'un moteur d'exécution général applique ces permissions avant chaque outil. Les agents du contremaître actuellement décrits dans le code sont consultatifs/lecture seule.
 
