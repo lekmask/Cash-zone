@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const scheduler = await readFile("supabase/functions/owner-agent-scheduler/index.ts", "utf8");
 const baseMigration = await readFile("supabase/migrations/20261130193635_005_owner_agent_tasks.sql", "utf8");
-const alignmentMigration = await readFile("supabase/migrations/20261205090000_align_owner_task_categories.sql", "utf8");
+const alignmentMigration = await readFile("supabase/migrations/20261205200000_align_owner_task_categories.sql", "utf8");
 
 function quotedValues(source, expression) {
   const match = source.match(expression);
