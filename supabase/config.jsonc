@@ -46,6 +46,9 @@
     "memory-cloud": {
       "verify_jwt": true
     },
+    "blomp-account-manager": {
+      "verify_jwt": true
+    },
     "ai-memory": {
       "verify_jwt": true
     },
