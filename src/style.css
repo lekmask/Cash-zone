@@ -1492,3 +1492,39 @@ body {
   }
   .owner-assistant-panel > header { top: -18px; }
 }
+
+
+/* Main OWNER workspace — consistent cards, compact forms and phone-safe layouts. */
+.owner-console { display:grid; gap:18px; width:100%; min-width:0; }
+.owner-command-hero { min-width:0; padding:clamp(18px,3vw,34px); border-radius:20px; }
+.owner-command-copy h1 { font-size:clamp(30px,5vw,54px); }
+.owner-workbench-grid, .owner-metrics-grid { min-width:0; }
+.owner-agent-workbench { grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
+.owner-metrics-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.owner-panel { min-width:0; padding:clamp(14px,2vw,20px); }
+.owner-panel-heading { flex-wrap:wrap; gap:10px; }
+.owner-management-form, .owner-record-card { min-width:0; }
+.owner-record-card input, .owner-record-card textarea, .owner-management-form input, .owner-management-form textarea { width:100%; min-width:0; max-width:100%; }
+.owner-record-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.owner-record-actions button { min-height:42px; }
+@media (max-width: 900px) {
+  .owner-metrics-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .owner-agent-workbench { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .owner-console { gap:13px; }
+  .owner-command-hero { padding:17px; border-radius:16px; }
+  .owner-command-topline { flex-wrap:wrap; gap:8px; }
+  .owner-command-copy h1 { font-size:34px; }
+  .owner-metrics-grid, .owner-agent-workbench, .owner-workbench-grid { grid-template-columns:minmax(0,1fr); }
+  .owner-panel { padding:14px; border-radius:14px; }
+  .owner-panel-heading { align-items:flex-start; }
+  .owner-management-form { display:grid; gap:10px; }
+  .owner-form-row { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; }
+  .owner-form-row > * { width:100%; min-width:0; }
+  .owner-record-card { display:grid; gap:10px; }
+  .owner-record-actions button { flex:1 1 130px; }
+  .owner-mail-status-grid { grid-template-columns:minmax(0,1fr); }
+  .owner-section-heading { align-items:flex-start; flex-direction:column; gap:5px; }
+  .owner-section-heading p { line-height:1.55; }
+}
