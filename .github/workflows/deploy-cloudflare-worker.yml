@@ -1,0 +1,102 @@
+name: Deploy CASH ZONE to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "vite.config.js"
+      - "wrangler.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy-cloudflare-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cash-zone-cloudflare-worker
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build and publish Telegram Mini App Worker
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: c8f1edb621d45e779131b41e105d663a
+      WORKER_URL: https://cash-zone.krs93bangbang.workers.dev/
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Worker assets
+        env:
+          VITE_SUPABASE_URL: https://gsybqmxspsuvtypmhtwr.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_SXRuPmibZoEjyjRcjezCiw_CV8pEMT-
+          VITE_SITE_URL: https://cash-zone.krs93bangbang.workers.dev/
+          VITE_OFFERWALL_GG_PUBLIC_KEY: ${{ vars.VITE_OFFERWALL_GG_PUBLIC_KEY }}
+        run: npm run build
+
+      - name: Check Cloudflare deployment credential
+        id: token
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Cloudflare deployment skipped. Add the repository Actions secret CLOUDFLARE_API_TOKEN, then run this workflow again."
+          fi
+
+      - name: Deploy static assets to Cloudflare Worker
+        if: steps.token.outputs.available == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: c8f1edb621d45e779131b41e105d663a
+          command: deploy --config wrangler.jsonc
+
+      - name: Verify live Telegram Mini App Worker
+        if: steps.token.outputs.available == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 --retry-all-errors "$WORKER_URL" -o "$RUNNER_TEMP/cash-zone-worker.html"
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const html = await readFile(process.env.RUNNER_TEMP + "/cash-zone-worker.html", "utf8");
+          if (!html.includes('id="root"') || !html.includes("CASH ZONE")) {
+            throw new Error("Cloudflare Worker HTML is missing the CASH ZONE app root or title.");
+          }
+          const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)]
+            .map(match => new URL(match[1], process.env.WORKER_URL).href);
+          if (!assets.some(url => url.endsWith(".js")) || !assets.some(url => url.endsWith(".css"))) {
+            throw new Error("Cloudflare Worker HTML does not reference JavaScript and CSS assets.");
+          }
+          for (const asset of assets) {
+            const response = await fetch(asset);
+            if (!response.ok) throw new Error(`Cloudflare asset failed: ${response.status} ${asset}`);
+            const body = await response.arrayBuffer();
+            if (body.byteLength === 0) throw new Error(`Cloudflare asset is empty: ${asset}`);
+          }
+          console.log(`Cloudflare Worker smoke test passed: HTML and ${assets.length} assets verified.`);
+          NODE
+
+      - name: Report deployment credential requirement
+        if: steps.token.outputs.available == 'false'
+        run: echo "Build passed. Worker publication awaits the CLOUDFLARE_API_TOKEN repository secret."
