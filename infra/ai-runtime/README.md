@@ -51,7 +51,7 @@ Do not expose LiteLLM's admin UI or management API publicly. Restrict management
 The existing GCP project configuration is read-only audit automation, not an inference deployment. Before provisioning:
 1. Confirm the cloud project, region, budget ceiling and billing owner.
 2. Estimate accelerator needs. vLLM generally requires GPU capacity; Ollama, llama.cpp and LocalAI may use CPU or GPU depending on model and throughput.
-3. Deploy the gateway and each inference backend in private services/subnets with authenticated service-to-service traffic.
+3. Deploy the gateway and each inference backend in private services/subnets with authenticated service-to-service traffic. Put vLLM behind an authenticated reverse proxy or service mesh: its own API-key option does not authenticate every server endpoint.
 4. Put model weights on persistent, access-controlled storage; this is separate from the Blomp memory archive.
 5. Publish only the gateway's private service address to the backend application.
 6. Add health probes, concurrency limits, quotas, per-agent model allowlists and usage telemetry without logging prompts or secrets.
