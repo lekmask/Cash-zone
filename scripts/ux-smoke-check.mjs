@@ -28,6 +28,11 @@ assert.ok(app.includes('onClick={copyReferralLink}'), "Referral link copy action
 assert.ok(app.includes('onClick={playDemoSlots}'), "Casino demo action must be wired");
 assert.ok(app.includes('ARGENT RÉEL DÉSACTIVÉ'), "Real-money casino features must remain disabled pending legal and provider validation");
 assert.ok(app.includes('activePage === destination'), "Desktop and mobile navigation must highlight their resolved destination");
+assert.ok(!app.includes('onClick={() => setActivePage("Missions")}'), "Home and earnings mission shortcuts must use auth-aware navigation");
+assert.ok(!app.includes('onClick={() => setActivePage("Portefeuille")}'), "Home wallet shortcuts must use auth-aware navigation");
+for (const destination of ["Accueil", "Missions", "Vidéos", "Casino", "Parrainage", "Portefeuille", "Profil"]) {
+  assert.ok(app.includes(`if (activePage === "${destination}")`), `Every primary navigation destination must render: ${destination}`);
+}
 assert.ok(app.includes('page === "Espace OWNER" && !isOwner'), "OWNER route must remain guarded");
 assert.ok(app.includes('page === "Clés & accès" && !isOwner'), "Secret manager route must remain guarded");
 assert.ok(app.includes('if (activePage === "Vidéos") return renderVideos();'), "Free videos must have a dedicated destination");
