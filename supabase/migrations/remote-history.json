@@ -3,7 +3,7 @@
   "project_name": "cash-zone",
   "captured_at": "2026-12-05",
   "source": "Supabase read-only migration history",
-  "note": "Read-only snapshot of live Supabase migration versions, updated 2026-12-05 after applying assistant_cloud_history. Explicit local_file aliases preserve original local filenames when migrations were applied through the management API. This verifies version/name-to-file mapping, not cryptographic SQL checksums.",
+  "note": "Read-only snapshot of live Supabase migration versions, updated 2026-12-05 after applying assistant_foreman_chat. Explicit local_file aliases preserve original local filenames when migrations were applied through the management API. This verifies version/name-to-file mapping, not cryptographic SQL checksums.",
   "migrations": [
     {
       "version": "20261130193623",
@@ -239,6 +239,11 @@
       "version": "20261205161642",
       "name": "assistant_cloud_history",
       "local_file": "20261205170100_assistant_cloud_history.sql"
+    },
+    {
+      "version": "20261205162536",
+      "name": "assistant_foreman_chat",
+      "local_file": "20261205180000_assistant_foreman_chat.sql"
     }
   ]
 }
