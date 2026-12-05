@@ -12,7 +12,7 @@ Provide one OWNER-only conversation journal that can be continued from the iPhon
 ## Storage architecture
 - Blomp is the durable object store for transcript payloads and versioned snapshots.
 - Supabase stores only conversation metadata, object references, ownership/ACL, sync cursors, content hashes, and audit events.
-- The production Blomp multi-account registry and `blomp-account-manager` Edge Function are now deployed, but the live account/route/settings tables are empty and the MemoryCloud UI does not yet expose the manager. Add the OWNER UI and complete real account verification before routing transcript objects. Multiple accounts distribute objects; they do not merge separate provider quotas into one physical quota.
+- The production Blomp multi-account registry and `blomp-account-manager` Edge Function are deployed; the live account/route/settings tables were empty at the last audit. The working branch exposes OWNER controls to add/list/test/disable accounts. Conversation archival currently uses the existing `memory-cloud` upload endpoint and its legacy single-bucket configuration, and is shown as unavailable unless that endpoint reports a configured bucket and explicitly enabled uploads. It is not yet routed through the multi-account registry. Multiple accounts distribute objects; they do not merge separate provider quotas into one physical quota.
 - Keep Blomp credentials encrypted server-side with a dedicated encryption key. Never expose credentials or signed storage secrets to browser code, logs, Git, or chat messages.
 - Do not write transcript payloads to localStorage or IndexedDB. No offline transcript access: the cloud journal is available only while the device is online and authenticated.
 
