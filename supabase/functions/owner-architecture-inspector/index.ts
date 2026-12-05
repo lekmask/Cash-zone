@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateFreeAI } from "../_shared/ai-provider.js";
+import { withRequestDeadline } from "../_shared/request-deadline.ts";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { enrichSpecialistRoster } from "../_shared/owner-specialist-roster.js";
 import specialistManifest from "../_shared/owner-agent-domains.json" with { type: "json" };
@@ -72,7 +73,7 @@ async function loadGitEvidence(commitSha: string | null) {
   const repository = Deno.env.get("OWNER_GITHUB_REPOSITORY") || "lekmask/Cash-zone";
   const ref = commitSha || "main";
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const headers: Record<string, string> = {
       Accept: "application/vnd.github+json",
@@ -128,6 +129,8 @@ async function loadGitEvidence(commitSha: string | null) {
 
 Deno.serve(async request => {
   const diagnosticRequestId = request.headers.get("x-request-id") || crypto.randomUUID();
+  const requestDeadline = AbortSignal.timeout(55000);
+  const boundedFetch = withRequestDeadline(fetch, requestDeadline, 10000);
   let diagnosticStage = "request_entry";
   const origin = request.headers.get("Origin"), headers = cors(origin);
   try {
@@ -174,7 +177,8 @@ Deno.serve(async request => {
 
   diagnosticStage = "owner_authentication";
   const admin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false }
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { fetch: boundedFetch }
   });
   let ownerId: string | null = null;
   let isCi = false;
@@ -182,7 +186,7 @@ Deno.serve(async request => {
   if (token) {
     const userClient = createClient(supabaseUrl, publishableKey, {
       auth: { autoRefreshToken: false, persistSession: false },
-      global: { headers: { Authorization: `Bearer ${token}` } }
+      global: { headers: { Authorization: `Bearer ${token}` }, fetch: boundedFetch }
     });
     const { data: auth, error: authError } = await userClient.auth.getUser(token);
     if (authError || !auth.user) return json(401, { error: "Session invalide." });
@@ -254,7 +258,7 @@ Deno.serve(async request => {
     specialists: snapshot.specialists
   };
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 55000);
+  const timeout = setTimeout(() => controller.abort(), 30000);
   try {
     const aiResult = await generateFreeAI({
       instructions: [
@@ -278,7 +282,7 @@ Deno.serve(async request => {
       }),
       maxOutputTokens: 1200,
       authToken: token || undefined,
-      signal: controller.signal
+      signal: AbortSignal.any([controller.signal, requestDeadline])
     });
     const report = aiResult.text;
     if (!report) return json(502, { error: "L’inspecteur n’a pas produit de rapport.", snapshot_id: inspection.snapshot_id });
@@ -297,7 +301,7 @@ Deno.serve(async request => {
       report
     });
   } catch (error) {
-    const timedOut = error instanceof DOMException && error.name === "AbortError";
+    const timedOut = requestDeadline.aborted || (error instanceof DOMException && (error.name === "AbortError" || error.name === "TimeoutError"));
     return json(timedOut ? 504 : 502, {
       error: timedOut ? "L’analyse IA a dépassé son délai." : "Échec de l’analyse IA.",
       snapshot_id: inspection.snapshot_id
@@ -306,6 +310,7 @@ Deno.serve(async request => {
     clearTimeout(timeout);
   }
   } catch (error) {
+    const timedOut = requestDeadline.aborted || (error instanceof DOMException && (error.name === "AbortError" || error.name === "TimeoutError"));
     console.error(JSON.stringify({
       event: "owner_edge_unhandled_exception",
       function: "owner-architecture-inspector",
@@ -317,7 +322,7 @@ Deno.serve(async request => {
       code: "OWNER_EDGE_UNHANDLED",
       request_id: diagnosticRequestId
     }), {
-      status: 500,
+      status: timedOut ? 504 : 500,
       headers: { ...headers, "Content-Type": "application/json" }
     });
   }
