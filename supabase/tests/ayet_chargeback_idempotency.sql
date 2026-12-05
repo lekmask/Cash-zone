@@ -40,7 +40,7 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  position('least(v_wallet.balance,abs(v_amount))' in lower(pg_get_functiondef('public.apply_ayet_reward(text,uuid,text,text,numeric,numeric,text,text,jsonb)'::regprocedure))) > 0
+  position('least(v_wallet.balance, abs(v_amount))' in lower(pg_get_functiondef('public.apply_ayet_reward(text,uuid,text,text,numeric,numeric,text,text,jsonb)'::regprocedure))) > 0
   and position('recovery_due' in lower(pg_get_functiondef('public.apply_ayet_reward(text,uuid,text,text,numeric,numeric,text,text,jsonb)'::regprocedure))) > 0,
   'chargebacks never overdraw FREE and uncovered reversals are recovered from future rewards'
 );
