@@ -85,45 +85,9 @@ SET public = false,
     file_size_limit = 5242880,
     allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp']::text[];
 
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE storage.objects TO authenticated;
-
-DROP POLICY IF EXISTS "cash_zone_avatar_select_own" ON storage.objects;
-CREATE POLICY "cash_zone_avatar_select_own"
-ON storage.objects FOR SELECT TO authenticated
-USING (
-  bucket_id = 'avatars'
-  AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
-);
-
-DROP POLICY IF EXISTS "cash_zone_avatar_insert_own" ON storage.objects;
-CREATE POLICY "cash_zone_avatar_insert_own"
-ON storage.objects FOR INSERT TO authenticated
-WITH CHECK (
-  bucket_id = 'avatars'
-  AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
-);
-
-DROP POLICY IF EXISTS "cash_zone_avatar_update_own" ON storage.objects;
-CREATE POLICY "cash_zone_avatar_update_own"
-ON storage.objects FOR UPDATE TO authenticated
-USING (
-  bucket_id = 'avatars'
-  AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
-)
-WITH CHECK (
-  bucket_id = 'avatars'
-  AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
-);
-
-DROP POLICY IF EXISTS "cash_zone_avatar_delete_own" ON storage.objects;
-CREATE POLICY "cash_zone_avatar_delete_own"
-ON storage.objects FOR DELETE TO authenticated
-USING (
-  bucket_id = 'avatars'
-  AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
-);
+-- The project already has a private avatars bucket and four authenticated own-folder
+-- policies. They are managed by the Storage service owner, so this migration leaves
+-- storage.objects ownership and its existing RLS policies untouched.
 
 COMMENT ON COLUMN public.profiles.username IS
   'Unique case-insensitive public-facing member handle. Not used for authorization.';
