@@ -631,9 +631,15 @@ export default function OwnerStudio() {
       const pairs = extractChatGPTPairs(JSON.parse(raw));
       if (!pairs.length) throw new Error("Aucun échange exploitable. Sélectionne conversations.json extrait de ton export ChatGPT.");
       if (pairs.length > 200) throw new Error("Import limité à 200 échanges par opération. Sépare ton export en plusieurs fichiers.");
+      const { data: existingMessages, error: existingError } = await supabase.from("assistant_messages")
+        .select("role,content").eq("conversation_id", chatConversationId)
+        .order("created_at", { ascending: true }).limit(2000);
+      if (existingError) throw existingError;
       const seen = new Set();
-      for (let index = 0; index + 1 < chat.length; index += 1) {
-        if (chat[index].role === "user" && chat[index + 1].role === "assistant") seen.add(JSON.stringify([chat[index].text, chat[index + 1].text]));
+      for (let index = 0; index + 1 < (existingMessages || []).length; index += 1) {
+        if (existingMessages[index].role === "user" && existingMessages[index + 1].role === "assistant") {
+          seen.add(JSON.stringify([existingMessages[index].content, existingMessages[index + 1].content]));
+        }
       }
       const uniquePairs = [];
       for (const pair of pairs) {
