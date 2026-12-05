@@ -103,3 +103,14 @@ La première est une migration antérieure de worker de recherche ; les deux sui
 ## PR #281 — statut et stratégie
 
 La PR #281 `[DRAFT] Enforce AI memory scope and deletion permissions` a une CI historique réussie, mais sa branche est divergente de `main` : 6 commits en avance et 47 en retard au moment du contrôle. Elle ne doit pas être fusionnée telle quelle. Son correctif mémoire a été repris sur une branche neuve issue du `main` courant dans la PR #285, avec tests dédiés.
+
+## Vérification complémentaire — catalogue des permissions mémoire
+
+Lecture seule du catalogue de production : les cinq codes attendus sont actifs :
+- `memory.read.own` et `memory.write.own` : risque moyen, sans approbation OWNER au niveau du catalogue.
+- `memory.read.shared` et `memory.write.shared` : risque élevé, approbation OWNER requise.
+- `memory.delete` : risque critique, approbation OWNER requise.
+
+Cela confirme que les droits nécessaires existent dans le catalogue. Cela ne prouve pas qu'ils sont attribués aux agents : la correction de la PR #285 les contrôle au moment de chaque opération. Aucun grant n'a été ajouté.
+
+La CI de la PR #285 a réussi sur le commit final contrôlé : typage des fonctions Edge, cinq tests de plan de permissions/périmètre de lecture, audit des dépendances et build. La PR reste en brouillon et n'est pas fusionnée.
