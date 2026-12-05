@@ -91,3 +91,21 @@
 .om-cross-console-links>a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:9px;color:#e8edf7;text-decoration:none;font-size:12px;font-weight:650;background:rgba(255,255,255,.035)}
 .om-cross-console-links>a:hover,.om-cross-console-links>a:focus-visible{background:rgba(245,197,66,.12);outline:1px solid rgba(245,197,66,.35)}
 @media(max-width:760px){.om-cross-console-links{grid-template-columns:1fr 1fr}.om-cross-console-links>b{grid-column:1/-1}}
+
+
+/* Unified OWNER dashboard directory tab */
+.om-dashboard-hub{display:grid;gap:18px;padding:20px;border:1px solid rgba(180,245,107,.2);border-radius:16px;background:linear-gradient(145deg,rgba(18,30,27,.96),rgba(9,16,18,.98))}
+.om-dashboard-hub-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.om-dashboard-hub-heading>div{display:grid;gap:7px}
+.om-dashboard-hub-heading .om-eyebrow{display:flex;align-items:center;gap:6px}
+.om-dashboard-hub-heading h2{margin:0;color:var(--om-text);font-size:22px}
+.om-dashboard-hub-heading p{margin:0;color:var(--om-muted);font-size:11px;line-height:1.6}
+.om-dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.om-dashboard-card{display:flex;min-width:0;min-height:76px;align-items:center;gap:11px;padding:13px;border:1px solid var(--om-line);border-radius:12px;background:rgba(255,255,255,.025);color:var(--om-text);text-decoration:none;transition:border-color .16s ease,background .16s ease,transform .16s ease}
+.om-dashboard-card:hover,.om-dashboard-card:focus-visible{border-color:rgba(180,245,107,.55);background:rgba(180,245,107,.07);transform:translateY(-1px);outline-offset:2px}
+.om-dashboard-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:10px;background:rgba(180,245,107,.1);color:var(--om-green)}
+.om-dashboard-copy{display:grid;min-width:0;flex:1;gap:4px}
+.om-dashboard-copy b{font-size:11px;line-height:1.35}
+.om-dashboard-copy small{color:var(--om-muted);font-size:9px;line-height:1.5}
+.om-dashboard-card>svg:last-child{flex:0 0 auto;color:var(--om-green)}
+@media(max-width:760px){.om-dashboard-hub{padding:14px}.om-dashboard-hub-heading{flex-direction:column}.om-dashboard-hub-heading h2{font-size:19px}.om-dashboard-grid{grid-template-columns:1fr}}
