@@ -5,7 +5,7 @@ const [command, runtime, gateway, migration, config, worker] = await Promise.all
   readFile("supabase/functions/owner-agent-command/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/src/index.js", "utf8"),
-  readFile("supabase/migrations/20261205210000_owner_agent_orchestration_runtime.sql", "utf8"),
+  readFile("supabase/migrations/20261205200000_owner_agent_orchestration_runtime.sql", "utf8"),
   readFile("supabase/config.jsonc", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/wrangler.toml", "utf8")
 ]);
