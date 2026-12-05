@@ -13,6 +13,7 @@ import AIMemory from "./AIMemory.jsx";
 import AIOperations from "./AIOperations.jsx";
 
 const MemoryCloud = lazy(() => import("./MemoryCloud"));
+const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 
 const DEFAULT_BOTS = [
   { id: "system-cartographer", name: "Cartographe du système CASH ZONE", role: "Inventaire transversal du serveur, dépôt main, agents, dépendances, services, PR, CI, intégrations et prestataires · lecture seule", model: "IA raisonnement", status: "paused", memory: "private", autonomy: "supervised", priority: "high", approvalRequired: true, tools: ["Inventaire GitHub", "Cartographie serveur", "Dépendances", "Rapports de dérive"] },
@@ -25,7 +26,6 @@ const DEFAULT_BOTS = [
   { id: "webhook-guardian", name: "Gardien des webhooks partenaires", role: "Validation signatures, anti-rejeu et idempotence · runtime planifié", model: "Règles déterministes", status: "paused", memory: "private", autonomy: "supervised", priority: "high", approvalRequired: true, tools: ["Webhooks", "Signatures", "Audit"] },
   { id: "security-sentinel", name: "Sentinelle de sécurité", role: "Audit dépendances, secrets et politiques · sans lecture de secrets ni modification des droits", model: "Règles déterministes", status: "active", memory: "private", autonomy: "assisted", priority: "critical", approvalRequired: true, tools: ["Audit", "Dépendances", "Alertes"] }
 ];
-const memoryCloudEnabled = import.meta.env.VITE_MEMORY_CLOUD_ENABLED === "true";
 
 function buildAgentSyncPayload() {
   const sourceAgents = [agentManifest.lead_agent, ...agentManifest.specialists, ...agentManifest.normal_agents];
@@ -85,8 +85,8 @@ const clearConfig = () => {
   }
 };
 
-export default function AICommandCenter({ onNotice, supabase, session, initialTab = "overview" }) {
-  const [tab, setTab] = useState(() => NAV.some(([id]) => id === initialTab) ? initialTab : "overview");
+export default function AICommandCenter({ onNotice, supabase, session }) {
+  const [tab, setTab] = useState("overview");
   const [bots, setBots] = useState(() => readConfig()?.bots || DEFAULT_BOTS);
   const [settings, setSettings] = useState(() => readConfig()?.settings || {
     model: "IA principale", creativity: 65, responseSpeed: 60, memoryMode: "Étendue",
@@ -530,7 +530,7 @@ export default function AICommandCenter({ onNotice, supabase, session, initialTa
 
           {tab === "ai-memory" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">PERSISTENT AGENT MEMORY</span><h2>Mémoire IA</h2><p>Souvenirs privés et persistants des agents, stockés dans le service de mémoire externe.</p></div><BrainCircuit/></div><AIMemory onNotice={record}/></>}
 
-          {tab === "memory" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">PERSISTENT MEMORY</span><h2>Mémoire Cloud</h2><p>Stockage fichier externe désactivé. L'alternative envisagée est une mémoire textuelle structurée dans la base Supabase existante, sous réserve de quotas et de tests.</p></div></div><Suspense fallback={<div className="ai-panel" role="status">Chargement de la mémoire…</div>}><MemoryCloud onNotice={record}/></Suspense></>}
+          {tab === "memory" && <><div className="ai-section-heading"><div><span className="ai-eyebrow">PERSISTENT MEMORY</span><h2>Mémoire Cloud</h2><p>Gestionnaire central des comptes Blomp, des six espaces logiques et des sauvegardes. Les écritures restent verrouillées jusqu’à validation des tests aller-retour.</p></div></div><Suspense fallback={<div className="ai-panel" role="status">Chargement de la mémoire…</div>}><MemoryCloud onNotice={record}/></Suspense></>}
           {tab === "integrations" && <>
             <div className="ai-section-heading"><div><span className="ai-eyebrow">CONNECTIVITY HUB</span><h2>Connexions et services</h2><p>État des briques techniques et des fournisseurs.</p></div><RefreshCw/></div>
             <div className="ai-integration-grid">{[
