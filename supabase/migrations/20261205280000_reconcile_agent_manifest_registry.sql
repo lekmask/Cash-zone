@@ -1,5 +1,21 @@
 -- Reconcile six manifest roles missing from the OWNER registry.
 -- All added roles remain CONFIGURED and read-only; this migration does not activate agents.
+-- The same function is exercised by pgTAP with a disposable OWNER fixture.
+create or replace function public.owner_reconcile_manifest_roles(p_owner_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, pg_temp
+as $function$
+begin
+  if p_owner_id is null or not exists (
+    select 1 from public.profiles where id = p_owner_id and role = 'OWNER'
+  ) then
+    raise exception 'OWNER profile required';
+  end if;
+
+-- Reconcile six manifest roles missing from the OWNER registry.
+-- All added roles remain CONFIGURED and read-only; this migration does not activate agents.
 insert into public.ai_agent_registry (
   owner_id, agent_key, display_name, role_description, agent_type, job_title,
   specialty, skills, execution_mode, supervisor_key, assistant_of,
@@ -47,11 +63,11 @@ cross join (values
    array['supabase','postgresql','rls-policy-review','auth-integration','edge-functions','rpc','storage','migration-planning','secrets-hygiene','quota-monitoring','integration-tests','deployment-readiness']::text[],
    'execution-integration-main','ai_specialist_readonly')
 ) as v(agent_key,display_name,role_description,job_title,specialty,skills,assistant_of,permission_profile)
-where owner_profile.role = 'OWNER'
+where owner_profile.role = 'OWNER' and owner_profile.id = p_owner_id
 on conflict (owner_id, agent_key) do nothing;
 
 with owner_profile as (
-  select id from public.profiles where role = 'OWNER'
+  select id from public.profiles where role = 'OWNER' and id = p_owner_id
 ), role_permissions(agent_key, permission_code) as (
   values
   ('system-cartographer','roles.read'),('system-cartographer','audit.read'),
@@ -108,3 +124,18 @@ where assistant.agent_key in (
   'assistant-supabase-integration'
 )
 on conflict (owner_id,assistant_agent_id) do nothing;
+end;
+$function$;
+
+revoke all on function public.owner_reconcile_manifest_roles(uuid) from public, anon, authenticated;
+grant execute on function public.owner_reconcile_manifest_roles(uuid) to service_role;
+
+do $$
+declare
+  v_owner_id uuid;
+begin
+  for v_owner_id in select id from public.profiles where role = 'OWNER' loop
+    perform public.owner_reconcile_manifest_roles(v_owner_id);
+  end loop;
+end;
+$$;
