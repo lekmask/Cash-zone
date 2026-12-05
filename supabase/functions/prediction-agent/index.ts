@@ -108,7 +108,7 @@ Deno.serve(async request => {
     const daily = forecast?.daily;
     if (!Array.isArray(daily?.time) || daily.time.length < 1) return json(502, { error: "Aucune prévision exploitable n’a été reçue." }, headers);
 
-    const days = daily.time.map((date: string, index: number) => ({
+    const days: Array<{ date: string; conditions: string; minC: number | null | undefined; maxC: number | null | undefined; precipitationProbability: number | null | undefined; maxWindKmh: number | null | undefined }> = daily.time.map((date: string, index: number) => ({
       date,
       conditions: weatherLabel(Number(daily.weather_code?.[index])),
       minC: daily.temperature_2m_min?.[index],
@@ -131,7 +131,9 @@ Deno.serve(async request => {
         const ai = await generateFreeAI({
           instructions: "Tu es un analyste météo prudent. Résume exclusivement les données météo structurées fournies. Ne crée aucune donnée, probabilité ou alerte absente des données. Réponds en français et indique les limites.",
           input: `Lieu : ${placeLabel}\nDonnées quotidiennes : ${JSON.stringify(days)}`,
-          maxOutputTokens: 450
+          maxOutputTokens: 450,
+          signal: AbortSignal.timeout(20000),
+          authToken: token
         });
         text = ai.text;
         mode = "ai_with_official_data";
