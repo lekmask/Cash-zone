@@ -173,3 +173,45 @@ Les fonctions SQL distantes observées comprennent `owner_agent_claim_task`, `ow
 ### Décision opérationnelle
 
 Le correctif mémoire est intégré au dépôt, mais son activation en production reste non vérifiée. Le prochain lot sûr est un replay complet des migrations sur une base jetable, puis une comparaison des définitions SQL et des contrats worker/queue. Ne pas activer le scheduler, ne pas synchroniser les grants et ne pas déployer les Edge Functions avant ces validations et une approbation OWNER explicite.
+
+
+## Addendum — déploiements et parcours applicatifs vérifiés (2026-12-05 20:45 UTC)
+
+### Publication GitHub Pages
+
+- Après la fusion #285, le push sur `main` (commit `cd808b262224b0f0fcb5e2ab6c3c810176a90bcb`) a déclenché le workflow Pages `47565673245`.
+- Les jobs `Verify and build` et `Publish to GitHub Pages` ont tous deux terminé avec succès.
+- Le contrôle live a récupéré la page publiée, confirmé `#root` et le titre CASH ZONE, puis téléchargé avec succès les 5 ressources JS/CSS référencées.
+- URL vérifiée par le workflow : https://lekmask.github.io/Cash-zone/
+- Le run Pages ultérieur associé à la PR #284 est un build de PR et ne publie pas. Il ne remplace pas le constat du déploiement réussi sur `main`.
+
+### Worker Cloudflare principal
+
+- Le compte Cloudflare connecté contient un Worker `cash-zone` avec des assets statiques ; le script a été modifié le 2026-12-05 à 20:30:35 UTC.
+- Le dernier déploiement listé date du 2026-12-05 à 20:30:34 UTC ; il dirige 100 % du trafic vers une version du Worker.
+- Le Worker expose un handler `fetch`, contient des assets et n'a aucune route Cloudflare personnalisée déclarée dans l'inventaire consulté. Le fichier `wrangler.jsonc` déclare `./dist` comme répertoire d'assets.
+- Cette lecture confirme un déploiement du Worker, mais ne constitue pas un test HTTP de bout en bout de son URL ni de ses ressources backend.
+- Le Worker `cash-zone-owner-scheduler` reste absent de l'inventaire ; aucun scheduler ne doit être considéré comme actif.
+
+### Contrat de connexion et accès OWNER
+
+- `src/main.jsx` initialise le shell Telegram via `Telegram.WebApp.ready()` et `expand()`, et un Error Boundary affiche une page de récupération avec bouton de rechargement en cas d'erreur React.
+- `src/App.jsx` envoie `initData` à la fonction serveur `telegram-auth`, puis échange le hash à usage unique avec Supabase Auth. Le bot token et la vérification de signature restent côté serveur dans le contrat documenté.
+- Le routage OWNER ouvre `OwnerStudio` via `?owner=1` ou le start parameter Telegram `owner`. Le composant exige un profil `OWNER` et un niveau MFA AAL2 avant d'ouvrir la console ; l'URL seule n'accorde aucun privilège.
+- Aucun parcours de connexion avec un compte réel n'a été exécuté pendant cet audit.
+
+### Fonctionnalités volontairement non activées
+
+- Offerwall : le composant exige `VITE_OFFERWALL_GG_ENABLED=true` et une clé publique ; le workflow Pages fournit la variable de clé publique mais n'injecte pas le drapeau d'activation. Le frontend reste donc fermé par défaut. La fonction Edge `offerwall-gg-rewards` est absente.
+- Poker : `pokerProviderConfig.provider` vaut `not_configured`; le poker en argent réel, KYC et wallet sont désactivés. Même une session FREE retourne `provider_not_configured` tant qu'un fournisseur n'est pas configuré.
+- Conformité : `allowRealMoneyPoker=false` et `legalReviewRequired=true`. Ces verrous ne doivent pas être levés avant validation du prestataire, du cadre réglementaire et des contrôles de joueur.
+- Ces fonctionnalités ne doivent pas être présentées comme exploitables aujourd'hui.
+
+### Critères d'exploitation révisés
+
+1. Confirmer le site Pages via le test live déjà réussi et effectuer un vrai parcours navigateur/Telegram avec un compte de test.
+2. Valider le Worker Cloudflare par une requête HTTP réelle et tester les dépendances Supabase sans écriture métier.
+3. Rejouer les migrations sur une base jetable, après accord sur le coût éventuel de cette branche.
+4. Déployer séparément les fonctions Edge corrigées, après tests et autorisation OWNER.
+5. Configurer Offerwall uniquement après confirmation partenaire et tests de callbacks sans crédit réel.
+6. Maintenir le poker réel désactivé jusqu'à validation réglementaire et fournisseur agréé.
