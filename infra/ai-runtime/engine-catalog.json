@@ -3,7 +3,7 @@
   "environment": "cloud-private",
   "gateway": {
     "id": "litellm",
-    "status": "planned",
+    "status": "adapter-added-not-deployed",
     "config": "infra/ai-runtime/litellm.config.yaml.example",
     "public_ingress": false,
     "automatic_fallbacks": false,
