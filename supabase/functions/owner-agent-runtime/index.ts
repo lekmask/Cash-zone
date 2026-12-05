@@ -164,7 +164,7 @@ Deno.serve(async request => {
     await markRun("FAILED", task.id, "AGENT_NOT_REGISTERED");
     return json(422, { error: "Agent absent du registre OWNER; mission bloquée sans exécution.", task_id: task.id }, "AGENT_NOT_REGISTERED");
   }
-  if (!agent.enabled || agent.runtime_status !== "ACTIVE") {
+  if (!foremanMode && (!agent.enabled || agent.runtime_status !== "ACTIVE")) {
     await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", { code: "AGENT_NOT_ACTIVE", agent_key: agentKey, runtime_status: agent.runtime_status });
     await finish("FAILED", null, "AGENT_NOT_ACTIVE", null, false);
     await markRun("FAILED", task.id, "AGENT_NOT_ACTIVE");
@@ -185,7 +185,7 @@ Deno.serve(async request => {
   await event("AGENT_SELECTED", agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT", agentKey, { execution_mode: agent.execution_mode });
   await event("EXECUTION_STARTED", "WORKER", "owner-agent-runtime", { agent_key: agentKey });
   try {
-    const result = await runAgent(agent, task);
+    const result = foremanMode ? await runForeman(admin, ownerId, task, event) : await runAgent(agent, task);
     const output = {
       mode: result.mode, agent_key: agentKey, agent_type: agent.agent_type,
       invocation_id: requestId, completed_at: new Date().toISOString(),
@@ -197,7 +197,7 @@ Deno.serve(async request => {
       await markRun("FAILED", task.id, "RUNTIME_LEASE_LOST");
       return json(409, { error: "Bail expiré avant l'enregistrement du résultat.", task_id: task.id }, "RUNTIME_LEASE_LOST");
     }
-    await event("TASK_COMPLETED", agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT", agentKey, { mode: result.mode });
+    await event("TASK_COMPLETED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { mode: result.mode });
     await event("RESULT_DELIVERED", "WORKER", "owner-agent-runtime", { destination: "shared_owner_command_journal" });
     await markRun("COMPLETED", task.id);
     return json(200, { ok: true, task_id: task.id, status: "COMPLETED", agent_key: agentKey, mode: result.mode });
