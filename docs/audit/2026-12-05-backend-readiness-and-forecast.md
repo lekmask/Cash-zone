@@ -283,3 +283,18 @@ Lecture SQL de production, sans lire les soldes :
 - `simulate_poker_deposit` écrit explicitement une transaction de simulation avec `payment_processed=false` ; ce n'est pas un dépôt réel.
 - `spin_wheel` utilise `extensions.gen_random_bytes(4)`, vérifie la limite quotidienne et le total des probabilités avant d'enregistrer le résultat.
 - La conversion FREE→POKER conserve le ratio 2:1, mais une revue a détecté l'absence de garde explicite si le portefeuille POKER cible manque. Aucun compte actuel n'a FREE sans POKER ; un correctif défensif est préparé séparément dans la PR brouillon #287. Aucun portefeuille ni solde n'a été modifié.
+
+## Checklist de configuration pour lever les 503 (noms seulement, valeurs non consultées)
+
+Le code distant v10 teste les variables dans cet ordre : `OWNER_AGENT_ENABLED === "true"`, puis configuration Supabase et configuration du fournisseur IA. Les clés et valeurs n'ont pas été lues. Vérifier dans les secrets Edge du projet, sans les copier dans GitHub ni dans le navigateur :
+
+- socle : `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, et une clé publishable `SUPABASE_PUBLISHABLE_KEY` ou `SUPABASE_ANON_KEY` ;
+- activation : `OWNER_AGENT_ENABLED=true` ;
+- modèle : `AI_PROVIDER` et `AI_MODEL` ;
+- si fournisseur `groq` ou `openrouter` : `AI_API_KEY` ;
+- si fournisseur `cloudflare` : `AI_CLOUDFLARE_URL` et `AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED=true` ;
+- si fournisseur `ollama` : `OLLAMA_BASE_URL`, `OLLAMA_ALLOWED_HOST`, `OLLAMA_CF_ACCESS_CLIENT_ID`, `OLLAMA_CF_ACCESS_CLIENT_SECRET` ;
+- pour l'ingestion CI uniquement : `OWNER_INSPECTOR_INGEST_KEY` ;
+- pour CORS et le dépôt source : `OWNER_AGENT_ALLOWED_ORIGINS`, `OWNER_GITHUB_REPOSITORY`.
+
+Un contrôle manuel des noms présents et de la configuration choisie est nécessaire pour trancher entre `OWNER_AGENT_DISABLED` et `INSPECTOR_CONFIG_MISSING`. Ne pas définir un fournisseur ou activer l'agent automatiquement : cela engage le choix du modèle, la facturation potentielle et l'accès OWNER.
