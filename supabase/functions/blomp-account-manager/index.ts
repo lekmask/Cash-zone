@@ -181,19 +181,23 @@ Deno.serve(async request => {
 
       if (action === "disable") {
         const { error: updateError } = await admin.from("memory_storage_accounts")
-          .update({ status: "DISABLED", roundtrip_verified_at: null }).eq("id", accountId).eq("owner_id", ownerId);
+          .update({ status: "DISABLED", roundtrip_verified_at: null })
+          .eq("id", accountId).eq("owner_id", ownerId);
         if (updateError) throw new Error("STORAGE_ACCOUNT_DISABLE_FAILED");
         await admin.from("memory_storage_routes").delete().eq("owner_id", ownerId).eq("storage_account_id", accountId);
-        await admin.from("memory_storage_settings").update({
+        const { error: settingsError } = await admin.from("memory_storage_settings").update({
           writes_enabled: false, ai_memory_writes_enabled: false
         }).eq("owner_id", ownerId);
+        if (settingsError) throw new Error("STORAGE_SETTINGS_DISABLE_FAILED");
         await audit(admin, ownerId, accountId, "ACCOUNT_DISABLE", "SUCCESS");
-        return json({ ok: true, message: "Compte désactivé. Les identifiants restent conservés dans le coffre pour éviter toute perte accidentelle." }, 200, headers);
+        return json({ ok: true, message: "Compte désactivé. Les fichiers et identifiants chiffrés sont conservés ; le compte devra réussir un nouveau test aller-retour avant réactivation des écritures." }, 200, headers);
       }
 
-      const storageAccount = await resolveBlompStorageAccount(admin, ownerId, "OWNER", accountId, true);
+      let storageAccount: any = null;
       try {
+        storageAccount = await resolveBlompStorageAccount(admin, ownerId, "OWNER", accountId, true);
         await storageAccount.client.send(new HeadBucketCommand({ Bucket: storageAccount.bucket }));
+
         if (action === "verify-roundtrip") {
           const key = `owner/${ownerId}/health-checks/${crypto.randomUUID()}.txt`;
           const expected = new TextEncoder().encode(`CASH ZONE Blomp encrypted round-trip verification ${crypto.randomUUID()}`);
@@ -219,6 +223,7 @@ Deno.serve(async request => {
               Bucket: storageAccount.bucket, Key: key
             }));
           }
+
           const verifiedAt = new Date().toISOString();
           const { error: accountUpdateError } = await admin.from("memory_storage_accounts")
             .update({ status: "ACTIVE", last_verified_at: verifiedAt, roundtrip_verified_at: verifiedAt })
@@ -242,8 +247,18 @@ Deno.serve(async request => {
         if (updateError) throw new Error("STORAGE_ACCOUNT_UPDATE_FAILED");
         await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "SUCCESS", { bucket: account.bucket });
         return json({ ok: true, message: "Connexion Blomp vérifiée." }, 200, headers);
-      } finally { storageAccount.client.destroy(); }
-      return json({ ok: true, message: "Connexion Blomp vérifiée." }, 200, headers);
+      } catch (testError) {
+        await admin.from("memory_storage_accounts").update({
+          status: "ERROR", roundtrip_verified_at: null
+        }).eq("id", accountId).eq("owner_id", ownerId);
+        await admin.from("memory_storage_settings").update({
+          writes_enabled: false, ai_memory_writes_enabled: false
+        }).eq("owner_id", ownerId);
+        await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "FAILURE", { reason: "storage_test_failed" });
+        throw testError;
+      } finally {
+        storageAccount?.client.destroy();
+      }
     }
 
     if (action === "set-route") {
