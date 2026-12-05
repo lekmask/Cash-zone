@@ -1,0 +1,46 @@
+-- pgTAP checks for the dedicated SHARED-only research worker.
+-- Executed only against the disposable local Supabase database.
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(5);
+
+select extensions.ok(
+  to_regprocedure('public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)') is not null,
+  'research report writer exists'
+);
+
+select extensions.ok(
+  position('FOR UPDATE' in upper(pg_get_functiondef(
+    'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
+  ))) > 0,
+  'report writer locks the task row while validating the lease'
+);
+
+select extensions.ok(
+  position('STATUS = ''SHARED''' in upper(pg_get_functiondef(
+    'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
+  ))) > 0
+  and position('FOR KEY SHARE' in upper(pg_get_functiondef(
+    'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
+  ))) > 0,
+  'report writer only appends while the idea remains SHARED'
+);
+
+select extensions.ok(
+  not has_function_privilege('authenticated',
+    'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)','EXECUTE')
+  and has_function_privilege('service_role',
+    'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)','EXECUTE'),
+  'only service_role can invoke the report writer'
+);
+
+select extensions.ok(
+  position('LOCKED_BY = P_WORKER_ID' in upper(pg_get_functiondef(
+    'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
+  ))) > 0
+  and position('LOCK_EXPIRES_AT >' in upper(pg_get_functiondef(
+    'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
+  ))) > 0,
+  'report writer validates worker identity and unexpired lease'
+);
+
+select * from extensions.finish();
