@@ -3,7 +3,7 @@
   "project_name": "cash-zone",
   "captured_at": "2026-12-05",
   "source": "Supabase read-only migration history",
-  "note": "Read-only snapshot of the 59 migration versions observed in the live CASH ZONE Supabase project on 2026-12-05. local_file aliases preserve repository filenames when a migration was applied under a different remote version. This is a version/name mapping, not a cryptographic SQL checksum comparison. Eleven local SQL files remain unmatched to a remote version or explicit alias and must be reviewed individually before any future migration push.",
+  "note": "Read-only snapshot of the 59 migration versions observed in the live CASH ZONE Supabase project on 2026-12-05. local_file aliases preserve repository filenames when a migration was applied under a different remote version. This is a version/name mapping, not a cryptographic SQL checksum comparison. Ten local SQL files remain unmatched to a remote version or explicit alias and must be reviewed individually before any future migration push.",
   "migrations": [
     {
       "version": "20261130193623",
