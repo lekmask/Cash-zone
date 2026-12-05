@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(11);
+select extensions.plan(12);
 
 select extensions.ok(
   exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='memory_storage_accounts' and c.relrowsecurity),
@@ -69,5 +69,12 @@ select extensions.ok(
   and not has_table_privilege('anon','vault.decrypted_secrets','SELECT'),
   'decrypted Vault view remains unavailable to client roles'
 );
+select extensions.ok(
+  exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='memory_storage_settings' and c.relrowsecurity)
+  and not has_table_privilege('authenticated','public.memory_storage_settings','SELECT')
+  and has_table_privilege('service_role','public.memory_storage_settings','SELECT'),
+  'storage write policy settings are private and service-role only'
+);
+
 select * from extensions.finish();
 rollback;
