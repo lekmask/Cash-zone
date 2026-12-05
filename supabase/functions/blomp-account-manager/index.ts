@@ -233,8 +233,8 @@ Deno.serve(async request => {
             .select("owner_id").eq("owner_id", ownerId).maybeSingle();
           if (settingsLookupError) throw new Error("BLOMP_SETTINGS_LOOKUP_FAILED");
           const settingsWrite = existingSettings
-            ? await admin.from("memory_storage_settings").update({ roundtrip_verified_at: verifiedAt }).eq("owner_id", ownerId)
-            : await admin.from("memory_storage_settings").insert({ owner_id: ownerId, roundtrip_verified_at: verifiedAt });
+            ? await admin.from("memory_storage_settings").update({ roundtrip_verified_at: verifiedAt, roundtrip_verified_by: ownerId }).eq("owner_id", ownerId)
+            : await admin.from("memory_storage_settings").insert({ owner_id: ownerId, roundtrip_verified_at: verifiedAt, roundtrip_verified_by: ownerId });
           if (settingsWrite.error) throw new Error("BLOMP_ROUNDTRIP_SETTINGS_FAILED");
           await audit(admin, ownerId, accountId, "ACCOUNT_TEST", "SUCCESS", { encrypted_roundtrip: true });
           return json({ ok: true, roundtrip_verified_at: verifiedAt, message: "Chiffrement, écriture, lecture, déchiffrement et suppression du fichier témoin vérifiés." }, 200, headers);
