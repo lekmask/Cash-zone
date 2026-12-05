@@ -116,7 +116,6 @@ export default function OwnerStudio() {
   const [taskPrompt, setTaskPrompt] = useState("");
   const [taskCategory, setTaskCategory] = useState("GENERAL");
   const [creatingTask, setCreatingTask] = useState(false);
-  const [workerBusy, setWorkerBusy] = useState(false);
   const [inspectionBusy, setInspectionBusy] = useState(false);
   const [lastInspection, setLastInspection] = useState(null);
   const [specialistRoster, setSpecialistRoster] = useState([]);
@@ -476,9 +475,7 @@ export default function OwnerStudio() {
     }
   };
 
-  const processNextTask = async () => {
-    setNotice("Traitement bloqué en sécurité : l'agent automation est encore PLANNED et le runtime OWNER n'est pas déployé. La tâche reste en attente ; aucune exécution n'a été lancée.");
-  };
+
 
   const sendToAgent = async (event, suggestedText = null) => {
     event?.preventDefault?.();
@@ -767,7 +764,7 @@ export default function OwnerStudio() {
 
       {section === "Tâches" && <div className="om-page">
         {lastInspection && <div className="om-inspection-status">Dernière inspection : {new Date(lastInspection.at).toLocaleString("fr-FR")} · {lastInspection.specialists} métiers actifs · empreinte {lastInspection.fingerprint?.slice(0,12)}</div>}
-          <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" onClick={processNextTask} disabled title="Activation du runtime et validation OWNER requises">Traitement en attente d’activation <ArrowRight size={15}/></button></div></div>
+          <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" disabled title="Activation du runtime et validation OWNER requises">Traitement en attente d’activation <ArrowRight size={15}/></button></div></div>
         <div className="om-task-layout">
           <form className="om-panel om-task-form" onSubmit={createTask}>
             <header><div><small>NOUVELLE MISSION</small><h3>Donner une tâche au contremaître</h3></div><Plus size={18}/></header>
