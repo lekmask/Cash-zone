@@ -81,53 +81,45 @@ Deno.serve(async request => {
     const agentKey = typeof body.agent_key === "string" ? body.agent_key : "owner-control-agent";
     if (!UUID.test(requestId) || title.length < 2 || title.length > 160
       || prompt.length < 5 || prompt.length > 5000 || !CATEGORIES.has(category)
-      || !/^[a-zA-Z0-9._:-]{1,100}$/.test(agentKey)) {
+      || agentKey !== "owner-control-agent") {
       return response(400, { error: "Ordre invalide ou champs hors limites." }, headers);
     }
     try {
       await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select");
-    } catch {
-      return response(503, { error: "Le contrôle des permissions du Contremaître est indisponible ou refusé." }, headers);
+    } catch (permissionError) {
+      const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
+      return response(denied ? 403 : 503, {
+        error: denied
+          ? "Le Contremaître n'a pas la permission requise."
+          : "Le contrôle des permissions du Contremaître est indisponible."
+      }, headers);
     }
 
-    let task: any = null;
-    const { data: existing, error: existingError } = await admin.from("owner_agent_tasks")
-      .select("id,title,status,created_at,agent_id,source_device")
-      .eq("owner_id", ownerId).eq("task_key", requestId).maybeSingle();
-    if (existingError) return response(503, { error: "La file OWNER est indisponible." }, headers);
-    if (existing) {
-      task = existing;
-      const { error: eventError } = await admin.from("owner_agent_task_events").insert({
-        owner_id: ownerId, task_id: task.id, request_id: requestId,
-        event_type: "ORDER_DEDUPLICATED", actor_type: "OWNER",
-        actor_key: auth.user.id, source_device: device,
-        details: { title, duplicate_request: true }
-      });
-      if (eventError) return response(503, { error: "Journal d’ordres indisponible; réessaie avec le même identifiant de requête.", task_id: task.id }, headers);
-    } else {
-      const { data: inserted, error: insertError } = await admin.from("owner_agent_tasks").insert({
-        owner_id: ownerId, task_key: requestId, title, prompt, category,
-        agent_id: agentKey, source_device: device, requested_by: auth.user.id,
-        status: "REQUESTED", priority: 100, resource_keys: ["owner-command:" + agentKey]
-      }).select("id,title,status,created_at,agent_id,source_device").single();
-      if (insertError) {
-        if (insertError.code === "23505") {
-          const { data: duplicate } = await admin.from("owner_agent_tasks")
-            .select("id,title,status,created_at,agent_id,source_device")
-            .eq("owner_id", ownerId).eq("task_key", requestId).maybeSingle();
-          if (duplicate) task = duplicate;
-          else return response(503, { error: "L'ordre n'a pas pu être enregistré." }, headers);
-        } else return response(503, { error: "L'ordre n'a pas pu être enregistré." }, headers);
-      } else task = inserted;
-      const { error: eventError } = await admin.from("owner_agent_task_events").insert({
-        owner_id: ownerId, task_id: task.id, request_id: requestId,
-        event_type: "ORDER_RECEIVED", actor_type: "OWNER",
-        actor_key: auth.user.id, source_device: device,
-        details: { title, category, agent_key: agentKey, prompt_length: prompt.length }
-      });
-      if (eventError) return response(503, { error: "Ordre enregistré mais journal indisponible; réessaie avec le même identifiant.", task_id: task.id }, headers);
+    const { data, error } = await admin.rpc("owner_agent_owner_submit_task", {
+      p_owner_id: ownerId,
+      p_actor_user_id: auth.user.id,
+      p_request_id: requestId,
+      p_title: title,
+      p_prompt: prompt,
+      p_category: category,
+      p_agent_key: agentKey,
+      p_source_device: device
+    });
+    if (error) {
+      if (error.code === "22023") return response(400, { error: "Ordre invalide ou transition non autorisée." }, headers);
+      if (error.code === "42501") return response(403, { error: "Ordre non autorisé." }, headers);
+      console.error("OWNER task submission failed.", error.code || "unknown");
+      return response(503, { error: "La tâche et son journal n'ont pas pu être enregistrés." }, headers);
     }
-    return response(202, { accepted: true, task, request_id: requestId, source_device: device }, headers);
+    const task = Array.isArray(data) ? data[0] : data;
+    if (!task?.id) return response(503, { error: "La passerelle n'a pas confirmé l'enregistrement de la tâche." }, headers);
+    return response(202, {
+      accepted: true,
+      task,
+      request_id: requestId,
+      source_device: device,
+      deduplicated: task.deduplicated === true
+    }, headers);
   }
 
   if (body?.action === "status" || body?.action === "events") {
