@@ -3141,28 +3141,16 @@ export default function App() {
 
   const predictionDomains = [
     {
+      name: "Météo",
+      title: "Prévision météorologique sourcée",
+      text: "Prévisions sur trois jours à partir des données Open-Meteo. Indications informatives, à vérifier auprès des services météorologiques locaux.",
+      confidence: "DONNÉES SOURCÉES"
+    },
+    {
       name: "Sport",
-      title: "Lecture du prochain scénario",
-      text: "Données en attente : résultats récents, blessures, effectifs, calendrier, classement et conditions.",
-      confidence: "À CALIBRER"
-    },
-    {
-      name: "Finance",
-      title: "Tendance probable, pas une recommandation",
-      text: "Données en attente : cours, volumes, calendrier économique, actualités vérifiées et volatilité.",
-      confidence: "À CALIBRER"
-    },
-    {
-      name: "Culture",
-      title: "Prévision d’audience",
-      text: "Données en attente : tendances régionales, sorties, plateformes, notoriété et signaux sociaux.",
-      confidence: "À CALIBRER"
-    },
-    {
-      name: "Tech",
-      title: "Évolution des produits et marchés",
-      text: "Données en attente : annonces officielles, brevets, lancements, adoption et historique produit.",
-      confidence: "À CALIBRER"
+      title: "Analyse sportive",
+      text: "Cette rubrique reste en préparation : une source sportive officielle ou licenciée doit être raccordée avant toute prévision.",
+      confidence: "SOURCE À RACCORDER"
     }
   ];
 
@@ -3251,9 +3239,9 @@ export default function App() {
       });
       if (error) throw error;
       if (typeof data?.text !== "string" || !Array.isArray(data?.citations)) {
-        throw new Error("La réponse de l’agent IA est invalide.");
+        throw new Error("La réponse de l’agent de prévision est invalide.");
       }
-      setPredictionResult(data);
+      setPredictionResult({ ...data, createdAt: data.createdAt || new Date().toISOString() });
     } catch (error) {
       setNotice(error?.message || "L’analyse IA a échoué. Réessaie plus tard.");
     } finally {
@@ -3266,7 +3254,7 @@ export default function App() {
       <div className="page-heading">
         <p className="eyebrow">INTELLIGENCE PRÉDICTIVE</p>
         <h1>Pronostics IA</h1>
-        <p>Une interface préparée pour croiser les sources mondiales et mesurer l’incertitude.</p>
+        <p>Deux domaines au démarrage : météo sourcée et sport en attente d’une source officielle. Aucune certitude ni garantie de résultat.</p>
       </div>
 
       <div className="prediction-toolbar" aria-label="Domaines de pronostic">
@@ -3292,7 +3280,7 @@ export default function App() {
             <small>AGENT D’ANALYSE</small>
             <strong>{predictionDomain}</strong>
           </div>
-          <span className="status disabled">IA GRATUITE · SERVEUR</span>
+          <span className="status disabled">{predictionResult?.mode === "source_only" ? "SOURCE OFFICIELLE · SANS IA" : "TRAITEMENT CÔTÉ SERVEUR"}</span>
         </div>
 
         <div className="prediction-main">
@@ -3314,11 +3302,11 @@ export default function App() {
           onChange={event => setPredictionQuestion(event.target.value)}
           maxLength={600}
           rows={3}
-          placeholder="Ex. Quels facteurs pourraient influencer le prochain match de…"
+          placeholder={predictionDomain === "Météo" ? "Ex. Tarbes, France" : "Ex. PSG - Marseille"}
           required
         />
         <div className="prediction-request-footer">
-          <small>Les clés restent côté serveur; l’analyse exige des citations HTTPS.</small>
+          <small>Les sources sont interrogées côté serveur. Les pronostics sportifs restent bloqués tant qu’une source autorisée n’est pas raccordée.</small>
           <button type="submit" className="primary-button" disabled={predictionBusy}>
             {predictionBusy ? "Recherche en cours…" : "Analyser avec l’IA"}
           </button>
