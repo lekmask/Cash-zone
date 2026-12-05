@@ -138,7 +138,7 @@ Deno.serve(async request => {
           const object = await account.client.send(new GetObjectCommand({ Bucket: account.bucket, Key: row.object_key }));
           const stored = await object.Body?.transformToByteArray();
           if (!stored) continue;
-          const plaintext = await decryptBlompPayload(account, new Uint8Array(stored));
+          const plaintext = await decryptBlompPayload(account, new Uint8Array(stored), row.object_key);
           const raw = new TextDecoder().decode(plaintext);
           const record = JSON.parse(raw);
           memories.push({ ...row, content: clean(record.content, 8000) });
@@ -181,7 +181,7 @@ Deno.serve(async request => {
         account.client.destroy();
         return json({ error: "Mémoire trop volumineuse (64 Kio maximum)." }, 413);
       }
-      const encrypted = await encryptBlompPayload(account, bytes);
+      const encrypted = await encryptBlompPayload(account, bytes, key);
       try {
         await account.client.send(new PutObjectCommand({
           Bucket: account.bucket, Key: key, Body: encrypted,
