@@ -59,13 +59,13 @@ with owner_profile as (
   ('system-cartographer','files.read'),('system-cartographer','tools.catalog.read'),
   ('system-cartographer','tools.invoke.read'),('system-cartographer','network.allowlisted'),
   ('system-cartographer','models.select'),('system-cartographer','data.classify'),
-  ('system-cartographer','memory.read.own'),('system-cartographer','memory.write.own'),
+  ('system-cartographer','memory.read.own'),
   ('assistant-system-cartographer','roles.read'),('assistant-system-cartographer','audit.read'),
   ('assistant-system-cartographer','web.search'),('assistant-system-cartographer','web.fetch'),
   ('assistant-system-cartographer','files.read'),('assistant-system-cartographer','tools.catalog.read'),
   ('assistant-system-cartographer','tools.invoke.read'),('assistant-system-cartographer','network.allowlisted'),
   ('assistant-system-cartographer','models.select'),('assistant-system-cartographer','data.classify'),
-  ('assistant-system-cartographer','memory.read.own'),('assistant-system-cartographer','memory.write.own'),
+  ('assistant-system-cartographer','memory.read.own'),
   ('blomp-memory-manager','roles.read'),('blomp-memory-manager','audit.read'),
   ('blomp-memory-manager','files.read'),('blomp-memory-manager','tools.catalog.read'),
   ('blomp-memory-manager','tools.invoke.read'),('blomp-memory-manager','memory.read.own'),
@@ -79,13 +79,13 @@ with owner_profile as (
   ('execution-integration-main','files.read'),('execution-integration-main','tools.catalog.read'),
   ('execution-integration-main','tools.invoke.read'),('execution-integration-main','network.allowlisted'),
   ('execution-integration-main','models.select'),('execution-integration-main','data.classify'),
-  ('execution-integration-main','memory.read.own'),('execution-integration-main','memory.write.own'),
+  ('execution-integration-main','memory.read.own'),
   ('assistant-supabase-integration','roles.read'),('assistant-supabase-integration','audit.read'),
   ('assistant-supabase-integration','web.search'),('assistant-supabase-integration','web.fetch'),
   ('assistant-supabase-integration','files.read'),('assistant-supabase-integration','tools.catalog.read'),
   ('assistant-supabase-integration','tools.invoke.read'),('assistant-supabase-integration','network.allowlisted'),
   ('assistant-supabase-integration','models.select'),('assistant-supabase-integration','data.classify'),
-  ('assistant-supabase-integration','memory.read.own'),('assistant-supabase-integration','memory.write.own')
+  ('assistant-supabase-integration','memory.read.own')
 )
 insert into public.ai_agent_permission_grants(owner_id,agent_id,permission_code,granted_by)
 select owner_profile.id, agent.id, role_permissions.permission_code, owner_profile.id
