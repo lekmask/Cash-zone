@@ -123,6 +123,8 @@ export default function OwnerStudio() {
   const [specialistRoster, setSpecialistRoster] = useState([]);
   const [taskAction, setTaskAction] = useState("");
   const [chat, setChat] = useState([]);
+  const [chatConversationId, setChatConversationId] = useState(null);
+  const [chatLoading, setChatLoading] = useState(false);
   const [chatPrompt, setChatPrompt] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
@@ -307,6 +309,70 @@ export default function OwnerStudio() {
   }, []);
 
   useEffect(() => {
+    let alive = true;
+    let channel = null;
+    setChat([]);
+    setChatConversationId(null);
+    if (authState !== "owner" || !session?.user?.id || !supabase) return undefined;
+
+    const loadChat = async conversationId => {
+      const { data, error } = await supabase
+        .from("assistant_messages")
+        .select("id, request_id, role, content, created_at")
+        .eq("conversation_id", conversationId)
+        .order("created_at", { ascending: true })
+        .limit(100);
+      if (error) throw error;
+      if (alive) setChat((data || []).map(row => ({
+        id: row.id, request_id: row.request_id, role: row.role,
+        text: row.content, created_at: row.created_at
+      })));
+    };
+
+    const initializeChat = async () => {
+      setChatLoading(true);
+      try {
+        const { data: conversationId, error } = await supabase.rpc(
+          "get_or_create_assistant_conversation",
+          { p_scope: "foreman" }
+        );
+        if (error) throw error;
+        if (!conversationId || !alive) return;
+        setChatConversationId(conversationId);
+        await loadChat(conversationId);
+        if (!alive) return;
+        channel = supabase
+          .channel(`owner-foreman-chat-${conversationId}`)
+          .on("postgres_changes", {
+            event: "INSERT", schema: "public", table: "assistant_messages",
+            filter: `conversation_id=eq.${conversationId}`
+          }, payload => {
+            const row = payload.new;
+            if (!row?.id) return;
+            setChat(current => current.some(item => item.id === row.id) ? current : [
+              ...current,
+              { id: row.id, request_id: row.request_id, role: row.role, text: row.content, created_at: row.created_at }
+            ]);
+          })
+          .subscribe(status => {
+            if (status === "SUBSCRIBED") loadChat(conversationId).catch(error => {
+              if (alive) setChatError(error?.message || "Historique du contremaître indisponible.");
+            });
+          });
+      } catch (error) {
+        if (alive) setChatError(error?.message || "Impossible de charger la discussion du contremaître.");
+      } finally {
+        if (alive) setChatLoading(false);
+      }
+    };
+    initializeChat();
+    return () => {
+      alive = false;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [authState, session?.user?.id]);
+
+  useEffect(() => {
     if (authState === "owner") loadTasks();
   }, [authState, loadTasks]);
 
@@ -433,26 +499,56 @@ export default function OwnerStudio() {
     }
   };
 
-  const sendToAgent = async event => {
-    event.preventDefault();
-    const message = chatPrompt.trim();
-    if (!message || chatBusy || !supabase) return;
-    setChat([...chat, { role: "user", text: message }]);
+  const sendToAgent = async (event, suggestedText = null) => {
+    event?.preventDefault?.();
+    const message = String(suggestedText ?? chatPrompt).trim();
+    if (!message || chatBusy || chatLoading || !supabase || !chatConversationId) return;
+    const requestId = window.crypto?.randomUUID?.();
+    if (!requestId) {
+      setChatError("Ce navigateur ne permet pas de sécuriser la demande. Mets-le à jour.");
+      return;
+    }
+    const previous = chat;
+    setChat([...previous, { role: "user", text: message, pending: true }]);
     setChatPrompt("");
     setChatBusy(true);
     setChatError("");
     try {
       const { data, error } = await supabase.functions.invoke("owner-control-agent", {
-        body: { message, trigger_source: "owner_action" }
+        body: {
+          message,
+          trigger_source: "owner_action",
+          conversation_id: chatConversationId,
+          request_id: requestId
+        }
       });
-      if (error) throw error;
+      if (error) {
+        let detail = error.message || "Agent OWNER indisponible.";
+        if (error.context instanceof Response) {
+          const body = await error.context.json();
+          if (typeof body?.error === "string") detail = body.error;
+        }
+        throw new Error(detail);
+      }
       if (data?.error) throw new Error(data.error);
-      setChat(current => [...current, {
-        role: "assistant",
-        text: data?.text || "Le contremaître n’a pas renvoyé de synthèse.",
-        hierarchy: data?.hierarchy
-      }]);
+      const { data: rows, error: historyError } = await supabase
+        .from("assistant_messages")
+        .select("id, request_id, role, content, created_at")
+        .eq("conversation_id", chatConversationId)
+        .order("created_at", { ascending: true })
+        .limit(100);
+      if (historyError) throw historyError;
+      setChat((rows || []).map(row => ({
+        id: row.id,
+        request_id: row.request_id,
+        role: row.role,
+        text: row.content,
+        created_at: row.created_at,
+        ...(row.role === "assistant" && row.request_id === requestId ? { hierarchy: data?.hierarchy } : {})
+      })));
     } catch (error) {
+      setChat(previous);
+      setChatPrompt(message);
       setChatError(error?.message || "Agent OWNER indisponible. Vérifie les secrets serveur et OWNER_AGENT_ENABLED.");
     } finally {
       setChatBusy(false);
@@ -742,12 +838,25 @@ export default function OwnerStudio() {
         <div className="om-section-intro"><div><span className="om-eyebrow">AI COMMAND DESK</span><h2>Parler au contremaître</h2><p>Une demande est distribuée aux cinq responsables et aux dix sous-agents, puis consolidée par le contremaître si la fonction serveur est activée.</p></div></div>
         <section className="om-panel om-chat">
           <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · consultation parallèle</small></div><span className="om-pill pending">Lecture seule</span></div>
-          <div className="om-chat-body">{chat.length===0&&<div className="om-chat-empty"><Sparkles size={25}/><b>Quelle mission doit-on organiser ?</b><p>Demande un audit, une correction proposée, un plan de test ou une revue d'architecture.</p></div>}
-            {chat.map((item,index)=><article className={item.role} key={index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}</article>)}
+          <div className="om-chat-body">{chatLoading&&<p className="om-muted">Chargement de la discussion synchronisée…</p>}
+            {chat.length===0&&!chatLoading&&<div className="om-chat-empty"><Sparkles size={25}/><b>Quelle mission doit-on organiser ?</b><p>Demande un audit, une correction proposée, un plan de test ou une revue d'architecture.</p>
+              <div className="om-chat-quick-actions">
+                <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")} disabled={!chatConversationId||chatBusy}>Continuer</button>
+                <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")} disabled={!chatConversationId||chatBusy}>Appliquer la solution</button>
+                <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")} disabled={!chatConversationId||chatBusy}>Autre solution</button>
+              </div>
+            </div>}
+            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}
+              {item.role==="assistant"&&index===chat.length-1&&!chatBusy&&<div className="om-chat-quick-actions">
+                <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")}>Continuer</button>
+                <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")}>Appliquer la solution</button>
+                <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")}>Autre solution</button>
+              </div>}
+            </article>)}
             {chatBusy&&<p className="om-muted">Les équipes analysent en parallèle et consolident leurs rapports…</p>}
           </div>
           {chatError&&<p className="om-error" role="alert">{chatError}</p>}
-          <form className="om-chat-form" onSubmit={sendToAgent}><textarea value={chatPrompt} onChange={event=>setChatPrompt(event.target.value)} maxLength={5000} rows={3} placeholder="Décris le travail à répartir…" disabled={chatBusy}/><button type="submit" disabled={chatBusy||!chatPrompt.trim()}><Send size={17}/></button></form>
+          <form className="om-chat-form" onSubmit={sendToAgent}><textarea value={chatPrompt} onChange={event=>setChatPrompt(event.target.value)} maxLength={5000} rows={3} placeholder="Décris le travail à répartir…" disabled={chatBusy||chatLoading||!chatConversationId}/><button type="submit" disabled={chatBusy||chatLoading||!chatConversationId||!chatPrompt.trim()}><Send size={17}/></button></form>
           <small className="om-form-help">Aucun agent ne peut modifier la production, les secrets ou les soldes. Les résultats restent consultatifs.</small>
         </section>
       </div>}
