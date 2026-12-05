@@ -98,15 +98,7 @@ export default function MemoryCloud({ onNotice }) {
     finally { setAccountBusy(false); }
   };
 
-  const testAccount = async accountId => {
-    setAccountBusy(true); setError("");
-    try {
-      const result = await invokeAccount("test", { accountId });
-      onNotice?.(result.message || "Connexion Blomp vérifiée.");
-      await refresh();
-    } catch (err) { setError(err?.message || "Test du compte impossible."); }
-    finally { setAccountBusy(false); }
-  };
+
 
   const verifyRestore = async accountId => {
     setAccountBusy(true); setError("");
@@ -282,8 +274,7 @@ export default function MemoryCloud({ onNotice }) {
             <strong>{account.label}</strong>
             <small>{account.bucket} · {account.status} · connexion : {formatDate(account.last_verified_at)} · aller-retour : {formatDate(account.roundtrip_verified_at)}</small>
           </div>
-          <button type="button" className="secondary-button" disabled={accountBusy} onClick={() => testAccount(account.id)}>Tester</button>
-          <button type="button" className="secondary-button" disabled={accountBusy || account.status !== "ACTIVE"} onClick={() => verifyRestore(account.id)}>Tester aller-retour</button>
+          <button type="button" className="secondary-button" disabled={accountBusy} onClick={() => verifyRestore(account.id)}>Tester et vérifier le chiffrement</button>
           <button type="button" className="text-button" disabled={accountBusy} onClick={() => disableAccount(account)}>Désactiver</button>
         </article>)}
       </div> : <p className="mc-empty">Aucun compte Blomp ajouté pour le moment.</p>}
