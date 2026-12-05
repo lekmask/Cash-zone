@@ -103,3 +103,35 @@ Le compte Blomp n'est pas encore ajouté. Le compte et les identifiants doivent 
 
 - 2026-12-05 : demande OWNER de poursuivre les tests, le déploiement et la mise en ligne ; audit des tables et fonctions mémoire ; état Blomp confirmé vide ; entrée `CASH_ZONE_PROJECT_MEMORY_REQUEST` enregistrée dans `admin_logs`.
 - 2026-12-05 : création de cette mémoire documentaire versionnée pour fournir un point de reprise durable aux agents.
+
+
+## Ré-audit de suivi — 2026-12-05
+
+### Résultats Supabase vérifiés à nouveau
+- Projet `gsybqmxspsuvtypmhtwr` : `ACTIVE_HEALTHY`, PostgreSQL 17.12, région `eu-west-3`.
+- Audit Supabase sécurité : contrôle terminé ; 35 fonctions `SECURITY DEFINER` exécutables par `authenticated` signalées en WARN ; 27 tables RLS sans politique signalées en INFO ; protection des mots de passe compromis désactivée signalée en WARN. Aucun finding critique n'était retourné lors de la précédente interrogation critique, ce qui ne supprime pas les avertissements ci-dessus.
+- Pour les tables `ai_memory_records`, `ai_memory_audit`, `memory_storage_accounts`, `memory_storage_accounts_audit`, `memory_storage_routes` et `memory_storage_settings`, RLS est activé et aucune politique n'est définie. Cela bloque l'accès direct par les rôles API ; les fonctions Edge utilisent le rôle serveur après contrôles OWNER/AAL2. Ne pas ajouter de politique permissive sans conception de sécurité.
+- Comptes Blomp : 0 ; routes : 0 ; réglages mémoire : 0 ; souvenirs IA indexés : 0 ; événements dans `ai_memory_audit` : 0 au moment du contrôle. Le journal de demande projet est séparément conservé dans `admin_logs`.
+- Les fonctions Edge `ai-memory`, `memory-cloud`, `blomp-account-manager`, `owner-agent-worker`, `owner-control-agent`, `owner-architecture-config` et `telegram-auth` sont déclarées ACTIVE par Supabase. ACTIVE ne prouve pas qu'un parcours réel a été effectué.
+- `ai-memory` vérifie JWT, rôle OWNER, AAL2 et permissions agent ; la lecture distante Blomp nécessite un compte/route. L'écriture est refusée tant que les deux réglages d'écriture ne sont pas activés après vérification aller-retour.
+- `blomp-account-manager` exige OWNER/AAL2 ; l'action `add` attend `accessKeyId`, `secretAccessKey` et une clé de chiffrement, stockés via le RPC coffre `owner_store_blomp_secret`. Les identifiants doivent être saisis dans l'interface sécurisée, jamais dans le chat ou le dépôt.
+- L'intégration utilise `https://storage.blomp.com` avec AWS S3 SDK. FTP/SFTP n'est pas implémenté par cette intégration.
+
+### Ré-audit GitHub
+- PR #260 ne modifie qu'un seul fichier : `docs/AI_MEMORY.md` ; aucun avis de revue ni fil de commentaire de revue n'était présent lors du contrôle.
+- Le workflow Quality checks du commit documentaire `eb613be9b6c232dedea6c3673017a30de67b317e` s'est terminé avec succès (run `47542525310`). Les contrôles PR spécifiques et une fusion effective ne sont pas démontrés par ce seul workflow push.
+- L'état de fusion retourné à la création était `mergeable=false`. Ne pas forcer la fusion : vérifier la synchronisation avec `main` et les checks requis avant toute fusion.
+
+### Classification sécurité — principes
+- Les fonctions `SECURITY DEFINER` ne doivent pas être révoquées en bloc : plusieurs RPC sont conçues pour l'usage authentifié et vérifient `auth.uid()`, le propriétaire de la ressource, le rôle USER/OWNER et/ou AAL2. Les fonctions de portefeuille et d'administration doivent être revues individuellement avant changement.
+- Les tables RLS sans politique sont potentiellement des tables strictement serveur ; leur absence de policy est une barrière d'accès, pas une preuve d'exposition. Vérifier les grants et chaque chemin d'accès avant de créer des policies.
+- La protection des mots de passe compromis reste à activer dans le tableau de bord Supabase Auth par un administrateur autorisé ; aucun changement de paramètre Auth n'a été appliqué par cet audit.
+
+### Blocages non exécutables sans intervention OWNER ou recette réelle
+- Ajout des clés Blomp, choix/validation du bucket et test chiffré aller-retour/restauration sous AAL2.
+- Activation mémoire uniquement après test réussi, puis test de rappel par le contremaître/agents autorisés.
+- Recette Telegram Mini App/BotFather sur iOS et Android, connexion utilisateur réelle et tests d'interface sur iPhone SE et iPhone 13.
+- Validation Cloudflare Worker, secrets/bindings et bascule du domaine ; Vercel n'est pas déclaré comme plateforme de production retenue.
+- Activation de la protection des mots de passe compromis dans Supabase Auth.
+- Validation légale et contractuelle des paiements, retraits, publicités rémunérées et jeux ; aucun flux financier réel ne doit être utilisé pour les tests.
+
