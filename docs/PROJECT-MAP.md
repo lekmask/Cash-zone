@@ -187,3 +187,12 @@ Les documents de conception et les fonctions utiles doivent être repris proprem
 - Les avertissements Supabase préexistants sur les fonctions `SECURITY DEFINER`, les tables internes sans politiques RLS et la protection des mots de passe compromis restent à traiter individuellement. Aucun privilège global n'a été révoqué.
 
 Cette section décrit les éléments effectivement fusionnés, déployés ou observés ; elle ne certifie pas les parcours de paiement, les partenaires, les secrets externes ou les connexions BotFather non vérifiés.
+
+
+## Architecture inter-projets et synchronisation multi-appareils
+
+Le projet comprend deux backends Supabase distincts : CASH ZONE (`gsybqmxspsuvtypmhtwr`) pour l'application utilisateur et CENTRAL BLUMP (`mudinaanjnmzsnqeqfvo`) pour le stockage, la mémoire et les agents propres à Blump. Les bases, identités, rôles, secrets et données restent séparés. Leur communication passe uniquement par une passerelle Supabase explicitement autorisée et journalisée ; les agents CASH ZONE ne sont pas hébergés dans CENTRAL BLUMP.
+
+Les deux téléphones utilisent le même compte CASH ZONE, avec une session propre à chaque appareil. Les données métier résident côté serveur. La synchronisation instantanée de chaque écran n'est pas déclarée opérationnelle avant une recette réelle A→B et B→A. La procédure complète est documentée dans [ARCHITECTURE-CASH-ZONE-CENTRAL-BLUMP.md](./ARCHITECTURE-CASH-ZONE-CENTRAL-BLUMP.md).
+
+Au relevé du 5 décembre 2026, les deux projets Supabase sont `ACTIVE_HEALTHY`, la publication GitHub Pages de CASH ZONE est réussie, et la configuration BotFather ainsi que les tests Telegram et multi-appareils restent à confirmer. Le Worker Cloudflare existant demeure préservé.
