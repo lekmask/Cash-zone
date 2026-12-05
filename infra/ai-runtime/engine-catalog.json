@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "environment": "cloud-private",
+  "gateway": {
+    "id": "litellm",
+    "status": "adapter-added-not-deployed",
+    "config": "infra/ai-runtime/litellm.config.yaml.example",
+    "public_ingress": false,
+    "automatic_fallbacks": false,
+    "retries": 0
+  },
+  "engines": [
+    {
+      "id": "ollama",
+      "label": "Ollama",
+      "status": "adapter-existing-cloud-endpoint-unverified",
+      "protocol": "ollama-chat",
+      "endpoint_env": "OLLAMA_API_BASE",
+      "model_env": "OLLAMA_MODEL",
+      "default_port": 11434,
+      "private_network_only": true
+    },
+    {
+      "id": "llama.cpp",
+      "label": "llama.cpp",
+      "status": "planned",
+      "protocol": "openai-compatible",
+      "endpoint_env": "LLAMACPP_API_BASE",
+      "model_env": "LLAMACPP_MODEL",
+      "default_port": 8080,
+      "private_network_only": true
+    },
+    {
+      "id": "vllm",
+      "label": "vLLM",
+      "status": "planned",
+      "protocol": "openai-compatible",
+      "endpoint_env": "VLLM_API_BASE",
+      "model_env": "VLLM_MODEL",
+      "default_port": 8000,
+      "gpu_recommended": true,
+      "private_network_only": true
+    },
+    {
+      "id": "localai",
+      "label": "LocalAI",
+      "status": "planned",
+      "protocol": "openai-compatible",
+      "endpoint_env": "LOCALAI_API_BASE",
+      "model_env": "LOCALAI_MODEL",
+      "default_port": 8080,
+      "private_network_only": true
+    }
+  ],
+  "security": {
+    "provider_credentials_in_browser": false,
+    "user_supplied_endpoint_urls": false,
+    "agent_permission_escalation": false,
+    "owner_aal2_for_sensitive_actions": true,
+    "financial_and_kyc_prompt_data": false,
+    "memory_storage": "Blomp",
+    "metadata_storage": "Supabase"
+  }
+}

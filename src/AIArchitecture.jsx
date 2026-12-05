@@ -16,10 +16,15 @@ const BASE_NODES = [
   { id: "system-cartographer", label: "CARTOGRAPHE SYSTÈME", kind: "security", detail: "Audit transversal en lecture seule · supervision deputy-foreman · adjoint contre-audit", x: 290, y: 700 },
   { id: "blomp-memory-manager", label: "GESTIONNAIRE MÉMOIRE BLOMP", kind: "cloud", detail: "Capacité · intégrité · déduplication · archivage réversible · budget 0 €", x: 555, y: 700 },
   { id: "execution-integration-main", label: "AGENT PRINCIPAL EXÉCUTION & INTÉGRATION", kind: "agent", detail: "Planification raisonnée · coordination · code · tests · intégrations · validation OWNER", x: 25, y: 835 },
-  { id: "assistant-supabase-integration", label: "AGENT IA SUPABASE", kind: "database", detail: "PostgreSQL · RLS · Auth · Edge Functions · migrations · tests", x: 555, y: 835 }
+  { id: "assistant-supabase-integration", label: "AGENT IA SUPABASE", kind: "database", detail: "PostgreSQL · RLS · Auth · Edge Functions · migrations · tests", x: 555, y: 835 },
+  { id: "ai-router", label: "PASSERELLE LITELLM", kind: "integration", detail: "Adaptateur serveur ajouté · passerelle cloud non déployée", x: 290, y: 980 },
+  { id: "engine-ollama", label: "MOTEUR OLLAMA", kind: "cloud", detail: "Alias cashzone-ollama · endpoint cloud non vérifié", x: 25, y: 1100 },
+  { id: "engine-llamacpp", label: "MOTEUR LLAMA.CPP", kind: "cloud", detail: "Alias cashzone-llamacpp · backend non déployé", x: 210, y: 1100 },
+  { id: "engine-vllm", label: "MOTEUR VLLM", kind: "cloud", detail: "Alias cashzone-vllm · capacité GPU non provisionnée", x: 395, y: 1100 },
+  { id: "engine-localai", label: "MOTEUR LOCALAI", kind: "cloud", detail: "Alias cashzone-localai · backend non déployé", x: 580, y: 1100 }
 ];
 const BASE_LINKS = [
-  ["owner","governance","définit"],["governance","orchestrator","autorise"],["orchestrator","research","délègue"],["orchestrator","operations","coordonne"],["orchestrator","security","supervise"],["research","memory","consulte selon droits"],["operations","integrations","appelle sous contrôle"],["security","platform","surveille"],["memory","platform","indexe"],["orchestrator","system-cartographer","supervision · audit transversal en lecture seule"],["memory","blomp-memory-manager","mesure et optimisation supervisées"],["orchestrator","blomp-memory-manager","délégation sous contrôle"],["orchestrator","execution-integration-main","coordination technique sous supervision"],["execution-integration-main","assistant-supabase-integration","agent IA spécialisé subordonné"],["integrations","execution-integration-main","coordonne les intégrations"]
+  ["owner","governance","définit"],["governance","orchestrator","autorise"],["orchestrator","research","délègue"],["orchestrator","operations","coordonne"],["orchestrator","security","supervise"],["research","memory","consulte selon droits"],["operations","integrations","appelle sous contrôle"],["security","platform","surveille"],["memory","platform","indexe"],["orchestrator","system-cartographer","supervision · audit transversal en lecture seule"],["memory","blomp-memory-manager","mesure et optimisation supervisées"],["orchestrator","blomp-memory-manager","délégation sous contrôle"],["orchestrator","execution-integration-main","coordination technique sous supervision"],["execution-integration-main","assistant-supabase-integration","agent IA spécialisé subordonné"],["integrations","execution-integration-main","coordonne les intégrations"],["platform","ai-router","héberge la passerelle privée"],["ai-router","engine-ollama","route vers"],["ai-router","engine-llamacpp","route vers"],["ai-router","engine-vllm","route vers"],["ai-router","engine-localai","route vers"]
 ].map(([from,to,label],i)=>({id:"base-"+i,from,to,label}));
 
 const PERMISSIONS = [
@@ -84,6 +89,8 @@ export default function AIArchitecture({ bots = [], onNotice }) {
   const [serverState,setServerState] = useState({status:"checking",agents:0,grants:0,message:"Vérification du service serveur…"});
   const [serverAudit,setServerAudit] = useState([]);
   const [serverBusy,setServerBusy] = useState(false);
+  const [liveMessages,setLiveMessages] = useState([]);
+  const [realtimeState,setRealtimeState] = useState("checking");
   const allNodes = useMemo(()=>[...nodes,...(serverAgents.length?serverAgents:bots).map((b,i)=>({id:"agent-"+(b.agent_key||b.id),label:b.display_name||b.name,kind:"agent",detail:b.job_title||b.role,x:35+(i%3)*260,y:720+Math.floor(i/3)*110}))], [nodes,bots,serverAgents]);
   const selectedBot = serverAgents.find(b=>b.agent_key===selectedAgent);
   const activeGrants = grants[selectedAgent] || [];
@@ -142,6 +149,45 @@ export default function AIArchitecture({ bots = [], onNotice }) {
   };
   useEffect(()=>{refreshServerPolicy(true);},[]);
 
+  useEffect(() => {
+    if (!supabase) { setRealtimeState("unconfigured"); return; }
+    let active = true;
+    const loadRecentActivity = async () => {
+      const { data, error } = await supabase
+        .from("owner_agent_messages")
+        .select("id,channel_key,sender_key,recipient_key,message_type,status,task_id,created_at,updated_at,processed_at")
+        .eq("channel_key", "foreman")
+        .order("updated_at", { ascending: false })
+        .limit(12);
+      if (!active) return;
+      if (error) { setRealtimeState("blocked"); return; }
+      setLiveMessages(data || []);
+    };
+    const channel = supabase
+      .channel("owner-architecture-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "owner_agent_messages", filter: "channel_key=eq.foreman" }, payload => {
+        if (!active) return;
+        const row = payload.new || payload.old;
+        if (!row?.id) return;
+        setLiveMessages(current => {
+          if (payload.eventType === "DELETE") return current.filter(item => item.id !== row.id);
+          return [row, ...current.filter(item => item.id !== row.id)]
+            .sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at))
+            .slice(0, 12);
+        });
+      })
+      .subscribe(status => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") setRealtimeState("live");
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setRealtimeState("blocked");
+      });
+    loadRecentActivity();
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   const save = () => {
     try { window.localStorage.setItem("cash-zone-ai-architecture",JSON.stringify({nodes,links})); setMessage("Configuration enregistrée localement sur cet appareil."); onNotice?.("Architecture et matrice des permissions enregistrées localement."); }
     catch { setMessage("Enregistrement local impossible sur cet appareil."); }
@@ -181,7 +227,8 @@ export default function AIArchitecture({ bots = [], onNotice }) {
       <div className="cz-arch-panel"><h4><ShieldAlert size={16}/> Cartographe système · contrôle transversal</h4><p><strong>Rôle :</strong> inventaire et audit en lecture seule de l’architecture, des métiers, des dépendances et des écarts de configuration. <strong>Supervision :</strong> deputy-foreman. <strong>Contre-audit :</strong> assistant-system-cartographer. Le Cartographe ne modifie pas les ressources, n’accorde aucun droit et ne déclenche aucun déploiement.</p><p>Statut du registre : CONFIGURED. Une exécution réelle nécessite le runtime serveur, la fonction owner-architecture-inspector activée et une session OWNER avec MFA AAL2.</p><button className={"cz-org-node "+(selectedNode==="system-cartographer"?"selected":"")} onClick={()=>setSelectedNode("system-cartographer")}><ShieldCheck size={17}/><span><strong>CARTOGRAPHE SYSTÈME</strong><small>Audit transversal · lecture seule · adjoint contre-audit dédié</small></span><ChevronRight size={15}/></button></div>
       <div className="cz-arch-panel"><h4><Database size={16}/> Gestionnaire mémoire Blomp · capacité et intégrité</h4><p><strong>Mission :</strong> surveiller la capacité, analyser les doublons, préparer compression et archivage réversibles, contrôler l’intégrité et signaler les seuils de saturation. <strong>Supervision :</strong> deputy-foreman. <strong>Adjoint :</strong> assistant-blomp-memory-manager.</p><p>Statut du registre : CONFIGURED — pas de runtime actif confirmé. Le service Memory Cloud utilise déjà l’API compatible S3 de Blomp à l’adresse serveur configurée, avec clés conservées côté serveur. Les opérations de stockage restent désactivées tant que OWNER n’a pas validé la configuration, les limites gratuites et les tests de restauration. Aucun compte multiple automatisé, aucune dépense et aucune suppression autonome.</p><button className={"cz-org-node "+(selectedNode==="blomp-memory-manager"?"selected":"")} onClick={()=>setSelectedNode("blomp-memory-manager")}><Database size={17}/><span><strong>GESTIONNAIRE MÉMOIRE BLOMP</strong><small>Surveillance et recommandations · lecture seule · zéro dépense</small></span><ChevronRight size={15}/></button></div>
       <div className="cz-arch-panel"><h4><Bot size={16}/> Pôle IA — exécution et intégration</h4><p><strong>Agent principal :</strong> execution-integration-main. Il décompose les objectifs en tâches, compare les options, vérifie les dépendances, prépare les changements, tests, intégrations et plans de retour arrière. Son cadre de réflexion impose faits vérifiés, hypothèses explicites, analyse des risques et critères d’acceptation.</p><p><strong>Agent IA subordonné :</strong> assistant-supabase-integration, spécialisé PostgreSQL, RLS, Auth, Edge Functions, RPC, Storage et migrations. Il rend compte à l’agent principal, puis au Contremaître adjoint.</p><p>Les deux agents sont CONFIGURED dans le registre. Ils ne disposent pas encore d’un runtime autonome confirmé. Les écritures, migrations, secrets et déploiements restent soumis aux permissions serveur et à l’approbation OWNER requise.</p><button className={"cz-org-node "+(selectedNode==="execution-integration-main"?"selected":"")} onClick={()=>setSelectedNode("execution-integration-main")}><Bot size={17}/><span><strong>AGENT PRINCIPAL EXÉCUTION & INTÉGRATION</strong><small>Planification raisonnée · coordination · supervision</small></span><ChevronRight size={15}/></button><button className={"cz-org-node "+(selectedNode==="assistant-supabase-integration"?"selected":"")} onClick={()=>setSelectedNode("assistant-supabase-integration")}><Database size={17}/><span><strong>AGENT IA SUPABASE</strong><small>Agent spécialisé rattaché au principal · lecture seule par défaut</small></span><ChevronRight size={15}/></button></div>
-      <div className="cz-arch-panel"><h4><ShieldCheck size={16}/> Règles de hiérarchie</h4><ul><li>OWNER ROOT est le seul niveau d'approbation finale.</li><li>La gouvernance applique les règles, sans pouvoir les contourner.</li><li>La direction IA répartit les tâches, mais ne s'accorde aucun droit.</li><li>Chaque pôle reçoit uniquement les capacités nécessaires à sa mission.</li><li>Un agent délégué ne peut jamais transmettre plus de droits qu'il n'en possède.</li></ul></div>
+      <div className="cz-arch-panel"><h4><Cable size={16}/> Passerelle IA · moteurs interchangeables</h4><p>Le routeur serveur accepte quatre alias contrôlés. Les adaptateurs et tests sont dans la branche de préparation ; aucun endpoint d'inférence cloud n'est encore déclaré opérationnel.</p><div className="cz-agent-grid">{["ai-router","engine-ollama","engine-llamacpp","engine-vllm","engine-localai"].map(id=>{const node=nodes.find(n=>n.id===id);if(!node)return null;const Icon=ICONS[node.kind]||Server;return <button key={id} className="cz-agent-tile" onClick={()=>setSelectedNode(id)}><Icon size={15}/><span><strong>{node.label}</strong><small>{node.detail}</small></span><i className="off"/></button>;})}</div><small>État commun : PR #224 · intégration préparée · déploiement cloud en attente des validations de coûts et de sécurité.</small></div>
+       <div className="cz-arch-panel"><h4><ShieldCheck size={16}/> Règles de hiérarchie</h4><ul><li>OWNER ROOT est le seul niveau d'approbation finale.</li><li>La gouvernance applique les règles, sans pouvoir les contourner.</li><li>La direction IA répartit les tâches, mais ne s'accorde aucun droit.</li><li>Chaque pôle reçoit uniquement les capacités nécessaires à sa mission.</li><li>Un agent délégué ne peut jamais transmettre plus de droits qu'il n'en possède.</li></ul></div>
       <div className="cz-arch-panel"><h4><Bot size={16}/> Agents métier rattachés au Contremaître</h4>{serverAgents.length?<div className="cz-agent-grid">{serverAgents.map(agent=><button key={agent.agent_key} className="cz-agent-tile" onClick={()=>{setSelectedAgent(agent.agent_key);setSection("permissions");}}><Bot size={15}/><span><strong>{agent.display_name}</strong><small>{agent.job_title} · {agent.specialty}</small></span><i className={agent.runtime_status==="ACTIVE"?"on":"off"}/></button>)}</div>:<p>Les métiers et leurs statuts s'afficheront ici après le déploiement du registre serveur et une connexion OWNER AAL2.</p>}</div>
       <div className="cz-arch-panel"><h4><Activity size={16}/> Élément sélectionné</h4><strong>{allNodes.find(n=>n.id===selectedNode)?.label || selectedNode}</strong><p>{allNodes.find(n=>n.id===selectedNode)?.detail || "Agent spécialisé"}</p></div>
     </>}
@@ -204,6 +251,11 @@ export default function AIArchitecture({ bots = [], onNotice }) {
       <div className="cz-arch-panel"><h4><Cable size={16}/> Créer une liaison organisationnelle</h4><label>Depuis<select value={from} onChange={e=>setFrom(e.target.value)}>{allNodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label><label>Vers<select value={to} onChange={e=>setTo(e.target.value)}>{allNodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label><label>Nature de la liaison<input value={linkLabel} onChange={e=>setLinkLabel(e.target.value)} maxLength={50}/></label><button onClick={addLink}><Plus size={14}/> Ajouter</button><button className="secondary" onClick={checks}><Check size={14}/> Vérifier</button></div>
       <div className="cz-arch-panel cz-arch-link-list"><h4><GitBranch size={16}/> Liaisons configurées</h4>{links.map(link=><div key={link.id}><span>{allNodes.find(n=>n.id===link.from)?.label||link.from} → {allNodes.find(n=>n.id===link.to)?.label||link.to}</span><small>{link.label}</small><button aria-label="Supprimer la liaison" onClick={()=>setLinks(v=>v.filter(x=>x.id!==link.id))}><X size={14}/></button></div>)}</div>
     </>}
+    <div className="cz-arch-panel">
+      <h4><Activity size={16}/> Flux temps réel du Contremaître <span className={"cz-live-indicator "+(realtimeState==="live"?"is-live":"")}>{realtimeState==="live"?"CONNECTÉ":realtimeState==="checking"?"CONNEXION…":realtimeState==="blocked"?"INDISPONIBLE":"NON CONFIGURÉ"}</span></h4>
+      <p>Événements de tâches et messages OWNER synchronisés par le canal Supabase existant. Les contenus des messages ne sont pas affichés ici.</p>
+      {liveMessages.length ? liveMessages.slice(0,8).map(event=><div className="cz-audit-row" key={event.id}><span>{event.sender_key} → {event.recipient_key} · {event.message_type} · {event.status}</span><small>{new Date(event.updated_at||event.created_at).toLocaleString("fr-FR")}</small></div>) : <small>Aucune activité récente accessible dans cette session.</small>}
+    </div>
     {message&&<p className="cz-arch-message" role="status">{message}</p>}
     {serverAudit.length>0&&<div className="cz-arch-panel"><h4><Activity size={16}/> Journal serveur récent</h4>{serverAudit.slice(0,8).map((event,i)=><div className="cz-audit-row" key={i}><span>{event.event_type} · {event.outcome}</span><small>{new Date(event.created_at).toLocaleString("fr-FR")}</small></div>)}</div>}<p className="cz-arch-footnote">Le serveur conserve la liste des agents, les droits et un journal de synchronisation. Les appels d'outils ne sont pas encore reliés à ce registre : chaque runtime devra vérifier le droit côté serveur avant toute exécution. Aucun secret n'est stocké dans le navigateur.</p>
   </section>;

@@ -26,6 +26,8 @@ const router = await readFile("supabase/functions/_shared/ai-provider.js", "utf8
 for (const host of ["api.groq.com", "openrouter.ai"]) {
   if (!router.includes(host)) throw new Error(`Missing explicit provider endpoint: ${host}`);
 }
+if (!router.includes('litellm: { endpoint: null, allowedModels: new Set(["cashzone-ollama", "cashzone-llamacpp", "cashzone-vllm", "cashzone-localai"]) }')) throw new Error("LiteLLM must expose only the four approved engine aliases");
+if (!router.includes("LITELLM_ALLOWED_HOST") || !router.includes("num_retries: 0")) throw new Error("LiteLLM HTTPS host allowlist or zero-retry guard is missing");
 if (!router.includes("AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED") || !router.includes("OLLAMA_CF_ACCESS_CLIENT_SECRET")) {
   throw new Error("Cloudflare/Ollama security gates are missing");
 }

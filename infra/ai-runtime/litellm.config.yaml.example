@@ -1,0 +1,36 @@
+# CASH ZONE LiteLLM gateway template.
+# Keep this gateway on a private network. Never commit actual credentials.
+model_list:
+  - model_name: cashzone-ollama
+    litellm_params:
+      model: ollama_chat/replace-with-installed-model
+      api_base: os.environ/OLLAMA_API_BASE
+
+  - model_name: cashzone-llamacpp
+    litellm_params:
+      model: openai/replace-with-gguf-model-id
+      api_base: os.environ/LLAMACPP_API_BASE
+      api_key: os.environ/AI_BACKEND_API_KEY
+
+  - model_name: cashzone-vllm
+    litellm_params:
+      model: openai/replace-with-served-model-id
+      api_base: os.environ/VLLM_API_BASE
+      api_key: os.environ/AI_BACKEND_API_KEY
+
+  - model_name: cashzone-localai
+    litellm_params:
+      model: openai/replace-with-localai-model-id
+      api_base: os.environ/LOCALAI_API_BASE
+      api_key: os.environ/AI_BACKEND_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 0
+  fallbacks: []
+
+litellm_settings:
+  request_timeout: 60

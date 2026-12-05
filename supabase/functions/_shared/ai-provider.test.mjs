@@ -126,3 +126,82 @@ test("Cloudflare adapter redacts sensitive data before sending prompts", async (
   assert.match(sent, /téléphone masqué/);
   assert.match(sent, /IBAN masqué/);
 });
+
+
+test("LiteLLM routes only approved CASH ZONE engine aliases through the HTTPS private gateway", async () => {
+  let sentUrl = "", sentModel = "", sentRetries = null, sentAuth = "";
+  const result = await generateFreeAI({
+    instructions: "Réponds en français.",
+    input: "Vérifie le moteur.",
+    env: envFor({
+      AI_PROVIDER: "litellm",
+      AI_MODEL: "cashzone-llamacpp",
+      LITELLM_BASE_URL: "https://ai-gateway.example.com",
+      LITELLM_ALLOWED_HOST: "ai-gateway.example.com",
+      LITELLM_API_KEY: "server-only-gateway-key"
+    }),
+    fetchImpl: async (url, options) => {
+      sentUrl = url;
+      sentModel = JSON.parse(options.body).model;
+      sentRetries = JSON.parse(options.body).num_retries;
+      sentAuth = options.headers.Authorization;
+      return Response.json({ choices: [{ message: { content: "Passerelle OK" } }] });
+    }
+  });
+  assert.equal(sentUrl, "https://ai-gateway.example.com/v1/chat/completions");
+  assert.equal(sentModel, "cashzone-llamacpp");
+  assert.equal(sentRetries, 0);
+  assert.equal(sentAuth, "Bearer server-only-gateway-key");
+  assert.equal(result.text, "Passerelle OK");
+  assert.equal(result.provider, "litellm");
+});
+
+test("LiteLLM blocks model aliases outside the four-engine allowlist before network access", async () => {
+  await assert.rejects(generateFreeAI({
+    input: "hello",
+    env: envFor({
+      AI_PROVIDER: "litellm",
+      AI_MODEL: "paid-external-provider",
+      LITELLM_BASE_URL: "https://ai-gateway.example.com",
+      LITELLM_ALLOWED_HOST: "ai-gateway.example.com",
+      LITELLM_API_KEY: "server-key"
+    }),
+    fetchImpl: async () => { throw new Error("must not fetch"); }
+  }), error => error.code === "AI_MODEL_NOT_ALLOWLISTED");
+});
+
+test("LiteLLM rejects non-HTTPS, mismatched and private gateway hosts before network access", async () => {
+  for (const [base, allowed] of [
+    ["http://ai-gateway.example.com", "ai-gateway.example.com"],
+    ["https://other.example.com", "ai-gateway.example.com"],
+    ["https://127.0.0.1", "127.0.0.1"]
+  ]) {
+    await assert.rejects(generateFreeAI({
+      input: "hello",
+      env: envFor({
+        AI_PROVIDER: "litellm",
+        AI_MODEL: "cashzone-ollama",
+        LITELLM_BASE_URL: base,
+        LITELLM_ALLOWED_HOST: allowed,
+        LITELLM_API_KEY: "server-key"
+      }),
+      fetchImpl: async () => { throw new Error("must not fetch"); }
+    }), error => error.code === "AI_LITELLM_URL_INVALID");
+  }
+});
+
+test("LiteLLM quota and gateway failures are returned without retry or paid fallback", async () => {
+  let calls = 0;
+  await assert.rejects(generateFreeAI({
+    input: "hello",
+    env: envFor({
+      AI_PROVIDER: "litellm",
+      AI_MODEL: "cashzone-vllm",
+      LITELLM_BASE_URL: "https://ai-gateway.example.com",
+      LITELLM_ALLOWED_HOST: "ai-gateway.example.com",
+      LITELLM_API_KEY: "server-key"
+    }),
+    fetchImpl: async () => { calls++; return new Response("quota", { status: 429 }); }
+  }), error => error.code === "AI_FREE_QUOTA_EXHAUSTED");
+  assert.equal(calls, 1);
+});
