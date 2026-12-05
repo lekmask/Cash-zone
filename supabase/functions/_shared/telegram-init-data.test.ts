@@ -1,4 +1,5 @@
 import { validateTelegramInitData } from "./telegram-init-data.ts";
+import { resolveTelegramAccountTarget } from "./telegram-account-link.ts";
 
 const BOT_TOKEN = "123456:unit-test-token";
 const NOW = 1_800_000_000;
@@ -87,4 +88,49 @@ Deno.test("rejects a missing authentication date", async () => {
   const initData = await signedInitData(fields);
   const result = await validateTelegramInitData(initData, BOT_TOKEN, NOW);
   if (result !== null) throw new Error("Missing auth_date must be rejected");
+});
+
+
+Deno.test("links a signed-in email account when the Telegram identity is not yet linked", () => {
+  const target = resolveTelegramAccountTarget({ authenticatedUserId: "user-a" });
+  if (target.kind !== "link" || target.userId !== "user-a") {
+    throw new Error("Expected the existing authenticated account to be linked");
+  }
+});
+
+Deno.test("reuses an existing Telegram account when the signed-in user matches", () => {
+  const target = resolveTelegramAccountTarget({
+    telegramUserId: "user-a",
+    authenticatedUserId: "user-a"
+  });
+  if (target.kind !== "existing" || target.userId !== "user-a") {
+    throw new Error("Expected the matching Telegram account to be reused");
+  }
+});
+
+Deno.test("rejects attempts to switch a Telegram identity to a different account", () => {
+  const target = resolveTelegramAccountTarget({
+    telegramUserId: "user-a",
+    authenticatedUserId: "user-b"
+  });
+  if (target.kind !== "conflict") {
+    throw new Error("A conflicting Telegram account must never be merged");
+  }
+});
+
+Deno.test("rejects conflicting OWNER and legacy Telegram links", () => {
+  const target = resolveTelegramAccountTarget({
+    ownerUserId: "owner-a",
+    telegramUserId: "user-b"
+  });
+  if (target.kind !== "conflict") {
+    throw new Error("Conflicting OWNER and Telegram links must be rejected");
+  }
+});
+
+Deno.test("creates a Telegram-only account only when no account is signed in or linked", () => {
+  const target = resolveTelegramAccountTarget({});
+  if (target.kind !== "create") {
+    throw new Error("Expected new Telegram identity creation");
+  }
 });
