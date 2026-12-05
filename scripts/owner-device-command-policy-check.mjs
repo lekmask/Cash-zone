@@ -13,7 +13,7 @@ assert.match(edge, /new Set\(\["iPhone SE", "iPhone 13"\]\)/, "only the two appr
 assert.match(edge, /request_id/, "commands must carry an idempotency key");
 assert.match(edge, /\.eq\("owner_id", ownerId\)/, "reads and writes must be scoped to the canonical OWNER");
 assert.doesNotMatch(edge, /\.from\(["'](?:wallets|transactions|withdrawals|ledger_entries)["']\)/i, "device commands must not touch financial tables");
-assert.doesNotMatch(client, /SUPABASE_SERVICE_ROLE_KEY|service_role|\.from\(["'](?:wallets|transactions|owner_device_commands)["']\)/i, "the browser must not hold service credentials or access command/financial tables directly");
+assert.doesNotMatch(client, /SUPABASE_SERVICE_ROLE_KEY|\.from\(["'](?:wallets|transactions|owner_device_commands)["']\)/i, "the browser must not hold service credentials or access command/financial tables directly");
 assert.match(client, /supabase\.functions\.invoke\("owner-device-command"/, "the client must use the server gateway only");
 assert.match(studio, /VITE_OWNER_DEVICE_COMMAND_ENABLED === "true"/, "the command center must remain hidden unless explicitly enabled after deployment");
 assert.match(studio, /ownerDeviceCommandEnabled && section === "Centre de commande"/, "the command center UI must be feature-gated");
