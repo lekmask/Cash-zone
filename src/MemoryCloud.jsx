@@ -128,7 +128,8 @@ export default function MemoryCloud({ onNotice }) {
       form.append("namespace", namespace);
       form.append("label", file.name);
       form.append("file", file, safeName);
-      await supabase.functions.invoke("memory-cloud", { body: form });
+      const { error: uploadError } = await supabase.functions.invoke("memory-cloud", { body: form });
+      if (uploadError) throw uploadError;
       setFile(null);
       event.currentTarget.reset();
       onNotice?.("Fichier transféré vers le stockage Blomp.");
