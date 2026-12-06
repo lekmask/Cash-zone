@@ -1,6 +1,6 @@
 -- pgTAP checks for server-only, audited OWNER task transitions.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(6);
+select extensions.plan(7);
 
 select extensions.ok(
   to_regprocedure('public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)') is not null,
@@ -58,6 +58,19 @@ select extensions.ok(
     'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure
   ))) > 0,
   'task insert and idempotent event journal are atomic in one RPC'
+);
+
+select extensions.ok(
+  position('attempt_count = case when p_next_status = ''REQUESTED'' then 0' in lower(pg_get_functiondef(
+    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
+  ))) > 0
+  and position('lock_expires_at = case when p_next_status = ''requested'' then null' in lower(pg_get_functiondef(
+    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
+  ))) > 0
+  and position('retry_budget_reset' in lower(pg_get_functiondef(
+    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
+  ))) > 0,
+  'FAILED to REQUESTED resets the exhausted retry budget, clears stale lease state, and journals the reset'
 );
 
 select * from extensions.finish();
