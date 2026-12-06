@@ -171,6 +171,10 @@ assert.ok(ownerCss.includes('grid-template-columns:232px minmax(0,1fr) 238px'), 
 assert.ok(ownerCss.includes('.om-rightbar nav{display:flex;overflow-x:auto'), "Right navigation must remain usable on mobile");
 
 const environmentPanel = await readFile(new URL("../src/EnvironmentAwarenessPanel.jsx", import.meta.url), "utf8");
+const deviceEnrollmentFunction = await readFile(new URL("../supabase/functions/owner-device-enrollment/index.ts", import.meta.url), "utf8");
+const deviceEnrollmentMigration = await readFile(new URL("../supabase/migrations/20261206030000_owner_device_enrollment.sql", import.meta.url), "utf8");
+assert.ok(deviceEnrollmentFunction.includes('.eq("owner_id",ownerId).eq("slot",c.slot).neq("status","REVOKED").maybeSingle()'), "A revoked device slot must be eligible for a fresh enrollment");
+assert.ok(deviceEnrollmentMigration.includes("where status <> 'REVOKED'"), "The active-device uniqueness constraint must allow historical revoked enrollments");
 assert.ok(ownerStudio.includes('section === "Environnement"') && ownerStudio.includes("<EnvironmentAwarenessPanel />"), "OWNER must expose the environment awareness panel");
 assert.ok(ownerStudio.includes('["Environnement", Activity]'), "Environment awareness must be a dedicated OWNER navigation destination");
 assert.ok(environmentPanel.includes('functions.invoke("owner-device-enrollment"'), "Device enrollment must use the authenticated server function, not direct table writes");
