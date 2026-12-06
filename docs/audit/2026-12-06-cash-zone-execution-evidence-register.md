@@ -137,3 +137,17 @@ HEAD `d3c4819531d6236fdf35520d570c79409d96d7ab` :
 - Supabase local migration replay PR run `47610848197` : SUCCESS.
 
 La migration et les tests idempotence de PR #359 sont validés sur le stack jetable de CI sur ce HEAD. Aucun changement de production ni transaction financière réelle.
+
+
+## Addendum — mise à jour des étapes 100 après nouvelles preuves
+
+| Étape | Contrôle | Statut actualisé | Preuve |
+|---|---|---|---|
+| 027 | Concurrence et leases | PARTIEL, test de contention réussi | PR #354 run `47602179644`, étape de deux sessions PostgreSQL indépendantes SUCCESS; autres transitions/conditions de panne à compléter |
+| 028 | Idempotence des soumissions/commandes | PARTIEL, idempotence retraits/achats validée sur DB jetable | PR #359 run `47610845759`, pgTAP assertions SUCCESS; aucun paiement réel |
+| 036 | Leases et reprises | PARTIEL | acquisition concurrente validée en CI; heartbeat/retry/dead-letter du scheduler restent à tester séparément |
+| 046–049 | Ledger / retrait / idempotence financière | PARTIEL | migration + pgTAP #359 replayés sur base jetable; aucune écriture wallet réelle |
+| 071–072 | Inventaire et câblage des éléments cliquables | PARTIEL | inventaire statique PR #332; pas de test E2E complet par bouton |
+| 075–080 | Recette physique appareils et Telegram | EN ATTENTE APPAREIL | aucune preuve matérielle reçue |
+
+**Important :** les tests CI de #354 et #359 valident des scénarios isolés spécifiques. Ils ne certifient pas l'ensemble des étapes de leur lot, l'environnement réel Blomp, le parcours utilisateur complet ou la production.
