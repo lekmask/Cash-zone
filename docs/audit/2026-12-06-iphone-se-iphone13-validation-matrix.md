@@ -155,3 +155,13 @@ Les statuts backend pgTAP, CI, aperçu Cloudflare, tests physiques iOS et tests 
 - [ ] Vérifier initData côté serveur et expurger les journaux; ne jamais joindre initData, jetons ou cookies bruts.
 
 **Blocage actuel :** aucun environnement Supabase preview n'est disponible dans la liste des projets/branches. Le tarif retourné pour créer une branche de preview dans l'organisation choisie est de 0,01344 par heure. Aucune branche n'a été créée; l'accord OWNER sur ce coût est requis. Les recettes iPhone SE, iPhone 13 et Telegram restent PRÉPARÉES / NON EXÉCUTÉES.
+
+## Contrôle statique automatisé des handlers (2026-12-06)
+
+Le script scripts/ui-interaction-inventory.mjs analyse l'AST de tous les fichiers JSX/TSX dans src, inventorie les éléments interactifs et détecte les handlers vides/non exécutables. Il est lancé dans la Quality CI via npm run test:ui-interactions.
+
+Cette vérification est commune au code, mais ne fusionne pas les preuves des appareils :
+- iPhone SE : MOB-001 à MOB-013 PRÉPARÉ / NON EXÉCUTÉ tant qu'une capture/trace sur l'appareil n'est pas jointe.
+- iPhone 13 : MOB-001 à MOB-013 PRÉPARÉ / NON EXÉCUTÉ tant qu'une capture/trace indépendante n'est pas jointe.
+- Telegram iOS réel : TMA-001 à TMA-007 NON EXÉCUTÉ.
+La CI statique ne passe jamais ces lignes à PASS.
