@@ -36,6 +36,11 @@ assert.match(foreman, /assistantReviewReports = await Promise\.all/);
 assert.match(foreman, /MISSION_ID: \$\{missionId\}/);
 assert.match(foreman, /owner_agent_capacity_observations/);
 assert.match(foreman, /OBSERVE_ONLY/);
+const primaryPermissionGate = foreman.indexOf("for (const specialist of selectedPrimary)");
+const capacityObservationStart = foreman.indexOf("let capacityObservation: Json | null = null;");
+assert.ok(primaryPermissionGate >= 0 && capacityObservationStart > primaryPermissionGate,
+  "Capacity observations must only run after primary specialist permissions pass");
+
 assert.match(foreman, /pairedAssistants\.map/);
 assert.doesNotMatch(foreman, /const topicAssistants =/);
 assert.match(foreman, /blockedAssistantReports/);
