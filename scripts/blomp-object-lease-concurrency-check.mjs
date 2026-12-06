@@ -79,8 +79,8 @@ commit;
 `;
 const bOutput = await psql(sessionB);
 const aFinal = await first;
-assert.match(aFinal, /\\bt\\s*$/, "first independent PostgreSQL transaction must own the lease");
-assert.match(bOutput, /\\bf\\s*$/, "second independent PostgreSQL transaction must be denied while lease is live");
+assert.equal(aFinal.trim(), "t", "first independent PostgreSQL transaction must own the lease");
+assert.equal(bOutput.trim(), "f", "second independent PostgreSQL transaction must be denied while lease is live");
 
 await psql(`
 delete from public.blomp_object_leases where storage_account_id='${accountId}' and object_key='${objectKey}';
