@@ -68,8 +68,8 @@ select extensions.ok(
 select extensions.ok(
   to_regprocedure('public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)') is not null
   and not has_function_privilege('authenticated','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE')
-  and has_function_privilege('service_role','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE'),
-  'only service role can synchronize grants after OWNER verification'
+  and not has_function_privilege('service_role','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE'),
+  'runtime roles cannot synchronize frozen grants; changes require an OWNER-approved migration'
 );
 
 select extensions.ok(

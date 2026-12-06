@@ -128,8 +128,9 @@ on conflict (owner_id,assistant_agent_id) do nothing;
 end;
 $function$;
 
-revoke all on function public.owner_reconcile_manifest_roles(uuid) from public, anon, authenticated;
-grant execute on function public.owner_reconcile_manifest_roles(uuid) to service_role;
+revoke all on function public.owner_reconcile_manifest_roles(uuid) from public, anon, authenticated, service_role;
+comment on function public.owner_reconcile_manifest_roles(uuid) is
+  'Migration-only helper for a reviewed OWNER-approved registry seed. No runtime role has EXECUTE; future registry changes require a separate approved migration.';
 
 do $$
 declare

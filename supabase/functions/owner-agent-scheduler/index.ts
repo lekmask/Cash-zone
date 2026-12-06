@@ -4,7 +4,10 @@ import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { verifySchedulerPayload } from "./signature.ts";
 
 type Json = Record<string, unknown>;
-const ALLOWED_CATEGORIES = new Set(["FONCTIONNALITE", "AUDIT", "MAINTENANCE", "ARCHITECTURE", "SECURITE", "QUALITE", "DEVOPS"]);
+const ALLOWED_CATEGORIES = new Set([
+  "CONTENU", "APPARENCE", "ERREUR", "FONCTIONNALITE", "GENERAL",
+  "AUDIT", "MAINTENANCE", "ARCHITECTURE", "SECURITE", "QUALITE", "DEVOPS"
+]);
 const SYSTEM_RULES = [
   "Tu es l'agent de traitement consultatif CASH ZONE, exécuté côté serveur.",
   "Tu es strictement en lecture seule : tu ne possèdes aucun outil, navigateur, terminal, accès GitHub, accès Supabase ni capacité de déploiement.",
@@ -94,6 +97,27 @@ Deno.serve(async request => {
   }
   const ownerId = owners[0].id;
 
+  // Match the manual worker's activation boundary: grants alone never activate an agent.
+  const { data: automationAgent, error: automationRegistryError } = await admin
+    .from("ai_agent_registry").select("enabled,runtime_status")
+    .eq("owner_id", ownerId).eq("agent_key", "automation").maybeSingle();
+  if (automationRegistryError || !automationAgent) {
+    return json(503, { error: "Registre Automation indisponible. Aucune tâche n'a été réservée." }, "SCHEDULER_AUTOMATION_REGISTRY_UNAVAILABLE");
+  }
+  if (!automationAgent.enabled || automationAgent.runtime_status !== "ACTIVE") {
+    return json(423, { error: "Agent Automatisation non activé : file inchangée." }, "SCHEDULER_AUTOMATION_NOT_ACTIVE");
+  }
+
+  const { data: foremanAgent, error: foremanRegistryError } = await admin
+    .from("ai_agent_registry").select("enabled,runtime_status")
+    .eq("owner_id", ownerId).eq("agent_key", "owner-control-agent").maybeSingle();
+  if (foremanRegistryError || !foremanAgent) {
+    return json(503, { error: "Registre du Contremaître indisponible. Aucune tâche n'a été réservée." }, "SCHEDULER_FOREMAN_REGISTRY_UNAVAILABLE");
+  }
+  if (!foremanAgent.enabled || foremanAgent.runtime_status !== "ACTIVE") {
+    return json(423, { error: "Contremaître non activé : file inchangée." }, "SCHEDULER_FOREMAN_NOT_ACTIVE");
+  }
+
   try {
     await requireAgentPermission(admin, ownerId, "automation", "workflow.run");
     await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select");
@@ -104,7 +128,6 @@ Deno.serve(async request => {
     }, denied ? "SCHEDULER_PERMISSION_DENIED" : "SCHEDULER_PERMISSION_CHECK_FAILED");
   }
 
-  // Persist the signed invocation ID before any AI call. The primary key prevents replay.
   // Persist the signed invocation ID before claiming work. The primary key prevents replay.
   const { error: replayError } = await admin.from("owner_agent_scheduler_runs").insert({
     invocation_id: requestId,
@@ -129,7 +152,8 @@ Deno.serve(async request => {
 
   const now = new Date().toISOString();
   const [requestedCheck, expiredCheck] = await Promise.all([
-    admin.from("owner_agent_tasks").select("id").eq("owner_id", ownerId).eq("status", "REQUESTED").limit(1),
+    admin.from("owner_agent_tasks").select("id").eq("owner_id", ownerId).eq("status", "REQUESTED")
+      .or(`next_attempt_at.is.null,next_attempt_at.lte.${now}`).limit(1),
     admin.from("owner_agent_tasks").select("id").eq("owner_id", ownerId).eq("status", "PROCESSING")
       .or(`lock_expires_at.is.null,lock_expires_at.lte.${now}`).limit(1)
   ]);

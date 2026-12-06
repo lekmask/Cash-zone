@@ -136,7 +136,9 @@ Deno.serve(async request => {
     });
   }
   const inspection = await inspectionResponse.json();
-  if (typeof inspection?.report !== "string" || !inspection.report.trim()) {
+  // Match the scheduler's strict inspector contract: an error payload with a report
+  // must never be treated as a successful preflight.
+  if (inspection?.ok !== true || typeof inspection?.report !== "string" || !inspection.report.trim()) {
     return json(503, {
       code: "ARCHITECTURE_INSPECTION_INVALID",
       error: "Rapport d’inspection incomplet : la file reste intacte."
@@ -240,6 +242,16 @@ Retourne un rapport actionnable, les risques, les critères d’acceptation et l
       return json(502, { error: "L’agent n’a pas fourni de résultat exploitable.", task_id: task.id });
     }
 
+    const output = {
+      mode: agentData.mode || "consultative",
+      hierarchy: agentData.hierarchy || null,
+      completed_at: new Date().toISOString()
+    };
+    const finalized = await finishTask("COMPLETED", agentData.text, null, output, false);
+    if (!finalized) {
+      return json(409, { error: "Le bail de la tâche a expiré avant l’enregistrement du résultat. La tâche pourra être reprise.", task_id: task.id });
+    }
+
     // Persist a concise private task memory when the server-side write gate is enabled.
     try {
       const memoryWriteResponse = await fetch(`${supabaseUrl}/functions/v1/ai-memory`, {
@@ -260,15 +272,6 @@ Retourne un rapport actionnable, les risques, les critères d’acceptation et l
       console.warn("AI memory persistence failed; task result remains saved in the queue.");
     }
 
-    const output = {
-      mode: agentData.mode || "consultative",
-      hierarchy: agentData.hierarchy || null,
-      completed_at: new Date().toISOString()
-    };
-    const finalized = await finishTask("COMPLETED", agentData.text, null, output, false);
-    if (!finalized) {
-      return json(409, { error: "Le bail de la tâche a expiré avant l’enregistrement du résultat. La tâche pourra être reprise.", task_id: task.id });
-    }
 
     return json(200, {
       task_id: task.id,

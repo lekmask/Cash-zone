@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions] = await Promise.all([
+const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions, retryFix, scheduler] = await Promise.all([
   readFile("supabase/functions/owner-agent-command/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-worker/index.ts", "utf8"),
@@ -10,7 +10,9 @@ const [command, runtime, taskWorker, gateway, migration, config, worker, ownerSt
   readFile("supabase/config.jsonc", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/wrangler.toml", "utf8"),
   readFile("src/OwnerStudio.jsx", "utf8"),
-  readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8")
+  readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8"),
+  readFile("supabase/migrations/20261206040000_owner_task_retry_requeue_fix.sql", "utf8"),
+  readFile("supabase/functions/owner-agent-scheduler/index.ts", "utf8")
 ]);
 
 assert.match(command, /hasAal2\(token\)/);
@@ -46,6 +48,9 @@ assert.match(taskWorker, /agent_key", "automation"/);
 assert.match(taskWorker, /agent_key", "owner-control-agent"/);
 assert.match(taskWorker, /automationAgent\.runtime_status !== "ACTIVE"/);
 assert.match(taskWorker, /foremanAgent\.runtime_status !== "ACTIVE"/);
+assert.match(taskWorker, /inspection\?\.ok !== true \|\| typeof inspection\?\.report !== "string"/);
+assert.ok(taskWorker.indexOf("inspection?.ok !== true") < taskWorker.indexOf("owner_agent_claim_task"), "worker must reject unsuccessful inspector responses before claiming queue work");
+assert.ok(taskWorker.indexOf("const finalized = await finishTask") < taskWorker.indexOf("// Persist a concise private task memory"), "worker must finalize the queue task before attempting optional memory persistence");
 assert.match(taskWorker, /requireAgentPermission\(adminClient, canonicalOwnerId, "owner-control-agent", "models.select"\)/);
 assert.doesNotMatch(runtime, /method:\s*["'](?:PUT|PATCH|DELETE)["']/);
 assert.match(gateway, /\/owner\/commands/);
@@ -67,6 +72,19 @@ assert.match(transitions, /owner_agent_owner_transition_task/);
 assert.match(transitions, /for update/i);
 assert.match(transitions, /TASK_CANCELLED/);
 assert.match(transitions, /TASK_REQUEUED/);
+assert.match(retryFix, /attempt_count = case when p_next_status = 'REQUESTED' then 0/);
+assert.match(retryFix, /lock_expires_at = case when p_next_status = 'REQUESTED' then null/);
+assert.match(retryFix, /retry_budget_reset/);
+assert.match(retryFix, /attempt_count_before/);
+assert.match(retryFix, /p_lease_seconds is null/);
+assert.match(retryFix, /owner_agent_acquire_resource_lock/);
+assert.match(retryFix, /owner_agent_heartbeat_task/);
+assert.match(retryFix, /add column if not exists next_attempt_at/);
+assert.match(retryFix, /next_attempt_at <= now\(\)/);
+assert.match(retryFix, /power\(2/);
+assert.match(retryFix, /least\(\s*900/);
+assert.match(retryFix, /retry_due_idx/);
+assert.match(scheduler, /next_attempt_at\.is\.null,next_attempt_at\.lte\.\$\{now\}/);
 
 // Phones are remote command clients only; runtime execution must not depend on either device.
 assert.match(command, /const DEVICES = new Set\(\["iphone-se", "iphone-13", "unknown"\]\)/);
