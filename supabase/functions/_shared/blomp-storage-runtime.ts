@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "npm:@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "npm:@aws-sdk/client-s3";
 import {
   BLOMP_S3_ENDPOINT,
   BLOMP_S3_REGION,
@@ -175,4 +175,81 @@ export async function getBlompEncryptedObject(
     throw new Error("BLOMP_OBJECT_EMPTY");
   }
   return bytes;
+}
+
+
+const blompDeleteInFlight = new Map<string, Promise<void>>();
+
+export type BlompDeleteAuthorization = {
+  role: string;
+  aal2: boolean;
+  ownerApproved: boolean;
+  permissionGranted: boolean;
+  writesEnabled: boolean;
+  aiMemoryWritesEnabled: boolean;
+  ownerId: string;
+  targetOwnerId: string;
+  agentKey: string;
+  targetAgentKey: string;
+};
+
+export async function deleteBlompEncryptedObject(
+  account: Pick<ResolvedBlompAccount, "bucket" | "client">,
+  objectKey: string,
+  authorization: BlompDeleteAuthorization,
+  sendCommand: (command: DeleteObjectCommand) => Promise<unknown> = command => account.client.send(command)
+): Promise<void> {
+  if (!objectKey || objectKey.length > 1024) throw new Error("BLOMP_OBJECT_KEY_INVALID");
+  if (authorization.role !== "OWNER" || authorization.aal2 !== true ||
+      authorization.ownerApproved !== true || authorization.permissionGranted !== true ||
+      authorization.writesEnabled !== true || authorization.aiMemoryWritesEnabled !== true ||
+      !authorization.ownerId || authorization.ownerId !== authorization.targetOwnerId ||
+      !authorization.agentKey || authorization.agentKey !== authorization.targetAgentKey) {
+    throw new Error("BLOMP_DELETE_FORBIDDEN");
+  }
+  const lockKey = `${account.bucket}:${objectKey}`;
+  const existing = blompDeleteInFlight.get(lockKey);
+  if (existing) return await existing;
+  const operation = sendCommand(new DeleteObjectCommand({ Bucket: account.bucket, Key: objectKey }))
+    .then(() => undefined);
+  blompDeleteInFlight.set(lockKey, operation);
+  try {
+    await operation;
+  } finally {
+    if (blompDeleteInFlight.get(lockKey) === operation) blompDeleteInFlight.delete(lockKey);
+  }
+}
+
+export function isBlompRetryableError(error: unknown): boolean {
+  const value = error as { name?: string; code?: string; $metadata?: { httpStatusCode?: number }; message?: string };
+  const status = value?.$metadata?.httpStatusCode;
+  const code = value?.code || value?.name || "";
+  if (status === 403 || status === 404 || code === "AccessDenied" || code === "NoSuchKey" || code === "NotFound") return false;
+  if (typeof status === "number" && [408, 425, 429, 500, 502, 503, 504].includes(status)) return true;
+  return ["TimeoutError", "ETIMEDOUT", "ECONNRESET", "ECONNREFUSED", "SlowDown", "RequestTimeout"].includes(code);
+}
+
+export async function getBlompEncryptedObjectWithRetry(
+  account: Pick<ResolvedBlompAccount, "bucket" | "client">,
+  objectKey: string,
+  options: {
+    maxAttempts?: number;
+    baseDelayMs?: number;
+    sendCommand?: (command: GetObjectCommand) => Promise<unknown>;
+    delay?: (milliseconds: number) => Promise<void>;
+  } = {}
+): Promise<Uint8Array> {
+  const maxAttempts = Math.min(5, Math.max(1, Math.floor(options.maxAttempts ?? 3)));
+  const baseDelayMs = Math.min(2000, Math.max(0, options.baseDelayMs ?? 100));
+  const delay = options.delay ?? (milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)));
+  let attempt = 0;
+  while (true) {
+    attempt += 1;
+    try {
+      return await getBlompEncryptedObject(account, objectKey, options.sendCommand);
+    } catch (error) {
+      if (attempt >= maxAttempts || !isBlompRetryableError(error)) throw error;
+      await delay(baseDelayMs * (2 ** (attempt - 1)));
+    }
+  }
 }
