@@ -46,6 +46,8 @@ assert.match(taskWorker, /agent_key", "automation"/);
 assert.match(taskWorker, /agent_key", "owner-control-agent"/);
 assert.match(taskWorker, /automationAgent\.runtime_status !== "ACTIVE"/);
 assert.match(taskWorker, /foremanAgent\.runtime_status !== "ACTIVE"/);
+assert.match(taskWorker, /inspection\?\.ok !== true \|\| typeof inspection\?\.report !== "string"/);
+assert.ok(taskWorker.indexOf("inspection?.ok !== true") < taskWorker.indexOf("owner_agent_claim_task"), "worker must reject unsuccessful inspector responses before claiming queue work");
 assert.match(taskWorker, /requireAgentPermission\(adminClient, canonicalOwnerId, "owner-control-agent", "models.select"\)/);
 assert.doesNotMatch(runtime, /method:\s*["'](?:PUT|PATCH|DELETE)["']/);
 assert.match(gateway, /\/owner\/commands/);
