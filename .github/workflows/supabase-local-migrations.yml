@@ -1,8 +1,16 @@
 name: Supabase local migration test
 
 on:
+  push:
+    branches: ["fix/**"]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - "supabase/config.jsonc"
+      - "scripts/verify-migration-history.mjs"
+      - ".github/workflows/supabase-local-migrations.yml"
   pull_request:
-    branches: [main]
+    branches: [main, "fix/**"]
     paths:
       - "supabase/migrations/**"
       - "supabase/tests/**"
