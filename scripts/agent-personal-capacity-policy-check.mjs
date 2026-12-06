@@ -24,6 +24,10 @@ assert.ok(migration.includes("insert into public.owner_agent_specialists"));
 assert.ok(migration.includes("'assistant-agent-capacity-orchestrator'") && migration.includes("'ACTIVE'"));
 
 assert.match(worker, /mission_id: task\.mission_id \|\| task\.id/);
+assert.match(worker, /const missionId = String\(task\.mission_id \|\| task\.id\)/);
+assert.match(worker, /mission_id: missionId/);
+assert.match(worker, /Mission ID : \$\{missionId\}/);
+
 assert.match(runtime, /ai_agent_assistant_links/);
 assert.match(runtime, /requireAgentPermission\(admin, ownerId, assistant\.agent_key, "models\.select"\)/);
 assert.match(runtime, /mission_id: task\.mission_id \|\| task\.id/);
