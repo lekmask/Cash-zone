@@ -146,3 +146,51 @@ Aucune validation iPhone n'est réputée acquise par ce document.
 - Accès ou secret : aucun ajouté/consulté.
 - Production : aucune modification, aucun déploiement.
 - Gel #268 : respecté.
+
+
+---
+
+## Complément — validation comparée Clipstral / Mistral Large 4
+
+Ce protocole est préparatoire uniquement. Il ne télécharge pas les poids, ne crée aucun compte fournisseur et ne lance aucun appel API.
+
+### A. Clipstral — test de retrieval multimodal
+- Jeu synthétique : 100 images, 20 clips vidéo courts et 200 descriptions FR/EN, tous créés pour le test et sans donnée personnelle.
+- Baselines : recherche lexicale; embedding textuel existant simulé; Clipstral.
+- Mesures : Recall@1/5/10, MRR, nDCG@10, taux de faux positifs, latence p50/p95, temps d'indexation, mémoire GPU et coût d'infrastructure.
+- Ablations : français vs anglais, requêtes texte-vers-image/vidéo, image-vers-image, résolution 224/448/672/1036, clips 16 frames.
+- Sécurité : aucune donnée réelle; métadonnées tenant synthétiques; test d'isolation stricte et suppression complète de l'index.
+- Seuil d'acceptation : aucune fuite inter-tenant; amélioration mesurée par rapport à la baseline sur le jeu retenu; coût et latence sous budget OWNER à définir.
+- Licence : conserver la preuve Apache 2.0 et les notices de licence du dépôt/poids dans tout artefact de test.
+
+### B. Mistral Large 4 — test LLM agentique/codage
+- Démarrer par une évaluation API isolée si l'OWNER l'autorise; auto-hébergement exclu du premier essai compte tenu de l'échelle.
+- Dépôt jouet : 10 à 20 issues synthétiques; tâches de lecture, explication, génération de patch, tests unitaires et revue de sécurité défensive.
+- Comparaison : baseline fixe (même prompt, outils, budget, temps, version de dépôt) contre un candidat existant autorisé; aucun secret ni code propriétaire.
+- Mesures : tests réussis, patch accepté par revue humaine aveugle, régressions, taux d'hallucination de tests, tokens, coût par tâche réussie, latence, refus sûrs.
+- Contrôles : outils allowlistés; commandes en sandbox sans réseau sortant; aucune publication automatique; revue humaine de tout patch.
+- Licence : valider les conditions Mistral Ecosystem Open-Weight applicables au mode d'utilisation; vérifier le besoin de licence commerciale distincte si l'usage devient un service Model-as-a-Service.
+- Seuil d'arrêt : code dangereux, exfiltration, dépassement du budget, contournement des limites d'outils ou présence d'une donnée réelle.
+- Seuil de promotion : résultat reproductible, amélioration utile, coût total documenté, revue juridique/licence et approbation OWNER explicite.
+
+## Complément — préparation de validation indépendante des deux consoles
+
+Les essais iPhone ne sont pas exécutés par ce plan. Le registre de preuve doit créer deux fiches distinctes, sans partage d'une assertion de validation :
+
+### Fiche iPhone SE
+- Identifiant d'appareil logique dédié, session propre et utilisateur OWNER explicitement identifié.
+- Vérifier le chemin UI → passerelle sécurisée → validation serveur; aucune requête directe vers une table Supabase.
+- Vérifier refus AAL2 absent/insuffisant, rôle non-OWNER, provenance absente, replay et double soumission.
+- Conserver horodatage, version de build, identifiant de requête, statut HTTP/RPC, correlation ID, capture masquée et approbation OWNER.
+
+### Fiche iPhone 13
+- Répéter indépendamment les mêmes contrôles avec son identité et sa session propres.
+- Ne pas réutiliser le jeton, cookie, résultat ou preuve du SE.
+- Vérifier que le journal central distingue bien l'appareil initiateur et que la réponse revient à la bonne session.
+- Conserver un jeu de preuves propre et une approbation distincte.
+
+### Règle de conclusion
+- Statut initial des deux fiches : **EN ATTENTE — NON TESTÉ**.
+- Si une console échoue, l'autre ne peut pas compenser.
+- Validation physique seulement après approbation OWNER et dégel/exception documentée #268.
+- Aucun test de retrait, portefeuille, paiement, modification de rôle ou autre opération réelle dans ce protocole.
