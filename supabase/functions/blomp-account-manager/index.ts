@@ -6,7 +6,7 @@ import {
   PutObjectCommand
 } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
-import { sha256Hex, verifySha256 } from "../_shared/blomp-integrity.ts";
+import { sha256Hex, verifySha256 } from "../_shared/blomp-integrity.js";
 import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 import {
   BLOMP_NAMESPACES,
