@@ -1,12 +1,9 @@
 const encoder = new TextEncoder();
-const SIGNED_METHOD = "POST";
 const SIGNED_PATH = "/functions/v1/owner-agent-scheduler";
-
 export function decodeBase64Url(value) {
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(value) || value.length % 4 === 1) throw new Error("SCHEDULER_SIGNATURE_ENCODING_INVALID");
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-  const binary = atob(padded);
+  const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
   return Uint8Array.from(binary, char => char.charCodeAt(0));
 }
 export function encodeBase64Url(bytes) {
@@ -19,7 +16,7 @@ async function sha256Hex(value) {
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 export async function canonicalSchedulerMessage(timestamp, requestId, body) {
-  return \`v2\nPOST\n/functions/v1/owner-agent-scheduler\n\${timestamp}\n\${requestId}\n\${await sha256Hex(body)}\`;
+  return "v2\nPOST\n" + SIGNED_PATH + "\n" + timestamp + "\n" + requestId + "\n" + await sha256Hex(body);
 }
 export async function signSchedulerPayload(secret, timestamp, requestId, body) {
   if (typeof secret !== "string" || encoder.encode(secret).length < 32) throw new Error("SCHEDULER_SECRET_INVALID");
@@ -34,7 +31,7 @@ export async function verifySchedulerPayload({ secret, timestamp, requestId, bod
   if (typeof body !== "string" || encoder.encode(body).length > 2048) return false;
   if (typeof signature !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(signature)) return false;
   const sentAt = Number(timestamp);
-  if (!Number.isSafeInteger(sentAt) || Math.abs(now - sentAt) > 120_000) return false;
+  if (!Number.isSafeInteger(sentAt) || Math.abs(now - sentAt) > 120000) return false;
   try {
     const canonical = await canonicalSchedulerMessage(timestamp, requestId, body);
     const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
