@@ -61,7 +61,7 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  position('attempt_count = case when p_next_status = ''REQUESTED'' then 0' in lower(pg_get_functiondef(
+  position('attempt_count = case when p_next_status = ''requested'' then 0' in lower(pg_get_functiondef(
     'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
   ))) > 0
   and position('lock_expires_at = case when p_next_status = ''requested'' then null' in lower(pg_get_functiondef(
