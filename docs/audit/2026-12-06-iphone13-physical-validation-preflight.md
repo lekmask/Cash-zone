@@ -92,3 +92,9 @@ Un contrôle ne passe à PASS qu'avec une preuve attachée, liée au SHA et à l
 | `IP13-362-03-09` | Validation physique et authentifiée iPhone 13 | EN ATTENTE APPAREIL / BLOQUÉ | Aucune preuve physique; staging isolé non confirmé |
 
 Les événements sont append-only. Chaque nouvel essai devra ajouter un event_id. Aucun PASS physique ne peut être déduit d'un workflow CI.
+
+## Mise à jour — inventaire statique commun des interactions
+
+La branche UX #332 ajoute scripts/ui-interaction-inventory.mjs, qui parcourt l'AST de tous les JSX/TSX de src, compte les contrôles/handlers et échoue sur les handlers vides ou non exécutables. Le script est exécuté par la Quality CI via npm run test:ui-interactions.
+
+Cette preuve est une vérification statique du code partagé. Elle ne constitue pas un test physique iPhone 13, un test Safari/Telegram, une preuve de clic réel ou une validation réseau. Pour iPhone 13, MOB-001 à MOB-013 restent PRÉPARÉ / NON EXÉCUTÉ jusqu'à réception des captures/vidéos et traces expurgées propres à cet appareil.
