@@ -195,3 +195,13 @@ Ce résultat clôt le test isolé de la branche #337 uniquement. Les 11 migratio
 - Résultat : 12 fichiers JSX/TSX; 358 éléments interactifs natifs; 309 handlers; 192 Click, 80 Change, 6 Notice, 1 Navigate, 28 Submit, 2 MouseDown; 0 vide; 0 avertissement.
 - Quality push run 47612351046 SUCCESS; Quality PR run 47612354911 SUCCESS; Secret scan 47612354858 SUCCESS; Pages build run 47612354897 job 145964657249 SUCCESS; publish job 145964724892 SKIPPED.
 - Aucun test physique iPhone SE/iPhone 13 ni Telegram n'est déduit de cette preuve.
+
+## Correction de provenance — migrations de gel PR #331 retrouvées
+
+Les trois migrations distantes 20261205234948, 20261205235728 et 20261206000122 ne sont pas sans source : leurs fichiers exacts ont été retrouvés sur la branche security/freeze-orchestration-structure-20261206 de la PR #331. Elles figurent dans les 62 versions de l'historique Supabase. Elles ne sont pas encore dans main car la PR #331 est encore draft; ne pas rejouer ces migrations.
+
+Vérification catalogue live en lecture seule :
+- 8 tables de registre/configuration : RLS activé; service_role SELECT seulement; aucun INSERT/UPDATE/DELETE/TRUNCATE direct; anon/authenticated sans écriture.
+- owner_save_architecture_config, owner_sync_ai_agent_permissions, owner_sync_ai_agent_permissions_base : EXECUTE refusé à service_role, authenticated et anon.
+- owner_architecture_inspect : EXECUTE service_role seulement; aucun accès API client; insertion de snapshots d'audit uniquement, aucune écriture du registre d'agents ou du roster spécialistes.
+- PR #331 : Quality et Secret scan SUCCESS; replay local CI FAILURE avant pgTAP à cause du port Docker 54324 déjà utilisé. Ne pas présenter cette CI de replay comme réussie.
