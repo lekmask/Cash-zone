@@ -1,6 +1,6 @@
 -- pgTAP checks for server-only, audited OWNER task transitions.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(7);
+begin;\nselect extensions.plan(17);
 
 select extensions.ok(
   to_regprocedure('public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)') is not null,
@@ -76,4 +76,138 @@ select extensions.ok(
   'FAILED to REQUESTED resets the exhausted retry budget, clears stale lease state, and journals the reset'
 );
 
+
+-- Exercise the transition RPC against isolated synthetic rows, not only its definition.
+insert into auth.users (
+  id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values (
+  'a5100000-0000-4000-8000-000000000001','authenticated','authenticated',
+  'owner-task-transition-test@example.invalid','', '{}'::jsonb,'{}'::jsonb,now(),now()
+) on conflict (id) do nothing;
+
+insert into public.owner_agent_tasks(
+  id,owner_id,task_key,title,prompt,category,status,attempt_count,max_attempts
+) values (
+  'a5200000-0000-4000-8000-000000000001',
+  'a5100000-0000-4000-8000-000000000001',
+  'a5300000-0000-4000-8000-000000000001',
+  'Cancel test','Cancel a synthetic task','GENERAL','REQUESTED',0,3
+),(
+  'a5200000-0000-4000-8000-000000000002',
+  'a5100000-0000-4000-8000-000000000001',
+  'a5300000-0000-4000-8000-000000000002',
+  'Requeue test','Requeue an exhausted synthetic task','GENERAL','FAILED',3,3
+);
+
+update public.owner_agent_tasks
+set locked_by='expired-worker',
+    lock_expires_at=now()+interval '1 minute',
+    error_code='MAX_ATTEMPTS_EXCEEDED',
+    started_at=now()-interval '2 minutes',
+    completed_at=now()-interval '1 minute',
+    next_attempt_at=now()+interval '1 hour'
+where id='a5200000-0000-4000-8000-000000000002';
+
+select set_config('request.jwt.claim.role','service_role',true);
+
+select extensions.is(
+  (select status from public.owner_agent_owner_transition_task(
+    'a5100000-0000-4000-8000-000000000001',
+    'a5100000-0000-4000-8000-000000000001',
+    'a5200000-0000-4000-8000-000000000001',
+    'REQUESTED','CANCELLED','iphone-se'
+  )),
+  'CANCELLED'::text,
+  'REQUESTED task can be cancelled through the transactional RPC'
+);
+
+select extensions.ok(
+  exists(select 1 from public.owner_agent_task_events
+    where task_id='a5200000-0000-4000-8000-000000000001'
+      and event_type='TASK_CANCELLED' and actor_type='OWNER'
+      and source_device='iphone-se'
+      and details->>'from_status'='REQUESTED'
+      and details->>'to_status'='CANCELLED'),
+  'cancellation and its OWNER audit event are committed together'
+);
+
+select extensions.is(
+  (select status from public.owner_agent_owner_transition_task(
+    'a5100000-0000-4000-8000-000000000001',
+    'a5100000-0000-4000-8000-000000000001',
+    'a5200000-0000-4000-8000-000000000002',
+    'FAILED','REQUESTED','iphone-13'
+  )),
+  'REQUESTED'::text,
+  'FAILED task can be requeued through the transactional RPC'
+);
+
+select extensions.is(
+  (select attempt_count from public.owner_agent_tasks
+   where id='a5200000-0000-4000-8000-000000000002'),
+  0,
+  'requeue resets the exhausted retry budget'
+);
+
+select extensions.ok(
+  (select locked_by is null and lock_expires_at is null
+          and error_code is null and completed_at is null
+          and started_at is null and next_attempt_at is null
+   from public.owner_agent_tasks
+   where id='a5200000-0000-4000-8000-000000000002'),
+  'requeue clears stale lease, failure and retry scheduling state'
+);
+
+select extensions.ok(
+  exists(select 1 from public.owner_agent_task_events
+    where task_id='a5200000-0000-4000-8000-000000000002'
+      and event_type='TASK_REQUEUED' and actor_type='OWNER'
+      and source_device='iphone-13'
+      and details->>'attempt_count_before'='3'
+      and details->>'attempt_count_after'='0'
+      and details->>'previous_error_code'='MAX_ATTEMPTS_EXCEEDED'
+      and details->>'retry_budget_reset'='true'),
+  'requeue journal records prior failure and retry-budget reset'
+);
+
+select extensions.throws_ok(
+  $q$select * from public.owner_agent_owner_transition_task(
+    'a5100000-0000-4000-8000-000000000001',
+    'a5100000-0000-4000-8000-000000000001',
+    'a5200000-0000-4000-8000-000000000002',
+    'FAILED','REQUESTED','unknown'
+  )$q$,
+  '40001',
+  'Task status changed; refresh before retrying',
+  'stale expected status is rejected after the task has changed'
+);
+
+select extensions.throws_ok(
+  $q$select * from public.owner_agent_owner_transition_task(
+    'a5100000-0000-4000-8000-000000000001',
+    'a5100000-0000-4000-8000-000000000001',
+    'a5200000-0000-4000-8000-000000000002',
+    'REQUESTED','COMPLETED','unknown'
+  )$q$,
+  '22023',
+  'Task transition not allowed',
+  'unlisted status transitions are rejected'
+);
+
+select set_config('request.jwt.claim.role','authenticated',true);
+
+select extensions.throws_ok(
+  $q$select * from public.owner_agent_owner_transition_task(
+    'a5100000-0000-4000-8000-000000000001',
+    'a5100000-0000-4000-8000-000000000001',
+    'a5200000-0000-4000-8000-000000000002',
+    'REQUESTED','CANCELLED','unknown'
+  )$q$,
+  '42501',
+  'Service role required',
+  'authenticated clients cannot invoke the transition RPC'
+);
+
 select * from extensions.finish();
+rollback;
+
