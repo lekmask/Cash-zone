@@ -86,3 +86,42 @@ Do not trust a submitted device label or localStorage UUID as proof of device id
 ## Explicit non-goals
 
 No production migration, deployment, merge, device enrolment, secret rotation, payment action, or financial operation is authorized by this specification.
+
+
+## Independent PR and implementation audit (2026-12-06)
+
+### PR #366 self-check
+
+- Branch `feat/owner-device-gateway-hardening-2026-12-06` is exactly one commit ahead of `main`, zero commits behind.
+- The PR diff contains only this specification document (88 added lines at initial review); it does not change application code, SQL, Edge Functions, or production.
+- No review submissions or inline review threads were present at inspection time.
+- GitHub Actions at inspection: secret scan SUCCESS; Pages build/artifact job SUCCESS but the publish step was SKIPPED; quality workflow was still IN_PROGRESS, with its migration-baseline step running and later checks pending. PR review agent was SKIPPED. Do not mark the PR fully CI-passed until the quality run completes.
+
+### PR #282 / legacy device-command branch
+
+- Its branch `feat/shared-owner-device-command-center` is DIVERGED from current `main`: 12 commits ahead and 76 behind. Do not merge or rebase it blindly; recover only reviewed changes onto a fresh branch from current main.
+- The proposed UI lets the user choose the device label and uses a client-generated UUID stored in localStorage. Both are client-controlled and do not authenticate a physical device.
+- The Edge Function checks JWT, OWNER/AAL2 and shared owner account, but does not check a server-enrolled device registry, device signature or revocation.
+- Idempotency returns an existing command for the same owner/request_id without comparing the submitted payload; a reused key with altered content is not explicitly rejected.
+- Command insertion, task insertion and command-task linking are separate requests, not one transaction. Failure can leave a command without a task or an unlinked task.
+- Task creation does not copy the authenticated actor and source device into `requested_by` / `source_device`; command provenance is therefore not consistently propagated.
+- No distinct pilotage approval is performed before the task is queued.
+- The table itself has RLS + FORCE RLS, and anon/authenticated direct table privileges are revoked. This is a useful baseline, but it does not fix the device identity, atomicity or approval gaps.
+
+### PR #331 orchestration-freeze interaction
+
+- Its branch `security/freeze-orchestration-structure-20261206` is 26 commits ahead and 0 behind current `main`; it changes `20261205250000_owner_task_transitions.sql` and `20261205280000_reconcile_agent_manifest_registry.sql` and includes the read-only inspector/freeze work.
+- The command-center PR #282 does not share the same branch ancestry and is significantly stale. The task transition migration is a shared integration surface and must be reconciled against the freeze and current main before any implementation is transplanted.
+- The device gateway must not depend on registry synchronization or mutate the frozen agent roster/permissions. Keep its scope to device enrollment, authenticated command intake, task provenance, approvals and journal.
+- No automatic merge order is safe to infer from branch comparisons alone. PR #331, #282 and the current PR #366 require explicit independent review.
+
+### Required remediation before implementation can be called complete
+
+1. Replace localStorage UUID/label trust with server-enrolled device credential and revocation.
+2. Enforce unique idempotency key plus canonical payload hash; reject same key with a different payload.
+3. Implement a single transaction/RPC for command + task + journal creation.
+4. Persist verified actor/device provenance on the task and every event.
+5. Add a separate pilotage review/approval state and enforce that workers cannot claim a task before approval.
+6. Rebase implementation by selective transplant onto current main only after migration reconciliation; do not merge the 76-commit-behind branch.
+7. Wait for the PR #366 quality workflow to finish; secret scan alone is not full CI.
+8. Keep Pages publication skipped; no production deployment or device validation has occurred.
