@@ -43,7 +43,7 @@ Deno.test("Blomp archive PUT uses the expected S3 request through an injected mo
   const captured: Array<Record<string, unknown>> = [];
   const mockAccount = { bucket: "cash-zone-test", client: {} } as any;
   await putBlompEncryptedObject(mockAccount, "owner/test/archive.json", encrypted, async command => {
-    captured.push(command.input as Record<string, unknown>);
+    captured.push(command.input as unknown as Record<string, unknown>);
     return {};
   });
   if (captured.length !== 1) throw new Error("Expected exactly one mocked S3 PUT");
