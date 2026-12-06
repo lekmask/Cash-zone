@@ -98,3 +98,7 @@ Les événements sont append-only. Chaque nouvel essai devra ajouter un event_id
 La branche UX #332 ajoute scripts/ui-interaction-inventory.mjs, qui parcourt l'AST de tous les JSX/TSX de src, compte les contrôles/handlers et échoue sur les handlers vides ou non exécutables. Le script est exécuté par la Quality CI via npm run test:ui-interactions.
 
 Cette preuve est une vérification statique du code partagé. Elle ne constitue pas un test physique iPhone 13, un test Safari/Telegram, une preuve de clic réel ou une validation réseau. Pour iPhone 13, MOB-001 à MOB-013 restent PRÉPARÉ / NON EXÉCUTÉ jusqu'à réception des captures/vidéos et traces expurgées propres à cet appareil.
+
+## Dernière preuve commune du scanner (HEAD 3bbc9d9)
+
+Quality CI push/PR et Secret scan réussis; Pages build réussi, publication ignorée. Scanner : 12 fichiers JSX/TSX, 358 contrôles natifs, 309 handlers, 0 handler vide et 0 avertissement. Cette preuve ne valide pas les clics sur l'iPhone 13 lui-même; MOB-001 à MOB-013 restent PRÉPARÉ / NON EXÉCUTÉ.
