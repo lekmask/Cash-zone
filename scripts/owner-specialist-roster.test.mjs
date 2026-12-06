@@ -58,7 +58,7 @@ test("assistant roles are never reclassified as primaries when their registry ro
 });
 
 
-test("six absent production roles keep consultative, allowlisted permissions and valid parent links", async () => {
+test("seven declared production roles keep consultative, allowlisted permissions and valid parent links", async () => {
   const manifest = JSON.parse(await readFile(new URL("../supabase/functions/_shared/owner-agent-domains.json", import.meta.url), "utf8"));
   const expected = new Set([
     "system-cartographer",
@@ -66,7 +66,8 @@ test("six absent production roles keep consultative, allowlisted permissions and
     "blomp-memory-manager",
     "assistant-blomp-memory-manager",
     "execution-integration-main",
-    "assistant-supabase-integration"
+    "assistant-supabase-integration",
+    "strategy-planning"
   ]);
   const entries = manifest.specialists.filter(item => expected.has(item.slug));
   assert.equal(entries.length, expected.size);
