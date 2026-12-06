@@ -71,7 +71,7 @@ set second_id=public.purchase_gift_card(
   '00000000-0000-4000-8000-00000000a611'
 );
 
-select extensions.plan(28);
+select extensions.plan(30);
 
 select extensions.ok(
   to_regprocedure('public.request_withdrawal(numeric,uuid)') is not null
