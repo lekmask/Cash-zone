@@ -3,7 +3,7 @@ import { PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "npm:@aw
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { getAiMemoryPermissionPlan, getAiMemoryReadScopePlan } from "../_shared/ai-memory-permissions.ts";
-import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { decryptBlompPayload, encryptBlompPayload, putBlompEncryptedObject, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 import { normalizeAiMemorySearchQuery } from "../_shared/ai-memory-search.ts";
 import { groupConversationArchiveMessages, redactConversationArchiveText } from "../_shared/ai-memory-archive.ts";
 
@@ -198,17 +198,17 @@ Deno.serve(async request => {
           const bytes = new TextEncoder().encode(payload);
           if (bytes.byteLength > 65536) { skipped += 1; continue; }
           const encrypted = await encryptBlompPayload(account, bytes, key);
-          await account.client.send(new PutObjectCommand({
-            Bucket: account.bucket, Key: key, Body: encrypted,
-            ContentType: "application/octet-stream", ContentLength: encrypted.byteLength
-          }));
+          await putBlompEncryptedObject(account, key, encrypted);
           const title = `Fil OWNER · ${group.createdAt.slice(0, 10)}`;
           const summary = redactConversationArchiveText(messages.map(message => message.content).join(" ")).slice(0, 1200);
-          const { error: insertError } = await admin.from("ai_memory_records").insert({
+          // Concurrent retries may upload the same deterministic request object.
+          // Let the unique object_key constraint arbitrate the metadata row instead
+          // of turning the losing retry into a 500 after the object is already durable.
+          const { error: insertError } = await admin.from("ai_memory_records").upsert({
             owner_id: ownerId, agent_key: agent, scope: "PRIVATE", memory_type: "task_summary",
             title, summary, tags: ["owner-chat", conversationId, group.requestId],
             object_key: key, content_bytes: bytes.byteLength, storage_account_id: account.id
-          });
+          }, { onConflict: "object_key", ignoreDuplicates: true });
           if (insertError) throw insertError;
           archived += 1;
         }
