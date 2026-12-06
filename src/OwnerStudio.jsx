@@ -827,8 +827,8 @@ export default function OwnerStudio() {
               const parsed = item.role === "assistant" ? parseForemanMessage(item.text) : { text: item.text, actions: [] };
               const actions = parsed.actions.length ? parsed.actions : item.role === "assistant" ? FOREMAN_FALLBACK_ACTIONS : [];
               return <article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{parsed.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}
-                {item.role==="assistant"&&!chatBusy&&<div className="om-chat-quick-actions">
-                  {actions.slice(0,2).map((action,actionIndex)=><button type="button" key={action.number||actionIndex} onClick={()=>sendToAgent(null,action.prompt)}>{action.label}</button>)}
+                {item.role==="assistant"&&<div className="om-chat-quick-actions">
+                  {actions.slice(0,2).map((action,actionIndex)=><button type="button" key={action.number||actionIndex} disabled={chatBusy} onClick={()=>sendToAgent(null,action.prompt)}>{action.label}</button>)}
                 </div>}
               </article>;
             })}
