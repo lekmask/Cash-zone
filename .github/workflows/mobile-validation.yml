@@ -1,0 +1,40 @@
+name: CASH ZONE - Mobile validation (isolated)
+on:
+  push:
+    branches:
+      - "audit/mobile-automated-fallback-2026-12-06"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/mobile-validation.test.mjs"
+      - ".github/workflows/mobile-validation.yml"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cash-zone-mobile-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mobile-static-and-auth-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CI: "true"
+      # Deliberately no VITE_SUPABASE_URL, anon key, service-role key, or Auth credentials.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build static application bundle (no backend credentials)
+        run: npm run build
+      - name: Run isolated MOB-003 responsive and safe-area contract tests
+        run: node --test --test-name-pattern="MOB-003" scripts/mobile-validation.test.mjs
+      - name: Run isolated MOB-004 Auth lifecycle contract tests
+        run: node --test --test-name-pattern="MOB-004" scripts/mobile-validation.test.mjs
