@@ -417,6 +417,52 @@ Deno.serve(async request => {
     ).values()].slice(0, 3);
     const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 6);
 
+    let capacityObservation: Json | null = null;
+    if (selectedPrimary.some(item => item.slug === "agent-capacity-orchestrator")) {
+      const observedAt = new Date();
+      const [queued, processing, registry] = await Promise.all([
+        adminClient.from("owner_agent_tasks").select("id", { count: "exact", head: true })
+          .eq("owner_id", canonicalOwnerId).eq("status", "REQUESTED"),
+        adminClient.from("owner_agent_tasks").select("id,lock_expires_at")
+          .eq("owner_id", canonicalOwnerId).eq("status", "PROCESSING").limit(100),
+        adminClient.from("ai_agent_registry").select("agent_key,agent_type,runtime_status,enabled")
+          .eq("owner_id", canonicalOwnerId).limit(200)
+      ]);
+      if (queued.error || processing.error || registry.error) {
+        capacityObservation = { status: "UNAVAILABLE", reason: "CAPACITY_SOURCE_QUERY_FAILED", mission_id: missionId };
+      } else {
+        const roles = registry.data || [];
+        const activeLeases = (processing.data || []).filter((row: any) =>
+          typeof row.lock_expires_at === "string" && Date.parse(row.lock_expires_at) > observedAt.getTime()
+        );
+        const snapshot = {
+          observed_at: observedAt.toISOString(),
+          queued_tasks: queued.count || 0,
+          processing_tasks: (processing.data || []).length,
+          active_leases: activeLeases.length,
+          max_concurrent_tasks: 2,
+          active_enabled_agents: roles.filter((r: any) => r.enabled && r.runtime_status === "ACTIVE").length,
+          configured_agents: roles.filter((r: any) => r.runtime_status === "CONFIGURED").length,
+          planned_agents: roles.filter((r: any) => r.runtime_status === "PLANNED").length,
+          disabled_agents: roles.filter((r: any) => !r.enabled || r.runtime_status === "DISABLED").length
+        };
+        const recommendations = [
+          snapshot.queued_tasks > 0 && snapshot.active_leases >= snapshot.max_concurrent_tasks
+            ? "BACKLOG_AT_EXISTING_CONCURRENCY_CAP: inspect task age and resource locks; no automatic scale-up."
+            : snapshot.queued_tasks > snapshot.active_leases
+              ? "BACKLOG_PRESENT: review task dependencies, eligible agents and lease health before OWNER decision."
+              : "NO_SCALE_CHANGE_INDICATED_BY_THIS_SNAPSHOT.",
+          "OBSERVE_ONLY: no agent, worker, permission, quota, schedule or deployment was changed."
+        ];
+        const { error: saveError } = await adminClient.from("owner_agent_capacity_observations").insert({
+          owner_id: canonicalOwnerId, mission_id: missionId, mode: "OBSERVE_ONLY", snapshot, recommendations
+        });
+        capacityObservation = saveError
+          ? { status: "AUDIT_UNAVAILABLE", reason: "CAPACITY_AUDIT_INSERT_FAILED", mission_id: missionId }
+          : { status: "OBSERVED", mission_id: missionId, snapshot, recommendations };
+      }
+    }
+
     const teamBrief = teams.map(team =>
       `## ${team.role}\n${team.tasks.map(([role, task]) => `- ${role}: ${task}`).join("\n")}`
     ).join("\n\n");
@@ -437,7 +483,7 @@ Deno.serve(async request => {
       ? await askModel(
           apiKey, model,
           `${FOREMAN_RULES} Tu es un collège de spécialistes métiers CASH ZONE. Analyse uniquement les domaines principaux listés, en un seul passage. Chaque rôle reste consultatif et en lecture seule.`,
-          `MISSION_ID: ${missionId}\nDemande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nExperts métiers principaux :\n${permittedPrimary.map(item => `- ${item.name} (${item.slug}, équipe ${item.team_key}) : ${item.instructions}`).join("\n")}\n\nFournis une section distincte par expert, avec preuves, incertitudes et recommandations.`,
+          `MISSION_ID: ${missionId}\nDemande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nObservation capacité OBSERVE_ONLY :\n${JSON.stringify(capacityObservation)}\n\nExperts métiers principaux :\n${permittedPrimary.map(item => `- ${item.name} (${item.slug}, équipe ${item.team_key}) : ${item.instructions}`).join("\n")}\n\nFournis une section distincte par expert, avec preuves, incertitudes et recommandations.`,
           1000, controller.signal, requestSemaphore, authToken
         )
       : "Aucun spécialiste métier principal n'est activé ou autorisé.";
