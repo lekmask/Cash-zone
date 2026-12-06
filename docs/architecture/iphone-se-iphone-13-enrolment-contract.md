@@ -16,13 +16,13 @@ The label is descriptive metadata. It is not proof that a request originated fro
 
 ## Proposed ceremony
 
-1. An authenticated OWNER session requests an enrolment challenge through the canonical server gateway.
-2. The gateway issues a short-lived, single-use nonce bound to OWNER ID, requested device slot and expiry.
-3. The app generates a device key pair in platform-protected storage where available. Private key material never leaves the device.
-4. The app signs the challenge; the gateway verifies the signature and consumes the nonce atomically.
-5. OWNER confirms the device record. The gateway issues a revocable device session scoped to the enrolled device.
-6. Heartbeats sign a canonical payload containing device ID, session ID, nonce, app version, capability summary and timestamp.
-7. The gateway rejects replayed, expired, revoked, malformed or incorrectly signed messages.
+1. An authenticated OWNER AAL2 session starts enrollment through the canonical `owner-device-command` Edge Function.
+2. The browser generates an ECDSA P-256 key pair, re-imports the private key as non-extractable, and stores it in IndexedDB. Only the public JWK is sent to the server.
+3. The gateway validates OWNER role, AAL2, canonical OWNER workspace, label and key format, then returns a server-generated device ID.
+4. Every command, list request, approval and revocation is signed by the enrolled device key and checked server-side with a timestamp window.
+5. The gateway rejects replayed, revoked, malformed, cross-account or incorrectly signed requests. Exact retries are idempotent; altered payloads with the same request ID are rejected.
+6. A task enters `PILOTAGE_REVIEW`; only a different enrolled device can sign the independent approval or rejection.
+7. Worker claims are limited to commands that have an approved pilotage decision.
 
 If the platform cannot provide hardware-backed key protection or attestation, record that limitation; do not silently claim Secure Enclave assurance.
 
@@ -49,4 +49,4 @@ Collect only app health and capabilities needed for the feature. Do not collect 
 
 ## Activation blockers
 
-The existing mobile OWNER command field currently carries a client-declared source label for audit only. It is not an authenticated device identity. The live OWNER gateway/function contract must be reconciled and deployed before this enrolment flow can be activated.
+The existing mobile OWNER command field currently carries a client-declared source label for audit only. It is not an authenticated device identity. The `owner-device-command` contract is implemented in the draft branch but still requires CI, disposable staging replay, physical SE/13 tests and explicit production approval before activation.
