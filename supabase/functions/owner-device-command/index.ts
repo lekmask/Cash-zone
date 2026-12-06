@@ -178,7 +178,11 @@ Deno.serve(async request => {
       .select("id,command_id,event_type,actor_user_id,actor_device_id,details,created_at")
       .eq("owner_id", ownerId).order("id", { ascending: true }).limit(250);
     if (eventError) return json(503, { error: "Événements du journal indisponibles." }, cors);
-    return json(200, { ok: true, commands: data || [], events: events || [] }, cors);
+    const { data: devices, error: devicesError } = await admin.from("owner_devices")
+      .select("device_id,canonical_label,enrolled_at,last_seen_at,revoked_at")
+      .eq("owner_id", ownerId).order("enrolled_at", { ascending: true });
+    if (devicesError) return json(503, { error: "Registre des appareils indisponible." }, cors);
+    return json(200, { ok: true, commands: data || [], events: events || [], devices: devices || [] }, cors);
   }
 
   if (body.action === "revoke") {
