@@ -2190,5 +2190,330 @@
     }
   ],
   "errors": [],
-  "warnings": []
+  "warnings": [],
+  "reference_resolution": {
+    "method": "Same-file source heuristic matching function declarations, variable assignments, imports, and destructured component props; not a TypeScript type check.",
+    "handler_reference_occurrences": 91,
+    "matched": 91,
+    "unresolved": 0,
+    "unique_file_symbol_pairs": [
+      {
+        "file": "src/AIArchitecture.jsx",
+        "name": "save"
+      },
+      {
+        "file": "src/AIArchitecture.jsx",
+        "name": "publishServerPolicy"
+      },
+      {
+        "file": "src/AIArchitecture.jsx",
+        "name": "addLink"
+      },
+      {
+        "file": "src/AIArchitecture.jsx",
+        "name": "checks"
+      },
+      {
+        "file": "src/AIArchitecture.jsx",
+        "name": "onNotice"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "exportConfig"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "save"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "setTab"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "syncAgentRegistry"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "runCartographerInspection"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "addBot"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "saveServerLimit"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "record"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "startMfaEnrollment"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "verifyMfaEnrollment"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "copyConfig"
+      },
+      {
+        "file": "src/AIMemory.jsx",
+        "name": "refresh"
+      },
+      {
+        "file": "src/AIMemory.jsx",
+        "name": "save"
+      },
+      {
+        "file": "src/AIOperations.jsx",
+        "name": "refresh"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "addPasskey"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "startPhoneEnrollment"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "cancelPhoneEnrollment"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "startMfaChallenge"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "verifyMfaChallenge"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "refreshInventory"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "runBlompHealthCheck"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "prepareOperation"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "approveOperation"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "cancelPending"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "challengeVerifiedFactor"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "beginEnrollment"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "restartEnrollment"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "verifyCode"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "updateProfile"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "uploadAvatar"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "updatePassword"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "signOut"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "playDemoSlots"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "copyReferralLink"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "requestWithdrawal"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "saveOwnerMission"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "reviewOwnerMission"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "configureWheel"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "setOwnerUserRole"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "setOwnerUserSuspended"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "adjustOwnerWallet"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "reviewOwnerWithdrawal"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "submitOwnerAgentTask"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "sendPrivateChatMessage"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "requestPrediction"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "setNotice"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "handleRecoveryPassword"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "handleAuth"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "handlePasskeyLogin"
+      },
+      {
+        "file": "src/CashZoneMail.jsx",
+        "name": "load"
+      },
+      {
+        "file": "src/CashZoneMail.jsx",
+        "name": "sendMessage"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "save"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "loadCloud"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "exportJson"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "importJson"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "chooseCloud"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "keepLocal"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "addItem"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "deleteCategory"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "deleteItem"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "commitDraft"
+      },
+      {
+        "file": "src/MemoryCloud.jsx",
+        "name": "addAccount"
+      },
+      {
+        "file": "src/MemoryCloud.jsx",
+        "name": "uploadFile"
+      },
+      {
+        "file": "src/OfferwallGG.jsx",
+        "name": "launch"
+      },
+      {
+        "file": "src/OwnerGovernorDashboard.jsx",
+        "name": "refresh"
+      },
+      {
+        "file": "src/OwnerGovernorDashboard.jsx",
+        "name": "bridgeQueuedMessages"
+      },
+      {
+        "file": "src/OwnerGovernorDashboard.jsx",
+        "name": "sendCommand"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "verifyOwnerMfa"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "refreshOwnerMfaChallenge"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "signInOwner"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "signOut"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "loadTasks"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "createTask"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "sendToAgent"
+      }
+    ],
+    "unresolved_details": []
+  }
 }
