@@ -34,6 +34,9 @@
     "owner-agent-command": {
       "verify_jwt": true
     },
+    "owner-device-enrollment": {
+      "verify_jwt": true
+    },
     "owner-agent-runtime": {
       "verify_jwt": false
     },
