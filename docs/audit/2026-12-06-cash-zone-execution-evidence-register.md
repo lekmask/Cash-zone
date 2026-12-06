@@ -240,3 +240,5 @@ Les 12 migrations candidates restent non appliquées en production. Aucun db pus
 ## Cartographie des actions UI — rapport complet
 
 Rapport versionné PR #332 : https://github.com/lekmask/Cash-zone/blob/audit/ux-interactions-network-security-2026-12-06/docs/audit/2026-12-06-ui-interaction-inventory.json. Il contient les 309 handlers avec fichier, ligne, événement, type et expression d'action. 91 références fonction/prop et 218 callbacks inline; 0 handler vide, 0 avertissement statique. Les références fonction/prop nécessitent encore un rapprochement avec leurs définitions/contrats; aucun test physique ne peut être déduit de ce rapport.
+
+La cartographie UI a aussi rapproché les 91 occurrences de références directes (79 paires fichier/symbole) de leurs déclarations/imports/props dans le même fichier : 91/91 matchées, 0 non résolue par heuristique source. Ce contrôle statique ne remplace pas un type-check complet ou un clic réel.
