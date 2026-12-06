@@ -3,7 +3,7 @@
 ## Modifications
 - Chargement différé de AI Command Center, Cash Zone Mail et OfferwallGG : ces modules ne sont téléchargés qu'à leur ouverture.
 - Suspension du timer de démonstration Crypto lorsque l'onglet est masqué, reprise au retour au premier plan.
-- Suppression du regroupement manuel global de toutes les dépendances npm dans un unique chunk `vendor`. Le build Rolldown utilise maintenant le découpage automatique afin d'éviter que des dépendances uniquement requises par des écrans différés soient agrégées dans le chunk initial. Ce changement est soumis à la CI et doit être conservé seulement si le build et les smoke tests restent verts.
+- Essai de suppression du regroupement manuel des dépendances : build vert, mais l'entrée JS est montée à 594.14 kB (166.08 kB gzip) et a déclenché l'avertissement de chunk supérieur à 500 kB. Ce changement a donc été annulé ; la configuration vendor bornée est conservée. Le chargement différé des écrans reste actif.
 - Aucun changement des règles métier, du schéma Supabase, de l'authentification, des paiements ou des permissions.
 
 ## Mesure de référence — build avant correction du chunking
@@ -14,8 +14,8 @@ Source : logs GitHub Actions du build PR #377, commit `d7650669af910eea60a7ddeab
 - Modules différés : AI Command Center 196.03 kB / 40.52 kB gzip ; Cash Zone Mail 7.63 kB / 2.58 kB gzip ; OfferwallGG 2.01 kB / 0.93 kB gzip.
 - Le build confirme des fichiers distincts pour les modules différés, mais le chunk `vendor` global est volumineux et partagé avec l'entrée principale. Cela motive la suppression du groupe global.
 
-## Mesure après correction
-En attente du build CI du commit suivant. Ne pas annoncer de réduction tant que les nouveaux logs n'ont pas confirmé les tailles et les dépendances initiales réellement chargées.
+## Décision de chunking
+L'essai sans groupe vendor a réduit le total initial compressé de 170.20 à 166.08 kB (−4.12 kB, environ −2.4 %), mais a créé une seule entrée de 594.14 kB non compressés, au-dessus du seuil d'avertissement Vite de 500 kB. Le gain compressé limité ne justifie pas le risque de blocage d'analyse/exécution d'un gros chunk. La configuration antérieure est rétablie ; le prochain build doit confirmer qu'elle reste verte. Aucun gain net de bundle n'est revendiqué.
 
 ## Mesures physiques indépendantes
 Pour chaque téléphone, noter le modèle exact (Réglages > Général > Informations), version iOS, navigateur, réseau et mode économie d'énergie.
