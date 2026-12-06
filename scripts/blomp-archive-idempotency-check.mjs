@@ -18,3 +18,9 @@ const storageRuntime = await readFile("supabase/functions/_shared/blomp-storage-
 assert.match(storageRuntime, /new PutObjectCommand\(/, "S3 transport adapter must build an AWS PutObjectCommand");
 
 console.log("Blomp archive retry/idempotency policy checks passed.");
+
+const memorySource = await readFile("supabase/functions/ai-memory/index.ts", "utf8");
+assert.match(memorySource, /getBlompEncryptedObjectWithRetry\(account, row\.object_key\)/, "memory reads must use bounded transient retry");
+assert.match(memorySource, /deleteBlompEncryptedObject\(account, row\.object_key,\s*\{[\s\S]*?role: profile\.role[\s\S]*?aal2: hasAal2\(token\)[\s\S]*?ownerApproved: body\?\.owner_approved === true[\s\S]*?permissionGranted: true[\s\S]*?targetOwnerId: row\.owner_id[\s\S]*?targetAgentKey: row\.agent_key/, "remote delete must pass OWNER/AAL2/approval/permission and owner-agent binding");
+assert.match(storageRuntime, /blompDeleteInFlight/, "duplicate in-process deletes must share a per-object lock");
+assert.match(storageRuntime, /isBlompRetryableError/, "S3 transient errors must be classified for bounded retry");

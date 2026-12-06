@@ -1,9 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
+import { PutObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { getAiMemoryPermissionPlan, getAiMemoryReadScopePlan } from "../_shared/ai-memory-permissions.ts";
-import { decryptBlompPayload, encryptBlompPayload, putBlompEncryptedObject, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { decryptBlompPayload, deleteBlompEncryptedObject, encryptBlompPayload, getBlompEncryptedObjectWithRetry, putBlompEncryptedObject, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 import { normalizeAiMemorySearchQuery } from "../_shared/ai-memory-search.ts";
 import { groupConversationArchiveMessages, redactConversationArchiveText } from "../_shared/ai-memory-archive.ts";
 
@@ -251,10 +251,8 @@ Deno.serve(async request => {
         let account;
         try {
           account = await resolveBlompStorageAccount(admin, ownerId, "IA_MEMORY", row.storage_account_id);
-          const object = await account.client.send(new GetObjectCommand({ Bucket: account.bucket, Key: row.object_key }));
-          const stored = await object.Body?.transformToByteArray();
-          if (!stored) continue;
-          const plaintext = await decryptBlompPayload(account, new Uint8Array(stored), row.object_key);
+          const stored = await getBlompEncryptedObjectWithRetry(account, row.object_key);
+          const plaintext = await decryptBlompPayload(account, stored, row.object_key);
           const raw = new TextDecoder().decode(plaintext);
           const record = JSON.parse(raw);
           memories.push({ ...row, content: clean(record.content, 8000) });
@@ -330,12 +328,23 @@ Deno.serve(async request => {
       if (body?.owner_approved !== true) return json({ error: "La suppression exige une validation OWNER explicite." }, 403);
       const id = clean(body?.id, 64);
       const { data: row, error } = await admin.from("ai_memory_records")
-        .select("id,object_key,storage_account_id").eq("id", id).eq("owner_id", ownerId).eq("agent_key", agent).maybeSingle();
+        .select("id,owner_id,agent_key,object_key,storage_account_id").eq("id", id).eq("owner_id", ownerId).eq("agent_key", agent).maybeSingle();
       if (error || !row) return json({ error: "Mémoire introuvable." }, 404);
       if (!row.storage_account_id) return json({ error: "Compte de stockage introuvable pour cette mémoire." }, 409);
       const account = await resolveBlompStorageAccount(admin, ownerId, "IA_MEMORY", row.storage_account_id);
       try {
-        await account.client.send(new DeleteObjectCommand({ Bucket: account.bucket, Key: row.object_key }));
+        await deleteBlompEncryptedObject(account, row.object_key, {
+          role: profile.role,
+          aal2: hasAal2(token),
+          ownerApproved: body?.owner_approved === true,
+          permissionGranted: true,
+          writesEnabled: settings?.writes_enabled === true,
+          aiMemoryWritesEnabled: settings?.ai_memory_writes_enabled === true,
+          ownerId,
+          targetOwnerId: row.owner_id,
+          agentKey: agent,
+          targetAgentKey: row.agent_key
+        });
         const { error: deleteError } = await admin.from("ai_memory_records")
           .delete().eq("id", id).eq("owner_id", ownerId);
         if (deleteError) throw deleteError;
