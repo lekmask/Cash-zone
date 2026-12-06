@@ -64,7 +64,7 @@ begin
       attempt_count = case when p_next_status = 'REQUESTED' then 0 else attempt_count end,
       locked_by = case when p_next_status = 'REQUESTED' then null else locked_by end,
       lock_expires_at = case when p_next_status = 'REQUESTED' then null else lock_expires_at end,
-      error_code = case when p_next_status = 'REQUESTED' then null else error_code end,
+      error_code = case when p_next_status = 'REQUESTED' then null else owner_agent_tasks.error_code end,
       completed_at = case when p_next_status = 'REQUESTED' then null else completed_at end,
       started_at = case when p_next_status = 'REQUESTED' then null else started_at end,
       next_attempt_at = case when p_next_status = 'REQUESTED' then null else next_attempt_at end,
