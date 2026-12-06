@@ -69,3 +69,19 @@ The round-trip must use a dedicated test fixture and must not touch real memory 
 ## Current decision
 
 BLOCKED pending protocol/account verification and authorized credentials. PR #330's S3-compatible implementation must not be labelled FTP or activated as FTP without evidence.
+
+
+## Official Blomp protocol documentation check (2026-12-06)
+
+The current public Blomp homepage describes Blomp's own storage integrations as S3-compatible and OpenStack Swift. Its listed client integrations and technical routes are S3 or Swift; the page does not document a native Blomp FTP, FTPS, or SFTP endpoint.
+
+The same page mentions SFTPGo as a self-hosted web/file-server option backed by Blomp S3. That is a separately operated gateway, not evidence that Blomp itself exposes an FTP/SFTP service. Do not label such a gateway "native Blomp FTP".
+
+Source: https://www.blomp.com/ (official Blomp homepage, checked 2026-12-06).
+
+Decision update:
+- Native Blomp S3/Swift support is publicly documented.
+- Native Blomp FTP/FTPS/SFTP support is not established by the public documentation reviewed.
+- A Blomp-backed self-hosted SFTP gateway is a distinct architecture with its own hosting, credentials, security, availability, and maintenance requirements; it must not be introduced without explicit OWNER agreement.
+- Preserve Blomp as provider. No protocol substitution, gateway creation, credentials, or storage writes are authorized by this finding.
+- Before implementation, ask OWNER whether the strict requirement means a native FTP endpoint (currently undocumented) or whether an explicitly approved Blomp-backed gateway would satisfy the intent. Until then, the FTP-specific adapter remains blocked.
