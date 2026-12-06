@@ -17,6 +17,7 @@ export default function OwnerDeviceGatewayPanel({ supabase, session }) {
   const [enrollment, setEnrollment] = useState(null);
   const [commands, setCommands] = useState([]);
   const [events, setEvents] = useState([]);
+  const [devices, setDevices] = useState([]);
   const [commandText, setCommandText] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -58,6 +59,7 @@ export default function OwnerDeviceGatewayPanel({ supabase, session }) {
       const data = await invokeSigned("list");
       setCommands(Array.isArray(data.commands) ? data.commands : []);
       setEvents(Array.isArray(data.events) ? data.events.slice(-40).reverse() : []);
+      setDevices(Array.isArray(data.devices) ? data.devices : []);
     } catch (failure) {
       setError(failure?.message || "Journal partagé indisponible.");
     } finally {
@@ -98,6 +100,18 @@ export default function OwnerDeviceGatewayPanel({ supabase, session }) {
       await loadCommands();
     } catch (failure) {
       setError(failure?.message || "Transmission impossible.");
+    } finally { setBusy(false); }
+  };
+
+  const revokeDevice = async targetDeviceId => {
+    if (busy) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await invokeSigned("revoke", { target_device_id: targetDeviceId });
+      setMessage("Appareil révoqué côté serveur ; sa prochaine requête sera refusée.");
+      await loadCommands();
+    } catch (failure) {
+      setError(failure?.message || "Révocation impossible.");
     } finally { setBusy(false); }
   };
 
@@ -165,6 +179,19 @@ export default function OwnerDeviceGatewayPanel({ supabase, session }) {
       </article>)}
       {enrollment && !loading && pending.length === 0 && <p className="om-muted">Aucun ordre en attente de validation depuis cet appareil.</p>}
       {!enrollment && <p className="om-muted">Enrôle cet appareil pour consulter et approuver les ordres partagés.</p>}
+    </section>
+
+    <section className="om-panel">
+      <header><div><small>REGISTRE SERVEUR</small><h3>Appareils enrôlés</h3></div><Smartphone size={18}/></header>
+      {devices.map(device => <div className="om-device-event" key={device.device_id}>
+        <span><b>{LABELS.find(item => item.value === device.canonical_label)?.label || device.canonical_label}</b><small>{device.device_id.slice(0, 12)} · enrôlé le {new Date(device.enrolled_at).toLocaleString("fr-FR")}</small></span>
+        {device.revoked_at
+          ? <span className="om-status danger">Révoqué</span>
+          : <span className="om-task-actions">{device.device_id !== enrollment?.device_id
+              ? <button type="button" onClick={() => revokeDevice(device.device_id)} disabled={busy}>Révoquer</button>
+              : <span className="om-status active">Cet appareil</span>}</span>}
+      </div>)}
+      {enrollment && devices.length === 0 && <p className="om-muted">Le registre des appareils est vide ou indisponible.</p>}
     </section>
 
     <section className="om-panel">
