@@ -55,6 +55,24 @@ L'intégration de l'iPhone 13 signifie l'alignement de son instance de commande 
 
 L'initialisation de la discussion iPhone 13 nécessite que la commande ci-dessus soit envoyée depuis cette discussion. Le présent dépôt ne peut pas écrire dans l'interface ChatGPT ni synchroniser les conversations à distance.
 
+## Commandes conversationnelles et fonctionnalités intégrées
+
+Les commandes suivantes sont des alias conversationnels de la commande centrale. Elles s'appliquent uniquement au fil qui les reçoit et à son instance ; elles ne déclenchent aucune écriture dans l'autre fil ChatGPT.
+
+- **FAIRE TOUTES CES TÂCHES** — orchestration complète des tâches autorisées et non terminées, dans l'ordre des dépendances ; déduplication par instance et par périmètre ; vérification des preuves ; arrêt aux verrous OWNER.
+- **SUIVRE TOUT** — inventaire et suivi des PR, branches, commits, workflows CI, migrations, tests, agents, workers, appareils et blocages, sans modification implicite.
+- **SUITE** — sélectionner la prochaine tâche sûre non terminée de cette instance.
+- **REPRENDRE** — reprendre une tâche interrompue en relisant son dernier état et ses preuves ; ne pas supposer qu'un résultat ancien est encore valable si le HEAD a changé.
+- **VÉRIFIER** — contrôler l'état réel d'un élément et ses preuves ; ne pas effectuer d'approbation OWNER.
+- **VALIDER** — enregistrer un statut uniquement si les critères et preuves correspondants sont présents ; la validation d'un appareil reste propre à cet appareil.
+- **AUDIT**, **CORRIGER**, **RECETTE**, **SÉCURITÉ**, **MÉMOIRE BLOMP**, **MOBILE**, **BLOCAGES** et **RAPPORT** — conserver les périmètres et protections définis ci-dessous.
+
+### Registres d'instance
+
+Chaque instance conserve son propre registre conversationnel et son propre état de commande. Les tâches peuvent référencer des PR ou composants communs du dépôt, mais le registre ne fusionne pas les tâches des deux appareils. Les identifiants de tâche et clés de déduplication conversationnels sont préfixés ou partitionnés par instance_id (iphone-se ou iphone-13). Les événements techniques partagés sont des informations sourcées, jamais des ordres implicites. Un résultat provenant de l'autre instance peut être cité comme preuve externe avec sa provenance, mais ne modifie pas son registre ni ses décisions.
+
+Les boutons « Faire toutes ces tâches », « Suivre tout », « Suite », « Reprendre », « Vérifier » et « Valider » sont des commandes interactives des discussions ChatGPT. Ils ne sont pas des boutons de l'application CASH ZONE et ne synchronisent pas les fils natifs entre appareils.
+
 ## Modes de commande
 
 - **FAIRE TOUTES LES TÂCHES** — exécuter les tâches sûres et prêtes dans l'ordre des dépendances, sur toutes les branches concernées, sans répéter les contrôles prouvés.
