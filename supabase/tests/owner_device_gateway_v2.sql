@@ -51,6 +51,18 @@ select extensions.ok(
 );
 
 select extensions.ok(
+  not has_table_privilege('service_role','public.owner_device_command_events','UPDATE')
+  and not has_table_privilege('service_role','public.owner_device_command_events','DELETE')
+  and not has_table_privilege('service_role','public.owner_device_command_events','TRUNCATE')
+  and not has_table_privilege('service_role','public.owner_device_command_events','TRIGGER')
+  and not has_table_privilege('service_role','public.owner_devices','DELETE')
+  and not has_table_privilege('service_role','public.owner_device_commands','DELETE')
+  and not has_table_privilege('service_role','public.owner_device_approvals','UPDATE')
+  and not has_table_privilege('service_role','public.owner_device_approvals','DELETE'),
+  'server roles cannot delete devices, commands, approvals or truncate the append-only journal'
+);
+
+select extensions.ok(
   to_regprocedure('public.owner_device_submit_command(uuid,uuid,uuid,uuid,text,text)') is not null
   and has_function_privilege('service_role','public.owner_device_submit_command(uuid,uuid,uuid,uuid,text,text)','EXECUTE')
   and not has_function_privilege('authenticated','public.owner_device_submit_command(uuid,uuid,uuid,uuid,text,text)','EXECUTE')
