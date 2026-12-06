@@ -2042,7 +2042,7 @@ export default function App() {
       setNotice("Retrait indisponible : Supabase n’est pas configuré.");
       return;
     }
-    const storageKey = `cash-zone:withdrawal-request:${session.user.id}:${amount.toFixed(2)}`;
+    const storageKey = `cash-zone:withdrawal-request:${session.user.id}:${amount.toFixed(6)}`;
     let requestId = withdrawalRequestRef.current?.amount === amount
       ? withdrawalRequestRef.current.requestId
       : null;
