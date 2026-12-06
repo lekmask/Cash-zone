@@ -167,7 +167,7 @@ Les comptes ci-dessous sont des occurrences de motifs dans les fichiers (et non 
 ## Automatisation complémentaire — inventaire JSX des interactions
 
 - Nouveau script : scripts/ui-interaction-inventory.mjs.
-- Parse tous les fichiers .jsx/.tsx sous src avec l'API AST TypeScript; recense les éléments interactifs et les attributs d'événement React.
+- Parcourt tous les fichiers .jsx/.tsx sous src avec un scanner source sans dépendance de parsing supplémentaire; recense les éléments interactifs et les attributs d'événement React.
 - Échoue sur les handlers JSX absents, vides ou non exécutables; signale séparément les contrôles non natifs sans rôle/focus explicite et les boutons potentiellement sans action.
 - Branché dans package.json (test:ui-interactions) et dans .github/workflows/quality-checks.yml.
 - Premier passage CI : ÉCHEC sur l'import ESM TypeScript (namespace default absent); correction de l'import appliquée dans un commit ultérieur. Ne pas annoncer le nouveau passage réussi avant la conclusion CI.
