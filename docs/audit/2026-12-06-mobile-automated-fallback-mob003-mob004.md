@@ -125,3 +125,15 @@ Aucune branche Supabase, aucun projet, secret ou compte de test n'a été créé
 
 ### Décision
 `NOT CREATED` — en attente d'une approbation explicite OWNER pour tout environnement cloud susceptible d'engendrer un coût. Les tests de la PR restent sans secrets ni accès production.
+
+
+## Addendum — MOB-005 CI exécutée
+
+- Workflow mobile isolé : [run 47612783085](https://github.com/lekmask/Cash-zone/actions/runs/47612783085) — conclusion `SUCCESS`.
+- Installation verrouillée `npm ci` : SUCCESS.
+- Build Vite sans variables Supabase : SUCCESS.
+- Contrats MOB-003 : SUCCESS.
+- Contrats MOB-004 : SUCCESS.
+- Simulations MOB-005 : SUCCESS (six tests dans le fichier, dont les cinq scénarios réseau et le contrôle de garde-fous).
+
+Statut MOB-005 : `CI_PASS_SIMULATED_NETWORK`. Ce résultat porte uniquement sur le simulateur mémoire et ses politiques de retry/offline ; aucun trafic réseau réel, navigateur, endpoint Supabase ni appareil n'a été testé.
