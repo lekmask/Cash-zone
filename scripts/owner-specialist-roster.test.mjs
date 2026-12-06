@@ -26,6 +26,8 @@ test("registered enabled specialists are eligible; disabled or hierarchy-drifted
     { slug: "database-architecture", assistant_of: null },
     { slug: "assistant-database-architecture", assistant_of: "database-architecture" },
     { slug: "disabled-specialist", assistant_of: null },
+    { slug: "strategy-planning", assistant_of: null },
+    { slug: "assistant-strategy-planning", assistant_of: "strategy-planning" },
     { slug: "drifted-assistant", assistant_of: "database-architecture" }
   ];
   const roster = manifest.map(item => ({ slug: item.slug, name: item.slug }));
@@ -33,6 +35,8 @@ test("registered enabled specialists are eligible; disabled or hierarchy-drifted
     { agent_key: "database-architecture", assistant_of: null, enabled: true, runtime_status: "CONFIGURED" },
     { agent_key: "assistant-database-architecture", assistant_of: "database-architecture", enabled: true, runtime_status: "CONFIGURED" },
     { agent_key: "disabled-specialist", assistant_of: null, enabled: false, runtime_status: "DISABLED" },
+    { agent_key: "strategy-planning", assistant_of: null, enabled: false, runtime_status: "CONFIGURED" },
+    { agent_key: "assistant-strategy-planning", assistant_of: "strategy-planning", enabled: false, runtime_status: "CONFIGURED" },
     { agent_key: "drifted-assistant", assistant_of: null, enabled: true, runtime_status: "CONFIGURED" }
   ];
   const enriched = enrichSpecialistRoster(roster, roles, manifest);
@@ -58,7 +62,7 @@ test("assistant roles are never reclassified as primaries when their registry ro
 });
 
 
-test("six absent production roles keep consultative, allowlisted permissions and valid parent links", async () => {
+test("eight declared production roles keep consultative, allowlisted permissions and valid parent links", async () => {
   const manifest = JSON.parse(await readFile(new URL("../supabase/functions/_shared/owner-agent-domains.json", import.meta.url), "utf8"));
   const expected = new Set([
     "system-cartographer",
@@ -66,7 +70,9 @@ test("six absent production roles keep consultative, allowlisted permissions and
     "blomp-memory-manager",
     "assistant-blomp-memory-manager",
     "execution-integration-main",
-    "assistant-supabase-integration"
+    "assistant-supabase-integration",
+    "strategy-planning",
+    "assistant-strategy-planning"
   ]);
   const entries = manifest.specialists.filter(item => expected.has(item.slug));
   assert.equal(entries.length, expected.size);
