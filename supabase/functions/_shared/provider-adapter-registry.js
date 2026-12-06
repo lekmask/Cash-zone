@@ -56,7 +56,7 @@ export function resolveAdapterInvocation({ adapterId, providerId, operation, cap
   if (!adapter.providerIds.includes(providerId)) return { allowed: false, reason: "PROVIDER_NOT_BOUND_TO_ADAPTER" };
   if (!adapter.operations.includes(operation)) return { allowed: false, reason: "OPERATION_NOT_ALLOWLISTED" };
   if (!adapter.capabilities.includes(capability)) return { allowed: false, reason: "CAPABILITY_NOT_GRANTED" };
-  if (adapter.admission !== "REVIEWED" && adapter.admission !== "CONTRACT_TESTED" && adapter.admission !== "OWNER_VALIDATED" && adapter.admission !== "PUBLISHED") {
+  if (adapter.admission !== "OWNER_VALIDATED" && adapter.admission !== "PUBLISHED") {
     return { allowed: false, reason: "ADAPTER_NOT_ADMITTED" };
   }
   return { allowed: true, implementation: adapter.implementation };
