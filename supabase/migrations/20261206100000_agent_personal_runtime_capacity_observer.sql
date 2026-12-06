@@ -56,6 +56,7 @@ drop trigger if exists owner_agent_tasks_assign_mission_id on public.owner_agent
 create trigger owner_agent_tasks_assign_mission_id
 before insert on public.owner_agent_tasks
 for each row execute function public.owner_agent_assign_mission_id();
+revoke all on function public.owner_agent_assign_mission_id() from public, anon, authenticated;
 
 create or replace function public.owner_agent_event_correlate_mission()
 returns trigger
@@ -79,6 +80,7 @@ drop trigger if exists owner_agent_task_events_correlate_mission on public.owner
 create trigger owner_agent_task_events_correlate_mission
 before insert on public.owner_agent_task_events
 for each row execute function public.owner_agent_event_correlate_mission();
+revoke all on function public.owner_agent_event_correlate_mission() from public, anon, authenticated;
 
 create table if not exists public.owner_agent_capacity_observations (
   id uuid primary key default gen_random_uuid(),
