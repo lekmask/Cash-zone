@@ -49,6 +49,8 @@ assert.match(taskWorker, /agent_key", "owner-control-agent"/);
 assert.match(taskWorker, /automationAgent\.runtime_status !== "ACTIVE"/);
 assert.match(taskWorker, /foremanAgent\.runtime_status !== "ACTIVE"/);
 assert.match(taskWorker, /requireAgentPermission\(adminClient, canonicalOwnerId, "owner-control-agent", "models.select"\)/);
+assert.match(taskWorker, /requireAgentPermission\(adminClient, canonicalOwnerId, "automation", "workflow.run"\)/);
+assert.ok(taskWorker.indexOf('"automation", "workflow.run"') < taskWorker.indexOf('adminClient.rpc("owner_agent_claim_task"'));
 assert.doesNotMatch(runtime, /method:\s*["'](?:PUT|PATCH|DELETE)["']/);
 assert.match(gateway, /\/owner\/commands/);
 assert.match(gateway, /OWNER_RUNTIME_SHARED_SECRET/);
