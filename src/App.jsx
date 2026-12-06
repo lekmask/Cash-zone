@@ -2042,9 +2042,22 @@ export default function App() {
       setNotice("Retrait indisponible : Supabase n’est pas configuré.");
       return;
     }
+    const storageKey = `cash-zone:withdrawal-request:${session.user.id}:${amount.toFixed(2)}`;
     let requestId = withdrawalRequestRef.current?.amount === amount
       ? withdrawalRequestRef.current.requestId
       : null;
+    if (!requestId) {
+      try {
+        const saved = JSON.parse(window.sessionStorage.getItem(storageKey) || "null");
+        if (
+          saved?.amount === amount
+          && typeof saved.requestId === "string"
+          && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved.requestId)
+        ) requestId = saved.requestId;
+      } catch {
+        // Storage can be unavailable in private or restricted browser contexts.
+      }
+    }
     if (!requestId) {
       if (!globalThis.crypto?.getRandomValues) {
         setNotice("Retrait indisponible : génération sécurisée de clé idempotence non prise en charge.");
@@ -2056,7 +2069,12 @@ export default function App() {
       bytes[8] = (bytes[8] & 0x3f) | 0x80;
       const hex = [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
       requestId = `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
-      withdrawalRequestRef.current = { amount, requestId };
+    }
+    withdrawalRequestRef.current = { amount, requestId };
+    try {
+      window.sessionStorage.setItem(storageKey, JSON.stringify({ amount, requestId }));
+    } catch {
+      // The in-memory key still protects retries until this page is closed.
     }
     const { error } = await callRpc("request_withdrawal", {
       p_amount: amount,
@@ -2067,6 +2085,11 @@ export default function App() {
       return;
     }
     withdrawalRequestRef.current = null;
+    try {
+      window.sessionStorage.removeItem(storageKey);
+    } catch {
+      // A stale key is harmless: a later retry receives the original server result.
+    }
     setNotice("Demande de retrait enregistrée.");
     await refreshBalances(session.user.id);
     const { data, error: historyError } = await runSupabase(supabase
