@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(17);
+select extensions.plan(21);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at
@@ -51,11 +51,31 @@ select extensions.ok(
   and has_function_privilege('service_role','public.blomp_begin_ai_memory_delete(uuid,uuid,text,uuid,text,uuid,bigint)','EXECUTE')
   and has_function_privilege('service_role','public.blomp_finalize_ai_memory_delete(uuid,uuid,uuid,text,uuid,bigint)','EXECUTE')
   and not has_function_privilege('authenticated','public.blomp_acquire_object_lease(uuid,uuid,text,uuid,integer)','EXECUTE')
-  and not has_function_privilege('anon','public.blomp_acquire_object_lease(uuid,uuid,text,uuid,integer)','EXECUTE'),
+  and not has_function_privilege('anon','public.blomp_acquire_object_lease(uuid,uuid,text,uuid,integer)','EXECUTE')
+  and not has_function_privilege('authenticated','public.blomp_renew_object_lease(uuid,text,uuid,bigint,integer)','EXECUTE')
+  and not has_function_privilege('anon','public.blomp_renew_object_lease(uuid,text,uuid,bigint,integer)','EXECUTE')
+  and not has_function_privilege('authenticated','public.blomp_release_object_lease(uuid,text,uuid,bigint)','EXECUTE')
+  and not has_function_privilege('anon','public.blomp_release_object_lease(uuid,text,uuid,bigint)','EXECUTE')
+  and not has_function_privilege('authenticated','public.blomp_begin_ai_memory_delete(uuid,uuid,text,uuid,text,uuid,bigint)','EXECUTE')
+  and not has_function_privilege('anon','public.blomp_begin_ai_memory_delete(uuid,uuid,text,uuid,text,uuid,bigint)','EXECUTE')
+  and not has_function_privilege('authenticated','public.blomp_finalize_ai_memory_delete(uuid,uuid,uuid,text,uuid,bigint)','EXECUTE')
+  and not has_function_privilege('anon','public.blomp_finalize_ai_memory_delete(uuid,uuid,uuid,text,uuid,bigint)','EXECUTE'),
   'only service_role can execute lease and deletion transition RPCs'
 );
 
 select set_config('request.jwt.claim.role','service_role',true);
+
+select extensions.throws_ok(
+  $select * from public.blomp_acquire_object_lease(
+    'a9999999-0000-4000-8000-000000000001',
+    (select id from public.memory_storage_accounts where owner_id='a1000000-0000-4000-8000-000000000001' and label='Lease test account'),
+    'owner/invalid-owner.json',
+    'a3000000-0000-4000-8000-000000000009',120
+  )$,
+  'P0001',
+  'Blomp storage account ownership mismatch',
+  'a lease cannot be acquired under a different owner identity'
+);
 
 select extensions.ok(
   (select acquired from public.blomp_acquire_object_lease(
@@ -92,6 +112,14 @@ select extensions.ok(
 update public.blomp_object_leases
 set expires_at=clock_timestamp()-interval '1 second'
 where object_key='owner/a1000000-0000-4000-8000-000000000001/lease-test.json';
+select extensions.ok(
+  not public.blomp_renew_object_lease(
+    (select id from public.memory_storage_accounts where owner_id='a1000000-0000-4000-8000-000000000001' and label='Lease test account'),
+    'owner/a1000000-0000-4000-8000-000000000001/lease-test.json',
+    'a3000000-0000-4000-8000-000000000001',1,120
+  ),
+  'expired lease cannot be renewed by its previous holder'
+);
 
 select extensions.ok(
   (select acquired from public.blomp_acquire_object_lease(
@@ -135,6 +163,12 @@ select extensions.is(
   'DELETING',
   'deleting tombstone is durable before remote delete'
 );
+select extensions.is(
+  (select count(*)::integer from public.ai_memory_records
+   where id='a2000000-0000-4000-8000-000000000001' and deletion_state='ACTIVE'),
+  0,
+  'tombstoned memory is excluded from active-memory queries'
+);
 select extensions.ok(
   not public.blomp_finalize_ai_memory_delete(
     'a2000000-0000-4000-8000-000000000001',
@@ -159,6 +193,17 @@ select extensions.ok(
   not exists(select 1 from public.ai_memory_records where id='a2000000-0000-4000-8000-000000000001'),
   'finalized tombstone removes the memory index row'
 );
+select extensions.ok(
+  not public.blomp_finalize_ai_memory_delete(
+    'a2000000-0000-4000-8000-000000000001',
+    'a1000000-0000-4000-8000-000000000001',
+    (select id from public.memory_storage_accounts where owner_id='a1000000-0000-4000-8000-000000000001' and label='Lease test account'),
+    'owner/a1000000-0000-4000-8000-000000000001/lease-test.json',
+    'a3000000-0000-4000-8000-000000000002',2
+  ),
+  'replaying a finalized deletion cannot report success twice'
+);
+
 select extensions.ok(
   public.blomp_release_object_lease(
     (select id from public.memory_storage_accounts where owner_id='a1000000-0000-4000-8000-000000000001' and label='Lease test account'),
