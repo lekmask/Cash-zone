@@ -108,3 +108,15 @@ export async function forgetOwnerDeviceKey(canonicalLabel) {
   if (!["iphone-se", "iphone-13"].includes(canonicalLabel)) throw new Error("INVALID_DEVICE_LABEL");
   await withStore("readwrite", store => store.delete(canonicalLabel));
 }
+
+export async function getOwnerDeviceEnrollment(canonicalLabel) {
+  if (!["iphone-se", "iphone-13"].includes(canonicalLabel)) throw new Error("INVALID_DEVICE_LABEL");
+  const record = await withStore("readonly", store => new Promise((resolve, reject) => {
+    const request = store.get(canonicalLabel);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  }));
+  return record?.privateKey && record?.deviceId
+    ? { canonical_label: canonicalLabel, device_id: record.deviceId }
+    : null;
+}
