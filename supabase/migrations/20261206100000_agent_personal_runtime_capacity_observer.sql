@@ -13,7 +13,7 @@ end
 where mission_id is null;
 
 alter table public.owner_agent_tasks
-  alter column mission_id set default gen_random_uuid(),
+  alter column mission_id drop default,
   alter column mission_id set not null;
 
 alter table public.owner_agent_task_events
