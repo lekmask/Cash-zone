@@ -90,12 +90,10 @@ test("MOB-005: connectivity restoration permits a fresh request", async () => {
 });
 
 test("MOB-005: simulator is explicitly isolated from live endpoints and credentials", async () => {
-  const source = (await import("node:fs/promises")).readFile;
   const { readFile } = await import("node:fs/promises");
   const workflow = await readFile(new URL("../.github/workflows/mobile-validation.yml", import.meta.url), "utf8");
   assert.ok(!workflow.includes("VITE_SUPABASE_URL:"));
   assert.ok(!workflow.includes("SUPABASE_SERVICE_ROLE_KEY"));
   assert.ok(!workflow.includes("supabase db push"));
   assert.ok(!workflow.includes("supabase functions deploy"));
-  assert.equal(typeof source, "function");
 });
