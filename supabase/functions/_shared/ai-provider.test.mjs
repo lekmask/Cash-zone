@@ -126,7 +126,9 @@ test("Cloudflare adapter redacts sensitive data before sending prompts", async (
   assert.match(sent, /téléphone masqué/);
   assert.match(sent, /IBAN masqué/);
 });
-\n\ntest("applies the CASH ZONE golden response rule to every provider adapter", async () => {
+
+
+test("applies the CASH ZONE golden response rule to every provider adapter", async () => {
   const cases = [
     { provider: "openrouter", env: { AI_PROVIDER: "openrouter", AI_API_KEY: "test", AI_MODEL: "vendor/model:free" } },
     { provider: "cloudflare", authToken: "verified-owner-jwt", env: { AI_PROVIDER: "cloudflare", AI_MODEL: "cloudflare-free", AI_CLOUDFLARE_URL: "https://cash-zone-ai-free.example.workers.dev", AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED: "true" } },
