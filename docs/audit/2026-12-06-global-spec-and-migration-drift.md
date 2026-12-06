@@ -352,3 +352,27 @@ Absents du schéma connecté au relevé :
 ### Décision
 
 Aucune migration, DDL/DML, modification Auth, révocation, activation, transfert, dépense, merge ou déploiement n'a été exécuté. Les 12 migrations locales candidates et les 3 sources distantes manquantes doivent être rapprochées individuellement avant toute proposition d'opération distante. Le dossier OWNER+AAL2 devra présenter les diffs SQL exacts, la compatibilité des objets existants, les tests positifs/négatifs, la sauvegarde et le rollback.
+
+
+### Complément de classification SECURITY DEFINER — catalogue complet
+
+Requête catalogue exécutée en lecture seule :
+- 55 fonctions SECURITY DEFINER dans le schéma public.
+- 35 ont EXECUTE pour authenticated; 0 ont EXECUTE pour anon.
+- 55/55 ont un search_path explicitement fixé; aucune ne repose sur le search_path par défaut.
+- Les search_path observés sont soit vides (les objets sont qualifiés explicitement), soit limités à pg_catalog/public/auth/pg_temp.
+
+Classification des 35 fonctions exécutables par authenticated, à partir des définitions et gardes observés :
+
+**Garde OWNER/AAL2 directe ou via is_privileged() (18) :**
+configure_wheel, current_owner_account_id, is_owner, is_owner_aal2, is_privileged, owner_adjust_wallet, owner_delete_gift_card, owner_delete_mission, owner_list_users, owner_list_withdrawals, owner_review_mission, owner_review_withdrawal, owner_save_gift_card, owner_save_mission, owner_set_catalog_active, owner_set_user_role, owner_set_user_suspended, set_user_jurisdiction.
+
+**Garde AAL2 conditionnelle pour les scopes OWNER/foreman (3) :**
+append_assistant_messages, consume_private_chat_quota, get_or_create_assistant_conversation.
+
+**Fonctions authentifiées limitées à l'utilisateur courant / quotas / simulation (14) :**
+cashzone_ensure_mailbox, cashzone_mark_message_read, cashzone_send_message, consume_prediction_agent_quota, consume_user_assistant_quota, convert_free_to_poker, join_poker_table, open_free_poker_session, play_demo_slots, purchase_gift_card, request_withdrawal, simulate_poker_deposit, spin_wheel, submit_mission.
+
+Les fonctions de simulation poker inspectées utilisent le portefeuille POKER de démonstration et inscrivent explicitement payment_processed=false/simulation=true; elles ne constituent pas une intégration de paiement réel. Les RPC machine de workers/stockage et les fonctions de crédit serveur non comprises dans les 35 restent non exécutables par authenticated et sont réservées au rôle serveur observé.
+
+Cette classification réduit le risque de faux positifs du lint, mais ne remplace pas les tests positifs/négatifs sur un compte test et un environnement isolé. Le point de configuration Auth (protection contre mots de passe compromis) demeure séparé et bloqué par l'approbation OWNER.
