@@ -178,7 +178,8 @@ export async function getBlompEncryptedObject(
 }
 
 
-const blompDeleteInFlight = new Map<string, Promise<void>>();
+// Cross-isolate coordination is provided by public.blomp_object_leases.
+// This helper deliberately does not pretend an isolate-local Map is distributed.
 
 export type BlompDeleteAuthorization = {
   role: string;
@@ -207,17 +208,9 @@ export async function deleteBlompEncryptedObject(
       !authorization.agentKey || authorization.agentKey !== authorization.targetAgentKey) {
     throw new Error("BLOMP_DELETE_FORBIDDEN");
   }
-  const lockKey = `${account.bucket}:${objectKey}`;
-  const existing = blompDeleteInFlight.get(lockKey);
-  if (existing) return await existing;
-  const operation = sendCommand(new DeleteObjectCommand({ Bucket: account.bucket, Key: objectKey }))
-    .then(() => undefined);
-  blompDeleteInFlight.set(lockKey, operation);
-  try {
-    await operation;
-  } finally {
-    if (blompDeleteInFlight.get(lockKey) === operation) blompDeleteInFlight.delete(lockKey);
-  }
+  // Caller must hold a live database lease and complete the fenced metadata
+  // transition before and after this idempotent S3 DELETE.
+  await sendCommand(new DeleteObjectCommand({ Bucket: account.bucket, Key: objectKey }));
 }
 
 export function isBlompRetryableError(error: unknown): boolean {
