@@ -16,6 +16,8 @@ export const PROVIDERS = Object.freeze({
   cloudflare: Object.freeze({ category: "compute_gateway", credentialLocation: "server_secret", admission: "DISCOVERED" }),
   github: Object.freeze({ category: "source_control", credentialLocation: "server_secret", admission: "DISCOVERED" }),
   telegram: Object.freeze({ category: "messaging", credentialLocation: "server_secret", admission: "DISCOVERED" }),
+  groq: Object.freeze({ category: "ai", credentialLocation: "server_secret", admission: "DISCOVERED" }),
+  openrouter: Object.freeze({ category: "ai", credentialLocation: "server_secret", admission: "DISCOVERED" }),
   openai: Object.freeze({ category: "ai", credentialLocation: "server_secret", admission: "DISCOVERED" }),
   anthropic: Object.freeze({ category: "ai", credentialLocation: "server_secret", admission: "DISCOVERED" }),
   stripe: Object.freeze({ category: "payments", credentialLocation: "server_secret", admission: "DISCOVERED" }),
@@ -25,7 +27,7 @@ export const PROVIDERS = Object.freeze({
 
 const ADAPTERS = Object.freeze({
   "ai-provider-router": Object.freeze({
-    providerIds: Object.freeze(["openai", "anthropic", "cloudflare", "ollama"]),
+    providerIds: Object.freeze(["groq", "openrouter", "cloudflare", "ollama"]),
     operations: Object.freeze(["ai.generate"]),
     capabilities: Object.freeze(["read"]),
     implementation: "supabase/functions/_shared/ai-provider.js",
