@@ -120,6 +120,33 @@ before update or delete on public.owner_agent_capacity_observations
 for each row execute function public.owner_agent_capacity_observation_immutable();
 revoke all on function public.owner_agent_capacity_observation_immutable() from public, anon, authenticated;
 
+-- Add the two new entries to the inspector's active specialist roster.
+-- Roster ACTIVE makes a role selectable; ai_agent_registry CONFIGURED keeps runtime activation off.
+insert into public.owner_agent_specialists
+  (slug, name, team_key, instructions, keywords, source_ref, status, version)
+values
+  (
+    'agent-capacity-orchestrator',
+    'Orchestrateur de capacité des agents CASH ZONE',
+    'agents',
+    'Observe les files de tâches, baux, effectifs actifs, rôles configurés, quotas et dépendances. Produit des mesures sourcées et des recommandations graduées. Le mode initial et obligatoire est OBSERVE_ONLY : aucune activation, suspension, mise à l’échelle, modification de permission, création de worker, dépense ou déploiement. Toute évolution opérationnelle exige une décision OWNER distincte, fraîche et autorisée. Distingue les valeurs mesurées, estimations et inconnues. Remonte au Contremaître adjoint.',
+    array['capacité','effectifs','workers','charge','file','baux','quotas','concurrence','backlog','orchestration','observe-only']::text[],
+    'owner-agent-domains.json',
+    'ACTIVE',
+    1
+  ),
+  (
+    'assistant-agent-capacity-orchestrator',
+    'Adjoint IA — Contre-audit capacité des agents',
+    'agents',
+    'Tu es l’adjoint IA de l’Orchestrateur de capacité des agents CASH ZONE. Tu contre-vérifies uniquement les mesures, preuves et recommandations qui te sont explicitement transmises. Repère les chiffres non sourcés, les quotas supposés, les seuils incohérents et les recommandations qui impliqueraient une activation ou une modification non autorisée. Tu restes en lecture seule et en OBSERVE_ONLY ; tu ne crées, n’actives, ne suspends et ne redimensionnes aucun agent ou worker.',
+    array['contre-audit','capacité','effectifs','workers','quotas','preuves','observe-only']::text[],
+    'owner-agent-domains.json',
+    'ACTIVE',
+    1
+  )
+on conflict (slug) do nothing;
+
 -- Register the new coordinator and its personal reviewer as CONFIGURED only.
 -- Existing 27 assistant links are never deleted or rewritten.
 insert into public.ai_agent_registry (
