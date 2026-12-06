@@ -177,3 +177,11 @@ La recherche des événements de build pour les deux déploiements en erreur pr�
 - Aucun secret lu ou copié ; aucune rotation effectuée.
 - Aucun PR fusionné, aucune migration, aucun worker/agent activé.
 - Priorités : (P0) bloquer la conversion FREE→POKER tant que le chemin wallet absent n'est pas corrigé et testé en isolé ; (P0) résoudre le contrat d'identité des deux fonctions de bonus ; (P1) tester grants/RLS avec comptes synthétiques ; (P1) analyser les 17 groupes restants et les fonctions SECURITY DEFINER par familles ; (P1) vérifier les journaux CI/backup/restore et les contrôles du canal CI OWNER.
+
+
+### Mise à jour PR AYET et état des livraisons — 7 décembre 2026
+- PR CASH ZONE #326 (chargebacks AYET) est maintenant **fusionnée sur GitHub**. Elle ajoute la migration locale 20261206010000_ayet_chargeback_idempotency.sql, le suivi recovery_due/recovered_amount et des tests pgTAP synthétiques.
+- L'historique des migrations Supabase de production consulté aujourd'hui ne contient pas cette migration. La définition SQL actuellement présente dans la base reste l'ancienne : clé d'idempotence transaction_id seule, doublons chargeback potentiellement absorbés par le callback de conversion, solde plafonné à zéro sans dette persistée.
+- Conclusion : la correction est fusionnée dans le dépôt, mais **non prouvée comme appliquée en production**. Ne pas traiter le chargeback comme corrigé en production. La réconciliation des événements historiques manquants nécessite toujours le rapport du fournisseur AYET.
+- PR #381, #337, #356, #358 et #379 restent ouvertes en brouillon au dernier relevé. Aucun merge effectué dans cette session.
+- Vercel : les deux déploiements de production les plus récents CASH ZONE et CENTRAL BLOMP sont toujours en ERROR avec errorCode git_info_fail. Des déploiements READY plus anciens existent pour CASH ZONE, mais aucun rollback n'a été exécuté ni recommandé sans comparaison des commits et compatibilité DB.
