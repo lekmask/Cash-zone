@@ -30,7 +30,7 @@ for (const path of [
 const review = await readFile(".github/workflows/pr-review-agent.yml", "utf8");
 assert.match(review, /^\s+PR_NUMBER: \$\{\{ inputs\.pr_number \}\}$/m);
 assert.match(review, /Number\(process\.env\.PR_NUMBER\)/);
-assert.match(review, /pr\.state !== "open" \|\| pr\.draft/);
+assert.match(review, /pr\\.state !== [\x27"]open[\x27"] \\|\\| pr\\.draft/);
 
 const taskQueue = await readFile(".github/workflows/task-queue-agent.yml", "utf8");
 assert.match(taskQueue, /required: true/);
