@@ -1,7 +1,7 @@
 -- pgTAP security and contract tests for the OWNER paired-device gateway.
 -- Runs only against a disposable local Supabase database.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(13);
 
 select extensions.ok(
   exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
@@ -112,6 +112,16 @@ select extensions.ok(
     'public.owner_agent_claim_task(uuid,text,integer)'::regprocedure
   ))) > 0,
   'worker claim RPC selects only tasks linked to an APPROVED device command'
+);
+
+select extensions.ok(
+  to_regprocedure('public.owner_device_revoke_device(uuid,uuid,uuid,uuid)') is not null
+  and has_function_privilege('service_role','public.owner_device_revoke_device(uuid,uuid,uuid,uuid)','EXECUTE')
+  and not has_function_privilege('authenticated','public.owner_device_revoke_device(uuid,uuid,uuid,uuid)','EXECUTE')
+  and position('DEVICE_REVOKED' in pg_get_functiondef(
+    'public.owner_device_revoke_device(uuid,uuid,uuid,uuid)'::regprocedure
+  )) > 0,
+  'device revocation is service-role-only and journalled atomically'
 );
 
 select * from extensions.finish();
