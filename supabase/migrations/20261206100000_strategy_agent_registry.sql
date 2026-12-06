@@ -42,7 +42,7 @@ begin
     null,
     'ai_specialist_readonly',
     'CONFIGURED',
-    true
+    false
   )
   on conflict (owner_id, agent_key) do nothing;
 
