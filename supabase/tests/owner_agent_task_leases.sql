@@ -2,7 +2,7 @@
 -- Executed only by the disposable local Supabase migration workflow.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(15);
+select extensions.plan(17);
 
 select extensions.ok(
   exists (select 1 from pg_class where oid='public.owner_agent_resource_locks'::regclass and relrowsecurity),
@@ -137,6 +137,20 @@ select extensions.ok(
     'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
   ))) > 0,
   'research report retry returns the existing report identifier'
+);
+
+select extensions.ok(
+  position('p_lease_seconds is null' in lower(pg_get_functiondef(
+    'public.owner_agent_heartbeat_task(uuid,uuid,text,integer)'::regprocedure
+  ))) > 0,
+  'heartbeat explicitly rejects NULL lease duration'
+);
+
+select extensions.ok(
+  position('p_lease_seconds is null' in lower(pg_get_functiondef(
+    'public.owner_agent_acquire_resource_lock(uuid,uuid,text,text,integer)'::regprocedure
+  ))) > 0,
+  'resource lock acquisition explicitly rejects NULL lease duration'
 );
 
 select * from extensions.finish();
