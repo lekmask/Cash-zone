@@ -149,7 +149,7 @@ Deno.serve(async request => {
       const { data: messageRows, error: messageError } = await admin.from("assistant_messages")
         .select("request_id,role,content,created_at")
         .eq("conversation_id", conversationId).eq("user_id", ownerId)
-        .order("created_at", { ascending: true }).limit(1000);
+        .order("created_at", { ascending: false }).limit(1000);
       if (messageError) throw messageError;
       const groups = groupConversationArchiveMessages(messageRows || []);
       if (!groups.length) return json({ ok: true, archived_count: 0, skipped_count: 0 });
@@ -157,7 +157,7 @@ Deno.serve(async request => {
       const conversationTag = `conversation:${conversationId}`;
       const { data: existingRows, error: existingError } = await admin.from("ai_memory_records")
         .select("tags").eq("owner_id", ownerId).eq("agent_key", archiveAgent)
-        .eq("scope", "PRIVATE").contains("tags", [conversationTag]).limit(1000);
+        .eq("scope", "PRIVATE").contains("tags", [conversationTag]).order("updated_at", { ascending: false }).limit(1000);
       if (existingError) throw existingError;
       const archivedRequests = new Set((existingRows || []).flatMap(row =>
         (Array.isArray(row.tags) ? row.tags : []).filter(tag => typeof tag === "string" && tag.startsWith("request:"))
