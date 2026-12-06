@@ -1,11 +1,9 @@
 const encoder = new TextEncoder();
-const SIGNED_METHOD = "POST";
 const SIGNED_PATH = "/functions/v1/owner-agent-scheduler";
 function decodeBase64Url(value: string) {
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) throw new Error("SCHEDULER_SIGNATURE_ENCODING_INVALID");
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-  const binary = atob(padded);
+  const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
   return Uint8Array.from(binary, char => char.charCodeAt(0));
 }
 async function sha256Hex(value: string) {
@@ -20,10 +18,10 @@ export async function verifySchedulerPayload(payload: { secret?: string; timesta
   if (typeof body !== "string" || encoder.encode(body).length > 2048) return false;
   if (typeof signature !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(signature)) return false;
   const sentAt = Number(timestamp);
-  if (!Number.isSafeInteger(sentAt) || Math.abs(Date.now() - sentAt) > 120_000) return false;
+  if (!Number.isSafeInteger(sentAt) || Math.abs(Date.now() - sentAt) > 120000) return false;
   try {
     const bodyHash = await sha256Hex(body);
-    const canonical = \`v2\n\${SIGNED_METHOD}\n\${SIGNED_PATH}\n\${timestamp}\n\${requestId}\n\${bodyHash}\`;
+    const canonical = "v2\nPOST\n" + SIGNED_PATH + "\n" + timestamp + "\n" + requestId + "\n" + bodyHash;
     const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
     return await crypto.subtle.verify("HMAC", key, decodeBase64Url(signature), encoder.encode(canonical));
   } catch { return false; }
