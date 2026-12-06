@@ -21,6 +21,12 @@ console.log("Blomp archive retry/idempotency policy checks passed.");
 
 const memorySource = await readFile("supabase/functions/ai-memory/index.ts", "utf8");
 assert.match(memorySource, /getBlompEncryptedObjectWithRetry\(account, row\.object_key\)/, "memory reads must use bounded transient retry");
-assert.match(memorySource, /deleteBlompEncryptedObject\(account, row\.object_key,\s*\{[\s\S]*?role: profile\.role[\s\S]*?aal2: hasAal2\(token\)[\s\S]*?ownerApproved: body\?\.owner_approved === true[\s\S]*?permissionGranted: true[\s\S]*?targetOwnerId: row\.owner_id[\s\S]*?targetAgentKey: row\.agent_key/, "remote delete must pass OWNER/AAL2/approval/permission and owner-agent binding");
-assert.match(storageRuntime, /blompDeleteInFlight/, "duplicate in-process deletes must share a per-object lock");
+assert.match(memorySource, /deleteBlompEncryptedObject\(account, leaseKey, authorization\)/, "remote delete must execute only after a database lease and tombstone are acquired");
+assert.match(memorySource, /role: profile\.role[\s\S]*?aal2: hasAal2\(token\)[\s\S]*?ownerApproved: body\?\.owner_approved === true[\s\S]*?permissionGranted: true[\s\S]*?targetOwnerId: row\.owner_id[\s\S]*?targetAgentKey: row\.agent_key/, "remote delete must retain OWNER/AAL2/approval/permission and owner-agent binding");
+for (const rpc of ["blomp_acquire_object_lease", "blomp_begin_ai_memory_delete", "blomp_finalize_ai_memory_delete", "blomp_release_object_lease"]) {
+  assert.ok(memorySource.includes(rpc), `memory deletion must use ${rpc}`);
+}
+assert.match(memorySource, /deletion_state", "ACTIVE"/, "context and search must not restore tombstoned memory");
+assert.match(memorySource, /deletion_pending: true/, "list must expose pending tombstones for retry");
+assert.doesNotMatch(storageRuntime, /blompDeleteInFlight/, "the S3 helper must not claim isolate-local locking is distributed");
 assert.match(storageRuntime, /isBlompRetryableError/, "S3 transient errors must be classified for bounded retry");
