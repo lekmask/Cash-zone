@@ -354,3 +354,72 @@ Cette discussion CASH ZONE utilise les connecteurs disponibles comme sources op�
 
 ### Règle de liaison
 Chaque outil doit publier ses résultats, horodatage, référence de ressource et limites au dossier Centre OWNER; le Centre de commande transforme ensuite en actions autorisées et le Centre de pilotage suit l'exécution. En l'absence d'une passerelle partagée dans l'application, les connecteurs utilisés dans cette conversation restent des outils de consultation/maintenance assistée, pas un bus inter-iPhone ni un agent autonome persistant.
+
+
+## 14. Registre central des outils et prestataires — 6 décembre 2026
+
+**Périmètre :** inventaire des connecteurs réellement disponibles dans cette conversation, des prestataires déjà utilisés par CASH ZONE, et des intégrations candidates repérées dans le catalogue. Ce registre est une base de centralisation documentaire; il ne signifie pas que tous les prestataires sont connectés à CASH ZONE, ni que les iPhones partagent déjà un bus d'outils.
+
+### 14.1 Route obligatoire pour tous les outils
+1. **Centre OWNER central** : registre unique, propriétaire, but, portée, données autorisées, permissions, état de connexion, version, preuve et dernier contrôle.
+2. **Centre de commande** : transforme une demande en tâche bornée; vérifie identité, scopes, approbation et idempotence.
+3. **Centre de pilotage** : surveille exécution, erreurs, coûts, délais, résultats et critères d'arrêt.
+4. **Centres d'assistance** : expertise spécifique par fournisseur; ils rendent leurs résultats au Centre OWNER et ne travaillent pas isolément.
+5. **Journal central** : acteur, appareil (SE ou 13), fournisseur, outil, action, ressource, approbation, horodatage, statut et preuve expurgée des secrets.
+
+Les iPhones ne doivent pas appeler directement les tables Supabase ni transporter les clés fournisseurs. La passerelle serveur reste le point de contrôle. Les identités et validations iPhone SE / iPhone 13 sont séparées.
+
+### 14.2 Connecteurs/outils réellement disponibles dans cette session
+
+| Famille | Fournisseur / outil | Capacité constatée | État |
+|---|---|---|---|
+| Code et version | GitHub | Dépôts, fichiers, commits, PR, checks, commentaires | Connecteur disponible et utilisé |
+| Base / backend | Supabase | Projets, migrations, fonctions Edge, branches, Advisor | Connecteur disponible et utilisé en lecture seule pour cet audit |
+| Hébergement / edge | Cloudflare | Workers, Builds, logs, API de compte | Connecteur disponible et utilisé en lecture seule |
+| Courriel | Gmail | Recherche et gestion du courrier connecté | Connecteur disponible |
+| Navigation | Browser | Lecture et contrôle du navigateur connecté selon le mode | Connecteur disponible |
+| Automatisation navigateur | TinyFish | Recherche et parcours web guidés | Connecteur disponible |
+| Planification | Automations | Rappels, surveillances et exécutions planifiées | Connecteur disponible |
+| Fichiers | Files / Library | Recherche, lecture, matérialisation et gestion de fichiers | Outils disponibles |
+| Catalogue d'intégrations | Plugin Management | Recherche, permissions, dépendances et suggestions | Connecteur disponible et utilisé |
+| Documentation | Skills | Instructions techniques des intégrations | Outil disponible |
+
+### 14.3 Prestataires CASH ZONE déjà présents dans le code ou le projet
+
+| Prestataire / système | Rôle prévu ou observé | Statut factuel |
+|---|---|---|
+| GitHub | Code, PR, CI, journal technique | Utilisé |
+| Supabase | Authentification, base, fonctions Edge | Projet ACTIVE_HEALTHY; 16 fonctions Edge ACTIVE; aucune branche de développement listée |
+| Cloudflare | Worker CASH ZONE et builds/preview | Worker cash-zone présent; cash-zone-owner-gateway absent du compte interrogé |
+| Blomp | Fournisseur demandé pour Memory Cloud | Choix OWNER maintenu; compte, endpoint FTP/SFTP, route et transfert réels non prouvés |
+| Telegram | Mini App / authentification / liaison OWNER | Fonctions telegram-auth et link-owner-telegram listées ACTIVE; liaison réelle des deux appareils non prouvée |
+| OpenAI | Prestataire IA envisagé / documentation développeur | Pas de connexion compte API CASH ZONE vérifiée |
+| Anthropic | Prestataire IA candidat de veille | Pas de connexion compte/API vérifiée |
+| Stripe | Paiements candidat | Pas de connexion Stripe ni configuration live vérifiée |
+
+### 14.4 Découverte du catalogue d'intégrations ChatGPT
+La recherche a retourné des intégrations disponibles mais non installées :
+- **OpenAI Developers** : documentation et bonnes pratiques de développement IA/agents.
+- **Stripe** : intégration, SDK et conseils pour les paiements.
+- **PostHog** : analytics produit, feature flags, erreurs, logs et métriques LLM.
+- Autres candidats visibles : Firebase, Railway, Vercel, Datadog, Google Calendar, Notion, Trello, monday.com, Zoom, Windsor.ai, Supermetrics, Render, MongoDB Atlas, Power BI et outils marketing.
+
+Disponibilité :
+- Gmail est indiqué installé.
+- Google Drive, Google Contacts et BigQuery sont désactivés par l'administrateur.
+- Google Calendar, Stripe, OpenAI Developers et PostHog sont disponibles mais non installés.
+- La recherche n'a pas retourné de connecteur Blomp, Telegram ou Anthropic dans cette sélection. Cela ne prouve pas qu'aucune intégration tierce ou méthode API ne puisse exister.
+- Des suggestions de connexion OpenAI Developers, Stripe et PostHog ont été soumises; l'utilisateur doit effectuer chaque connexion et accorder les permissions nécessaires. Aucune connexion n'est considérée comme établie avant confirmation.
+
+### 14.5 Écart gateway / déploiement — état relu
+- Le dépôt contient le code des fonctions owner-agent-command et owner-agent-runtime ainsi que des migrations d'orchestration; leur existence dans Git ne prouve pas leur déploiement.
+- Supabase live retourne 16 fonctions Edge ACTIVE. Les fonctions owner-device-command, owner-agent-command, owner-agent-runtime et owner-agent-scheduler n'apparaissent pas dans cette liste. Aucune branche Supabase de développement n'est retournée.
+- Cloudflare liste le Worker cash-zone, mais le GET du Worker cash-zone-owner-gateway retourne HTTP 404 / code 10007 « This Worker does not exist on your account ». Le gateway dédié n'est donc pas déployé sous ce nom sur le compte interrogé.
+- PR #367 (gateway) est ouverte et en brouillon, non fusionnée; son head est cc959cf87b15e063cbe96ad255472c7954ab4af6.
+- PR #370 (registre/doc) est ouverte et en brouillon, non fusionnée; son head est 568e997213241b27898be742918355ab3e75de08. Ses checks Workers Builds, build-and-smoke-test et Secret scan sont success; Supabase Preview est skipped. Son état GitHub mergeable_state=clean n'est pas une autorisation de fusion et ne valide pas les iPhones.
+- Aucune migration, fusion ou publication de production n'est autorisée par cet audit.
+
+### 14.6 Règles d'admission d'un nouveau fournisseur
+Avant raccordement : vérifier identité du fournisseur, source officielle, propriétaire du compte, scopes minimaux, types de données, résidence/rétention, limites et coûts, webhooks, révocation, tests de sécurité et retour arrière. Chaque fournisseur reçoit un identifiant stable et un statut : découvert, disponible, connexion demandée, connecté, testé, validé, publié ou suspendu. Un statut ne progresse que sur preuve.
+
+**Limite actuelle :** ce document centralise l'inventaire connu et les règles de circulation. Il ne crée pas automatiquement une intégration multi-fournisseurs dans l'application, ne connecte pas les comptes tiers et ne synchronise pas les deux téléphones.
