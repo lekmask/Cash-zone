@@ -45,7 +45,7 @@ The gateway rejects timestamps outside a five-minute window, invalid signatures,
 
 ## Validation commands
 
-The pgTAP suite contains 15 assertions. The static check is part of `npm run check:ci`.
+The pgTAP suite contains 14 assertions. The static check is part of `npm run check:ci`.
 
 - `npm run test:owner-device-gateway` — static contract checks only.
 - `supabase/tests/owner_device_gateway_v2.sql` — pgTAP checks in a disposable local Supabase environment.
