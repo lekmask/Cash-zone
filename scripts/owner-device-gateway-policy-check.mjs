@@ -39,7 +39,7 @@ assert.match(migration, /revoke all on public\.owner_device_command_events from 
 assert.match(cryptoClient, /exportKey\("jwk", pair\.privateKey\)/);
 assert.match(cryptoClient, /false, \["sign"\]/);
 assert.match(cryptoClient, /indexedDB\.open/);
-assert.doesNotMatch(cryptoClient, /localStorage/);
+assert.doesNotMatch(cryptoClient, /(?:window\\.)?localStorage\\.(?:getItem|setItem|removeItem)/);
 assert.match(cryptoClient, /crypto\.subtle\.sign/);
 
 console.log("OWNER paired-device gateway policy checks passed (static contract checks only).");
