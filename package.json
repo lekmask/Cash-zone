@@ -28,7 +28,8 @@
     "test:owner-worker-order": "node --test scripts/owner-worker-permission-order.test.mjs",
     "test:owner-runtime": "node scripts/owner-runtime-policy-check.mjs",
     "test:owner-gateway": "node --test cloudflare/cash-zone-owner-gateway/signature.test.mjs",
-    "test:prediction-agent-policy": "node scripts/prediction-agent-policy-check.mjs"
+    "test:prediction-agent-policy": "node scripts/prediction-agent-policy-check.mjs",
+    "test:local-auth-guards": "node --test scripts/local-auth-client.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
