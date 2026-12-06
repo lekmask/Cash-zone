@@ -23,7 +23,6 @@ assert.match(migration, /assistant-agent-capacity-orchestrator/);
 assert.ok(migration.includes("insert into public.owner_agent_specialists"));
 assert.ok(migration.includes("'assistant-agent-capacity-orchestrator'") && migration.includes("'ACTIVE'"));
 
-assert.match(worker, /mission_id: task\.mission_id \|\| task\.id/);
 assert.match(worker, /const missionId = String\(task\.mission_id \|\| task\.id\)/);
 assert.match(worker, /mission_id: missionId/);
 assert.match(worker, /Mission ID : \$\{missionId\}/);
