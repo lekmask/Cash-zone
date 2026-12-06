@@ -223,9 +223,8 @@ begin
   if v_command.status <> 'PILOTAGE_REVIEW' then
     raise exception 'Command is not awaiting pilotage' using errcode='40001';
   end if;
-  if v_command.device_id = p_approver_device_id
-     or v_command.actor_user_id = p_approver_user_id then
-    raise exception 'Pilotage approver must be the other enrolled device and member' using errcode='42501';
+  if v_command.device_id = p_approver_device_id then
+    raise exception 'Pilotage approver must use the other enrolled device' using errcode='42501';
   end if;
   if not exists (
     select 1 from public.owner_devices d
