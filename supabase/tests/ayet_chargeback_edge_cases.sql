@@ -20,7 +20,8 @@ begin
     'ayet-edge-'||v_user::text||'@example.invalid','',now(),
     '{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now());
   insert into ayet_edge_users values(v_user);
-  insert into public.wallets(user_id,wallet_type,balance) values(v_user,'FREE',0);
+  insert into public.wallets(user_id,wallet_type,balance) values(v_user,'FREE',0)
+    on conflict (user_id,wallet_type) do nothing;
 end;
 $fixture$;
 
