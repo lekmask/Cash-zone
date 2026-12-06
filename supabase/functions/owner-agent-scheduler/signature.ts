@@ -21,7 +21,7 @@ export async function verifySchedulerPayload(payload: { secret?: string; timesta
   if (!Number.isSafeInteger(sentAt) || Math.abs(Date.now() - sentAt) > 120000) return false;
   try {
     const bodyHash = await sha256Hex(body);
-    const canonical = "v2\nPOST\n" + SIGNED_PATH + "\n" + timestamp + "\n" + requestId + "\n" + bodyHash;
+    const canonical = "v2\n" + SIGNED_METHOD + "\n" + SIGNED_PATH + "\n" + timestamp + "\n" + requestId + "\n" + bodyHash;
     const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
     return await crypto.subtle.verify("HMAC", key, decodeBase64Url(signature), encoder.encode(canonical));
   } catch { return false; }
