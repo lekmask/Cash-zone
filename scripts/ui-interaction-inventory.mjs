@@ -25,15 +25,68 @@ async function collect(directory) {
   }
 }
 
+function readJsxExpression(source, openingBrace) {
+  let depth = 0;
+  let quote = "";
+  let escaped = false;
+  let lineComment = false;
+  let blockComment = false;
+  for (let i = openingBrace; i < source.length; i += 1) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (lineComment) {
+      if (ch === "\n") lineComment = false;
+      continue;
+    }
+    if (blockComment) {
+      if (ch === "*" && next === "/") { blockComment = false; i += 1; }
+      continue;
+    }
+    if (quote) {
+      if (escaped) { escaped = false; continue; }
+      if (ch === "\\") { escaped = true; continue; }
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === "/" && next === "/") { lineComment = true; i += 1; continue; }
+    if (ch === "/" && next === "*") { blockComment = true; i += 1; continue; }
+    if (ch === "'" || ch === '"' || ch.charCodeAt(0) === 96) { quote = ch; continue; }
+    if (ch === "{") depth += 1;
+    if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(openingBrace + 1, i).trim();
+    }
+  }
+  return "";
+}
+
+function classifyAction(expression) {
+  if (!expression) return "empty";
+  if (expression.includes("=>")) return "inline_callback";
+  if (/^\s*(?:async\s*)?function\b/.test(expression)) return "function_expression";
+  if (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(expression)) return "function_or_prop_reference";
+  if (/\?|\&\&|\|\|/.test(expression)) return "conditional_expression";
+  return "expression";
+}
+
 await collect(root);
 files.sort();
 
 for (const absolute of files) {
   const source = await readFile(absolute, "utf8");
   const relative = path.relative(path.dirname(root), absolute).replaceAll(path.sep, "/");
+
   for (const match of source.matchAll(/\bon([A-Z][A-Za-z0-9]*)\s*=\s*\{/g)) {
+    const openingBrace = match.index + match[0].lastIndexOf("{");
+    const expression = readJsxExpression(source, openingBrace);
     const line = source.slice(0, match.index).split("\n").length;
-    handlers.push({ file: relative, line, event: match[1] });
+    handlers.push({
+      file: relative,
+      line,
+      event: match[1],
+      action_type: classifyAction(expression),
+      action: expression.replace(/\s+/g, " ").slice(0, 180)
+    });
   }
 
   for (const pattern of emptyPatterns) {
@@ -72,14 +125,19 @@ const eventCounts = handlers.reduce((counts, item) => {
   counts[item.event] = (counts[item.event] || 0) + 1;
   return counts;
 }, {});
+const actionCounts = handlers.reduce((counts, item) => {
+  counts[item.action_type] = (counts[item.action_type] || 0) + 1;
+  return counts;
+}, {});
 const summary = {
   files_scanned: files.length,
   native_interactive_elements: controls.length,
   event_handlers: handlers.length,
   event_counts: eventCounts,
+  action_type_counts: actionCounts,
   empty_handlers: errors.length,
   review_warnings: warnings.length
 };
-console.log(JSON.stringify({ summary, errors, warnings }, null, 2));
+console.log(JSON.stringify({ summary, handlers, errors, warnings }, null, 2));
 assert.equal(errors.length, 0, "Empty or non-executable JSX event handlers were found");
 console.log("UI interaction source inventory passed: no empty JSX event handlers found.");
