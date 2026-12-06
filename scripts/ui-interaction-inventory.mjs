@@ -9,6 +9,7 @@ const emptyPatterns = [
   /\bon[A-Z][A-Za-z0-9]*\s*=\s*\{\s*\}/g,
   /\bon[A-Z][A-Za-z0-9]*\s*=\s*\{\s*(?:undefined|null|false)\s*\}/g,
   /\bon[A-Z][A-Za-z0-9]*\s*=\s*\{\s*(?:async\s*)?\([^)]*\)\s*=>\s*\{\s*\}\s*\}/g,
+  /\bon[A-Z][A-Za-z0-9]*\s*=\s*\{\s*(?:async\s*)?\([^)]*\)\s*=>\s*(?:undefined|null|false)\s*\}/g,
   /\bon[A-Z][A-Za-z0-9]*\s*=\s*\{\s*(?:async\s*)?function(?:\s+[A-Za-z_$][\w$]*)?\s*\([^)]*\)\s*\{\s*\}\s*\}/g,
 ];
 const controls = [];
@@ -30,12 +31,9 @@ files.sort();
 for (const absolute of files) {
   const source = await readFile(absolute, "utf8");
   const relative = path.relative(path.dirname(root), absolute).replaceAll(path.sep, "/");
-  const lines = source.split("\n");
-
-  for (let index = 0; index < lines.length; index += 1) {
-    for (const match of lines[index].matchAll(/\bon([A-Z][A-Za-z0-9]*)\s*=\s*\{/g)) {
-      handlers.push({ file: relative, line: index + 1, event: match[1] });
-    }
+  for (const match of source.matchAll(/\bon([A-Z][A-Za-z0-9]*)\s*=\s*\{/g)) {
+    const line = source.slice(0, match.index).split("\n").length;
+    handlers.push({ file: relative, line, event: match[1] });
   }
 
   for (const pattern of emptyPatterns) {
