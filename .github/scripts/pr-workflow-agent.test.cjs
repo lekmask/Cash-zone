@@ -34,3 +34,20 @@ test("never authorizes merge or deployment", () => {
   assert.ok(body.includes("Aucun merge"));
   assert.ok(body.includes("revue humaine"));
 });
+
+const { readFileSync } = require("node:fs");
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+
+test("trusted GitHub Actions workflow inline script is syntactically valid", () => {
+  const workflow = readFileSync(".github/workflows/general-pr-workflow-agent.yml", "utf8");
+  const lines = workflow.split("\\n");
+  const start = lines.findIndex(line => line.trim() === "script: |");
+  assert.notEqual(start, -1, "workflow must define an inline script");
+  const scriptLines = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() && !line.startsWith("            ")) break;
+    scriptLines.push(line.startsWith("            ") ? line.slice(12) : "");
+  }
+  assert.ok(scriptLines.length > 0, "workflow script must not be empty");
+  assert.doesNotThrow(() => new AsyncFunction("github", "context", "core", "glob", "io", "exec", "require", scriptLines.join("\\n")));
+});
