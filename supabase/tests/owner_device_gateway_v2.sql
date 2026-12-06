@@ -1,7 +1,7 @@
 -- pgTAP security and contract tests for the OWNER paired-device gateway.
 -- Runs only against a disposable local Supabase database.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(10);
+select extensions.plan(11);
 
 select extensions.ok(
   exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
@@ -24,6 +24,15 @@ select extensions.ok(
   and not has_table_privilege('authenticated','public.owner_device_approvals','INSERT')
   and not has_table_privilege('authenticated','public.owner_device_command_events','INSERT'),
   'clients have no direct read or write access to server-owned device records'
+);
+
+select extensions.ok(
+  not has_table_privilege('anon','public.owner_agent_tasks','INSERT')
+  and not has_table_privilege('authenticated','public.owner_agent_tasks','INSERT')
+  and not has_table_privilege('authenticated','public.owner_agent_tasks','UPDATE')
+  and not has_table_privilege('authenticated','public.owner_agent_tasks','DELETE')
+  and has_table_privilege('authenticated','public.owner_agent_tasks','SELECT'),
+  'OWNER clients can read scoped tasks but cannot write task rows directly'
 );
 
 select extensions.ok(
