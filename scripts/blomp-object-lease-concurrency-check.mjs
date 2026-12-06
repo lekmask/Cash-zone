@@ -56,25 +56,18 @@ const first = psql(sessionA);
 
 // Wait until PostgreSQL itself reports session A inside its protected section.
 // This avoids relying on psql stdout flushing while the transaction is open.
-await psql(`
-do $
-declare i integer;
-begin
-  for i in 1..60 loop
-    if exists (
-      select 1 from pg_catalog.pg_stat_activity
-      where pid <> pg_backend_pid()
-        and state='active'
-        and query like '%BLMP_LEASE_HOLDER_A%'
-    ) then
-      return;
-    end if;
-    perform pg_sleep(0.1);
-  end loop;
-  raise exception 'session A did not enter its lease-held section';
-end
-$;
-`);
+let holderReady = false;
+for (let i = 0; i < 40 && !holderReady; i++) {
+  const active = await psql(`select exists (
+    select 1 from pg_catalog.pg_stat_activity
+    where pid <> pg_backend_pid()
+      and state='active'
+      and query like '%BLMP_LEASE_HOLDER_A%'
+  )`);
+  holderReady = active === "t";
+  if (!holderReady) await new Promise(resolve => setTimeout(resolve, 100));
+}
+assert.ok(holderReady, "session A must enter its lease-held section before session B starts");
 
 const sessionB = `
 begin;
