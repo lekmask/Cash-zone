@@ -23,7 +23,7 @@ const sha256 = async (value: string) => encodeHex(new Uint8Array(await crypto.su
 
 async function verifyDeviceSignature(jwk: Json, signature: string, message: string): Promise<boolean> {
   try {
-    const key = await crypto.subtle.importKey("jwk", jwk as JsonWebKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    const key = await crypto.subtle.importKey("jwk", jwk as unknown as JsonWebKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
     return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, decode64url(signature), encoder.encode(message));
   } catch { return false; }
 }
@@ -42,7 +42,18 @@ Deno.serve(async request => {
 
   const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   const url = Deno.env.get("SUPABASE_URL");
-  const publishable = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY");
+  const keysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  let publishable = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY");
+  if (keysJson) {
+    try {
+      const keys = JSON.parse(keysJson) as Record<string, unknown>;
+      if (typeof keys.default === "string" && keys.default.trim()) publishable = keys.default;
+      else {
+        const first = Object.values(keys).find((value): value is string => typeof value === "string" && Boolean(value.trim()));
+        if (first) publishable = first;
+      }
+    } catch { console.error("Publishable key map is invalid JSON."); }
+  }
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!token || !url || !publishable || !service) return json(503, { error: "Passerelle indisponible." }, cors);
 
@@ -75,7 +86,7 @@ Deno.serve(async request => {
       || typeof jwk.x !== "string" || typeof jwk.y !== "string") {
       return json(400, { error: "Étiquette ou clé publique P-256 invalide." }, cors);
     }
-    try { await crypto.subtle.importKey("jwk", jwk as JsonWebKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]); }
+    try { await crypto.subtle.importKey("jwk", jwk as unknown as JsonWebKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]); }
     catch { return json(400, { error: "Clé publique non importable." }, cors); }
     const deviceId = crypto.randomUUID();
     const { error } = await admin.from("owner_devices").insert({
