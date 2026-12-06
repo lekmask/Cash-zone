@@ -36,3 +36,34 @@ Deno.test("Blomp payload encryption authenticates account identity and ciphertex
   try { await decryptBlompPayload(account, tampered, "owner/test/object.json"); } catch { tamperRejected = true; }
   if (!tamperRejected) throw new Error("Tampered ciphertext was accepted");
 });
+
+Deno.test("Blomp archive PUT uses the expected S3 request through an injected mock transport", async () => {
+  const { putBlompEncryptedObject } = await import("./blomp-storage-runtime.ts");
+  const encrypted = new Uint8Array([67, 90, 69, 78, 67, 49, 1, 2, 3]);
+  const captured: Array<Record<string, unknown>> = [];
+  const mockAccount = { bucket: "cash-zone-test", client: {} } as any;
+  await putBlompEncryptedObject(mockAccount, "owner/test/archive.json", encrypted, async command => {
+    captured.push(command.input as Record<string, unknown>);
+    return {};
+  });
+  if (captured.length !== 1) throw new Error("Expected exactly one mocked S3 PUT");
+  const input = captured[0];
+  if (input.Bucket !== "cash-zone-test") throw new Error("Unexpected bucket");
+  if (input.Key !== "owner/test/archive.json") throw new Error("Unexpected object key");
+  if (input.ContentType !== "application/octet-stream") throw new Error("Unexpected content type");
+  if (input.ContentLength !== encrypted.byteLength) throw new Error("Unexpected content length");
+  if (input.Body !== encrypted) throw new Error("Encrypted body must be passed unchanged");
+});
+
+Deno.test("Blomp archive PUT rejects invalid keys and empty encrypted bodies before transport", async () => {
+  const { putBlompEncryptedObject } = await import("./blomp-storage-runtime.ts");
+  let sends = 0;
+  const mockAccount = { bucket: "cash-zone-test", client: {} } as any;
+  const send = async () => { sends += 1; return {}; };
+  let keyRejected = false;
+  try { await putBlompEncryptedObject(mockAccount, "", new Uint8Array([1]), send); } catch { keyRejected = true; }
+  let bodyRejected = false;
+  try { await putBlompEncryptedObject(mockAccount, "owner/test/archive.json", new Uint8Array(), send); } catch { bodyRejected = true; }
+  if (!keyRejected || !bodyRejected) throw new Error("Invalid S3 PUT arguments were not rejected");
+  if (sends !== 0) throw new Error("Invalid S3 PUT unexpectedly reached transport");
+});
