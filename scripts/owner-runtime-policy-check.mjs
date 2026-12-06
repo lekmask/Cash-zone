@@ -78,6 +78,11 @@ assert.match(retryFix, /attempt_count_before/);
 assert.match(retryFix, /p_lease_seconds is null/);
 assert.match(retryFix, /owner_agent_acquire_resource_lock/);
 assert.match(retryFix, /owner_agent_heartbeat_task/);
+assert.match(retryFix, /add column if not exists next_attempt_at/);
+assert.match(retryFix, /next_attempt_at <= now\(\)/);
+assert.match(retryFix, /power\(2/);
+assert.match(retryFix, /least\(\s*900/);
+assert.match(retryFix, /retry_due_idx/);
 
 // Phones are remote command clients only; runtime execution must not depend on either device.
 assert.match(command, /const DEVICES = new Set\(\["iphone-se", "iphone-13", "unknown"\]\)/);
