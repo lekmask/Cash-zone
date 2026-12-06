@@ -112,7 +112,7 @@ async function runPersonalAssistant(
     });
     return { agent_key: "unknown", status: "NOT_REGISTERED" };
   }
-  if (!assistant.enabled || assistant.runtime_status !== "ACTIVE" || assistant.agent_type !== "AI_SPECIALIST") {
+  if (!assistant.enabled || ["DISABLED", "PLANNED"].includes(assistant.runtime_status) || assistant.agent_type !== "AI_SPECIALIST") {
     await event("AGENT_BLOCKED", "AI_AGENT", assistant.agent_key, {
       mission_id: missionId, code: "PERSONAL_ASSISTANT_NOT_ACTIVE",
       runtime_status: assistant.runtime_status, enabled: assistant.enabled
