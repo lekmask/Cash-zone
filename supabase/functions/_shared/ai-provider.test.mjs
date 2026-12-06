@@ -126,3 +126,28 @@ test("Cloudflare adapter redacts sensitive data before sending prompts", async (
   assert.match(sent, /téléphone masqué/);
   assert.match(sent, /IBAN masqué/);
 });
+\n\ntest("applies the CASH ZONE golden response rule to every provider adapter", async () => {
+  const cases = [
+    { provider: "openrouter", env: { AI_PROVIDER: "openrouter", AI_API_KEY: "test", AI_MODEL: "vendor/model:free" } },
+    { provider: "cloudflare", authToken: "verified-owner-jwt", env: { AI_PROVIDER: "cloudflare", AI_MODEL: "cloudflare-free", AI_CLOUDFLARE_URL: "https://cash-zone-ai-free.example.workers.dev", AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED: "true" } },
+    { provider: "ollama", env: { AI_PROVIDER: "ollama", AI_MODEL: "unused", OLLAMA_MODEL: "qwen3:4b", OLLAMA_BASE_URL: "https://ollama.example.com", OLLAMA_ALLOWED_HOST: "ollama.example.com", OLLAMA_CF_ACCESS_CLIENT_ID: "id", OLLAMA_CF_ACCESS_CLIENT_SECRET: "secret" } }
+  ];
+  for (const item of cases) {
+    let systemPrompt = "";
+    await generateFreeAI({
+      instructions: "Rôle spécifique de test.",
+      input: "Donne le bilan.",
+      authToken: item.authToken,
+      env: envFor(item.env),
+      fetchImpl: async (_url, options) => {
+        const payload = JSON.parse(options.body);
+        systemPrompt = item.provider === "cloudflare" ? payload.instructions : payload.messages.find(message => message.role === "system")?.content || "";
+        return item.provider === "cloudflare" ? Response.json({ output_text: "ok" }) : item.provider === "ollama" ? Response.json({ message: { content: "ok" } }) : Response.json({ choices: [{ message: { content: "ok" } }] });
+      }
+    });
+    assert.match(systemPrompt, /RÈGLE D’OR GLOBALE CASH ZONE/);
+    assert.match(systemPrompt, /PRÉDICTIONS/);
+    assert.match(systemPrompt, /exactement deux actions de suivi/);
+    assert.match(systemPrompt, /Rôle spécifique de test/);
+  }
+});
