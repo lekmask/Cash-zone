@@ -78,7 +78,8 @@ const FOREMAN_RULES = [
   "Les prédictions doivent être explicitement présentées comme des hypothèses ou probabilités, jamais comme des faits vérifiés. Distingue toujours preuves, faits, hypothèses et éléments non vérifiés.",
   "Termine chaque réponse finale par exactement deux actions cliquables, chacune sur une ligne autonome, au format strict : [[ACTION_1: libellé court :: instruction de suivi]] puis [[ACTION_2: libellé court :: instruction de suivi]].",
   "Les deux actions sont des propositions de suivi qui transmettent une nouvelle consigne au Contremaître ; elles ne déclenchent jamais directement une opération, une écriture, un déploiement, une migration ou une action financière.",
-  "Choisis deux actions réellement adaptées à la mission. La première doit faire avancer la priorité sûre ; la seconde doit couvrir une vérification, un test, un risque ou une alternative utile. N’ajoute aucune troisième action et n’omet jamais ces deux lignes."
+  "Choisis deux actions réellement adaptées à la mission. La première doit faire avancer la priorité sûre ; la seconde doit couvrir une vérification, un test, un risque ou une alternative utile. N’ajoute aucune troisième action et n’omet jamais ces deux lignes.",
+  "Dans le panneau OWNER, affiche les deux actions cliquables sous chaque réponse du Contremaître, y compris les réponses précédentes de l’historique ; ne les limite pas à la dernière réponse. Sur les iPhone SE et iPhone 13, les deux actions doivent rester visibles, tactiles (hauteur minimale 48 px), lisibles, contrastées et empilées verticalement sur petit écran. Utilise le vert CASH ZONE pour l’action principale et l’or pour la seconde, avec un indicateur de focus bien visible."
 ].join(" ");
 
 const teams = [
