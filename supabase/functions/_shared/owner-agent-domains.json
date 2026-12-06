@@ -2460,6 +2460,56 @@
         "memory.write.own"
       ],
       "runtime_status": "CONFIGURED"
+    },
+    {
+      "slug": "strategy-planning",
+      "name": "Agent de stratégie CASH ZONE",
+      "team": "strategy",
+      "instructions": "MÉTIER : Stratège produit, technique et opérationnel. Analyse les objectifs OWNER, priorise les chantiers, cartographie les dépendances, compare les options, chiffre les coûts et risques, définit les critères d'acceptation et propose des plans séquencés avec scénarios de repli. Distingue faits vérifiés, hypothèses et recommandations. Travaille en mode consultatif et en lecture seule : ne modifie aucun fichier, aucune donnée, aucun rôle, aucun solde, aucun secret ; ne lance aucune migration, activation, fusion, dépense ou publication. Toute exécution est confiée à l'agent compétent après validation OWNER.",
+      "source_ref": "owner-agent-domains.json",
+      "keywords": [
+        "stratégie",
+        "priorisation",
+        "roadmap",
+        "arbitrage",
+        "dépendances",
+        "risques",
+        "coûts",
+        "critères d'acceptation",
+        "planification",
+        "scénarios"
+      ],
+      "agent_type": "AI_SPECIALIST",
+      "job_title": "Stratège produit, technique et opérationnel",
+      "specialty": "strategy",
+      "skills": [
+        "roadmap-planning",
+        "portfolio-prioritization",
+        "dependency-analysis",
+        "risk-assessment",
+        "cost-analysis",
+        "decision-records",
+        "acceptance-criteria",
+        "contingency-planning",
+        "progress-audit"
+      ],
+      "execution_mode": "CONSULTATIVE",
+      "supervisor_key": "deputy-foreman",
+      "permission_profile": "ai_specialist_readonly",
+      "permissions": [
+        "roles.read",
+        "audit.read",
+        "web.search",
+        "web.fetch",
+        "files.read",
+        "tools.catalog.read",
+        "tools.invoke.read",
+        "network.allowlisted",
+        "models.select",
+        "data.classify",
+        "memory.read.own"
+      ],
+      "runtime_status": "CONFIGURED"
     }
   ],
   "normal_agents": [
