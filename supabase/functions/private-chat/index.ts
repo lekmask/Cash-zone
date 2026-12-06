@@ -224,7 +224,30 @@ Deno.serve(async request => {
       return jsonResponse(503, { error: "La réponse est prête, mais son enregistrement sécurisé a échoué. Réessaie." });
     }
 
-    return jsonResponse(200, { text, conversation_id: conversationId, request_id: requestId });
+    let archiveStatus = "pending";
+    try {
+      const archiveResponse = await fetch(`${supabaseUrl}/functions/v1/ai-memory`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: supabaseKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          action: "archive_conversation",
+          agent_key: "owner-control-agent",
+          conversation_id: conversationId
+        }),
+        signal: AbortSignal.timeout(10000)
+      });
+      const archiveResult = await archiveResponse.json().catch(() => ({}));
+      archiveStatus = archiveResponse.ok && archiveResult?.ok === true ? "archived" : "pending";
+      if (archiveStatus !== "archived") console.warn("OWNER conversation archive remains pending; chat history is retained in Supabase.");
+    } catch {
+      console.warn("OWNER conversation archive attempt failed; chat history is retained in Supabase.");
+    }
+
+    return jsonResponse(200, { text, conversation_id: conversationId, request_id: requestId, archive_status: archiveStatus });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
       return jsonResponse(504, { error: "La réponse a dépassé le délai autorisé. Réessaie." });
