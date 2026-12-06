@@ -10,8 +10,9 @@ alter table public.owner_agent_tasks
 
 -- Phones are consoles: authenticated sessions may read owner-scoped tasks, but
 -- all task creation and state changes must go through service-role RPCs.
-revoke insert, update, delete on table public.owner_agent_tasks from anon, authenticated;
+revoke insert, update, delete on table public.owner_agent_tasks from public, anon, authenticated;
 grant select on table public.owner_agent_tasks to authenticated;
+grant select, insert, update, delete on table public.owner_agent_tasks to service_role;
 
 create table if not exists public.owner_devices (
   id uuid primary key default gen_random_uuid(),
