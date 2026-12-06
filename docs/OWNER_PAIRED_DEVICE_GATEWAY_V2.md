@@ -11,7 +11,7 @@ Status: implementation branch / draft PR only. Not merged, not deployed, and not
 5. The SQL RPC atomically creates the command, a task in `PILOTAGE_REVIEW`, and the first append-only event. A unique (owner_id, request_id) plus SHA-256 payload hash makes exact retries idempotent and rejects a reused key with altered content.
 6. Pilotage approval must be signed from a different active enrolled device. The same OWNER login may be used on both devices; each device key remains distinct. Approval changes the task to `REQUESTED`; rejection cancels it.
 7. The worker claim RPC now selects only tasks linked to an `APPROVED` device command. Legacy tasks without an approved command remain untouched and unclaimable.
-8. A database trigger synchronizes terminal worker task states to the command journal. Device revocation is also a server-side RPC with a journal event.
+8. A database trigger synchronizes terminal worker task states to the command journal. Device revocation is a server-side RPC with a journal event; revoking a requester device also cancels its pending pilotage orders atomically.
 
 ## Signed request format
 
