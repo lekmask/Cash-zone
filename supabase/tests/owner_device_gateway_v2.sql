@@ -39,13 +39,19 @@ select extensions.ok(
   has_table_privilege('service_role','public.owner_devices','SELECT')
   and has_table_privilege('service_role','public.owner_devices','INSERT')
   and has_table_privilege('service_role','public.owner_devices','UPDATE')
-  and has_table_privilege('service_role','public.owner_device_commands','INSERT')
-  and has_table_privilege('service_role','public.owner_device_commands','UPDATE'),
-  'service role has only the required server-side table capabilities'
+  and not has_table_privilege('service_role','public.owner_devices','DELETE')
+  and has_table_privilege('service_role','public.owner_device_commands','SELECT')
+  and not has_table_privilege('service_role','public.owner_device_commands','INSERT')
+  and not has_table_privilege('service_role','public.owner_device_commands','UPDATE')
+  and not has_table_privilege('service_role','public.owner_device_approvals','SELECT')
+  and not has_table_privilege('service_role','public.owner_device_approvals','INSERT'),
+  'Edge gateway has minimal table access; command/approval writes stay in definer RPCs'
 );
 
 select extensions.ok(
-  not has_table_privilege('service_role','public.owner_device_command_events','UPDATE')
+  has_table_privilege('service_role','public.owner_device_command_events','SELECT')
+  and not has_table_privilege('service_role','public.owner_device_command_events','INSERT')
+  and not has_table_privilege('service_role','public.owner_device_command_events','UPDATE')
   and not has_table_privilege('service_role','public.owner_device_command_events','DELETE'),
   'event journal has no update or delete grants'
 );
