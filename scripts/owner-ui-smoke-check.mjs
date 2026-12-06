@@ -24,7 +24,7 @@ assert.match(ownerCss, /\.om-rightbar \{ display:none !important; \}/, "Duplicat
 assert.match(app, /<AICommandCenter[^>]*initialTab=\{initialTab\}/, "App routes must pass the selected OWNER tab");
 assert.match(app, /functions\\.invoke\\(\\s*["\']owner-control-agent["\']/, "OWNER consultations must continue through the authenticated server function");
 assert.doesNotMatch(app, /\\.from\\(["\']owner_agent_tasks["\']\\)\\s*\\.insert/, "App UI must not write OWNER tasks directly from the browser");
-assert.match(app, /Pour créer une tâche partagée[\\s\\S]*Centre de pilotage/, "The UI must direct task creation through the paired-device approval workflow");
+assert.match(app, /Pour créer une tâche partagée[\s\S]*Centre de pilotage/, "The UI must direct task creation through the paired-device approval workflow");
 assert.match(main, /routeParams\.get\("owner"\) === "1"/, "The OWNER Studio route must remain available");
 
 assert.match(ai, /import OwnerGovernorDashboard from "\.\/OwnerGovernorDashboard\.jsx"/, "AI console must mount the OWNER governor dashboard");
