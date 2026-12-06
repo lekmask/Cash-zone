@@ -94,6 +94,27 @@ Deno.serve(async request => {
   }
   const ownerId = owners[0].id;
 
+  // Match the manual worker's activation boundary: grants alone never activate an agent.
+  const { data: automationAgent, error: automationRegistryError } = await admin
+    .from("ai_agent_registry").select("enabled,runtime_status")
+    .eq("owner_id", ownerId).eq("agent_key", "automation").maybeSingle();
+  if (automationRegistryError || !automationAgent) {
+    return json(503, { error: "Registre Automation indisponible. Aucune tâche n'a été réservée." }, "SCHEDULER_AUTOMATION_REGISTRY_UNAVAILABLE");
+  }
+  if (!automationAgent.enabled || automationAgent.runtime_status !== "ACTIVE") {
+    return json(423, { error: "Agent Automatisation non activé : file inchangée." }, "SCHEDULER_AUTOMATION_NOT_ACTIVE");
+  }
+
+  const { data: foremanAgent, error: foremanRegistryError } = await admin
+    .from("ai_agent_registry").select("enabled,runtime_status")
+    .eq("owner_id", ownerId).eq("agent_key", "owner-control-agent").maybeSingle();
+  if (foremanRegistryError || !foremanAgent) {
+    return json(503, { error: "Registre du Contremaître indisponible. Aucune tâche n'a été réservée." }, "SCHEDULER_FOREMAN_REGISTRY_UNAVAILABLE");
+  }
+  if (!foremanAgent.enabled || foremanAgent.runtime_status !== "ACTIVE") {
+    return json(423, { error: "Contremaître non activé : file inchangée." }, "SCHEDULER_FOREMAN_NOT_ACTIVE");
+  }
+
   try {
     await requireAgentPermission(admin, ownerId, "automation", "workflow.run");
     await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select");
@@ -104,7 +125,6 @@ Deno.serve(async request => {
     }, denied ? "SCHEDULER_PERMISSION_DENIED" : "SCHEDULER_PERMISSION_CHECK_FAILED");
   }
 
-  // Persist the signed invocation ID before any AI call. The primary key prevents replay.
   // Persist the signed invocation ID before claiming work. The primary key prevents replay.
   const { error: replayError } = await admin.from("owner_agent_scheduler_runs").insert({
     invocation_id: requestId,
