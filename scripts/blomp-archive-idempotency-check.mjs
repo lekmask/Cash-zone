@@ -13,6 +13,8 @@ assert.match(archive, /const key = `owner\/\$\{ownerId\}\/agents\/\$\{agent\}\/c
 assert.match(archive, /onConflict:\s*"object_key",\s*ignoreDuplicates:\s*true/, "metadata retries must tolerate unique-key conflicts");
 assert.doesNotMatch(archive, /from\("ai_memory_records"\)\.insert\(/, "archive metadata must not use a race-prone plain insert");
 assert.match(archive, /redactConversationArchiveText\(message\.content\)/, "message content must be redacted before storage");
-assert.match(archive, /new PutObjectCommand/, "archive must write only through the gated Blomp S3 path");
+assert.match(archive, /putBlompEncryptedObject\(account, key, encrypted\)/, "archive must use the injected S3 transport adapter after encryption");
+const storageRuntime = await readFile("supabase/functions/_shared/blomp-storage-runtime.ts", "utf8");
+assert.match(storageRuntime, /new PutObjectCommand\(/, "S3 transport adapter must build an AWS PutObjectCommand");
 
 console.log("Blomp archive retry/idempotency policy checks passed.");
