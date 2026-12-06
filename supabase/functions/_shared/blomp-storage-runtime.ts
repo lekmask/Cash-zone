@@ -1,4 +1,4 @@
-import { S3Client } from "npm:@aws-sdk/client-s3";
+import { PutObjectCommand, S3Client } from "npm:@aws-sdk/client-s3";
 import {
   BLOMP_S3_ENDPOINT,
   BLOMP_S3_REGION,
@@ -90,6 +90,23 @@ export async function resolveBlompStorageAccount(
     }),
     encryptionKey
   };
+}
+
+export async function putBlompEncryptedObject(
+  account: Pick<ResolvedBlompAccount, "bucket" | "client">,
+  objectKey: string,
+  encrypted: Uint8Array,
+  sendCommand: (command: PutObjectCommand) => Promise<unknown> = command => account.client.send(command)
+): Promise<void> {
+  if (!objectKey || objectKey.length > 1024) throw new Error("BLOMP_OBJECT_KEY_INVALID");
+  if (!(encrypted instanceof Uint8Array) || encrypted.byteLength === 0) throw new Error("BLOMP_OBJECT_EMPTY");
+  await sendCommand(new PutObjectCommand({
+    Bucket: account.bucket,
+    Key: objectKey,
+    Body: encrypted,
+    ContentType: "application/octet-stream",
+    ContentLength: encrypted.byteLength
+  }));
 }
 
 export async function encryptBlompPayload(
