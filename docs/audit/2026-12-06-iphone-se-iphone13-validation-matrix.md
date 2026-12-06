@@ -35,6 +35,11 @@
 | MOB-007 | Accessibilité | VoiceOver, focus, ordre de tabulation, contraste, Dynamic Type | Contrôles nommés, focus visible, texte utilisable | Enregistrement + notes |
 | MOB-008 | Historique | Retour navigateur, fermeture/réouverture, rafraîchissement | Pas de fuite d'une page protégée ni d'état incohérent | Captures |
 | MOB-009 | Anti-double-envoi retrait (PR #355) | En environnement isolé avec RPC mockée/différée, double-taper Demander | Un seul appel RPC en vol, bouton désactivé et libellé Envoi… puis réactivation; aucun test de retrait réel | Capture + compteur d'appels réseau |
+| MOB-010 | Idempotence serveur retrait | Sur base jetable, envoyer deux fois le même `request_id` et le même montant, y compris depuis deux sessions de test | Même ID de retrait retourné; un seul débit REWARD, une ligne withdrawal et une ligne ledger | pgTAP + comparaison des comptes avant/après |
+| MOB-011 | Idempotence serveur achat cadeau | Sur base jetable, rejouer le même `purchase_id` pour la même carte | Même ID de commande; un seul débit, une seule commande, une seule décrémentation du stock et une ligne ledger | pgTAP + stock/wallet/ledger |
+| MOB-012 | Validation preuves mission | Envoyer `{}`, un objet JSON valide, un tableau, un scalaire et un payload au-delà de la limite définie | Accepter le format vide actuel et les objets valides bornés; rejeter les formes et tailles non permises sans écrire | pgTAP + taille octets |
+| MOB-013 | Juridiction ISO | En recette OWNER AAL2 isolée, tester code ISO valide normalisé, code inconnu et UUID profil absent | Pays normalisé en majuscules; code hors allowlist et profil absent refusés clairement | pgTAP + résultat RPC |
+
 
 ## Parcours OWNER — lecture seule uniquement
 
@@ -55,6 +60,10 @@
 | TMA-002 | Vérifier initData côté serveur | Signature, auth_date et user contrôlés côté serveur; pas de confiance au client | Log serveur expurgé |
 | TMA-003 | Fermer/réouvrir la Mini App | Session et retour Telegram cohérents | Vidéo courte |
 | TMA-004 | Safe-area / clavier | Aucun champ ni bouton masqué par l'interface Telegram | Captures |
+| TMA-005 | Reprise après réseau interrompu | Fermer le réseau pendant un appel non financier puis rétablir | État d'erreur clair, aucune action métier rejouée automatiquement deux fois | Vidéo + trace réseau |
+| TMA-006 | Expiration/rejeu initData | Tester côté serveur une initData expirée puis une répétition de la même preuve | Rejet serveur des données expirées/rejouées selon la fenêtre configurée | Logs Edge expurgés + réponse |
+| TMA-007 | Ouverture de liens / retour Mini App | Ouvrir un lien externe autorisé puis revenir dans Telegram | Pas de fuite de session; navigation et bouton retour cohérents | Vidéo courte |
+
 
 ## Fiche de preuve par appareil
 
@@ -76,7 +85,7 @@ Copier cette fiche pour iPhone SE puis iPhone 13.
 
 ## Critères de sortie
 
-- Chaque contrôle MOB-001 à MOB-008 exécuté sur les deux appareils.
+- Chaque contrôle MOB-001 à MOB-013 exécuté sur les deux appareils; les contrôles financiers et OWNER restent exclusivement sur environnement jetable avec comptes de test.
 - Parcours OWNER exécutés uniquement avec comptes de test et sans mutation protégée.
 - Telegram Mini App exécutée dans Telegram réel; Safari seul ne valide pas ce volet.
 - Aucun test marqué PASS sans preuve attachée.
@@ -87,3 +96,8 @@ Copier cette fiche pour iPhone SE puis iPhone 13.
 ## Limite spécifique retrait — PR #355
 
 La branche PR #355 ajoute un verrou client synchrone et un état de chargement pour empêcher les doubles taps pendant une requête en vol. La recette MOB-009 doit confirmer ce comportement sur iPhone SE et iPhone 13 avec un RPC mocké ou un projet jetable. Cette protection ne remplace pas l'idempotence serveur : rejeu réseau, second appareil ou nouvelle session peuvent encore soumettre une seconde demande tant que le RPC n'accepte pas une clé de requête unique. Ne jamais valider ce test en envoyant un retrait réel sur la production.
+
+
+## Préconditions des tests backend MOB-010 à MOB-013
+
+Ces cas sont des critères de recette à exécuter après création et validation des migrations correspondantes. Ils ne signifient pas que les mécanismes serveur sont déjà implémentés. Ne jamais utiliser un retrait, un achat, un changement de juridiction ou une preuve de mission de production pour cette recette. Les clés d'idempotence doivent être générées une fois par intention et conservées lors des retries incertains; un rejeu avec le même identifiant mais des paramètres différents doit être refusé.
