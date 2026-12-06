@@ -108,11 +108,11 @@ create or replace function public.owner_agent_capacity_observation_immutable()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, public
-as $
+as $$
 begin
   raise exception 'Capacity observations are append-only' using errcode = '42501';
 end;
-$;
+$$;
 
 drop trigger if exists owner_agent_capacity_observations_immutable on public.owner_agent_capacity_observations;
 create trigger owner_agent_capacity_observations_immutable
