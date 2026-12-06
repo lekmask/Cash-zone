@@ -327,3 +327,30 @@ Les deux iPhones utilisent le même circuit et le même journal central, mais de
 - PR #370 : ouverte, brouillon; API GitHub mergeable=true, mergeable_state=unstable. Ne pas fusionner tant que les contrôles requis et la revue ne sont pas terminés.
 
 Ce registre est documentaire : aucune communication inter-iPhone, validation physique, intégration de centre, fusion ou publication n'est affirmée par ces lignes.
+
+
+## 13. Registre des outils reliés à cette discussion — état constaté
+
+Cette discussion CASH ZONE utilise les connecteurs disponibles comme sources opérationnelles et renvoie les constats au dossier GitHub de référence. Ce registre décrit les connexions effectivement appelées ici; il ne prétend pas installer des connecteurs dans l'application CASH ZONE ni synchroniser automatiquement les téléphones.
+
+| Outil relié | Usage dans cette discussion | État / limite |
+|---|---|---|
+| GitHub `lekmask/Cash-zone` | Lire PR, commits, checks, comparer branches, écrire le dossier documentaire et commenter PR #370 | Connecteur appelé; écriture limitée aux documents et commentaires de suivi |
+| Supabase `cash-zone` (`gsybqmxspsuvtypmhtwr`) | Lire état projet, Advisor/issues, fonctions Edge et branches | Projet `ACTIVE_HEALTHY`, région `eu-west-3`; aucune requête d'écriture/migration/déploiement |
+| Cloudflare Workers | Lire le build et ses logs pour le Worker `cash-zone` | Build du SHA `fc994aea7f904ee84edba95e852cabb923507165` terminé `success`; commande build `npm run build`, commande de publication `npx wrangler preview`; résultat = preview, pas déploiement production |
+
+### Preuves Cloudflare pour le SHA fc994aea
+- Build UUID : `50add20d-0814-43a4-a8ce-20d93892be27`.
+- Build outcome : `success`; `vite build` a transformé 2 248 modules; audit npm : 0 vulnérabilité signalée.
+- La commande finale était explicitement `npx wrangler preview`.
+- Preview vérifiée dans les logs : `https://audit-live-supabase-readonly-2026-12-06-cash-zone.krs93bangbang.workers.dev`.
+- URL de déploiement unique de preview : `https://22864e4e-cash-zone.krs93bangbang.workers.dev`.
+- Ne pas présenter ces URL de preview comme l'application de production.
+
+### État Supabase relu via le connecteur
+- Projet `ACTIVE_HEALTHY`; 16 Edge Functions retournées avec statut `ACTIVE`; aucune branche Supabase de développement retournée.
+- Les Advisor relèvent toujours la protection des mots de passe compromis désactivée, 35 fonctions SECURITY DEFINER appelables par authenticated et 17 cas de politiques permissives multiples. Ce sont des alertes à examiner individuellement, pas la preuve automatique d'une vulnérabilité exploitable.
+- La lecture des fonctions ne prouve ni leur orchestration complète ni l'existence du gateway de commandes demandé. Aucune fonction n'a été déployée ou modifiée.
+
+### Règle de liaison
+Chaque outil doit publier ses résultats, horodatage, référence de ressource et limites au dossier Centre OWNER; le Centre de commande transforme ensuite en actions autorisées et le Centre de pilotage suit l'exécution. En l'absence d'une passerelle partagée dans l'application, les connecteurs utilisés dans cette conversation restent des outils de consultation/maintenance assistée, pas un bus inter-iPhone ni un agent autonome persistant.
