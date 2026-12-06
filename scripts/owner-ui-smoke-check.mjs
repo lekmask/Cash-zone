@@ -1,5 +1,22 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { parseForemanMessage, FOREMAN_FALLBACK_ACTIONS } from "../src/foreman-message.js";
+
+
+const completeActions = parseForemanMessage("Réponse\n[[ACTION_2: Vérifier :: prompt 2]]\n[[ACTION_1: Continuer :: prompt 1]]");
+assert.equal(completeActions.text, "Réponse", "Structured action markers must not appear in the rendered answer");
+assert.deepEqual(completeActions.actions.map(action => action.number), [1, 2], "Actions must always be ordered and numbered 1 then 2");
+assert.deepEqual(completeActions.actions.map(action => action.label), ["Continuer", "Vérifier"], "Out-of-order action markers must be normalized");
+
+const partialActions = parseForemanMessage("Réponse\n[[ACTION_2: Vérifier :: prompt 2]]");
+assert.equal(partialActions.actions.length, 2, "A response with one action marker must still expose exactly two actions");
+assert.equal(partialActions.actions[0].label, FOREMAN_FALLBACK_ACTIONS[0].label, "A missing first action must receive its safe fallback");
+assert.equal(partialActions.actions[1].label, "Vérifier", "A supplied second action must be preserved");
+
+const duplicateActions = parseForemanMessage("[[ACTION_1: Premier :: prompt 1]]\n[[ACTION_1: Doublon :: prompt duplicate]]");
+assert.equal(duplicateActions.actions.length, 2, "Duplicate markers must not reduce the action count");
+assert.equal(duplicateActions.actions[0].label, "Premier", "The first valid action marker must be preserved");
+assert.equal(duplicateActions.actions[1].label, FOREMAN_FALLBACK_ACTIONS[1].label, "A duplicated first marker must not replace the missing second action");
 
 const [ai, aiCss, owner, ownerCss, app, main, governor] = await Promise.all([
   readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8"),
