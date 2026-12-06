@@ -49,15 +49,32 @@ set request.jwt.claim.role = 'service_role';
 select acquired from public.blomp_acquire_object_lease(
  '${ownerId}','${accountId}','${objectKey}','${holderA}',120
 );
-select pg_sleep(2);
+select pg_sleep(4) /*BLMP_LEASE_HOLDER_A*/;
 commit;
 `;
-let aOutput = "";
-const first = psql(sessionA, value => { aOutput = value; });
-for (let i = 0; i < 100 && !/\\bt\\s*$/.test(aOutput); i++) {
-  await new Promise(resolve => setTimeout(resolve, 50));
-}
-assert.match(aOutput, /\\bt\\s*$/, "session A must acquire before session B starts");
+const first = psql(sessionA);
+
+// Wait until PostgreSQL itself reports session A inside its protected section.
+// This avoids relying on psql stdout flushing while the transaction is open.
+await psql(`
+do $
+declare i integer;
+begin
+  for i in 1..60 loop
+    if exists (
+      select 1 from pg_catalog.pg_stat_activity
+      where pid <> pg_backend_pid()
+        and state='active'
+        and query like '%BLMP_LEASE_HOLDER_A%'
+    ) then
+      return;
+    end if;
+    perform pg_sleep(0.1);
+  end loop;
+  raise exception 'session A did not enter its lease-held section';
+end
+$;
+`);
 
 const sessionB = `
 begin;
