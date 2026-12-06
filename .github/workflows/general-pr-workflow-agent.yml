@@ -41,7 +41,7 @@ jobs:
             const event = context.eventName;
             let prs = [];
             let workflowRun = null;
-            if (event === "pull_request") {
+            if (event === "pull_request_target") {
               prs = [context.payload.pull_request];
             } else {
               workflowRun = context.payload.workflow_run;
