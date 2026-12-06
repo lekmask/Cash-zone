@@ -14,8 +14,19 @@ Source : logs GitHub Actions du build PR #377, commit `d7650669af910eea60a7ddeab
 - Modules différés : AI Command Center 196.03 kB / 40.52 kB gzip ; Cash Zone Mail 7.63 kB / 2.58 kB gzip ; OfferwallGG 2.01 kB / 0.93 kB gzip.
 - Le build confirme des fichiers distincts pour les modules différés, mais le chunk `vendor` global est volumineux et partagé avec l'entrée principale. Cela motive la suppression du groupe global.
 
-## Décision de chunking
-L'essai sans groupe vendor a réduit le total initial compressé de 170.20 à 166.08 kB (−4.12 kB, environ −2.4 %), mais a créé une seule entrée de 594.14 kB non compressés, au-dessus du seuil d'avertissement Vite de 500 kB. Le gain compressé limité ne justifie pas le risque de blocage d'analyse/exécution d'un gros chunk. La configuration antérieure est rétablie ; le prochain build doit confirmer qu'elle reste verte. Aucun gain net de bundle n'est revendiqué.
+## Décision de chunking et mesure finale
+L'essai sans groupe vendor a réduit le total initial compressé de 170.20 à 166.08 kB (−4.12 kB, environ −2.4 %), mais a créé une seule entrée de 594.14 kB non compressés, au-dessus du seuil d'avertissement Vite de 500 kB. Le gain compressé limité ne justifie pas le risque d'un gros chunk. La configuration vendor antérieure a été rétablie.
+
+Build final après rétablissement, source : GitHub Actions Pages build sur le head final de la PR (6 décembre 2026) :
+- Entrée JS principale : 145.63 kB brut / 37.78 kB gzip.
+- Chunk vendor : 459.59 kB brut / 132.53 kB gzip.
+- Charge JS initiale estimée (entrée + vendor) : 605.22 kB brut / 170.31 kB gzip.
+- AI Command Center : 196.03 kB / 40.52 kB gzip, séparé.
+- Cash Zone Mail : 7.63 kB / 2.58 kB gzip, séparé.
+- OfferwallGG : 2.01 kB / 0.93 kB gzip, séparé.
+- Build : SUCCESS en 333 ms ; aucun avertissement de chunk supérieur à 500 kB dans cette sortie.
+
+Conclusion : la séparation des écrans secondaires est confirmée par des chunks distincts ; les trois modules différés ne font pas partie de la paire initiale entrée + vendor selon le graphe de sortie. Le chunk vendor reste le principal poste de poids (132.53 kB gzip) et constitue une piste d'optimisation future, mais aucune segmentation plus risquée n'a été appliquée. Les tailles ne prouvent pas à elles seules le temps réel de téléchargement ou d'exécution sur iPhone.
 
 ## Mesures physiques indépendantes
 Pour chaque téléphone, noter le modèle exact (Réglages > Général > Informations), version iOS, navigateur, réseau et mode économie d'énergie.
