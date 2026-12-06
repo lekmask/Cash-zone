@@ -1,0 +1,26 @@
+name: Bootstrap Supabase migration filename
+on:
+  push:
+    branches:
+      - fix/security-definer-idempotency-iso-20261206
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/security-definer-idempotency-iso-20261206
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate migration using Supabase CLI
+        run: npx --yes supabase@3.5.0 migration new security_definer_idempotency_validation
+      - name: Commit CLI-generated migration file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add supabase/migrations/*_security_definer_idempotency_validation.sql
+          git commit -m "chore(db): generate security hardening migration with Supabase CLI"
+          git push origin HEAD:fix/security-definer-idempotency-iso-20261206
