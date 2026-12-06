@@ -38,3 +38,5 @@ jobs:
         run: node --test --test-name-pattern="MOB-003" scripts/mobile-validation.test.mjs
       - name: Run isolated MOB-004 Auth lifecycle contract tests
         run: node --test --test-name-pattern="MOB-004" scripts/mobile-validation.test.mjs
+      - name: Run isolated MOB-005 network failure and recovery simulations
+        run: node --test scripts/mobile-network-simulation.test.mjs
