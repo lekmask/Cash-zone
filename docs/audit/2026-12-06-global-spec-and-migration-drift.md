@@ -385,3 +385,23 @@ Cette classification réduit le risque de faux positifs du lint, mais ne remplac
 - Catalogue live des huit tables verrouillées : RLS activé; service_role a SELECT mais aucun INSERT/UPDATE/DELETE/TRUNCATE; authenticated et anon n'ont pas d'accès en écriture.
 - RPC de mutation owner_save_architecture_config, owner_sync_ai_agent_permissions et owner_sync_ai_agent_permissions_base : EXECUTE refusé à service_role, authenticated et anon. L'inspecteur owner_architecture_inspect : EXECUTE service_role seulement; aucun accès authenticated/anon; son corps insère un snapshot et ne modifie ni ai_agent_registry ni owner_agent_specialists.
 - PR #331 Quality checks et Secret scan SUCCESS; son replay Supabase local CI a échoué avant les tests pgTAP à cause du port Docker 54324 déjà utilisé. Ne pas annoncer ce replay CI réussi. Le contrôle catalogue live ci-dessus est une vérification SELECT/metadata indépendante.
+
+
+### Matrice d'impact des migrations locales non appariées — comparaison catalogue live
+
+| Migration locale | État observé sur le projet connecté | Risque / décision |
+|---|---|---|
+| 20261203080000 owner research worker | Tables owner_revenue_ideas / owner_agent_research_reports et RPC de recherche absents; Edge Function owner-research-worker absente | Fonction recherche non disponible en production; préparer replay isolé et permissions |
+| 20261203120000 Offerwall GG | Tables offerwall_gg_user_refs / offerwall_gg_reward_events / offerwall_gg_recovery_allocations et RPC apply_offerwall_gg_reward absents; Edge Function offerwall-gg-rewards absente | Flux Offerwall GG non câblé en production; HMAC/ledger à tester avant toute activation |
+| 20261204170000 owner RPC AAL2 | Helper is_owner_aal2 présent; is_owner() vérifie déjà rôle OWNER + aal2; les RPC examinées utilisent is_owner()/is_privileged() | Effet de garde équivalent observé sur les RPC examinées, mais réécriture exacte des 16 cibles et des policies à comparer avant toute migration |
+| 20261204193000 scheduler run ledger | owner_agent_scheduler_runs absent | Ledger scheduler absent; pas d'idempotence runtime persistante |
+| 20261205200000 task categories | CHECK distant limité à CONTENU, APPARENCE, ERREUR, FONCTIONNALITE, GENERAL; migration locale ajoute AUDIT, MAINTENANCE, ARCHITECTURE, SECURITE, QUALITE, DEVOPS | 6 catégories manquantes; commandes de ces catégories seraient rejetées |
+| 20261205210000 lease NULL hardening | owner_agent_acquire_resource_lock et owner_agent_heartbeat_task ne vérifient pas p_lease_seconds IS NULL | Défaut P0 de validation des leases; correctif local nécessaire |
+| 20261205240000 orchestration runtime | owner_agent_task_events et owner_agent_runtime_runs absents; source_device/requested_by à vérifier | Journal append-only et ledger d'invocation non disponibles en production |
+| 20261205250000 task transitions | RPC owner_agent_owner_submit_task et owner_agent_owner_transition_task absents | Commandes OWNER soumission/transition non disponibles; heure 25 acceptée par le CLI local, mais version non conventionnelle à conserver telle quelle |
+| 20261205270000 missing poker wallet guard | convert_free_to_poker distant ne vérifie pas v_poker.id IS NULL avant modification des soldes | Garde de portefeuille destination absente; ne pas appliquer sans tests transactionnels |
+| 20261205280000 agent manifest registry | owner_reconcile_manifest_roles absent; migration d'origine accordait EXECUTE à service_role à une fonction SECURITY DEFINER qui écrit dans les tables verrouillées par PR #331 | CONFLIT P0 avec le gel PR #331. Correctif préparé sur PR #342 : retirer EXECUTE service_role et réserver le helper à la migration approuvée; pgTAP renforcé |
+| 20261206010000 AYET chargeback idempotency | apply_ayet_reward existe mais reste sur transaction_id seul et l'ancien calcul chargeback | Idempotence conversion/chargeback non déployée |
+| 20261206040000 task retry/requeue (branche #342) | next_attempt_at absent; runtime retry/backoff et requeue OWNER non présents | Reprise planifiée des tâches non disponible |
+
+La CI locale #342 avait prouvé le replay des migrations avant le correctif de sécurité de 20261205280000. Le nouveau HEAD doit refaire Quality, replay et pgTAP; aucun résultat du nouveau patch n'est présumé avant sa CI.
