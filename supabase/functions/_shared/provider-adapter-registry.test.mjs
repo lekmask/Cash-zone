@@ -10,11 +10,11 @@ test("provider catalog is metadata-only and Blomp remains FTP/SFTP", () => {
   assert.ok(!JSON.stringify(PROVIDERS).match(/(?:sk-|Bearer |password|secret_value)/i));
 });
 
-test("only explicitly registered read adapters resolve", () => {
+test("reviewed adapters remain blocked until explicit OWNER validation", () => {
   assert.deepEqual(resolveAdapterInvocation({
     adapterId: "github-readonly-runtime", providerId: "github",
     operation: "github.list_pull_requests", capability: "read"
-  }), { allowed: true, implementation: "supabase/functions/owner-agent-runtime/index.ts" });
+  }).reason, "ADAPTER_NOT_ADMITTED");
   assert.equal(resolveAdapterInvocation({
     adapterId: "github-readonly-runtime", providerId: "github",
     operation: "github.delete_repository", capability: "write"
@@ -36,5 +36,9 @@ test("unknown, mismatched and write capabilities fail closed", () => {
 test("provider lifecycle has explicit gates and blocked states", () => {
   assert.ok(ADMISSION_STATES.includes("OWNER_VALIDATED"));
   assert.ok(ADMISSION_STATES.includes("SUSPENDED"));
-  assert.ok(listAdapters().every(adapter => adapter.admission !== "PUBLISHED"));
+  assert.ok(listAdapters().every(adapter => adapter.admission === "REVIEWED"));
+  assert.ok(listAdapters().every(adapter => resolveAdapterInvocation({
+    adapterId: adapter.adapterId, providerId: adapter.providerIds[0],
+    operation: adapter.operations[0], capability: adapter.capabilities[0]
+  }).reason === "ADAPTER_NOT_ADMITTED"));
 });
