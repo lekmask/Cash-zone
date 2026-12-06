@@ -169,3 +169,5 @@ La CI statique ne passe jamais ces lignes à PASS.
 ## Preuve CI interaction source — HEAD 8f84c93
 
 Le scanner commun a parcouru 12 fichiers JSX/TSX, recensé 358 éléments interactifs et 309 handlers; 0 handler vide et 0 avertissement après correction du faux positif sur le bouton submit natif du formulaire de retrait. Quality push/PR et Secret scan sont SUCCESS; Pages build SUCCESS, publication SKIPPED. Cette preuve est commune au dépôt, elle ne remplace aucune capture physique SE/13.
+
+La cartographie complète des handlers (309 entrées, fichier/ligne/événement/expression d'action) est publiée dans docs/audit/2026-12-06-ui-interaction-inventory.json. Les 91 références fonction/prop restent à vérifier contre leurs implémentations/contrats; 218 callbacks inline sont recensés. La preuve reste statique et ne passe aucun test physique appareil à PASS.
