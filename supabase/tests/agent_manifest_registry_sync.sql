@@ -1,6 +1,6 @@
 -- Exercise the manifest reconciliation against a real disposable OWNER fixture.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(13);
 
 create temporary table agent_manifest_test_owner (id uuid primary key) on commit preserve rows;
 create temporary table agent_manifest_test_non_owner (id uuid primary key) on commit preserve rows;
@@ -46,8 +46,15 @@ select extensions.ok(
 select extensions.ok(
   not has_function_privilege('anon','public.owner_reconcile_manifest_roles(uuid)','EXECUTE')
   and not has_function_privilege('authenticated','public.owner_reconcile_manifest_roles(uuid)','EXECUTE')
-  and has_function_privilege('service_role','public.owner_reconcile_manifest_roles(uuid)','EXECUTE'),
-  'only service_role may execute manifest reconciliation'
+  and not has_function_privilege('service_role','public.owner_reconcile_manifest_roles(uuid)','EXECUTE'),
+  'migration-only reconciliation helper is not executable by runtime roles'
+);
+
+select extensions.ok(
+  not has_table_privilege('service_role','public.ai_agent_registry','INSERT')
+  and not has_table_privilege('service_role','public.ai_agent_permission_grants','INSERT')
+  and not has_table_privilege('service_role','public.ai_agent_assistant_links','INSERT'),
+  'runtime service_role has no direct write access to the frozen orchestration tables'
 );
 
 select extensions.ok(
