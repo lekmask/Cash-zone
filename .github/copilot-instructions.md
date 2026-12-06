@@ -14,7 +14,7 @@
 - Avant de terminer une modification: exécuter au minimum `npm run build`.
 - Pour vérifier l'interface, utiliser `npm run preview` après un build réussi.
 - La tâche VS Code « Démarrer Cash-zone » lance `npm run dev`.
-- Il n'existe pas de suite de tests automatisés configurée. Ne pas prétendre qu'une modification est testée sans exécuter une commande adaptée.
+- Le dépôt dispose d'une suite de contrôles automatisés : `npm run check:ci` regroupe le build, les smoke checks UI/UX, les contrôles mail/partenaires, les tests IA, scheduler, gateway, runtime OWNER, sauvegarde et prédiction. Le workflow `.github/workflows/quality-checks.yml` ajoute notamment `npm ci`, les tests Deno, la validation des migrations/configuration Supabase, le manifeste des spécialistes et l'audit npm. Vérifier les scripts réellement présents dans `package.json` avant de lancer une commande. Ne jamais prétendre qu'un contrôle a réussi sans résultat d'exécution correspondant; distinguer test local, CI GitHub, validation physique sur chaque iPhone et déploiement.
 
 ## Frontend
 
