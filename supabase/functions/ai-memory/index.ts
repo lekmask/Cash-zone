@@ -204,11 +204,14 @@ Deno.serve(async request => {
           }));
           const title = `Fil OWNER · ${group.createdAt.slice(0, 10)}`;
           const summary = redactConversationArchiveText(messages.map(message => message.content).join(" ")).slice(0, 1200);
-          const { error: insertError } = await admin.from("ai_memory_records").insert({
+          // Concurrent retries may upload the same deterministic request object.
+          // Let the unique object_key constraint arbitrate the metadata row instead
+          // of turning the losing retry into a 500 after the object is already durable.
+          const { error: insertError } = await admin.from("ai_memory_records").upsert({
             owner_id: ownerId, agent_key: agent, scope: "PRIVATE", memory_type: "task_summary",
             title, summary, tags: ["owner-chat", conversationId, group.requestId],
             object_key: key, content_bytes: bytes.byteLength, storage_account_id: account.id
-          });
+          }, { onConflict: "object_key", ignoreDuplicates: true });
           if (insertError) throw insertError;
           archived += 1;
         }
