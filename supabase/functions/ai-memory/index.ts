@@ -4,6 +4,7 @@ import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { getAiMemoryPermissionPlan, getAiMemoryReadScopePlan } from "../_shared/ai-memory-permissions.ts";
 import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { groupConversationArchiveMessages, redactConversationArchiveText } from "../_shared/ai-memory-archive.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
 const origins = new Set([
