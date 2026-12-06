@@ -834,7 +834,6 @@ export default function OwnerStudio() {
               <div className="om-chat-quick-actions">
                 <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")} disabled={!chatConversationId||chatBusy}>Continuer</button>
                 <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")} disabled={!chatConversationId||chatBusy}>Appliquer la solution</button>
-                <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")} disabled={!chatConversationId||chatBusy}>Autre solution</button>
               </div>
             </div>}
             {chat.map((item,index)=>{
