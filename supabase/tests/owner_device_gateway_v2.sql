@@ -1,7 +1,7 @@
 -- pgTAP security and contract tests for the OWNER paired-device gateway.
 -- Runs only against a disposable local Supabase database.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(11);
+select extensions.plan(12);
 
 select extensions.ok(
   exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
@@ -102,6 +102,16 @@ select extensions.ok(
     where tgname='owner_device_command_events_immutable' and not tgisinternal)
   and not has_function_privilege('authenticated','public.owner_device_reject_event_mutation()','EXECUTE'),
   'event journal mutation trigger is installed and not client-callable'
+);
+
+select extensions.ok(
+  position('owner_device_commands' in lower(pg_get_functiondef(
+    'public.owner_agent_claim_task(uuid,text,integer)'::regprocedure
+  ))) > 0
+  and position('c.status=''approved''' in lower(pg_get_functiondef(
+    'public.owner_agent_claim_task(uuid,text,integer)'::regprocedure
+  ))) > 0,
+  'worker claim RPC selects only tasks linked to an APPROVED device command'
 );
 
 select * from extensions.finish();
