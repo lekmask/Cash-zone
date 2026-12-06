@@ -6,12 +6,12 @@ Audit en lecture seule du projet CASH ZONE `gsybqmxspsuvtypmhtwr` et du dépôt 
 
 ## Comptage vérifié
 
-- Fichiers SQL locaux sur `main` : 70.
+- Fichiers SQL locaux sur la branche de réconciliation PR #337 : 73.
 - Migrations enregistrées sur Supabase : 62.
-- Correspondances exactes version/fichier : 50.
+- Correspondances distantes/fichiers locaux : 62.
 - Alias explicites (version distante différente du nom de fichier local) : 9.
 - Fichiers SQL locaux absents de l'historique distant : 11.
-- Versions distantes sans fichier SQL source dans `main` : 3.
+- Sources distantes précédemment manquantes dans `main`, récupérées dans la branche PR #337 : 3.
 
 Les alias sont des correspondances de version et de nom, pas des empreintes cryptographiques. La structure distante a été inspectée en lecture seule pour confirmer les objets attendus, sans pouvoir certifier que le SQL historique distant est octet pour octet identique au fichier local.
 
@@ -45,17 +45,17 @@ Les tables, colonnes, fonctions et contraintes principales associées à ces neu
 10. `20261205280000_reconcile_agent_manifest_registry.sql`
 11. `20261206010000_ayet_chargeback_idempotency.sql`
 
-## Trois migrations distantes sans source SQL dans main
+## Trois sources distantes récupérées depuis la branche PR #331
 
 - `20261205234948_freeze_ai_orchestration_structure`
 - `20261205235728_freeze_owner_specialist_roster`
 - `20261206000122_owner_architecture_inspector_readonly`
 
-Aucun fichier source correspondant n'a été trouvé dans le dossier des migrations de `main`. Aucun déclencheur ou fonction portant explicitement un nom `freeze` n'a été retrouvé dans l'inspection. La fonction distante `owner_architecture_inspect` existe et exige le rôle `service_role`; elle collecte un snapshot de schéma et de spécialistes, écrit ce snapshot dans la table d'historique et retourne explicitement `registry_mutated: false` / `registry_write_enabled: false`. Cela ne permet pas de reconstituer le SQL original des trois migrations. Leur source doit être récupérée avant de prétendre à une parité complète entre la base distante et le dépôt.
+Les trois fichiers source ont été récupérés dans la branche `security/freeze-orchestration-structure-20261206` et sont maintenant présents dans la branche de réconciliation PR #337. Ils ne sont pas encore présents dans `main` tant que les PR concernées ne sont pas fusionnées. La fonction distante `owner_architecture_inspect` existe et exige le rôle `service_role`; elle collecte un snapshot de schéma et de spécialistes, écrit ce snapshot dans la table d'historique et retourne explicitement `registry_mutated: false` / `registry_write_enabled: false`. Les noms et versions correspondent au snapshot, mais aucun checksum SQL distant n'est disponible : l'équivalence octet pour octet n'est pas certifiée.
 
 ## Écarts structurels observés en lecture seule
 
-- Les 16 RPC ciblées par la migration AAL2 existent et sont SECURITY DEFINER, mais leurs définitions distantes utilisent encore les anciens gardes `is_owner()` / `is_privileged()`. Aucune ne contient le nouveau garde `is_owner_aal2()`.
+- Les RPC OWNER échantillonnées sont SECURITY DEFINER et utilisent `is_owner()` ou `is_privileged()`. La définition distante de `is_owner()` vérifie le rôle OWNER et `auth.jwt()->>'aal' = 'aal2'`; `is_privileged()` délègue à `is_owner()`. Les contrôles échantillonnés sont donc bien protégés par AAL2, même si la migration locale `owner_rpc_require_aal2` reste en attente de revue/rejeu.
 - `owner_agent_acquire_resource_lock` distant ne rejette pas explicitement une durée de bail NULL.
 - La contrainte distante de catégorie des tâches OWNER n'autorise que cinq valeurs : CONTENU, APPARENCE, ERREUR, FONCTIONNALITE et GENERAL.
 - Les colonnes `source_device` et `requested_by`, ainsi que les tables d'événements/runtime attendues, ne sont pas présentes sur le schéma distant.
@@ -75,7 +75,7 @@ Aucun fichier source correspondant n'a été trouvé dans le dossier des migrati
 
 ## Rejeu isolé préparé
 
-Le dépôt possède déjà `.github/workflows/supabase-local-migrations.yml`, qui sur une PR touchant `supabase/migrations/**` :
+La branche de réconciliation contient `.github/workflows/supabase-local-migrations.yml`, qui sur une PR touchant `supabase/migrations/**` :
 
 1. vérifie le mapping local/distant ;
 2. démarre une stack Supabase jetable sur le runner GitHub ;
@@ -144,8 +144,8 @@ Le snapshot `remote-history.json` référence maintenant les trois fichiers loca
 - `supabase/tests/ayet_chargeback_edge_cases.sql` : cas négatifs AYET — montant/signe, type de callback, source, chargeback sans conversion initiale, incohérence de source et refus d'appel hors `service_role`.
 - Le fichier existant `supabase/tests/ayet_chargeback_idempotency.sql` conserve les scénarios conversion/chargeback à identifiant partagé, doublons, dette et récupération progressive.
 
-Les fixtures sont synthétiques, créées puis supprimées par les tests. Les tests ne sont pas encore déclarés réussis : ils doivent passer par le workflow GitHub sur la stack Supabase locale jetable. Les cas de concurrence multi-session et les tests de callbacks HTTP/HMAC bout-en-bout restent à compléter ; pgTAP couvre ici le contrat SQL/RPC, pas le transport Edge Function.
+Les fixtures sont synthétiques, créées puis supprimées par les tests. Le workflow GitHub `Supabase local migration test` a réussi sur le commit `d6d931398ebd8e5d41e59959c45fa7cfcf141ee1` : 17 fichiers pgTAP, 191 tests, résultat `PASS` sur une stack Supabase locale jetable. Les cas de concurrence multi-session et les tests de callbacks HTTP/HMAC bout-en-bout restent à compléter ; pgTAP couvre ici le contrat SQL/RPC, pas le transport Edge Function.
 
 ### Limites de cette étape
 
-Aucune connexion ni requête vers le projet Supabase de production, aucun changement de données réelles, aucun déploiement, aucun merge et aucune création de branche Supabase payante. La PR #337 reste en brouillon ; cette préparation est isolée sur une nouvelle branche de test.
+Les vérifications complémentaires du présent audit ont consulté le projet Supabase de production en lecture seule. Aucune écriture, migration, modification de compte, solde, portefeuille, transaction ou rôle n'a été effectuée. Aucun déploiement, aucun merge et aucune création de branche Supabase payante. La PR #337 reste en brouillon ; cette préparation est isolée sur une nouvelle branche de test.
