@@ -185,3 +185,66 @@ La recherche des événements de build pour les deux déploiements en erreur pr�
 - Conclusion : la correction est fusionnée dans le dépôt, mais **non prouvée comme appliquée en production**. Ne pas traiter le chargeback comme corrigé en production. La réconciliation des événements historiques manquants nécessite toujours le rapport du fournisseur AYET.
 - PR #381, #337, #356, #358 et #379 restent ouvertes en brouillon au dernier relevé. Aucun merge effectué dans cette session.
 - Vercel : les deux déploiements de production les plus récents CASH ZONE et CENTRAL BLOMP sont toujours en ERROR avec errorCode git_info_fail. Des déploiements READY plus anciens existent pour CASH ZONE, mais aucun rollback n'a été exécuté ni recommandé sans comparaison des commits et compatibilité DB.
+
+
+## Finalisation — revue individuelle SECURITY DEFINER et privilèges effectifs (7 décembre 2026)
+
+### Inventaire SQL et ACL effectives
+Requête de catalogue exécutée directement sur le projet Supabase CASH ZONE, sans appeler de RPC métier :
+- 55 fonctions SECURITY DEFINER examinées.
+- anon : 0 fonction exécutable ; authenticated : 35 ; service_role : 52.
+- 3 fonctions sans EXECUTE pour anon, authenticated ou service_role : owner_save_architecture_config, owner_sync_ai_agent_permissions et owner_sync_ai_agent_permissions_base. Leurs ACL ne donnent EXECUTE qu'à postgres ; elles ne sont donc pas appelables par les rôles API actuels.
+- Aucun grant EXECUTE au pseudo-rôle PUBLIC n'a été trouvé.
+- 55/55 fonctions ont un search_path explicite : 13 utilisent un chemin vide ; 42 utilisent pg_catalog, public, auth, pg_temp. Aucun chemin absent. Les rôles anon/authenticated/service_role n'ont pas CREATE sur public ou auth.
+
+### Matrice RLS et grants effectifs
+- 61/61 tables ordinaires public ont RLS activé.
+- 27 tables n'ont aucune policy ; 0 de ces tables n'accorde SELECT/INSERT/UPDATE/DELETE à anon ou authenticated.
+- service_role possède BYPASSRLS ; ses droits SELECT/écriture sur ces tables restent un périmètre serveur privilégié.
+- anon et authenticated n'ont pas BYPASSRLS. Aucun test JWT HTTP n'a été exécuté : il s'agit d'une preuve catalogue/grants, pas d'un test d'accès applicatif.
+
+### Revue fonctionnelle des groupes sensibles
+
+Administration OWNER : is_owner() vérifie membre du compte OWNER, rôle de profil OWNER et claim AAL2. owner_adjust_wallet verrouille le wallet, interdit l'auto-ajustement OWNER, protège OWNER/ADMIN/SYSTEM, borne le montant, interdit un solde négatif et écrit transaction + admin log. owner_set_user_role interdit l'auto-modification, protège les rôles OWNER/ADMIN/SYSTEM et limite les rôles cibles à USER/SUPPORT/MODERATOR. owner_set_user_suspended protège les comptes sensibles, interdit l'auto-suspension, exige un motif et journalise. owner_review_withdrawal ne traite que PENDING, verrouille la demande et rembourse REWARD + ledger lors d'un rejet dans la même transaction ; APPROVED ne prouve pas un virement bancaire. Les fonctions de gestion des missions/cartes et de configuration de roue contrôlent également OWNER via is_owner() et journalisent les écritures sensibles.
+
+Portefeuilles, récompenses et jeux :
+- convert_free_to_poker contrôle FREE et applique le facteur 2:1, mais ne vérifie pas explicitement l'existence du wallet POKER avant le débit FREE. transactions.balance_after est nullable et les références sont aléatoires : risque de débit sans crédit et absence d'idempotence confirmés par le chemin SQL. BLOCAGE P0 avant usage.
+- credit_free vérifie l'identité utilisateur ou OWNER privilégié et déduplique par référence, mais ne vérifie pas explicitement que le wallet FREE existe avant l'UPDATE ; si le wallet manque, une écriture ledger avec solde NULL est possible selon le schéma. Ajouter garde FOUND + contrôle du nombre de lignes et test isolé.
+- spin_wheel verrouille le wallet avant le quota journalier, verrouille la configuration en lecture, vérifie le total des probabilités et utilise extensions.gen_random_bytes(4). Aucun test concurrent.
+- simulate_poker_deposit est explicitement une simulation, POKER seulement, avec simulation=true et payment_processed=false. Vérifier qu'aucun chemin ne convertit/retire ces jetons.
+- play_demo_slots est également marqué simulation ; il utilise random(), acceptable uniquement pour le jeu démo sans valeur réelle.
+- join_poker_table vérifie les paramètres de juridiction, real_money_poker_enabled, legal_review_required, real_money_authorized et âge/KYC lorsque configurés ; il retourne seulement l'identifiant de table. Il ne prouve ni opérateur licencié ni session d'argent réel.
+- open_free_poker_session n'autorise que les tables FREE et exige un fournisseur gratuit configuré.
+- purchase_gift_card verrouille carte, catalogue et wallet, contrôle le stock et écrit commande + débit + ledger dans la transaction PostgreSQL.
+- request_withdrawal contrôle juridiction et exigences âge/KYC configurées, réserve le montant REWARD et crée demande/transaction atomiquement. Il ne réalise pas le virement bancaire.
+
+Bonus, publicité et contrat d'identité service_role :
+- record_owner_bonus et record_referral_commission sont service_role-only mais leur logique dépend de auth.uid() / is_privileged() (OWNER + AAL2). Le contexte service_role standard n'apporte normalement pas le JWT utilisateur attendu. Risque élevé de contrat d'appel incohérent ; aucun appel n'a été tenté.
+- verify_ad_view est également service_role-only mais recherche la vue via user_id=auth.uid(), puis appelle credit_free, qui dépend de auth.uid() ou OWNER privilégié. Même risque de décalage entre ACL et identité. Tester sur environnement jetable avant correction.
+- apply_ayet_reward est cohérente avec un appel service_role pur : contrôle auth.role()='service_role', déduplique transaction_id, verrouille le wallet et écrit événement/ledger atomiquement. Le reliquat de chargeback reste à concilier avec le partenaire.
+
+Stockage et orchestration OWNER :
+- owner_store_blomp_secret et owner_read_blomp_secret sont service_role-only ; la seconde retourne le secret déchiffré. La sécurité dépend impérativement de l'authentification/autorisation de l'Edge Function appelante. Aucun secret n'a été lu.
+- owner_set_blomp_storage_route est service_role-only et vérifie que le compte appartient au owner demandé, est ACTIVE et possède un identifiant Vault.
+- owner_agent_claim_task limite à deux tâches actives par OWNER, gère leases/dépendances/verrous. heartbeat/finish/release vérifient worker, owner, tâche et lease. Ces fonctions sont service_role-only ; aucun agent n'a été activé.
+- owner_architecture_inspect écrit un snapshot dans owner_architecture_snapshots : malgré son nom, ce n'est pas une fonction read-only. Elle n'a pas été appelée.
+- owner_can_agent_perform écrit un événement d'audit à chaque vérification ; ce n'est pas une fonction purement read-only.
+- Les trois fonctions de configuration/synchronisation sans EXECUTE API restent inaccessibles via les rôles API actuels.
+
+### Politiques SELECT multiples — prédicats effectifs
+Les policies permissives se combinent par OR :
+- wallets et transactions : propriétaire de la ligne OU OWNER/AAL2 via is_privileged().
+- withdrawals : propriétaire de la ligne OU OWNER/AAL2 via is_owner().
+- poker_tables : FREE actif visible au rôle public ; REAL visible uniquement si real_money_authorized=true et is_privileged(). La policy de gestion exige aussi is_privileged(). Les joueurs ordinaires n'ont donc pas de lecture directe des tables REAL par cette policy.
+Les quatre groupes ont été inspectés ; tests d'isolation entre deux utilisateurs et test OWNER/AAL2 restent à faire sur environnement de test.
+
+### Décisions de sécurité issues de cette passe
+1. P0 : corriger/tester FREE→POKER avant toute utilisation ; conserver le facteur 2:1.
+2. P1 : corriger la garde wallet manquant dans credit_free.
+3. P1 : établir un contrat d'identité cohérent pour record_owner_bonus, record_referral_commission et verify_ad_view sans accorder EXECUTE aux utilisateurs ordinaires.
+4. P1 : protéger les Edge Functions service_role qui accèdent à Vault, snapshots et tâches OWNER ; ne jamais exposer service_role au navigateur.
+5. P1 : décider si les trois fonctions sans grants API sont volontairement désactivées ou si un endpoint dédié doit être préparé.
+6. P2 : normaliser progressivement les 42 search_path non vides après revue des références qualifiées.
+7. Tests obligatoires : JWT anon/user/OWNER AAL2, appels service_role, wallet manquant, retry/idempotence, concurrence, RLS multi-utilisateur, chargeback et rollback.
+
+Conclusion : les grants client et RLS observés ne montrent pas d'accès direct anon aux fonctions SECURITY DEFINER ni sur les 27 tables sans policy. Cela ne vaut pas validation complète de la sécurité : les principaux risques restants sont des incohérences d'identité service_role, des gardes de wallet absentes et les frontières Edge/secret/agent. Aucun correctif runtime ni test métier n'a été exécuté.
