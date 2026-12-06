@@ -40,8 +40,8 @@ select extensions.ok(
       'private_chat_usage',
       'telegram_accounts'
     ]) expected(table_name)
-    join pg_class c on c.relname=expected.table_name
-    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name
     join pg_policy pol on pol.polrelid=c.oid
   ),
   'backend-only tables do not receive accidental client policies'
@@ -58,8 +58,8 @@ select extensions.ok(
       'private_chat_usage',
       'telegram_accounts'
     ]) expected(table_name)
-    join pg_class c on c.relname=expected.table_name
-    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name
     where has_table_privilege('authenticated',c.oid,'SELECT')
        or has_table_privilege('authenticated',c.oid,'INSERT')
        or has_table_privilege('authenticated',c.oid,'UPDATE')
@@ -83,8 +83,8 @@ select extensions.ok(
       'private_chat_usage',
       'telegram_accounts'
     ]) expected(table_name)
-    join pg_class c on c.relname=expected.table_name
-    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name
     where not has_table_privilege('service_role',c.oid,'SELECT')
        or not has_table_privilege('service_role',c.oid,'INSERT')
        or not has_table_privilege('service_role',c.oid,'UPDATE')
@@ -201,8 +201,8 @@ select extensions.diag(
       'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
       'private_chat_usage','telegram_accounts','user_assistant_usage'
     ]) expected(table_name)
-    left join pg_class c on c.relname=expected.table_name
-    left join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    left join pg_namespace n on n.nspname='public'
+    left join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name
     where c.oid is null or n.oid is null
   ), 'none')
 );
@@ -220,8 +220,8 @@ select extensions.diag(
       'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
       'private_chat_usage','telegram_accounts','user_assistant_usage'
     ]) expected(table_name)
-    left join pg_class c on c.relname=expected.table_name
-    left join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    left join pg_namespace n on n.nspname='public'
+    left join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name
     where c.oid is not null and (n.oid is null or c.relkind<>'r' or not c.relrowsecurity)
   ), 'none')
 );
@@ -241,8 +241,8 @@ select extensions.ok(
       'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
       'private_chat_usage','telegram_accounts','user_assistant_usage'
     ]) expected(table_name)
-    left join pg_class c on c.relname=expected.table_name and c.relkind='r'
-    left join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    left join pg_namespace n on n.nspname='public'
+    left join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name and c.relkind='r'
     where c.oid is null or n.oid is null or not c.relrowsecurity
   ),
   'all 27 backend-only tables exist in public with RLS enabled'
@@ -262,8 +262,8 @@ select extensions.ok(
       'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
       'private_chat_usage','telegram_accounts','user_assistant_usage'
     ]) expected(table_name)
-    join pg_class c on c.relname=expected.table_name and c.relkind='r'
-    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name and c.relkind='r'
     join pg_policy pol on pol.polrelid=c.oid
   ),
   'the 27 backend-only tables have no client RLS policies'
@@ -283,8 +283,8 @@ select extensions.ok(
       'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
       'private_chat_usage','telegram_accounts','user_assistant_usage'
     ]) expected(table_name)
-    join pg_class c on c.relname=expected.table_name and c.relkind='r'
-    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name and c.relkind='r'
     where has_table_privilege('anon',c.oid,'SELECT')
        or has_table_privilege('anon',c.oid,'INSERT')
        or has_table_privilege('anon',c.oid,'UPDATE')
@@ -311,8 +311,8 @@ select extensions.ok(
       'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
       'private_chat_usage','telegram_accounts','user_assistant_usage'
     ]) expected(table_name)
-    join pg_class c on c.relname=expected.table_name and c.relkind='r'
-    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name and c.relkind='r'
     where not has_table_privilege('service_role',c.oid,'SELECT')
   ),
   'service_role retains SELECT access to all 27 backend-only tables'
