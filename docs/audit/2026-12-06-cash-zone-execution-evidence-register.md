@@ -158,3 +158,20 @@ La migration et les tests idempotence de PR #359 sont validés sur le stack jeta
 Commit testé `d6d931398ebd8e5d41e59959c45fa7cfcf141ee1` : Quality run `47592661151` SUCCESS; Secret scan `47592661178` SUCCESS; replay local `47592661149`, job `145902372810` SUCCESS; Pages build `47592661203`, job `145902372804` SUCCESS et publication `145902447254` SKIPPED. Le rapport #337 documente 73 fichiers SQL rejoués, 17 fichiers pgTAP et 191 assertions sans échec sur stack jetable.
 
 Ce résultat clôt le test isolé de la branche #337 uniquement. Les 11 migrations locales en attente restent à examiner individuellement; aucune équivalence SQL de production ni migration distante n'est certifiée.
+
+## Addendum — étapes 1 et 2, audit connecté et interactions (6 décembre 2026)
+
+### Étape 1 — migrations et sécurité
+- Lecture seule Supabase : 62 versions distantes; snapshot versionné 59; 3 migrations distantes sans source dans le dépôt; 11 fichiers locaux non appariés sur main et un 12e fichier ajouté par la branche #342.
+- PR #342 HEAD fe3cdd87 : replay de 71 migrations locales sur Supabase jetable, 14 suites pgTAP réussies, "All tests successful." Run 47610407628 / job 145958535854.
+- Objets runtime/Offerwall/Contremaître absents au relevé : owner_agent_task_events, owner_agent_runtime_runs, owner_agent_scheduler_runs, Offerwall GG tables, RPC transition/submit/research/reconcile.
+- La définition distante apply_ayet_reward est encore l'ancienne logique transaction_id seule; la correction composite conversion/chargeback reste dans la migration locale non appliquée.
+- Supabase security lint : 35 SECURITY DEFINER executables authenticated, 0 anon; 27 tables RLS sans policy et sans privilège SELECT/INSERT pour anon/authenticated; 17 cas de policies permissives multiples à examiner, sans révocation automatique; protection des mots de passe compromis désactivée.
+- Le rôle OWNER + AAL2 est bien vérifié par is_owner(); is_privileged() délègue à ce garde pour les fonctions examinées. Aucune opération production n'a été exécutée.
+
+### Étape 2 — interactions et appareils
+- PR #332 : script AST TypeScript scripts/ui-interaction-inventory.mjs ajouté; il recense tous les JSX/TSX, handlers d'événement, et bloque les handlers vides/non exécutables.
+- Premier CI échoué sur un import ESM TypeScript incorrect; correction appliquée ensuite. La conclusion du nouveau CI est attendue et ne doit pas être présumée.
+- iPhone SE : preuve statique partagée seulement; recette physique MOB-001 à MOB-013 NON EXÉCUTÉE.
+- iPhone 13 : prévol mis à jour avec la preuve statique commune; recette physique MOB-001 à MOB-013 NON EXÉCUTÉE.
+- Telegram Mini App iOS réel : TMA-001 à TMA-007 NON EXÉCUTÉ.
