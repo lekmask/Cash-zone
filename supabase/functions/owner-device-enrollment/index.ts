@@ -72,7 +72,7 @@ Deno.serve(async req => {
   if(useErr||!used)return respond(409,{error:"Défi déjà consommé ou expiré."});
   if(body.action==="enroll"){
    const fp=await fingerprint(jwk);
-   const {data:exists,error:ee}=await admin.from("owner_enrolled_devices").select("id").eq("owner_id",ownerId).eq("slot",c.slot).maybeSingle();
+   const {data:exists,error:ee}=await admin.from("owner_enrolled_devices").select("id").eq("owner_id",ownerId).eq("slot",c.slot).neq("status","REVOKED").maybeSingle();
    if(ee)return respond(503,{error:"Inventaire indisponible."});
    if(exists)return respond(409,{error:"Cet emplacement est déjà enrôlé. Révoque-le avant remplacement."});
    const {data:d,error}=await admin.from("owner_enrolled_devices").insert({owner_id:ownerId,actor_user_id:auth.user.id,slot:c.slot,public_jwk:jwk,key_fingerprint:fp,status:"ENROLLED",app_version:String(body.app_version||"").slice(0,40),user_agent_hint:String(body.user_agent_hint||"").slice(0,180)}).select("id,slot,status,created_at,key_fingerprint").single();
