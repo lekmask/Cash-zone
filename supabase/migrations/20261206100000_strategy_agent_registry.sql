@@ -24,7 +24,8 @@ begin
     owner_id, agent_key, display_name, role_description, agent_type, job_title,
     specialty, skills, execution_mode, supervisor_key, assistant_of,
     permission_profile, runtime_status, enabled
-  ) values (
+  ) values
+  (
     p_owner_id,
     'strategy-planning',
     'Agent de stratégie CASH ZONE',
@@ -43,6 +44,26 @@ begin
     'ai_specialist_readonly',
     'CONFIGURED',
     false
+  ),
+  (
+    p_owner_id,
+    'assistant-strategy-planning',
+    'Adjoint de l’Agent de stratégie CASH ZONE',
+    'Contre-audit indépendant des hypothèses, dépendances, coûts, risques, critères d’acceptation et scénarios de repli du stratège. Signale les angles morts et conflits avec les décisions OWNER. Mode consultatif, lecture seule.',
+    'AI_SPECIALIST',
+    'Adjoint IA — Contre-audit stratégique',
+    'strategy',
+    array[
+      'independent-plan-review','assumption-validation','risk-challenge',
+      'dependency-cross-check','cost-review','acceptance-criteria-review',
+      'decision-record-audit'
+    ]::text[],
+    'CONSULTATIVE',
+    'deputy-foreman',
+    'strategy-planning',
+    'ai_specialist_readonly',
+    'CONFIGURED',
+    false
   )
   on conflict (owner_id, agent_key) do nothing;
 
@@ -57,8 +78,19 @@ begin
   join public.ai_permission_catalog catalog
     on catalog.code = permission.code and catalog.active
   where agent.owner_id = p_owner_id
-    and agent.agent_key = 'strategy-planning'
+    and agent.agent_key in ('strategy-planning','assistant-strategy-planning')
   on conflict (agent_id,permission_code) do nothing;
+
+  insert into public.ai_agent_assistant_links(owner_id,assistant_agent_id,primary_agent_id)
+  select assistant.owner_id, assistant.id, primary_agent.id
+  from public.ai_agent_registry assistant
+  join public.ai_agent_registry primary_agent
+    on primary_agent.owner_id = assistant.owner_id
+   and primary_agent.agent_key = assistant.assistant_of
+  where assistant.owner_id = p_owner_id
+    and assistant.agent_key = 'assistant-strategy-planning'
+    and primary_agent.agent_key = 'strategy-planning'
+  on conflict (owner_id,assistant_agent_id) do nothing;
 end;
 $function$;
 
