@@ -28,7 +28,9 @@ export function groupConversationArchiveMessages(rows: unknown[]): ConversationA
     if (createdAt < group.createdAt) group.createdAt = createdAt;
     groups.set(requestId, group);
   }
-  return [...groups.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return [...groups.values()]
+    .map(group => ({ ...group, messages: group.messages.sort((a, b) => a.createdAt.localeCompare(b.createdAt)) }))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /** Redact common personal and credential patterns before durable conversation archival. */
