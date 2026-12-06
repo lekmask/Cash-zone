@@ -119,3 +119,39 @@ La recette interactive exige un projet Supabase staging/preview distinct, identi
 ## Règles de preuve
 
 Les statuts backend pgTAP, CI, aperçu Cloudflare, tests physiques iOS et tests Telegram sont indépendants. Aucun ne vaut preuve pour un autre. Aucun test ne passe à PASS sans capture/trace réelle expurgée et associée au bon appareil, au bon SHA et à la bonne URL. Aucun db push, migration de production, déploiement, activation de worker, écriture Blomp ou action financière réelle n'est autorisé dans cette recette.
+
+
+## Prévol contrôlé — staging Supabase et appareils (mise à jour 2026-12-06)
+
+### Gate 0 — environnement isolé
+- [ ] Branche Supabase de prévisualisation créée après accord OWNER sur le coût horaire.
+- [ ] Référence Supabase de preview relevée depuis le résultat de création; ne pas réutiliser une référence supposée.
+- [ ] Variables de build PR dédiées `VITE_PREVIEW_SUPABASE_URL` et `VITE_PREVIEW_SUPABASE_PUBLISHABLE_KEY` configurées; aucun secret/service-role dans le navigateur.
+- [ ] Workflow PR échoue fermé si ces variables de preview sont absentes ou si l'URL ne correspond pas au projet preview.
+- [ ] Vérifier que le build PR n'embarque jamais l'URL ni la clé publishable de production.
+- [ ] Appliquer et rejouer les migrations de la branche PR uniquement sur la base preview; vérifier pgTAP et l'historique avant toute recette.
+- [ ] Comptes et données de test dédiés; aucun compte réel, solde réel, retrait, achat ou donnée de production.
+
+### Gate 1 — recette web contrôlée
+- [ ] Confirmer dans l'application compilée l'URL Supabase preview et la référence de projet attendue.
+- [ ] Connexion / déconnexion avec compte de test; vérifier les appels réseau et l'isolation des données.
+- [ ] Tester le retrait uniquement avec RPC mockée ou fixtures de test; aucun paiement réel.
+- [ ] Tester les missions et les parcours OWNER en lecture seule; aucune commande protégée.
+- [ ] Capturer console, requêtes réseau et résultats expurgés avec SHA et URL de preview.
+
+### Gate 2 — iPhone SE
+- [ ] Relever modèle exact, iOS, navigateur, SHA, URL, date/heure et réseau.
+- [ ] Exécuter MOB-001 à MOB-008 et MOB-009 sur mock; MOB-010 à MOB-013 restent sur base jetable.
+- [ ] Captures/vidéo et traces expurgées attachées; PASS uniquement avec preuve.
+
+### Gate 3 — iPhone 13
+- [ ] Refaire indépendamment MOB-001 à MOB-009; ne pas réutiliser les preuves iPhone SE.
+- [ ] Relever modèle exact, iOS, navigateur, SHA, URL, date/heure et réseau.
+- [ ] Captures/vidéo et traces expurgées attachées; PASS uniquement avec preuve.
+
+### Gate 4 — Telegram iOS réel
+- [ ] Ouvrir depuis Telegram iOS réel; Safari seul ne valide pas TMA.
+- [ ] Exécuter TMA-001 à TMA-007 avec compte de test et réseau contrôlé.
+- [ ] Vérifier initData côté serveur et expurger les journaux; ne jamais joindre initData, jetons ou cookies bruts.
+
+**Blocage actuel :** aucun environnement Supabase preview n'est disponible dans la liste des projets/branches. Le tarif retourné pour créer une branche de preview dans l'organisation choisie est de 0,01344 par heure. Aucune branche n'a été créée; l'accord OWNER sur ce coût est requis. Les recettes iPhone SE, iPhone 13 et Telegram restent PRÉPARÉES / NON EXÉCUTÉES.
