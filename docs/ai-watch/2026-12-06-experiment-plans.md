@@ -423,3 +423,15 @@ Disponibilité :
 Avant raccordement : vérifier identité du fournisseur, source officielle, propriétaire du compte, scopes minimaux, types de données, résidence/rétention, limites et coûts, webhooks, révocation, tests de sécurité et retour arrière. Chaque fournisseur reçoit un identifiant stable et un statut : découvert, disponible, connexion demandée, connecté, testé, validé, publié ou suspendu. Un statut ne progresse que sur preuve.
 
 **Limite actuelle :** ce document centralise l'inventaire connu et les règles de circulation. Il ne crée pas automatiquement une intégration multi-fournisseurs dans l'application, ne connecte pas les comptes tiers et ne synchronise pas les deux téléphones.
+
+
+## 15. Contrôle du gateway paired-device — preuves CI et limites
+
+- PR #367 contient les fichiers de l'implémentation v2 : fonction Supabase owner-device-command, migration 20261206020000_owner_device_gateway_v2.sql, tests pgTAP, client cryptographique, panneau OWNER et contrôles statiques.
+- Sur le head cc959cf87b15e063cbe96ad255472c7954ab4af6, les checks Workers Builds, build-and-smoke-test, Verify and build, Replay migrations in disposable local Supabase, Secret scan sont terminés success. Supabase Preview et Publish to GitHub Pages sont skipped. Aucun avis de review GitHub n'est enregistré au moment du contrôle.
+- La migration a donc été rejouée avec succès dans le Supabase local jetable du pipeline; cela ne signifie pas qu'elle a été appliquée au projet Supabase hébergé.
+- Le code de la PR impose une clé distincte par appareil, AAL2, signature ECDSA P-256, approbation par un autre appareil enrôlé, idempotence et journal d'événements. La documentation précise qu'une clé navigateur n'est pas une attestation matérielle Apple Secure Enclave.
+- Le contrôle Cloudflare confirme que le Worker cash-zone-owner-gateway n'existe pas sur le compte interrogé (HTTP 404 / code 10007). Le Worker cash-zone, lui, est listé.
+- Les 16 fonctions Edge live ne comprennent pas owner-device-command. La fonction de la PR n'est donc pas déployée.
+- Aucun test physique sur iPhone SE ou iPhone 13 n'a été exécuté. Aucun déploiement, merge ou push de migration distante n'a eu lieu.
+- Conditions avant promotion : réconcilier l'historique des migrations manquantes, déployer la fonction et le gateway après approbation explicite, vérifier l'AAL2 et les rôles réels, puis effectuer deux enrôlements/tests physiques séparés avec journaux expurgés. Le gel #268 reste applicable.
