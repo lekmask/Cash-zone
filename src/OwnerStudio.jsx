@@ -127,6 +127,8 @@ export default function OwnerStudio() {
   const [chatResponseStyle, setChatResponseStyle] = useState("balanced");
   const [chatPromptMode, setChatPromptMode] = useState("general");
   const [chatThreadDepth, setChatThreadDepth] = useState("recent");
+  const [chatSettingsLoading, setChatSettingsLoading] = useState(false);
+  const [chatSettingsSaving, setChatSettingsSaving] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
   const [notice, setNotice] = useState("");
@@ -141,6 +143,31 @@ export default function OwnerStudio() {
   const [mfaBusy, setMfaBusy] = useState(false);
   const [mfaQrCode, setMfaQrCode] = useState("");
   const [mfaSecret, setMfaSecret] = useState("");
+
+  const updateChatSettings = useCallback(async (patch) => {
+    const next = {
+      responseStyle: patch.responseStyle ?? chatResponseStyle,
+      promptMode: patch.promptMode ?? chatPromptMode,
+      threadDepth: patch.threadDepth ?? chatThreadDepth
+    };
+    setChatResponseStyle(next.responseStyle);
+    setChatPromptMode(next.promptMode);
+    setChatThreadDepth(next.threadDepth);
+    setChatSettingsSaving(true);
+    setChatError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: { action: "save_chat_preferences", settings: next }
+      });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || "Les préférences du chat n'ont pas été enregistrées.");
+      setNotice("Préférences du chat synchronisées sur le compte OWNER.");
+    } catch (error) {
+      setChatError(error?.message || "Impossible d'enregistrer les préférences du chat.");
+    } finally {
+      setChatSettingsSaving(false);
+    }
+  }, [chatResponseStyle, chatPromptMode, chatThreadDepth]);
 
   const loadTasks = useCallback(async () => {
     if (!supabase || !session?.access_token) return;
@@ -307,6 +334,27 @@ export default function OwnerStudio() {
     });
     return () => { alive = false; };
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    if (authState !== "owner" || !session?.user?.id || !supabase) return undefined;
+    setChatSettingsLoading(true);
+    supabase.functions.invoke("owner-agent-command", {
+      body: { action: "chat_preferences" }
+    }).then(({ data, error }) => {
+      if (error) throw error;
+      if (!data?.ok || !data.settings) throw new Error(data?.error || "Préférences du chat indisponibles.");
+      if (!alive) return;
+      setChatResponseStyle(data.settings.responseStyle || "balanced");
+      setChatPromptMode(data.settings.promptMode || "general");
+      setChatThreadDepth(data.settings.threadDepth || "recent");
+    }).catch(error => {
+      if (alive) setChatError(error?.message || "Impossible de charger les préférences du chat.");
+    }).finally(() => {
+      if (alive) setChatSettingsLoading(false);
+    });
+    return () => { alive = false; };
+  }, [authState, session?.user?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -835,19 +883,19 @@ export default function OwnerStudio() {
         <div className="om-section-intro"><div><span className="om-eyebrow">AI COMMAND DESK</span><h2>Parler au contremaître</h2><p>Une demande est distribuée aux cinq responsables et aux dix sous-agents, puis consolidée par le contremaître si la fonction serveur est activée.</p></div></div>
         <section className="om-panel om-chat">
           <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · consultation parallèle</small></div><span className="om-pill pending">Lecture seule</span></div>
-          <div className="om-chat-settings" aria-label="Paramètres du chat OWNER">
+          <div className="om-chat-settings" aria-label="Paramètres du chat OWNER" aria-busy={chatSettingsLoading||chatSettingsSaving}>
             <label>Réponse
-              <select value={chatResponseStyle} onChange={event=>setChatResponseStyle(event.target.value)} disabled={chatBusy}>
+              <select value={chatResponseStyle} onChange={event=>updateChatSettings({ responseStyle: event.target.value })} disabled={chatBusy||chatSettingsLoading||chatSettingsSaving}>
                 <option value="concise">Synthétique</option><option value="balanced">Équilibrée</option><option value="detailed">Détaillée</option>
               </select>
             </label>
             <label>Prompt
-              <select value={chatPromptMode} onChange={event=>setChatPromptMode(event.target.value)} disabled={chatBusy}>
+              <select value={chatPromptMode} onChange={event=>updateChatSettings({ promptMode: event.target.value })} disabled={chatBusy||chatSettingsLoading||chatSettingsSaving}>
                 <option value="general">Général</option><option value="audit">Audit / preuves</option><option value="implementation">Plan d’exécution</option>
               </select>
             </label>
             <label>Fil
-              <select value={chatThreadDepth} onChange={event=>setChatThreadDepth(event.target.value)} disabled={chatBusy}>
+              <select value={chatThreadDepth} onChange={event=>updateChatSettings({ threadDepth: event.target.value })} disabled={chatBusy||chatSettingsLoading||chatSettingsSaving}>
                 <option value="recent">10 derniers messages</option><option value="extended">30 derniers messages</option>
               </select>
             </label>
