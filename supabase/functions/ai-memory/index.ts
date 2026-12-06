@@ -123,7 +123,7 @@ Deno.serve(async request => {
         configured,
         agent_key: agent,
         scopes: ["PRIVATE", "SHARED"],
-        writes_enabled: configured && settings?.writes_enabled === true && settings?.ai_memory_writes_enabled === true,
+        writes_enabled: configured && settings?.writes_enabled === true && settings?.ai_memory_writes_enabled === true && Boolean(settings?.roundtrip_verified_at),
         roundtrip_verified_at: settings?.roundtrip_verified_at || null
       });
     }
@@ -253,8 +253,8 @@ Deno.serve(async request => {
       const plan = getAiMemoryPermissionPlan(action, scope);
       const blocked = await enforceRequiredPermissions(agent, plan.required);
       if (blocked) return blocked;
-      if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true) {
-        return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Écriture mémoire verrouillée. Vérifie les comptes, les routes et le test de aller-retour dans Memory Cloud." }, 503);
+      if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true || !settings?.roundtrip_verified_at) {
+        return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Écriture mémoire verrouillée jusqu'à validation réelle du round-trip Blomp et activation OWNER." }, 503);
       }
       const title = clean(body?.title, 180);
       const content = clean(body?.content, 8000);
