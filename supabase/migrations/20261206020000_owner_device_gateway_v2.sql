@@ -8,6 +8,11 @@ alter table public.owner_agent_tasks
   add constraint owner_agent_tasks_status_check
   check (status in ('REQUESTED','PILOTAGE_REVIEW','PROCESSING','COMPLETED','CANCELLED','FAILED'));
 
+-- Phones are consoles: authenticated sessions may read owner-scoped tasks, but
+-- all task creation and state changes must go through service-role RPCs.
+revoke insert, update, delete on table public.owner_agent_tasks from anon, authenticated;
+grant select on table public.owner_agent_tasks to authenticated;
+
 create table if not exists public.owner_devices (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
