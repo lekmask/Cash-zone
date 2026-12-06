@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateFreeAI, FreeAIError } from "../_shared/ai-provider.js";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { verifySchedulerPayload } from "./signature.ts";
+import { isValidMandate } from "./mandate-policy.ts";
 
 type Json = Record<string, unknown>;
 const ALLOWED_CATEGORIES = new Set(["FONCTIONNALITE", "AUDIT", "MAINTENANCE", "ARCHITECTURE", "SECURITE", "QUALITE", "DEVOPS"]);
@@ -93,6 +94,20 @@ Deno.serve(async request => {
     return json(503, { error: "Le compte OWNER unique ne peut pas être déterminé. Aucune tâche n'a été réservée." }, "SCHEDULER_OWNER_UNRESOLVED");
   }
   const ownerId = owners[0].id;
+
+  // HMAC authenticates the machine caller; it is not OWNER consent.
+  // A separate explicit, expiring, revocable AAL2 mandate is required.
+  const { data: mandate, error: mandateError } = await admin.from("owner_agent_scheduler_mandates")
+    .select("status,scopes,expires_at,revoked_at,aal_level")
+    .eq("owner_id", ownerId).eq("status", "ACTIVE")
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (mandateError || !isValidMandate(mandate)) {
+    return json(403, {
+      error: "Mandat explicite OWNER+AAL2 absent, expiré ou révoqué. Aucune tâche n'a été réservée.",
+      code: "SCHEDULER_OWNER_MANDATE_REQUIRED"
+    }, "SCHEDULER_OWNER_MANDATE_REQUIRED");
+  }
 
   try {
     await requireAgentPermission(admin, ownerId, "automation", "workflow.run");
