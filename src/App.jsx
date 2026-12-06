@@ -135,9 +135,9 @@ function PasskeyPanel() {
   );
 }
 
-import AICommandCenter from "./AICommandCenter";
-import CashZoneMail from "./CashZoneMail";
-import OfferwallGG from "./OfferwallGG";
+const AICommandCenter = lazy(() => import("./AICommandCenter"));
+const CashZoneMail = lazy(() => import("./CashZoneMail"));
+const OfferwallGG = lazy(() => import("./OfferwallGG"));
 
 // Seven primary destinations. Existing detailed feature pages remain intact.
 const PAGES = [
@@ -1218,10 +1218,30 @@ export default function App() {
 
   useEffect(() => {
     if (!cryptoMining) return undefined;
-    const timer = window.setInterval(() => {
-      setCryptoCredits(current => current + 1);
-    }, 1000);
-    return () => window.clearInterval(timer);
+
+    let timer = null;
+    const stop = () => {
+      if (timer !== null) window.clearInterval(timer);
+      timer = null;
+    };
+    const start = () => {
+      stop();
+      if (document.visibilityState !== "visible") return;
+      timer = window.setInterval(() => {
+        setCryptoCredits(current => current + 1);
+      }, 1000);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") start();
+      else stop();
+    };
+
+    start();
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [cryptoMining]);
 
   const openPokerTable = (mode = "FREE") => {
@@ -2602,7 +2622,9 @@ export default function App() {
 
 
         <AdPlacement />
-        <OfferwallGG authenticated={Boolean(session)} />
+        <Suspense fallback={<div className="page-section" role="status">Chargement des missions partenaires…</div>}>
+          <OfferwallGG authenticated={Boolean(session)} />
+        </Suspense>
 
         <div className="mission-list-heading">
           <div><p className="eyebrow">TES OPPORTUNITÉS</p><h2>Missions disponibles</h2></div>
@@ -3772,7 +3794,11 @@ export default function App() {
     if (activePage === "Crypto") return renderCrypto();
     if (activePage === "Pronos") return renderPredictions();
     if (activePage === "Assistant") return canUseUserAssistant ? renderPrivateChat() : renderHome();
-    if (activePage === "Cash Zone Mail") return <CashZoneMail supabase={supabase} session={session} />;
+    if (activePage === "Cash Zone Mail") return (
+      <Suspense fallback={<section className="page-section" role="status"><p>Chargement de Cash Zone Mail…</p></section>}>
+        <CashZoneMail supabase={supabase} session={session} />
+      </Suspense>
+    );
     if (activePage === "Roue") return renderWheel();
     if (activePage === "Missions") return renderMissions();
     if (activePage === "Vidéos") return renderVideos();
@@ -3789,7 +3815,11 @@ export default function App() {
     if (activePage === "AI Command Center" || Object.hasOwn(AI_DASHBOARD_ROUTES, activePage)) {
       const requestedTab = new URLSearchParams(window.location.search).get("ownerTab");
       const initialTab = AI_DASHBOARD_ROUTES[activePage] || requestedTab || "overview";
-      return isOwner ? <AICommandCenter onNotice={setNotice} supabase={supabase} session={session} initialTab={initialTab} /> : renderHome();
+      return isOwner ? (
+        <Suspense fallback={<section className="page-section" role="status"><p>Chargement du centre IA…</p></section>}>
+          <AICommandCenter onNotice={setNotice} supabase={supabase} session={session} initialTab={initialTab} />
+        </Suspense>
+      ) : renderHome();
     }
     if (activePage === "Profil") return renderProfile();
     return renderPlus();
