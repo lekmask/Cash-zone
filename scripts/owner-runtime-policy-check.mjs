@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions, retryFix] = await Promise.all([
+const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions, retryFix, scheduler] = await Promise.all([
   readFile("supabase/functions/owner-agent-command/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-worker/index.ts", "utf8"),
@@ -11,7 +11,8 @@ const [command, runtime, taskWorker, gateway, migration, config, worker, ownerSt
   readFile("cloudflare/cash-zone-owner-gateway/wrangler.toml", "utf8"),
   readFile("src/OwnerStudio.jsx", "utf8"),
   readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8"),
-  readFile("supabase/migrations/20261206040000_owner_task_retry_requeue_fix.sql", "utf8")
+  readFile("supabase/migrations/20261206040000_owner_task_retry_requeue_fix.sql", "utf8"),
+  readFile("supabase/functions/owner-agent-scheduler/index.ts", "utf8")
 ]);
 
 assert.match(command, /hasAal2\(token\)/);
@@ -83,6 +84,7 @@ assert.match(retryFix, /next_attempt_at <= now\(\)/);
 assert.match(retryFix, /power\(2/);
 assert.match(retryFix, /least\(\s*900/);
 assert.match(retryFix, /retry_due_idx/);
+assert.match(scheduler, /next_attempt_at\.is\.null,next_attempt_at\.lte\.\$\{now\}/);
 
 // Phones are remote command clients only; runtime execution must not depend on either device.
 assert.match(command, /const DEVICES = new Set\(\["iphone-se", "iphone-13", "unknown"\]\)/);
