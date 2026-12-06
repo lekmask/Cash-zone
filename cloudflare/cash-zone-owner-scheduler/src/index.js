@@ -1,5 +1,6 @@
 import { signSchedulerPayload } from "./signature.js";
 const SCHEDULER_PATH = "/functions/v1/owner-agent-scheduler";
+const SCHEDULER_HOST = "gsybqmxspsuvtypmhtwr.supabase.co";
 export default {
   async scheduled(controller, env) {
     const endpoint = env.SCHEDULER_ENDPOINT;
@@ -11,7 +12,7 @@ export default {
     let endpointUrl;
     try {
       endpointUrl = new URL(endpoint);
-      if (endpointUrl.protocol !== "https:" || endpointUrl.pathname !== SCHEDULER_PATH || endpointUrl.username || endpointUrl.password) throw new Error("SCHEDULER_ENDPOINT_INVALID");
+      if (endpointUrl.protocol !== "https:" || endpointUrl.hostname !== SCHEDULER_HOST || endpointUrl.port || endpointUrl.pathname !== SCHEDULER_PATH || endpointUrl.search || endpointUrl.hash || endpointUrl.username || endpointUrl.password) throw new Error("SCHEDULER_ENDPOINT_INVALID");
     } catch {
       console.error("CASH ZONE scheduler endpoint is invalid; no request was sent.");
       return;
