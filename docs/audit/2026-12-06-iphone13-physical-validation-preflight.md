@@ -108,3 +108,5 @@ Quality CI push/PR et Secret scan réussis; Pages build réussi, publication ign
 La cartographie complète des 309 handlers (fichier, ligne, événement, type et expression d'action) est versionnée dans la PR #332 : https://github.com/lekmask/Cash-zone/blob/audit/ux-interactions-network-security-2026-12-06/docs/audit/2026-12-06-ui-interaction-inventory.json
 
 Résumé : 91 références de fonction/prop et 218 callbacks inline; 0 handler vide et 0 avertissement statique. Les références fonction/prop restent à relier à leur implémentation ou au contrat de prop; la preuve ne remplace pas l'exécution iPhone 13.
+
+Contrôle source des références : 91 occurrences sur 79 paires fichier/symbole sont reliées à une déclaration/import/prop du même fichier par heuristique; 0 non résolue. Ce résultat reste statique et ne prouve pas l'exécution sur iPhone 13.
