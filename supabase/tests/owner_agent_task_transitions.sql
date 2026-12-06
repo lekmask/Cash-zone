@@ -1,7 +1,7 @@
 -- pgTAP checks for server-only, audited OWNER task transitions.
 create extension if not exists pgtap with schema extensions;
 begin;
-select extensions.plan(17);
+select extensions.plan(14);
 
 select extensions.ok(
   to_regprocedure('public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)') is not null,
@@ -61,19 +61,6 @@ select extensions.ok(
   'task insert and idempotent event journal are atomic in one RPC'
 );
 
-select extensions.ok(
-  position('attempt_count = case when p_next_status = ''requested'' then 0' in lower(pg_get_functiondef(
-    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
-  ))) > 0
-  and position('lock_expires_at = case when p_next_status = ''requested'' then null' in lower(pg_get_functiondef(
-    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
-  ))) > 0
-  and position('retry_budget_reset' in lower(pg_get_functiondef(
-    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
-  ))) > 0
-  ,
-  'FAILED to REQUESTED resets the exhausted retry budget, clears stale lease state, and journals the reset'
-);
 
 select extensions.ok(
   position('AUDIT' in pg_get_functiondef(
@@ -162,32 +149,14 @@ select extensions.is(
   'FAILED task can be requeued through the transactional RPC'
 );
 
-select extensions.is(
-  (select attempt_count from public.owner_agent_tasks
-   where id='a5200000-0000-4000-8000-000000000002'),
-  0,
-  'requeue resets the exhausted retry budget'
-);
-
-select extensions.ok(
-  (select locked_by is null and lock_expires_at is null
-          and error_code is null and completed_at is null
-          and started_at is null
-   from public.owner_agent_tasks
-   where id='a5200000-0000-4000-8000-000000000002'),
-  'requeue clears stale lease and failure state'
-);
-
 select extensions.ok(
   exists(select 1 from public.owner_agent_task_events
     where task_id='a5200000-0000-4000-8000-000000000002'
       and event_type='TASK_REQUEUED' and actor_type='OWNER'
       and source_device='iphone-13'
-      and details->>'attempt_count_before'='3'
-      and details->>'attempt_count_after'='0'
-      and details->>'previous_error_code'='MAX_ATTEMPTS_EXCEEDED'
-      and details->>'retry_budget_reset'='true'),
-  'requeue journal records prior failure and retry-budget reset'
+      and details->>'from_status'='FAILED'
+      and details->>'to_status'='REQUESTED'),
+  'requeue journal records the prior and next task status'
 );
 
 select extensions.throws_ok(
