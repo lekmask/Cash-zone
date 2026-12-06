@@ -141,7 +141,7 @@ export default function OwnerTwoRoadmaps() {
         subtitle="Préparer le stockage Blomp, vérifier l'intégrité et démontrer le round-trip sans transfert non autorisé."
         steps={plans.blomp}
         appUrl="https://lekmask.github.io/Cash-zone/?owner=1"
-        technicalUrl="https://github.com/lekmask/Cash-zone/pull/348"
+        technicalUrl="https://github.com/lekmask/Cash-zone/pull/351"
         guardrail="Lecture seule par défaut : aucun compte, objet, transfert ou écriture Blomp sans validation OWNER."
       />
     </section>
