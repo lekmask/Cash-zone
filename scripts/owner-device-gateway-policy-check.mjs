@@ -34,7 +34,7 @@ assert.match(migration, /set search_path = pg_catalog, public, auth, pg_temp/i);
 assert.match(migration, /owner_device_sync_task_terminal_state/);
 assert.match(migration, /owner_device_revoke_device/);
 assert.match(migration, /owner_device_commands c[\s\S]*c\.status='APPROVED'/);
-assert.match(migration, /revoke all on public\.owner_device_command_events from public, anon, authenticated/i);
+assert.match(migration, /revoke all on public\.owner_device_command_events from public, anon, authenticated, service_role/i);
 assert.match(cryptoClient, /exportKey\("jwk", pair\.privateKey\)/);
 assert.match(cryptoClient, /false, \["sign"\]/);
 assert.match(cryptoClient, /indexedDB\.open/);
