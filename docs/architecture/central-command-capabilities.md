@@ -24,6 +24,7 @@ La commande centrale **« Faire toutes ces tâches »** est l'entrée unique des
 14. **Traçabilité** — maintenir un registre des tâches, décisions, statuts, HEAD, workflows, résultats, PR et blocages ; lier chaque statut PROUVÉ à une preuve.
 15. **Rapports** — fournir état global, priorités, travaux terminés, en cours, bloqués, risques, coûts, prochaines dépendances et liens directs vers l'application, PR, CI et recette mobile.
 16. **Continuité conversationnelle** — réutiliser les décisions CASH ZONE déjà établies dans les discussions ; garder le projet séparé de SnapCenter AI ; ne pas prétendre fusionner les fils ChatGPT ou synchroniser leurs interfaces.
+19. **Deux commandes centrales indépendantes** — maintenir une commande centrale propre à l'iPhone SE et une autre propre à l'iPhone 13. Elles partagent l'infrastructure, l'architecture, les contrats techniques et les standards, mais conservent chacune leurs ordres, leur contexte conversationnel, leurs décisions, leur suivi et leur responsabilité. Aucune commande ne fusionne, ne réécrit ou ne valide les décisions de l'autre. Les échanges de résultats techniques ne valent pas synchronisation des conversations ; toute tâche déléguée garde sa provenance (SE ou iPhone 13).
 17. **Contrôle des répétitions** — comparer le HEAD et le périmètre avant un test ; ne pas relancer un contrôle inchangé déjà réussi ; revalider si le code, la configuration, l'environnement ou les dépendances ont changé.
 18. **Arrêt sûr** — poursuivre les tâches non protégées ; isoler les tâches bloquées ; expliquer précisément l'approbation ou la preuve manquante ; ne jamais franchir un verrou protégé.
 
@@ -78,6 +79,7 @@ Une autorisation doit préciser l'action, l'environnement et le périmètre. Une
 - Blomp reste le stockage mémoire objet choisi ; ne pas le remplacer par MEGA ou un autre fournisseur sans accord OWNER.
 - Le bonus OWNER de 30 % reste inchangé tant que sa base de calcul n'est pas clarifiée.
 - Les commandes et boutons de nos discussions ChatGPT ne sont pas à intégrer dans l'application CASH ZONE.
+- Les commandes centrales iPhone SE et iPhone 13 restent indépendantes ; elles partagent seulement l'infrastructure et l'architecture.
 - Ne pas déclarer les deux iPhone synchronisés, les fils fusionnés, les agents actifs ou le projet publié sans preuve.
 - Garder SnapCenter AI séparé de CASH ZONE.
 
