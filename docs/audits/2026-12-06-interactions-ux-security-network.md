@@ -174,3 +174,12 @@ Les comptes ci-dessous sont des occurrences de motifs dans les fichiers (et non 
 - Limite : analyse AST statique, pas navigateur, pas preuve d'appel réseau, pas validation des résultats métier, pas test physique iPhone ou Telegram. Les warnings sont à examiner manuellement, sans transformer automatiquement tous les contrôles en défauts.
 
 État appareil conservé séparément : iPhone SE PRÉPARÉ / NON EXÉCUTÉ; iPhone 13 PRÉPARÉ / NON EXÉCUTÉ; Telegram iOS réel NON EXÉCUTÉ.
+
+## Résultat CI du scanner source — HEAD 8f84c93
+
+- Quality checks push run 47612173022 : SUCCESS.
+- Quality checks PR run 47612177432 : SUCCESS.
+- Secret scan run 47612177453 : SUCCESS.
+- Pages build run 47612177466, job 145964093811 : SUCCESS; publication job 145964162247 : SKIPPED.
+- Scanner : 12 fichiers JSX/TSX parcourus, 358 éléments interactifs natifs recensés, 309 handlers recensés (192 Click, 80 Change, 6 Notice, 1 Navigate, 28 Submit, 2 MouseDown), 0 handler vide/non exécutable, 0 avertissement après prise en compte des boutons submit natifs dans les formulaires.
+- Le contrôle est statique; il ne prouve pas les actions réseau/métier ni les tests physiques.
