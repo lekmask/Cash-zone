@@ -197,3 +197,49 @@
   .om-header-actions button, .om-header-actions a { width:34px; }
   .om-identity-strip { padding:11px; }
 }
+
+
+/* iPhone 13 validated action palette — targeted message/prompt controls only. */
+.om-chat-quick-actions button,
+.om-chat-form > button {
+  --cz-action-text: #071426;
+  min-height: 42px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #16A34A;
+  color: var(--cz-action-text);
+  font: 800 12px Manrope, sans-serif;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.om-chat-quick-actions button:nth-child(2) { background: #3B82F6; }
+.om-chat-quick-actions button:nth-child(3) { background: #D97706; }
+.om-chat-quick-actions button:hover:not(:disabled),
+.om-chat-form > button:hover:not(:disabled) {
+  border-color: rgba(255,255,255,.55);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.om-chat-quick-actions button:focus-visible,
+.om-chat-form > button:focus-visible {
+  outline: 3px solid #F8FAFC;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgba(59,130,246,.35);
+}
+.om-chat-quick-actions button:disabled,
+.om-chat-form > button:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+  filter: saturate(.55);
+  transform: none;
+}
+.om-chat-form > button {
+  min-width: 46px;
+  padding: 0 13px;
+  background: #3B82F6;
+}
+@media (max-width: 620px) {
+  .om-chat-quick-actions button { min-height: 46px; text-align: left; }
+  .om-chat-form > button { min-width: 48px; }
+}
