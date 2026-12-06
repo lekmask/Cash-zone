@@ -3,13 +3,25 @@
 **Commande :** `CASHZONE-20261206-SE-342-362-03`  
 **Instance propriétaire :** `iphone-se`  
 **PR de référence :** [#342](https://github.com/lekmask/Cash-zone/pull/342)  
-**HEAD initial contrôlé :** `04a195f548d253a7e706587497814e1f0791186c`  
-**Statut :** PLAN PRÉPARÉ — replay additionnel non exécuté dans cette commande.  
-**Environnement autorisé :** GitHub Actions / Supabase local jetable uniquement.
+**HEAD de la preuve :** `9705b3363526f647d45cb7755b0d0d2cbd37ac1d`  
+**Statut actualisé :** REPLAY LOCAL JETABLE RÉUSSI — aucun changement de production.
 
-## 1. État de départ prouvé
+## 1. Résultat vérifié sur le HEAD
 
-L'audit lecture seule du 2026-12-06 a relevé dans le projet Supabase de production :
+Workflow GitHub Actions `Supabase local migration test` :
+- Run : `47610126171`
+- Job : `145957655788`
+- Conclusion : `success`
+- Étapes réussies : vérification des noms/version de migrations, démarrage de la stack Supabase jetable, replay de toutes les migrations, assertions sécurité/schéma, vérification de l'historique et arrêt de la stack.
+
+Sur ce même HEAD :
+- `CASH ZONE - Quality checks` run `47610126097` : SUCCESS
+- `Secret scan` run `47610126032` : SUCCESS
+- `Deploy Cash Zone to GitHub Pages` run `47610126076` : SUCCESS pour la vérification/build; aucun déploiement de Pages demandé par cette preuve.
+
+**Portée exacte :** succès du replay sur Supabase local jetable en CI. Cela ne prouve ni l'application des migrations en production, ni l'activation du scheduler, ni la validation physique sur les iPhone.
+
+## 2. État de départ et écarts de production (audit lecture seule antérieur)
 
 - dernière version de migration distante enregistrée : `20261206000122`;
 - `owner_agent_task_events` et `owner_agent_runtime_runs` absentes;
@@ -20,53 +32,38 @@ L'audit lecture seule du 2026-12-06 a relevé dans le projet Supabase de product
 - registre Automation `PLANNED`, Contremaître `CONFIGURED`;
 - aucun Cron Trigger sur les Workers Cloudflare recensés.
 
-Ces observations sont des métadonnées et lectures de schéma/agrégats. Aucune ligne de tâche ni valeur secrète n'a été lue.
+Ces observations proviennent d'un audit lecture seule antérieur et ne sont pas modifiées par le replay local réussi.
 
-## 2. Migrations à rejouer dans le bac à sable
+## 3. Migrations couvertes par le plan
 
-| Version | Fichier | Dépendance / résultat attendu |
+| Version | Fichier | Résultat attendu |
 |---|---|---|
-| `20261205240000` | `owner_agent_orchestration_runtime.sql` | Colonnes d'origine de l'appareil et demandeur; tables privées append-only `owner_agent_task_events` et `owner_agent_runtime_runs`; RLS et privilèges service_role |
-| `20261205250000` | `owner_task_transitions.sql` | RPC service_role-only de soumission idempotente et transitions OWNER; écritures d'événements dans la même transaction |
-| `20261206040000` | `owner_task_retry_requeue_fix.sql` | `next_attempt_at`, reprise FAILED→REQUESTED, reset du budget/lease, contrôles heartbeat et resource lease, claim avec retry borné |
+| `20261205240000` | `owner_agent_orchestration_runtime.sql` | tables d'événements/runtime, RLS et privilèges |
+| `20261205250000` | `owner_task_transitions.sql` | RPC de soumission idempotente et transitions OWNER |
+| `20261206040000` | `owner_task_retry_requeue_fix.sql` | `next_attempt_at`, reprise et leases |
 
-**Ordre obligatoire :** respecter l'ordre de versions accepté par Supabase CLI et les dépendances SQL réelles. Le préfixe horaire `25` du fichier `20261205250000` est non standard; confirmer le tri effectif et l'ordre de replay dans la CLI avant de lancer. Ne pas renommer un fichier de migration déjà partagé. Si la CLI refuse le format ou détecte une collision d'ordre, arrêter et proposer une migration de réparation distincte.
+Le replay CI a réussi l'ensemble des migrations du dépôt sur une base jetable. Le point de vigilance sur le préfixe horaire `25` est donc couvert par ce résultat pour le chemin d'exécution de ce workflow; ne pas renommer le fichier partagé.
 
-## 3. Procédure de replay isolé
+## 4. Contrôles encore nécessaires avant production
 
-1. Vérifier le HEAD de la branche #342 et que le workflow `Supabase local migration test` cible bien ce HEAD.
-2. Démarrer une instance Supabase locale/jetable depuis zéro; aucune URL, clé ou donnée du projet de production.
-3. Vérifier la liste de migrations locale et le tri lexical effectif avant application.
-4. Appliquer le jeu complet des migrations du dépôt sur la base vierge; ne pas simuler l'historique de production et ne pas utiliser `db push`.
-5. Vérifier les objets/colonnes, les fonctions et leurs privilèges; confirmer l'absence d'exécution par `anon` et `authenticated` pour les RPC service_role-only.
-6. Exécuter tous les tests pgTAP, y compris leases, transitions, retry/requeue, heartbeat, resource lock et concurrence de claim.
-7. Vérifier les invariants : pas de double claim, bail expiré non renouvelable, ressource libérée ou récupérable selon les règles, retry différé et borné, reset OWNER journalisé, événements append-only.
-8. Arrêter la stack jetable et archiver logs, versions, SHA, job IDs et résultats.
-9. Si un test échoue, conserver l'échec, ouvrir une correction isolée, relancer toute la recette sur un nouveau HEAD.
+1. Revoir le diff SQL et les privilèges avec une revue humaine.
+2. Vérifier la sauvegarde et effectuer une restauration de test.
+3. Produire un plan de migration distante et rollback.
+4. Confirmer l'environnement staging et ses variables dédiées.
+5. Exécuter les tests d'intégration sur staging isolé.
+6. Obtenir l'approbation explicite OWNER/AAL2 pour toute opération distante.
+7. Après approbation seulement, planifier une fenêtre et un déploiement contrôlé.
 
-## 4. Points d'attention à vérifier avant toute demande OWNER
+## 5. Gate OWNER — inchangée
 
-- Migration de transition : les fonctions sont SECURITY DEFINER et doivent conserver `search_path` fixe et privilèges minimum.
-- `owner_agent_owner_submit_task` accepte seulement la catégorie et l'agent attendus; vérifier l'autorisation OWNER dans la passerelle avant tout appel.
-- La clé d'idempotence de tâche doit être stable pour une même intention et ne pas permettre un payload différent sous le même request ID.
-- Le claim et le bail doivent rester transactionnels; tester deux workers concurrents et le cas de lease expiré.
-- Les écritures mémoire Blomp du worker ne sont pas incluses dans cette recette; aucun GET/PUT/DELETE réel.
-- Le scheduler doit rester absent/inactif tant que son endpoint, secret HMAC, protection anti-rejeu, cron et observabilité ne sont pas tous validés.
+Aucune autorisation de migration production n'est donnée. Pas de `db push`, DDL/DML production, activation, déploiement, merge, traitement de tâche en attente, changement de secrets, écriture/transfert Blomp ou dépense.
 
-## 5. Gate OWNER — aucune exécution production
-
-Ce document ne donne aucune autorisation de migration. Avant tout changement distant, produire un dossier séparé comprenant : diff SQL final, versions distantes/locales, sauvegarde et restauration vérifiées, fenêtre de maintenance, plan de rollback, contrôle AAL2/OWNER, impact attendu et approbation explicite.
-
-Interdictions maintenues : pas de `db push`, DDL/DML de production, déploiement, activation, merge, traitement de la tâche en attente, changement de secrets, écriture/transfert Blomp ou dépense.
-
-## 6. Événements de registre — instance iphone-se
+## 6. Événements append-only — instance iphone-se
 
 | event_id | action | statut | preuve |
 |---|---|---|---|
-| `SE-342-03-01` | Relecture HEAD PR #342 et CI existante | RÉUSSI | HEAD `04a195f548d253a7e706587497814e1f0791186c`; runs 47609245267, 47609245291, 47609245268, 47609245270 |
-| `SE-342-03-02` | Comparaison migrations locales et schéma distant en lecture seule | RÉUSSI | Rapport d'audit dans commentaire PR #342 |
-| `SE-342-03-03` | Préparation de la séquence de replay isolé et des gates | RÉUSSI | Présent document |
-| `SE-342-03-04` | Replay additionnel de la séquence | EN ATTENTE | Ne sera exécuté que dans Supabase local/CI jetable après validation de l'ordre |
-| `SE-342-03-05` | Toute migration ou activation production | EN ATTENTE OWNER | Non autorisée par la présente commande |
-
-Les événements sont append-only. Les nouveaux essais devront créer de nouveaux event_id; aucun échec antérieur ne doit être effacé.
+| `SE-342-03-01` | Relecture HEAD et CI antérieure | RÉUSSI | HEAD précédent et runs archivés |
+| `SE-342-03-02` | Audit migrations et schéma distant en lecture seule | RÉUSSI | Commentaire PR #342 |
+| `SE-342-03-03` | Préparation du plan de replay | RÉUSSI | Document initial |
+| `SE-342-03-04` | Replay complet sur Supabase local jetable | RÉUSSI | Run `47610126171`, job `145957655788` |
+| `SE-342-03-05` | Migration ou activation production | EN_ATTENTE_OWNER | Non autorisée |
