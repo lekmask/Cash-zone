@@ -4,6 +4,7 @@ import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { getAiMemoryPermissionPlan, getAiMemoryReadScopePlan } from "../_shared/ai-memory-permissions.ts";
 import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { groupConversationArchiveMessages, redactConversationArchiveText } from "../_shared/ai-memory-archive.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
 const origins = new Set([
@@ -123,9 +124,85 @@ Deno.serve(async request => {
         configured,
         agent_key: agent,
         scopes: ["PRIVATE", "SHARED"],
-        writes_enabled: configured && settings?.writes_enabled === true && settings?.ai_memory_writes_enabled === true,
+        writes_enabled: configured && settings?.writes_enabled === true && settings?.ai_memory_writes_enabled === true && Boolean(settings?.roundtrip_verified_at),
         roundtrip_verified_at: settings?.roundtrip_verified_at || null
       });
+    }
+
+    if (action === "archive_conversation") {
+      const archiveAgent = "owner-control-agent";
+      if (agent !== archiveAgent) return json({ error: "Agent d'archivage non autorisé." }, 403);
+      const conversationId = clean(body?.conversation_id, 64);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)) {
+        return json({ error: "Identifiant de conversation invalide." }, 400);
+      }
+      const blocked = await enforceRequiredPermissions(archiveAgent, ["memory.write.own"]);
+      if (blocked) return blocked;
+      if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true || !settings?.roundtrip_verified_at) {
+        return json({ code: "AI_MEMORY_ARCHIVE_LOCKED", error: "Archivage verrouillé jusqu'à activation OWNER et validation réelle du round-trip Blomp." }, 503);
+      }
+      const { data: conversation, error: conversationError } = await admin.from("assistant_conversations")
+        .select("id,assistant_scope").eq("id", conversationId).eq("user_id", ownerId).maybeSingle();
+      if (conversationError) throw conversationError;
+      if (conversation?.assistant_scope !== "owner") return json({ error: "Conversation OWNER introuvable." }, 404);
+
+      const { data: messageRows, error: messageError } = await admin.from("assistant_messages")
+        .select("request_id,role,content,created_at")
+        .eq("conversation_id", conversationId).eq("user_id", ownerId)
+        .order("created_at", { ascending: false }).limit(1000);
+      if (messageError) throw messageError;
+      const groups = groupConversationArchiveMessages(messageRows || []);
+      if (!groups.length) return json({ ok: true, archived_count: 0, skipped_count: 0 });
+
+      const conversationTag = `conversation:${conversationId}`;
+      const { data: existingRows, error: existingError } = await admin.from("ai_memory_records")
+        .select("tags").eq("owner_id", ownerId).eq("agent_key", archiveAgent)
+        .eq("scope", "PRIVATE").contains("tags", [conversationTag]).order("updated_at", { ascending: false }).limit(1000);
+      if (existingError) throw existingError;
+      const archivedRequests = new Set((existingRows || []).flatMap(row =>
+        (Array.isArray(row.tags) ? row.tags : []).filter(tag => typeof tag === "string" && tag.startsWith("request:"))
+          .map(tag => tag.slice("request:".length))
+      ));
+
+      const account = await resolveBlompStorageAccount(admin, ownerId, "IA_MEMORY");
+      let archivedCount = 0, skippedCount = 0;
+      try {
+        for (const group of groups) {
+          if (archivedRequests.has(group.requestId)) { skippedCount++; continue; }
+          const title = `Conversation OWNER · ${group.createdAt.slice(0, 10)}`;
+          const safeMessages = group.messages.map(message => ({
+            role: message.role,
+            created_at: message.createdAt,
+            content: redactConversationArchiveText(message.content).slice(0, 6000)
+          }));
+          const content = JSON.stringify({ conversation_id: conversationId, request_id: group.requestId, messages: safeMessages });
+          const payload = JSON.stringify({
+            version: 1, owner_id: ownerId, agent_key: archiveAgent, scope: "PRIVATE",
+            memory_type: "knowledge", title, content, created_at: group.createdAt
+          });
+          const bytes = new TextEncoder().encode(payload);
+          if (bytes.byteLength > 65536) { skippedCount++; continue; }
+          const key = `owner/${ownerId}/agents/${archiveAgent}/conversations/${conversationId}/${group.requestId}.json`;
+          const encrypted = await encryptBlompPayload(account, bytes, key);
+          await account.client.send(new PutObjectCommand({
+            Bucket: account.bucket, Key: key, Body: encrypted,
+            ContentType: "application/octet-stream", ContentLength: encrypted.byteLength
+          }));
+          const { error: insertError } = await admin.from("ai_memory_records").insert({
+            owner_id: ownerId, agent_key: archiveAgent, scope: "PRIVATE", memory_type: "knowledge",
+            title, summary: redactConversationArchiveText(group.messages.find(message => message.role === "user")?.content || "").slice(0, 1200),
+            tags: [conversationTag, `request:${group.requestId}`, "auto-archive"],
+            object_key: key, content_bytes: bytes.byteLength, storage_account_id: account.id
+          });
+          if (insertError && insertError.code !== "23505") throw insertError;
+          archivedRequests.add(group.requestId);
+          archivedCount++;
+          await audit(archiveAgent, "WRITE", null, "SUCCESS", {
+            conversation_id: conversationId, request_id: group.requestId, storage_account_id: account.id
+          });
+        }
+      } finally { account.client.destroy(); }
+      return json({ ok: true, archived_count: archivedCount, skipped_count: skippedCount, agent_key: archiveAgent });
     }
 
     if (action === "context" || action === "list") {
@@ -177,8 +254,8 @@ Deno.serve(async request => {
       const plan = getAiMemoryPermissionPlan(action, scope);
       const blocked = await enforceRequiredPermissions(agent, plan.required);
       if (blocked) return blocked;
-      if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true) {
-        return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Écriture mémoire verrouillée. Vérifie les comptes, les routes et le test de aller-retour dans Memory Cloud." }, 503);
+      if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true || !settings?.roundtrip_verified_at) {
+        return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Écriture mémoire verrouillée jusqu'à validation réelle du round-trip Blomp et activation OWNER." }, 503);
       }
       const title = clean(body?.title, 180);
       const content = clean(body?.content, 8000);
