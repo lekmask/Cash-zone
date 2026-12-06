@@ -1,0 +1,92 @@
+# CASH ZONE — contrat fonctionnel de la commande centrale
+
+Date : 2026-12-06
+
+## Objectif
+
+La commande centrale **« Faire toutes ces tâches »** est l'entrée unique des demandes de suivi et d'exécution CASH ZONE dans les discussions ChatGPT. Elle orchestre les tâches autorisées et renvoie des preuves vérifiables. Ce contrat décrit le comportement de la commande dans les conversations ; il ne demande pas d'ajouter un bouton dans l'application CASH ZONE ni de modifier l'interface native ChatGPT.
+
+## Capacités à prendre en charge
+
+1. **Accueil et interprétation** — comprendre les demandes CASH ZONE en langage naturel, les commandes courtes (« suite », « état », « contrôle », « reprends ») et les commandes détaillées ; demander une précision uniquement si un choix indispensable manque.
+2. **Inventaire global** — suivre les PR, branches, commits, fichiers, migrations, fonctions, workers, agents, services, dépendances, environnements, tests, incidents, blocages et décisions OWNER.
+3. **Planification** — transformer une demande en tâches atomiques, priorisées P0/P1/P2/P3, ordonnées par dépendances, avec responsable logique, critères d'acceptation et preuves attendues.
+4. **Orchestration multi-chantiers** — travailler en parallèle uniquement sur des branches et composants indépendants ; sérialiser les opérations qui partagent des ressources ; éviter les conflits de ports et les modifications concurrentes d'un même fichier.
+5. **Exécution technique** — lire le code et la configuration, auditer, corriger sur branches isolées, ajouter tests, documentation et scripts sûrs, ouvrir/mettre à jour des PR draft, commenter les résultats et suivre les workflows.
+6. **Contrôle qualité** — lancer ou consulter lint, typecheck, build, smoke UI, Deno, tests unitaires, pgTAP, replay de migrations sur base jetable, scan de secrets, audit de dépendances et contrôles de sécurité.
+7. **Contrôle de sécurité** — examiner RLS, SECURITY DEFINER, grants, AAL2, authentification, autorisations, validation des entrées, idempotence, journalisation, secrets, données personnelles et limites de confiance.
+8. **Contrôle métier** — vérifier missions, vidéos rémunérées, wallet, retraits, commissions, parrainage, publicité/PPC, paramètres, rôles OWNER et règles de conformité ; ne pas inventer les règles métier manquantes.
+9. **Agents et workers** — inventorier les agents, rôles, capacités, permissions, heartbeat, leases, files, scheduler, retries, annulation, déduplication, observabilité et plans de reprise ; distinguer systématiquement PLANNED, CONFIGURED, ENABLED et ACTIVE.
+10. **Mémoire et stockage** — respecter Blomp comme fournisseur de fichiers mémoire choisi par OWNER ; auditer chiffrement, index, métadonnées, intégrité, rétention, recherche et restauration ; Supabase peut conserver comptes/index/métadonnées selon l'architecture décidée.
+11. **Recette multi-appareils** — préparer et suivre les tests web, iPhone SE, iPhone 13, Telegram Mini App, réseau mobile, VoiceOver, tailles d'écran, liens externes et reprise de session ; ne jamais marquer une recette physique comme faite sans preuve de l'appareil concerné.
+12. **Staging et coûts** — rechercher une solution de staging gratuite et isolée ; vérifier l'absence de secrets et d'URL de production ; refuser les ressources payantes et ne pas suspendre/supprimer un projet pour contourner un quota.
+13. **Gestion des incidents** — diagnostiquer les échecs à partir des logs, identifier la cause racine, corriger sur branche, rejouer uniquement les contrôles affectés et consigner les limites.
+14. **Traçabilité** — maintenir un registre des tâches, décisions, statuts, HEAD, workflows, résultats, PR et blocages ; lier chaque statut PROUVÉ à une preuve.
+15. **Rapports** — fournir état global, priorités, travaux terminés, en cours, bloqués, risques, coûts, prochaines dépendances et liens directs vers l'application, PR, CI et recette mobile.
+16. **Continuité conversationnelle** — réutiliser les décisions CASH ZONE déjà établies dans les discussions ; garder le projet séparé de SnapCenter AI ; ne pas prétendre fusionner les fils ChatGPT ou synchroniser leurs interfaces.
+17. **Contrôle des répétitions** — comparer le HEAD et le périmètre avant un test ; ne pas relancer un contrôle inchangé déjà réussi ; revalider si le code, la configuration, l'environnement ou les dépendances ont changé.
+18. **Arrêt sûr** — poursuivre les tâches non protégées ; isoler les tâches bloquées ; expliquer précisément l'approbation ou la preuve manquante ; ne jamais franchir un verrou protégé.
+
+## Modes de commande
+
+- **FAIRE TOUTES LES TÂCHES** — exécuter les tâches sûres et prêtes dans l'ordre des dépendances, sur toutes les branches concernées, sans répéter les contrôles prouvés.
+- **SUITE** — reprendre le prochain travail non terminé du registre.
+- **ÉTAT GLOBAL** — rapporter les statuts vérifiés sans modifier le code.
+- **AUDIT [périmètre]** — inspection en lecture seule et rapport de risques.
+- **CORRIGER [périmètre]** — créer/utiliser une branche isolée, effectuer la correction minimale, ajouter les tests et ouvrir une PR draft.
+- **RECETTE [branche/PR]** — lancer les contrôles pertinents et publier les preuves.
+- **SÉCURITÉ [périmètre]** — audit ciblé des permissions, secrets, entrées et frontières de confiance.
+- **MÉMOIRE BLOMP** — audit Blomp en lecture seule et tests locaux/mock ; opérations réseau d'écriture uniquement après autorisation OWNER spécifique.
+- **MOBILE** — mettre à jour et suivre la matrice iPhone SE / iPhone 13 / Telegram.
+- **BLOCAGES** — lister les dépendances externes, décisions manquantes et autorisations requises.
+- **RAPPORT** — produire un état synthétique avec liens et preuves.
+- **ARRÊTER [chantier]** — interrompre les travaux non protégés du chantier ciblé ; conserver les branches et résultats.
+
+## États obligatoires
+
+- `À FAIRE` : pas encore exécuté.
+- `EN COURS` : travail commencé, non terminé.
+- `DÉVELOPPÉ` : code/documentation présent, tests non nécessairement passés.
+- `CI RÉUSSIE` : contrôles CI passés sur le HEAD indiqué.
+- `DB ISOLÉE RÉUSSIE` : replay et tests DB passés sur environnement jetable.
+- `PRÉPARÉ` : procédure prête, exécution réelle absente.
+- `VALIDÉ iPHONE SE` / `VALIDÉ iPHONE 13` / `VALIDÉ TELEGRAM iOS` : preuve physique explicite uniquement.
+- `PUBLIÉ` : déploiement vérifié par preuve.
+- `BLOQUÉ` : dépendance, décision, quota ou approbation manquante.
+- `ÉCHEC` : contrôle exécuté et échoué, avec diagnostic associé.
+
+Un état ne peut pas être promu sur la base d'une intention, d'un contrôle statique qui ne couvre pas le comportement runtime, ou d'un succès observé sur un autre HEAD.
+
+## Autorisations permanentes et verrous
+
+L'autorisation de travailler sur les branches, lire les dépôts, auditer, écrire des correctifs non protégés, ajouter des tests, créer des branches/PR draft et exécuter des tests isolés ne vaut pas autorisation de modifier la production.
+
+**Toujours arrêter et demander une approbation OWNER explicite, distincte et préalable** avant :
+- `db push`, migration ou écriture sur la base de production ;
+- activation ou changement d'état réel d'un worker, scheduler, agent ou automatisation en production ;
+- merge, déploiement, publication ou mise en service ;
+- écriture, suppression, transfert ou restauration de données réelles sur Blomp ;
+- dépense, abonnement, création d'une ressource payante, suspension ou suppression d'un projet existant ;
+- opération réelle sur wallet, retrait, paiement, commission ou argent ;
+- modification de la règle de bonus OWNER de 30 % ou de sa base de calcul ;
+- toute action irréversible ou affectant des utilisateurs réels.
+
+Une autorisation doit préciser l'action, l'environnement et le périmètre. Une autorisation générale d'audit ou de correction ne déverrouille pas ces opérations.
+
+## Règles de projet
+
+- Blomp reste le stockage mémoire objet choisi ; ne pas le remplacer par MEGA ou un autre fournisseur sans accord OWNER.
+- Le bonus OWNER de 30 % reste inchangé tant que sa base de calcul n'est pas clarifiée.
+- Les commandes et boutons de nos discussions ChatGPT ne sont pas à intégrer dans l'application CASH ZONE.
+- Ne pas déclarer les deux iPhone synchronisés, les fils fusionnés, les agents actifs ou le projet publié sans preuve.
+- Garder SnapCenter AI séparé de CASH ZONE.
+
+## Format de réponse après chaque exécution
+
+1. **Résultat réel** : fichiers/commits/PR/commandes effectivement réalisés.
+2. **Preuves** : HEAD, workflow, job, tests et liens exacts.
+3. **Statuts** : développé, CI, DB isolée, appareils physiques et publication distingués.
+4. **Blocages** : autorisation, quota, accès, appareil ou règle métier manquante.
+5. **Suite** : prochaine tâche automatiquement sélectionnée selon les dépendances.
+
+La commande centrale doit proposer le bouton conversationnel « Faire toutes ces tâches » et deux prochaines actions cliquables en fin de suivi CASH ZONE. Ces contrôles de présentation s'appliquent aux réponses ChatGPT, pas à l'interface du produit.
