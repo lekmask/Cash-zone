@@ -67,3 +67,26 @@ Deno.test("Blomp archive PUT rejects invalid keys and empty encrypted bodies bef
   if (!keyRejected || !bodyRejected) throw new Error("Invalid S3 PUT arguments were not rejected");
   if (sends !== 0) throw new Error("Invalid S3 PUT unexpectedly reached transport");
 });
+
+Deno.test("concurrent Blomp archive retries converge on one deterministic mock object key", async () => {
+  const { putBlompEncryptedObject } = await import("./blomp-storage-runtime.ts");
+  const objects = new Map<string, Uint8Array>();
+  let putCount = 0;
+  const mockAccount = { bucket: "cash-zone-test", client: {} } as any;
+  const key = "owner/test/agents/owner-control-agent/conversations/thread/request.json";
+  const encrypted = new Uint8Array([67, 90, 69, 78, 67, 49, 4, 5, 6]);
+  const send = async (command: any) => {
+    putCount += 1;
+    const input = command.input as { Key: string; Body: Uint8Array };
+    await Promise.resolve();
+    objects.set(input.Key, input.Body);
+    return {};
+  };
+  await Promise.all([
+    putBlompEncryptedObject(mockAccount, key, encrypted, send),
+    putBlompEncryptedObject(mockAccount, key, encrypted, send)
+  ]);
+  if (putCount !== 2) throw new Error("Expected two simulated concurrent PUT attempts");
+  if (objects.size !== 1 || !objects.has(key)) throw new Error("Concurrent retries did not converge on the deterministic object key");
+  if (objects.get(key)?.byteLength !== encrypted.byteLength) throw new Error("Mock object body was not retained");
+});
