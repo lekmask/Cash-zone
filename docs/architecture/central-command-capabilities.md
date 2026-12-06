@@ -73,6 +73,78 @@ Chaque instance conserve son propre registre conversationnel et son propre état
 
 Les boutons « Faire toutes ces tâches », « Suivre tout », « Suite », « Reprendre », « Vérifier » et « Valider » sont des commandes interactives des discussions ChatGPT. Ils ne sont pas des boutons de l'application CASH ZONE et ne synchronisent pas les fils natifs entre appareils.
 
+
+## Journal exhaustif des commandes et des actions
+
+### Règle d'intégration à la commande globale
+
+Chaque réception de **FAIRE TOUTES CES TÂCHES** ouvre une entrée de journal de commande pour l'instance qui a reçu le message. Chaque sous-tâche, contrôle, appel d'outil, modification de fichier, commit, lancement CI, commentaire, reprise, décision de blocage et résultat constitue ensuite une entrée d'action distincte reliée à cette commande. Les commandes courtes (**SUIVRE TOUT**, **SUITE**, **REPRENDRE**, **VÉRIFIER**, **VALIDER**, **AUDIT**, **CORRIGER**, **RECETTE**, **SÉCURITÉ**, **MOBILE**, **MÉMOIRE BLOMP**, **BLOCAGES**, **RAPPORT**) sont également journalisées lorsqu'elles sont reçues et traitées.
+
+Le journal est une trace d'audit factuelle, pas une autorisation : enregistrer une action ne la rend pas autorisée et ne permet jamais de franchir un verrou OWNER.
+
+### Événements à consigner
+
+1. Réception de la commande et interprétation retenue.
+2. Création ou sélection du plan, des tâches et de leurs dépendances.
+3. Début, pause, reprise, fin, échec, abandon ou blocage de chaque tâche.
+4. Chaque contrôle effectivement exécuté : commande/outil, périmètre, environnement, résultat et limites.
+5. Chaque lecture ou modification de dépôt : fichier, branche, commit/HEAD avant et après, PR liée.
+6. Chaque exécution CI : workflow, run ID, job ID, commit testé, conclusion et lien de preuve.
+7. Chaque diagnostic : symptôme observé, cause confirmée ou hypothèse, correction et test de non-régression.
+8. Chaque décision de séquencement, déduplication, report ou exclusion, avec sa raison.
+9. Chaque demande d'approbation OWNER, sa portée, son état (requise, accordée explicitement, refusée ou expirée) et l'opération qui reste verrouillée. Ne jamais déduire une approbation du silence.
+10. Chaque résultat mobile, en distinguant préparation, émulation, test navigateur et preuve physique sur l'appareil identifié.
+11. Chaque événement Blomp/Supabase, en distinguant audit en lecture seule, test local/mock et opération réelle autorisée.
+12. Le résumé final et les prochaines actions proposées.
+
+### Champs minimaux d'une entrée
+
+- `event_id` unique et `occurred_at` horodaté en UTC.
+- `instance_id` obligatoire : `iphone-se` ou `iphone-13`.
+- `command_id`, `task_id` et `parent_event_id` pour relier l'action à la commande et à sa dépendance.
+- `event_type`, `action`, `status`, `attempt` et motif de reprise/déduplication le cas échéant.
+- `actor` (utilisateur, assistant, agent ou automatisation) sans attribuer à un agent une autorité OWNER.
+- `repository`, `branch`, `commit_sha`/HEAD, fichier ou ressource concernés, lorsque pertinents.
+- `environment` explicite (local jetable, preview, staging, production, appareil physique) ; ne jamais omettre l'environnement d'une opération sensible.
+- `evidence` : URL ou identifiant de workflow/job, sortie de test, PR, commit ou référence de preuve ; si aucune preuve n'existe, inscrire explicitement « aucune preuve disponible ».
+- `owner_gate` : non requis, requis, accordé explicitement, refusé ; référence à la demande d'approbation si elle existe.
+- `summary` factuel, `error`/blocage éventuel et `next_action`.
+
+### Statuts et intégrité du journal
+
+- États d'événement : `REÇU`, `PLANIFIÉ`, `DÉMARRÉ`, `RÉUSSI`, `ÉCHEC`, `BLOQUÉ`, `IGNORÉ_DÉJÀ_PROUVÉ`, `EN_ATTENTE_OWNER`, `ANNULÉ`.
+- Les événements sont append-only : ne pas effacer ni réécrire une action passée. Une correction se fait par un nouvel événement qui référence l'événement corrigé.
+- Une relance crée une nouvelle tentative et un nouvel événement ; elle ne remplace pas l'échec antérieur.
+- Une tâche déjà prouvée sur le même HEAD et le même environnement peut être marquée `IGNORÉ_DÉJÀ_PROUVÉ`, avec le lien vers la preuve réutilisée.
+- Une preuve liée à un autre commit, une autre instance ou un autre appareil ne valide pas cette tâche.
+- Les heures sont conservées en UTC ; les rapports peuvent afficher l'heure locale en plus.
+- Ne jamais inscrire de secret, jeton, mot de passe, clé privée, contenu d'en-tête d'authentification ou donnée personnelle inutile. Les valeurs sensibles sont masquées ; journaliser seulement le nom de la variable et le résultat du contrôle de présence/absence.
+
+### Cloisonnement iPhone SE / iPhone 13
+
+Le journal est partitionné par `instance_id`. La commande globale de l'iPhone SE écrit exclusivement dans le journal `iphone-se` ; celle de l'iPhone 13 écrit exclusivement dans `iphone-13`. Les identifiants, clés d'idempotence, tentatives, statuts, décisions et historiques restent propres à chaque partition.
+
+Une action sur une ressource technique commune (PR, branche, workflow ou service) peut être référencée depuis les deux journaux, mais chaque instance consigne séparément sa propre demande, son suivi et son interprétation. Un événement de l'autre instance peut être cité comme preuve externe avec sa provenance ; il ne copie pas l'ordre, ne change pas le statut local et ne vaut jamais validation croisée.
+
+### Affichage obligatoire après « Faire toutes ces tâches »
+
+Le compte rendu présente, dans l'ordre :
+1. l'identifiant de commande et l'instance concernée ;
+2. les actions terminées avec leurs preuves ;
+3. les actions en cours et leur dernier événement ;
+4. les échecs avec diagnostic et tentative la plus récente ;
+5. les actions bloquées et l'approbation OWNER manquante, sans la demander implicitement ;
+6. les actions ignorées parce qu'une preuve identique est encore valide ;
+7. les prochaines actions, dans l'ordre des dépendances.
+
+Les commandes **SUIVRE TOUT** et **RAPPORT** doivent pouvoir reconstituer ce bilan à partir des entrées de l'instance, sans inventer d'événement absent.
+
+### Persistance et limites
+
+Le journal conversationnel de chaque instance est tenu dans sa discussion ChatGPT et les résultats techniques peuvent être référencés par des identifiants et liens du dépôt/CI. Le présent contrat ne prétend pas créer une synchronisation native des fils ChatGPT ni garantir une persistance inter-conversations que la plateforme ne fournit pas.
+
+L'archivage durable chiffré sur Blomp et l'indexation éventuelle dans Supabase restent des chantiers techniques distincts : tant que leur configuration, les contrôles de sécurité et une autorisation OWNER spécifique ne sont pas prouvés, aucune écriture, aucun transfert et aucune restauration réelle ne sont effectués. Le journal de commande doit alors signaler explicitement cette limite et conserver les références disponibles dans le fil courant.
+
 ## Modes de commande
 
 - **FAIRE TOUTES LES TÂCHES** — exécuter les tâches sûres et prêtes dans l'ordre des dépendances, sur toutes les branches concernées, sans répéter les contrôles prouvés.
