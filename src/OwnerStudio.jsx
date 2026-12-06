@@ -28,6 +28,21 @@ const NAV = [
 ];
 
 const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
+
+const FOREMAN_FALLBACK_ACTIONS = [
+  { label: "Continuer l’analyse", prompt: "Contremaître : poursuis l’analyse de la mission en cours, actualise les faits et les prédictions, puis propose la prochaine étape sûre." },
+  { label: "Préparer les vérifications", prompt: "Contremaître : prépare les contrôles, critères d’acceptation et tests nécessaires pour valider la solution proposée, sans exécuter d’action de production." }
+];
+
+function parseForemanMessage(value) {
+  const actions = [];
+  const text = String(value || "").replace(/^\\[\\[ACTION_([12]):\\s*(.*?)\\s*::\\s*(.*?)\\]\\]\\s*$/gm, (_match, number, label, prompt) => {
+    if (actions.length < 2 && label.trim() && prompt.trim()) actions.push({ number: Number(number), label: label.trim(), prompt: prompt.trim() });
+    return "";
+  }).trim();
+  actions.sort((a, b) => a.number - b.number);
+  return { text, actions };
+}
 const OWNER_DASHBOARDS = [
   { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
   { id: "manager", label: "Manager avancé", description: "Vue générale du poste de pilotage et des équipes", section: "Vue générale", icon: Crown },
@@ -822,13 +837,15 @@ export default function OwnerStudio() {
                 <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")} disabled={!chatConversationId||chatBusy}>Autre solution</button>
               </div>
             </div>}
-            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}
-              {item.role==="assistant"&&index===chat.length-1&&!chatBusy&&<div className="om-chat-quick-actions">
-                <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")}>Continuer</button>
-                <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")}>Appliquer la solution</button>
-                <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")}>Autre solution</button>
-              </div>}
-            </article>)}
+            {chat.map((item,index)=>{
+              const parsed = item.role === "assistant" ? parseForemanMessage(item.text) : { text: item.text, actions: [] };
+              const actions = parsed.actions.length ? parsed.actions : item.role === "assistant" ? FOREMAN_FALLBACK_ACTIONS : [];
+              return <article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{parsed.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}
+                {item.role==="assistant"&&index===chat.length-1&&!chatBusy&&<div className="om-chat-quick-actions">
+                  {actions.slice(0,2).map((action,actionIndex)=><button type="button" key={action.number||actionIndex} onClick={()=>sendToAgent(null,action.prompt)}>{action.label}</button>)}
+                </div>}
+              </article>;
+            })}
             {chatBusy&&<p className="om-muted">Les équipes analysent en parallèle et consolident leurs rapports…</p>}
           </div>
           {chatError&&<p className="om-error" role="alert">{chatError}</p>}
