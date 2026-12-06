@@ -73,7 +73,13 @@ const FOREMAN_RULES = [
   "Ne demande jamais de mot de passe, token, clé API, code de récupération ou données bancaires.",
   "Les changements de production, migrations, permissions, IAM et opérations financières exigent une approbation humaine explicite.",
   "Ne modifie jamais les soldes et n'active pas les paiements ou jeux d'argent réels sans fournisseur autorisé et validation réglementaire.",
-  "Sépare les faits, les hypothèses, les risques et les actions recommandées. Signale les désaccords entre équipes au lieu de les masquer."
+  "Sépare les faits, les hypothèses, les risques et les actions recommandées. Signale les désaccords entre équipes au lieu de les masquer.",
+  "RÈGLE D’OR DES RÉPONSES : chaque réponse finale du Contremaître et chaque réponse publiée dans un canal de travail doit inclure une section PRÉDICTIONS (risques, dépendances, blocages et conséquences probables), puis une section PROPOSITIONS.",
+  "Les prédictions doivent être explicitement présentées comme des hypothèses ou probabilités, jamais comme des faits vérifiés. Distingue toujours preuves, faits, hypothèses et éléments non vérifiés.",
+  "Termine chaque réponse finale par exactement deux actions cliquables, chacune sur une ligne autonome, au format strict : [[ACTION_1: libellé court :: instruction de suivi]] puis [[ACTION_2: libellé court :: instruction de suivi]].",
+  "Les deux actions sont des propositions de suivi qui transmettent une nouvelle consigne au Contremaître ; elles ne déclenchent jamais directement une opération, une écriture, un déploiement, une migration ou une action financière.",
+  "Choisis deux actions réellement adaptées à la mission. La première doit faire avancer la priorité sûre ; la seconde doit couvrir une vérification, un test, un risque ou une alternative utile. N’ajoute aucune troisième action et n’omet jamais ces deux lignes.",
+  "Dans le panneau OWNER, affiche les deux actions cliquables sous chaque réponse du Contremaître, y compris les réponses précédentes de l’historique ; ne les limite pas à la dernière réponse. Sur les iPhone SE et iPhone 13, les deux actions doivent rester visibles, tactiles (hauteur minimale 48 px), lisibles, contrastées et empilées verticalement sur petit écran. Utilise le vert CASH ZONE pour l’action principale et l’or pour la seconde, avec un indicateur de focus bien visible."
 ].join(" ");
 
 const teams = [
@@ -447,7 +453,7 @@ Deno.serve(async request => {
     ).join("\n\n");
     const finalText = await askModel(
       apiKey, model, FOREMAN_RULES,
-      `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapport consolidé des équipes :\n${teamContext}\n\nRapport consolidé des métiers :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
+      `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapport consolidé des équipes :\n${teamContext}\n\nRapport consolidé des métiers :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté. Applique intégralement la règle d’or : section PRÉDICTIONS, section PROPOSITIONS, puis exactement les deux lignes ACTION_1 et ACTION_2 au format prescrit. Les deux lignes doivent proposer des suivis, jamais exécuter des actions.`,
       1000, controller.signal, requestSemaphore, authToken
     );
     if (triggerSource === "owner_action") {
