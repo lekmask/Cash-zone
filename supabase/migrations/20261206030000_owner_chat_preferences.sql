@@ -1,4 +1,5 @@
 -- Persist OWNER chat presentation preferences across browsers and devices.
+-- This is additive; existing conversations and messages are left untouched.
 -- Access is mediated exclusively by owner-agent-command after OWNER + AAL2 checks.
 create table if not exists public.owner_chat_preferences (
   owner_id uuid primary key,
