@@ -72,3 +72,29 @@ These observations are point-in-time. Re-run read-only checks immediately before
 ## Current decision
 
 BLOCKED for production execution. This document is a repair specification, not proof of implementation, deployment, or task completion.
+
+
+## Mandatory paired-iPhone tool parity (OWNER requirement, 2026-12-06)
+
+Both iPhone SE and iPhone 13 must expose the same complete shared catalogue of available CASH ZONE tools, agents, centres, APIs, services, and workflows. A tool must not be hidden or reserved to one phone merely because of device identity.
+
+This is capability parity, not a bypass of authorization:
+- Both phones enter through the same Centre OWNER central.
+- Requests then pass through Centre de commande and Centre de pilotage before server-side execution.
+- Each device retains its own enrolled cryptographic identity, session, AAL2 proof, audit provenance, and independent approval responsibility.
+- Per-tool authorization, role, risk policy, and approval requirements remain enforced server-side for both devices. A device cannot gain rights merely by claiming to be the other phone.
+- A common, server-derived tool catalogue must report each tool's availability, required permission/AAL level, health, supported actions, and last verified time to both clients.
+- Missing, unhealthy, or unauthorized tools must be shown as blocked/unavailable with a diagnostic reason; clients must not simulate success or silently omit capabilities.
+- The server-side worker/scheduler/runtime remains independent of either phone being connected.
+
+Required parity tests:
+1. Compare tool catalogue IDs and versions returned to both enrolled devices; the available catalogue must match.
+2. Compare action schemas and supported operations for each shared tool.
+3. Verify both devices can initiate every action for which their current server-side authorization permits access.
+4. Verify privileged actions still require the appropriate OWNER/AAL2 and pilotage approvals on either device.
+5. Verify revoking one device blocks that device without removing the other device's access.
+6. Verify tool health/disabled states propagate consistently to both clients.
+7. Verify shared journal records the true source device and independent approver.
+8. Verify no client can invoke a hidden/unlisted tool or bypass the central workflow.
+
+Physical iPhone SE and iPhone 13 acceptance remains a separate manual gate. This requirement is not considered implemented or validated merely because it is documented.
