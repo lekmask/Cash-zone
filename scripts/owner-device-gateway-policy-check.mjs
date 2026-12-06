@@ -30,6 +30,7 @@ assert.match(migration, /revoke insert, update, delete on table public\.owner_ag
 assert.match(migration, /v_command\.device_id = p_approver_device_id/);
 assert.doesNotMatch(migration, /v_command\.actor_user_id = p_approver_user_id/);
 assert.match(migration, /owner_device_command_events_immutable/);
+assert.match(migration, /set search_path = pg_catalog, public, auth, pg_temp/i);
 assert.match(migration, /owner_device_sync_task_terminal_state/);
 assert.match(migration, /owner_device_revoke_device/);
 assert.match(migration, /owner_device_commands c[\s\S]*c\.status='APPROVED'/);
