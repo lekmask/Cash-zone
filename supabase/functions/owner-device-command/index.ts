@@ -174,6 +174,18 @@ Deno.serve(async request => {
       .select("id,request_id,command_text,status,task_id,device_id,actor_user_id,created_at,updated_at")
       .eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(50);
     if (error) return json(503, { error: "Journal partagé indisponible." }, cors);
+    const taskIds = (data || []).map((item: any) => item.task_id).filter((value: unknown): value is string => typeof value === "string");
+    const { data: tasks, error: tasksError } = taskIds.length
+      ? await admin.from("owner_agent_tasks").select("id,status,result,error_code").eq("owner_id", ownerId).in("id", taskIds)
+      : { data: [], error: null };
+    if (tasksError) return json(503, { error: "États des missions indisponibles." }, cors);
+    const taskById = new Map((tasks || []).map((task: any) => [task.id, task]));
+    const commandItems = (data || []).map((item: any) => ({
+      ...item,
+      task_status: item.task_id ? taskById.get(item.task_id)?.status || null : null,
+      task_result: item.task_id ? taskById.get(item.task_id)?.result || null : null,
+      task_error_code: item.task_id ? taskById.get(item.task_id)?.error_code || null : null
+    }));
     const { data: events, error: eventError } = await admin.from("owner_device_command_events")
       .select("id,command_id,event_type,actor_user_id,actor_device_id,details,created_at")
       .eq("owner_id", ownerId).order("id", { ascending: false }).limit(250);
@@ -182,7 +194,7 @@ Deno.serve(async request => {
       .select("device_id,canonical_label,enrolled_at,last_seen_at,revoked_at")
       .eq("owner_id", ownerId).order("enrolled_at", { ascending: true });
     if (devicesError) return json(503, { error: "Registre des appareils indisponible." }, cors);
-    return json(200, { ok: true, commands: data || [], events: events || [], devices: devices || [] }, cors);
+    return json(200, { ok: true, commands: commandItems, events: events || [], devices: devices || [] }, cors);
   }
 
   if (body.action === "revoke") {
