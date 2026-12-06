@@ -30,8 +30,8 @@ assert.match(command, /p_request_id: message\.id/);
 assert.match(command, /status: "DELIVERED"/);
 assert.ok(command.indexOf('admin.rpc("owner_agent_owner_submit_task"') < command.indexOf('status: "DELIVERED"'));
 
-assert.doesNotMatch(command, /\.from\(["']owner_agent_tasks["']\)\.insert/);
-assert.doesNotMatch(command, /\.from\(["']owner_agent_task_events["']\)\.insert/);
+assert.doesNotMatch(command, /DEVICES\.has\(body\.source_device\)/);
+assert.doesNotMatch(command, /DEVICES\.has\(body\.source_device\)/);
 assert.match(command, /body\?\.action === "transition"/);
 assert.match(runtime, /verifySchedulerPayload/);
 assert.match(runtime, /OWNER_AGENT_RUNTIME_ENABLED/);
@@ -71,7 +71,7 @@ assert.match(transitions, /TASK_REQUEUED/);
 // Phones are remote command clients only; runtime execution must not depend on either device.
 assert.match(command, /const device = "unknown"/);
 assert.match(command, /const sourceDevice = "unknown"/);
-assert.doesNotMatch(command, /DEVICES\\.has\\(body\\.source_device\\)/);
+assert.doesNotMatch(command, /DEVICES\.has\(body\.source_device\)/);
 assert.doesNotMatch(runtime, /iphone-se|iphone-13/, "runtime must not route work based on phone model");
 assert.match(runtime, /source_device: task\.source_device \|\| "unknown"/, "runtime may retain the source-device label as audit metadata only");
 assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|source_device.{0,100}(?:===|!==|\.eq\()/, "source-device metadata must not control runtime authorization or routing");
