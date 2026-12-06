@@ -140,11 +140,19 @@ async function runPersonalAssistant(
   await event("EXECUTION_STARTED", "AI_AGENT", assistant.agent_key, {
     mission_id: missionId, role: "PERSONAL_ASSISTANT_SECOND_REVIEW"
   });
-  const ai = await generateFreeAI({
-    instructions: `${SAFE_RULES} Tu es l’adjoint IA personnel de l’agent ${String(primaryAgent.display_name || primaryAgent.agent_key)}. Tu effectues une contre-analyse indépendante du rapport fourni. Tu ne peux pas exécuter d’action et tu ne dois jamais prétendre avoir vérifié une source qui n’est pas incluse.`,
-    input: `MISSION_ID: ${missionId}\\nTÂCHE : ${String(task.title || "Mission").slice(0,160)}\\nCONSIGNE : ${String(task.prompt || "").slice(0,5000)}\\nCONTEXTE D’ENVIRONNEMENT :\\n${environmentContext.slice(0,7000)}\\nRAPPORT DE L’AGENT PRINCIPAL :\\n${primaryReport.slice(0,9000)}\\n\\nCherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
-    maxOutputTokens: 700, signal: AbortSignal.timeout(60000), authToken: undefined
-  });
+  let ai;
+  try {
+    ai = await generateFreeAI({
+      instructions: `${SAFE_RULES} Tu es l’adjoint IA personnel de l’agent ${String(primaryAgent.display_name || primaryAgent.agent_key)}. Tu effectues une contre-analyse indépendante du rapport fourni. Tu ne peux pas exécuter d’action et tu ne dois jamais prétendre avoir vérifié une source qui n’est pas incluse.`,
+      input: `MISSION_ID: ${missionId}\\nTÂCHE : ${String(task.title || "Mission").slice(0,160)}\\nCONSIGNE : ${String(task.prompt || "").slice(0,5000)}\\nCONTEXTE D’ENVIRONNEMENT :\\n${environmentContext.slice(0,7000)}\\nRAPPORT DE L’AGENT PRINCIPAL :\\n${primaryReport.slice(0,9000)}\\n\\nCherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
+      maxOutputTokens: 700, signal: AbortSignal.timeout(60000), authToken: undefined
+    });
+  } catch {
+    await event("AGENT_BLOCKED", "AI_AGENT", assistant.agent_key, {
+      mission_id: missionId, code: "PERSONAL_ASSISTANT_MODEL_FAILED"
+    });
+    return { agent_key: assistant.agent_key, status: "MODEL_FAILED" };
+  }
   await event("AGENT_EXECUTION_COMPLETED", "AI_AGENT", assistant.agent_key, {
     mission_id: missionId, assistant_of: primaryAgent.agent_key
   });
@@ -200,12 +208,19 @@ async function runCapacityOrchestrator(
     mode: "capacity_observe_only_deterministic",
     text: `Mission ID : ${missionId}\\nMesures : ${JSON.stringify(snapshot)}\\nRecommandations :\\n- ${recommendations.join("\\n- ")}\\nAnalyse IA non lancée : fournisseur non prêt.`
   };
-  const ai = await generateFreeAI({
-    instructions: `${SAFE_RULES} Tu es agent-capacity-orchestrator. Mode OBSERVE_ONLY strict : tu analyses les mesures et recommandes, mais tu ne modifies jamais effectifs, workers, permissions, quotas, planification ou déploiement. Tu ne proposes pas de dépassement automatique du plafond de concurrence serveur.`,
-    input: `MISSION_ID: ${missionId}\\nMESURES STRUCTURÉES (source base de données) :\\n${JSON.stringify(snapshot)}\\nRECOMMANDATIONS DÉTERMINISTES :\\n${recommendations.join("\\n")}\\nCONTEXTE D’ENVIRONNEMENT :\\n${environmentContext.slice(0,5000)}\\nTÂCHE OWNER : ${String(task.prompt || "").slice(0,2500)}\\nFournis une synthèse courte, risques, incertitudes et décision OWNER requise. Aucune action automatique.`,
-    maxOutputTokens: 700, signal: AbortSignal.timeout(60000), authToken: undefined
-  });
-  return { mode: "capacity_observe_only_ai", text: `Mission ID : ${missionId}\\n${ai.text.slice(0,9000)}\\n\\nAucune modification de capacité n’a été effectuée.` };
+  try {
+    const ai = await generateFreeAI({
+      instructions: `${SAFE_RULES} Tu es agent-capacity-orchestrator. Mode OBSERVE_ONLY strict : tu analyses les mesures et recommandes, mais tu ne modifies jamais effectifs, workers, permissions, quotas, planification ou déploiement. Tu ne proposes pas de dépassement automatique du plafond de concurrence serveur.`,
+      input: `MISSION_ID: ${missionId}\\nMESURES STRUCTURÉES (source base de données) :\\n${JSON.stringify(snapshot)}\\nRECOMMANDATIONS DÉTERMINISTES :\\n${recommendations.join("\\n")}\\nCONTEXTE D’ENVIRONNEMENT :\\n${environmentContext.slice(0,5000)}\\nTÂCHE OWNER : ${String(task.prompt || "").slice(0,2500)}\\nFournis une synthèse courte, risques, incertitudes et décision OWNER requise. Aucune action automatique.`,
+      maxOutputTokens: 700, signal: AbortSignal.timeout(60000), authToken: undefined
+    });
+    return { mode: "capacity_observe_only_ai", text: `Mission ID : ${missionId}\\n${ai.text.slice(0,9000)}\\n\\nAucune modification de capacité n’a été effectuée.` };
+  } catch {
+    return {
+      mode: "capacity_observe_only_deterministic",
+      text: `Mission ID : ${missionId}\\nMesures : ${JSON.stringify(snapshot)}\\nRecommandations :\\n- ${recommendations.join("\\n- ")}\\nAnalyse IA indisponible ; aucune modification n’a été effectuée.`
+    };
+  }
 }
 
 async function runForeman(admin: any, ownerId: string, task: any, event: Function, environmentContext: string): Promise<{ text: string; mode: string }> {
