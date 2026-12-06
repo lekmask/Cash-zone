@@ -19,6 +19,7 @@ Cette branche ajoute des composants de code et une migration additive. Elle ne l
 
 - Le lien principal/adjoint est lu depuis `ai_agent_assistant_links` ; aucun lien existant n'est recréé ou remplacé.
 - Le Contremaître appelle séparément les adjoints sélectionnés pour une contre-analyse indépendante du rapport principal.
+- Lorsqu'un métier de capacité est sélectionné, le Contremaître collecte les métriques de file et de registre, puis enregistre une observation liée au même `mission_id`.
 - Le runtime individuel peut également appeler l'adjoint lié à l'agent affecté à la tâche.
 - Chaque appel vérifie `models.select` côté serveur.
 - Un adjoint `CONFIGURED` peut être invoqué comme sous-agent supervisé ; cela ne le transforme pas en processus autonome. `DISABLED` et `PLANNED` restent bloqués.
@@ -58,6 +59,7 @@ L'orchestrateur peut recommander une vérification de file, de dépendances, de 
 - Code poussé sur la branche dédiée : oui.
 - Migration appliquée à Supabase : non vérifié / non effectué dans cette livraison.
 - Fonctions Edge déployées : non effectué.
+- Contrôle statique ajouté : `scripts/agent-personal-capacity-policy-check.mjs` (non exécuté).
 - Tests exécutés : non.
 - Activation des nouveaux rôles : non ; ils restent `CONFIGURED`.
 - Validation sur iPhone SE et iPhone 13 : non effectuée.
