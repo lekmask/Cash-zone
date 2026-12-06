@@ -802,7 +802,7 @@ export default function OwnerStudio() {
         </div>
       </div>}
 
-      {section === "Environnement" && <EnvironmentAwarenessPanel />}
+      {section === "Environnement" && <EnvironmentAwarenessPanel supabase={supabase} session={session} />}
 
       {section === "Sécurité" && <div className="om-page">
         <div className="om-section-intro"><div><span className="om-eyebrow">SECURITY & GOVERNANCE</span><h2>Contrôles de sécurité</h2><p>Dernier audit Supabase en lecture seule : 5 décembre 2026. Les valeurs sont des constats datés, pas un monitoring temps réel.</p></div></div>
