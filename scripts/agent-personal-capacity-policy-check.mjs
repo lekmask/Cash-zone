@@ -42,4 +42,7 @@ assert.ok(capacityAssistant && capacityAssistant.runtime_status === "CONFIGURED"
 assert.equal(capacityAssistant.assistant_of, capacity.slug);
 assert.ok(manifest.specialists.filter(role => role.assistant_of).length >= 31);
 
+assert.match(migration, /owner_agent_capacity_observations_immutable/);
+assert.match(migration, /revoke update, delete, truncate on public\\.owner_agent_capacity_observations from service_role/i);
+
 console.log("Personal assistant correlation and OBSERVE_ONLY capacity policy checks passed.");
