@@ -98,6 +98,24 @@ Copier cette fiche pour iPhone SE puis iPhone 13.
 La branche PR #355 ajoute un verrou client synchrone et un état de chargement pour empêcher les doubles taps pendant une requête en vol. La recette MOB-009 doit confirmer ce comportement sur iPhone SE et iPhone 13 avec un RPC mocké ou un projet jetable. Cette protection ne remplace pas l'idempotence serveur : rejeu réseau, second appareil ou nouvelle session peuvent encore soumettre une seconde demande tant que le RPC n'accepte pas une clé de requête unique. Ne jamais valider ce test en envoyant un retrait réel sur la production.
 
 
-## Préconditions des tests backend MOB-010 à MOB-013
+## État des tests backend MOB-010 à MOB-013 — PR #358
 
-Ces cas sont des critères de recette à exécuter après création et validation des migrations correspondantes. Ils ne signifient pas que les mécanismes serveur sont déjà implémentés. Ne jamais utiliser un retrait, un achat, un changement de juridiction ou une preuve de mission de production pour cette recette. Les clés d'idempotence doivent être générées une fois par intention et conservées lors des retries incertains; un rejeu avec le même identifiant mais des paramètres différents doit être refusé.
+Les mécanismes serveur correspondants sont maintenant implémentés dans la branche isolée `fix/security-definer-idempotency-clean-20261206`, PR #358, HEAD `8fbb779bf0a6829d515c8a5edcc67dffe4d97e1c`. La recette Supabase locale jetable #47604554053 est SUCCESS : 16 fichiers pgTAP / 184 tests PASS, dont les 30 assertions du nouveau fichier `security_definer_idempotency.sql`. Cela valide le backend sur base jetable, pas l'interface mobile ni la production.
+
+- MOB-010 à MOB-013 : backend développé et testé sur environnement local jetable.
+- MOB-009 : critères préparés; interaction mobile différée/mockée non exécutée.
+- iPhone SE : PRÉPARÉ / NON EXÉCUTÉ.
+- iPhone 13 : PRÉPARÉ / NON EXÉCUTÉ.
+- Telegram Mini App iOS réel : PRÉPARÉE / NON EXÉCUTÉE.
+
+Ne jamais utiliser un retrait, un achat, un changement de juridiction ou une preuve de mission de production pour cette recette. Les clés d'idempotence doivent être générées une fois par intention et conservées lors des retries incertains; un rejeu avec le même identifiant mais des paramètres différents doit être refusé.
+
+## Prévisualisation — blocage d'isolation backend
+
+Le bot Cloudflare a annoncé un aperçu de branche pour le HEAD de PR #358 : https://2ac2afbd-cash-zone.krs93bangbang.workers.dev. Toutefois, le workflow `.github/workflows/deploy-pages.yml` injecte l'URL Supabase de production dans la configuration de build PR. Cet aperçu ne doit donc pas être traité comme un environnement de test isolé : aucune connexion de compte réel, aucun appel RPC authentifié et aucune mutation ne sont autorisés depuis cet aperçu.
+
+La recette interactive exige un projet Supabase staging/preview distinct, identifié et confirmé par OWNER, puis une configuration de build explicitement liée à ce projet. Le dépôt signale déjà un écart entre la référence de production `gsybqmxspsuvtypmhtwr` et une référence de preview `fgcceegdnrtdgskvwjlr`; cette dernière n'est pas encore confirmée comme cible de recette. Ne pas modifier les variables de production pour contourner ce blocage.
+
+## Règles de preuve
+
+Les statuts backend pgTAP, CI, aperçu Cloudflare, tests physiques iOS et tests Telegram sont indépendants. Aucun ne vaut preuve pour un autre. Aucun test ne passe à PASS sans capture/trace réelle expurgée et associée au bon appareil, au bon SHA et à la bonne URL. Aucun db push, migration de production, déploiement, activation de worker, écriture Blomp ou action financière réelle n'est autorisé dans cette recette.
