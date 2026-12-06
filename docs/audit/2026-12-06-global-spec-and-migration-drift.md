@@ -187,3 +187,40 @@ Preuves CI de la PR #337 au premier passage :
 Cause : les migrations de gel de l'orchestration révoquent volontairement l'exécution des RPC de synchronisation, y compris pour `service_role`. L'assertion de test était restée alignée sur l'ancien modèle. Elle a été corrigée dans la branche #337 pour vérifier que les deux RPC de synchronisation sont non exécutables par `service_role` après le gel. Le nouveau commit est `d6d931398ebd8e5d41e59959c45fa7cfcf141ee1`. La recette a ensuite réussi : 73 migrations locales rejouées sur une stack jetable, 17 fichiers pgTAP et 191 assertions sans échec, vérification d'historique réussie. CI qualité et scan de secrets réussis. L'étape d'inspection architecture serveur reste `skipped`.
 
 Cette correction ne réactive pas la synchronisation du registre. Les six rôles absents restent absents du registre distant et la structure reste gelée ; toute réouverture exige une migration distincte, revue et approuvée par OWNER.
+
+
+## 10. Audit connecté des fonctions privilégiées et RLS — 6 décembre 2026
+
+Une requête de catalogue PostgreSQL en lecture seule confirme :
+- 35 fonctions `SECURITY DEFINER` du schéma public sont exécutables par le rôle `authenticated`.
+- 27 tables publiques ont RLS activé mais aucune policy RLS.
+
+### Interprétation des 27 tables sans policy
+Le relevé des privilèges directs ne montre aucun grant `anon` ou `authenticated` sur ces 27 tables. Les grants observés sont limités à `postgres` et, selon la table, `service_role` (lecture seule ou DML serveur). Cela correspond à des tables de gouvernance, audit, quotas, stockage et intégrations réservées au backend. **Ce finding n'est pas une raison pour ajouter des policies client** ; conserver le modèle fermé sauf preuve d'un parcours qui exige une policy précise.
+
+### 35 fonctions SECURITY DEFINER
+La présence de `authenticated=EXECUTE` n'est pas, seule, une preuve de vulnérabilité. Les fonctions observées se répartissent entre RPC utilisateur qui contrôlent `auth.uid()`, RPC métier qui vérifient la propriété, fonctions de quotas et RPC OWNER. Les `search_path` inspectés sont fixés à une valeur vide ou à `pg_catalog, public, auth, pg_temp`.
+
+### Blocage AAL2 précis
+La fonction `public.is_owner_aal2()` existe déjà dans le schéma distant, mais les 16 RPC privilégiées ciblées par `20261204170000_owner_rpc_require_aal2.sql` utilisent encore les gardes historiques `is_owner()` / `is_privileged()` et ne contiennent pas le nouveau contrôle AAL2 :
+
+- `approve_mission`
+- `configure_wheel`
+- `owner_adjust_wallet`
+- `owner_delete_gift_card`
+- `owner_delete_mission`
+- `owner_list_users`
+- `owner_list_withdrawals`
+- `owner_review_mission`
+- `owner_review_withdrawal`
+- `owner_save_gift_card`
+- `owner_save_mission`
+- `owner_set_catalog_active`
+- `owner_set_user_role`
+- `owner_set_user_suspended`
+- `record_referral_commission`
+- `set_user_jurisdiction`
+
+La migration correspondante est l'une des 11 migrations locales en attente. Son rejeu et les tests pgTAP associés passent sur la base jetable de la PR #337 ; cela ne signifie pas que le contrôle AAL2 est actif sur la base distante. Avant toute application future, tester OWNER AAL2, OWNER AAL1, utilisateur standard et session absente, et confirmer que le compte OWNER dispose d'un facteur MFA vérifié afin de ne pas verrouiller l'administration.
+
+Aucune policy, grant, fonction, rôle ou paramètre Auth n'a été modifié lors de ce contrôle.
