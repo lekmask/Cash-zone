@@ -106,6 +106,7 @@ alter table public.owner_device_command_events enable row level security;
 alter table public.owner_device_command_events force row level security;
 revoke all on public.owner_device_command_events from public, anon, authenticated;
 grant select, insert on public.owner_device_command_events to service_role;
+revoke update, delete on public.owner_device_command_events from service_role;
 
 create or replace function public.owner_device_reject_event_mutation()
 returns trigger language plpgsql
@@ -126,7 +127,7 @@ create or replace function public.owner_device_submit_command(
 )
 returns table(command_id uuid, task_id uuid, command_status text, deduplicated boolean)
 language plpgsql security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
 declare
   v_command public.owner_device_commands%rowtype;
@@ -203,7 +204,7 @@ create or replace function public.owner_device_pilotage_decision(
 )
 returns table(command_id uuid, task_id uuid, command_status text)
 language plpgsql security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
 declare
   v_command public.owner_device_commands%rowtype;
@@ -278,7 +279,7 @@ create or replace function public.owner_agent_claim_task(
 returns public.owner_agent_tasks
 language plpgsql
 security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
 declare
   v_task public.owner_agent_tasks%rowtype;
@@ -399,7 +400,7 @@ create or replace function public.owner_device_revoke_device(
 )
 returns boolean
 language plpgsql security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
 begin
   if auth.role() is distinct from 'service_role' then
@@ -446,7 +447,7 @@ alter table public.owner_device_command_events
 create or replace function public.owner_device_sync_task_terminal_state()
 returns trigger
 language plpgsql security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog, public, auth, pg_temp
 as $function$
 declare
   v_command public.owner_device_commands%rowtype;
