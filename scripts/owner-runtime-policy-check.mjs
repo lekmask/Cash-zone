@@ -13,7 +13,7 @@ const [command, runtime, taskWorker, gateway, migration, config, worker, ownerSt
   readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8")
 ]);
 
-assert.match(command, /hasAal2\(token\)/);
+assert.match(command, /hasRecentAal2\(token\)/);
 assert.match(command, /resolveOwnerAccountId/);
 assert.match(command, /owner_agent_tasks/);
 assert.match(command, /owner_agent_task_events/);
