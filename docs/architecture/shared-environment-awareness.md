@@ -1,6 +1,6 @@
 # Shared environment awareness — CASH ZONE
 
-Status: partial implementation. The evidence-aware inventory helper and unit tests are committed on this branch. Device telemetry, authenticated enrolment, synchronization, and live monitoring are not implemented or active.
+Status: implementation in draft PR #375. Evidence-aware inventory helpers, the OWNER environment panel, and the paired-device gateway code are present on the branch. CI/staging verification and physical iPhone tests remain pending; nothing is deployed to production.
 
 ## Goal
 
@@ -65,14 +65,13 @@ Implemented in this branch: `src/environment-awareness.js` classifies observatio
 - Add a read-only OWNER dashboard view with freshness indicators and source provenance.
 - Acceptance: schema tests, stale/unknown tests, no client-side OWNER writes.
 
-### P1 — device enrolment and heartbeat
-- Implement independent SE/13 enrolment and server-issued revocable credentials.
-- Add signed heartbeat and capability report endpoints.
-- Acceptance: two independent test sessions, replay rejection, revocation test, offline/stale handling.
+### P1 — device enrolment and signed command channel
+- Implement independent SE/13 enrolment, signed commands, server-side revocation and separate device identities.
+- Acceptance: two independent test sessions, replay rejection, revocation test and physical device checks. Browser key possession is not Secure Enclave attestation.
 
 ### P2 — shared task and approval ledger
 - Route tasks through OWNER central -> command -> pilot -> gateway.
-- Add per-device acknowledgements and explicit dual-device approval for sensitive actions.
+- Add per-device command records and explicit second-device approval for shared tasks. The paired-device migration keeps command, task, approval and event creation transactional.
 - Acceptance: one device cannot impersonate the other; delivery does not equal approval; idempotent retry tests.
 
 ### P3 — agent/service observability
@@ -87,8 +86,8 @@ Implemented in this branch: `src/environment-awareness.js` classifies observatio
 ## Current known blockers to resolve before activation
 
 - Supabase live database is missing three expected migrations and four expected RPCs from prior read-only audit.
-- Gateway contracts `owner-agent-command` and `owner-device-command` need reconciliation.
-- Production gateway/function deployment and device enrolment are not proven.
+- The task command path and paired-device approval path are specified to use `owner-device-command` as the single device-bound command gateway. The older `owner-agent-command` remains for existing consultative/admin actions and must not bypass pilotage approval for shared tasks.
+- Production gateway/function deployment and device enrolment are not proven. The separate Cloudflare gateway Worker is optional as a front door; the canonical command authorization and RPC gate remain server-side in Supabase Edge Functions.
 - No physical SE/13 validation is claimed.
 - Supabase staging branch creation requires explicit cost approval.
 - Blomp account/protocol/connection has not yet been verified.
