@@ -8,6 +8,7 @@ import {
 import { supabase, supabaseConfigured } from "./supabase";
 import "./owner-studio.css";
 import "./cash-zone-experience-refresh.css";
+import OwnerTwoRoadmaps from "./OwnerTwoRoadmaps";
 
 const REPO = "https://github.com/lekmask/Cash-zone";
 const SUPABASE_DASHBOARD = "https://supabase.com/dashboard/project/gsybqmxspsuvtypmhtwr";
@@ -761,6 +762,7 @@ export default function OwnerStudio() {
       </div>}
 
       {section === "Tâches" && <div className="om-page">
+        <OwnerTwoRoadmaps/>
         {lastInspection && <div className="om-inspection-status">Dernière inspection : {new Date(lastInspection.at).toLocaleString("fr-FR")} · {lastInspection.specialists} métiers actifs · empreinte {lastInspection.fingerprint?.slice(0,12)}</div>}
           <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" disabled title="Activation du runtime et validation OWNER requises">Traitement en attente d’activation <ArrowRight size={15}/></button></div></div>
         <div className="om-task-layout">
