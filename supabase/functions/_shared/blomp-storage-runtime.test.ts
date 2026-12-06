@@ -167,3 +167,143 @@ Deno.test("mocked S3 PUT then GET restores and decrypts the original Blomp archi
     throw new Error("Restored archive content did not match");
   }
 });
+
+
+Deno.test("Blomp S3 GET propagates 403 and 404 without retrying", async () => {
+  const { getBlompEncryptedObjectWithRetry } = await import("./blomp-storage-runtime.ts");
+  const account = { bucket: "cash-zone-test", client: {} } as any;
+  for (const status of [403, 404]) {
+    let calls = 0, delays = 0;
+    try {
+      await getBlompEncryptedObjectWithRetry(account, "owner/test/denied.json", {
+        maxAttempts: 4,
+        sendCommand: async () => {
+          calls += 1;
+          throw Object.assign(new Error("mock S3 client error"), { $metadata: { httpStatusCode: status } });
+        },
+        delay: async () => { delays += 1; }
+      });
+      throw new Error(`Expected S3 ${status} to fail`);
+    } catch (error) {
+      if ((error as any).$metadata?.httpStatusCode !== status) throw error;
+    }
+    if (calls !== 1 || delays !== 0) throw new Error(`S3 ${status} must not be retried`);
+  }
+});
+
+Deno.test("Blomp S3 GET retries transient 5xx with exponential backoff", async () => {
+  const { getBlompEncryptedObjectWithRetry } = await import("./blomp-storage-runtime.ts");
+  const account = { bucket: "cash-zone-test", client: {} } as any;
+  let calls = 0;
+  const delays: number[] = [];
+  const expected = new Uint8Array([67, 90, 69, 78, 67, 49, 1, 2, 3]);
+  const result = await getBlompEncryptedObjectWithRetry(account, "owner/test/retry.json", {
+    maxAttempts: 3,
+    baseDelayMs: 7,
+    sendCommand: async () => {
+      calls += 1;
+      if (calls < 3) throw Object.assign(new Error("mock server error"), { $metadata: { httpStatusCode: 503 } });
+      return { Body: { transformToByteArray: async () => expected } };
+    },
+    delay: async milliseconds => { delays.push(milliseconds); }
+  });
+  if (calls !== 3) throw new Error("Expected two retries and one successful GET");
+  if (delays.join(",") !== "7,14") throw new Error(`Unexpected exponential backoff: ${delays}`);
+  if (result !== expected) throw new Error("Retry helper did not return the successful object");
+});
+
+Deno.test("Blomp S3 GET retries timeouts but stops after the configured attempt limit", async () => {
+  const { getBlompEncryptedObjectWithRetry } = await import("./blomp-storage-runtime.ts");
+  const account = { bucket: "cash-zone-test", client: {} } as any;
+  let calls = 0;
+  const delays: number[] = [];
+  let timedOut = false;
+  try {
+    await getBlompEncryptedObjectWithRetry(account, "owner/test/timeout.json", {
+      maxAttempts: 3,
+      baseDelayMs: 5,
+      sendCommand: async () => {
+        calls += 1;
+        throw Object.assign(new Error("mock timeout"), { name: "TimeoutError" });
+      },
+      delay: async milliseconds => { delays.push(milliseconds); }
+    });
+  } catch (error) { timedOut = (error as Error).name === "TimeoutError"; }
+  if (!timedOut || calls !== 3 || delays.join(",") !== "5,10") {
+    throw new Error("Timeout retry limit or backoff behavior is incorrect");
+  }
+});
+
+Deno.test("corrupted S3 ciphertext is rejected during AES-GCM restore", async () => {
+  const { getBlompEncryptedObject, decryptBlompPayload } = await import("./blomp-storage-runtime.ts");
+  const encryptionKey = await crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  );
+  const account = { id: "44444444-4444-4444-8444-444444444444", encryptionKey, bucket: "cash-zone-test", client: {} } as any;
+  const objectKey = "owner/test/corrupted/archive.json";
+  const encrypted = await encryptBlompPayload(account, new TextEncoder().encode("valid archive"), objectKey);
+  const corrupted = encrypted.slice();
+  corrupted[corrupted.length - 1] ^= 0x80;
+  const downloaded = await getBlompEncryptedObject(account, objectKey, async () => ({
+    Body: { transformToByteArray: async () => corrupted }
+  }));
+  let rejected = false;
+  try { await decryptBlompPayload(account, downloaded, objectKey); } catch (error) {
+    rejected = (error as Error).message === "BLOMP_OBJECT_AUTH_FAILED";
+  }
+  if (!rejected) throw new Error("Corrupted ciphertext was not rejected by AES-GCM authentication");
+});
+
+Deno.test("Blomp S3 DELETE requires OWNER, AAL2, explicit approval, permission and matching owner/agent", async () => {
+  const { deleteBlompEncryptedObject } = await import("./blomp-storage-runtime.ts");
+  const account = { bucket: "cash-zone-test", client: {} } as any;
+  const valid = {
+    role: "OWNER", aal2: true, ownerApproved: true, permissionGranted: true,
+    writesEnabled: true, aiMemoryWritesEnabled: true,
+    ownerId: "owner-1", targetOwnerId: "owner-1",
+    agentKey: "owner-control-agent", targetAgentKey: "owner-control-agent"
+  };
+  const invalidCases = [
+    { ...valid, role: "USER" },
+    { ...valid, aal2: false },
+    { ...valid, ownerApproved: false },
+    { ...valid, permissionGranted: false },
+    { ...valid, writesEnabled: false },
+    { ...valid, aiMemoryWritesEnabled: false },
+    { ...valid, targetOwnerId: "owner-2" },
+    { ...valid, targetAgentKey: "other-agent" }
+  ];
+  let sends = 0;
+  const send = async () => { sends += 1; return {}; };
+  for (const authorization of invalidCases) {
+    let rejected = false;
+    try { await deleteBlompEncryptedObject(account, "owner/owner-1/archive.json", authorization, send); }
+    catch (error) { rejected = (error as Error).message === "BLOMP_DELETE_FORBIDDEN"; }
+    if (!rejected) throw new Error("Unauthorized Blomp DELETE was accepted");
+  }
+  if (sends !== 0) throw new Error("Unauthorized DELETE reached the S3 transport");
+  await deleteBlompEncryptedObject(account, "owner/owner-1/archive.json", valid, send);
+  if (sends !== 1) throw new Error("Authorized OWNER+AAL2 DELETE did not reach the mock transport exactly once");
+});
+
+Deno.test("concurrent duplicate Blomp DELETE calls share one in-process object lock", async () => {
+  const { deleteBlompEncryptedObject } = await import("./blomp-storage-runtime.ts");
+  const account = { bucket: "cash-zone-test", client: {} } as any;
+  const authorization = {
+    role: "OWNER", aal2: true, ownerApproved: true, permissionGranted: true,
+    writesEnabled: true, aiMemoryWritesEnabled: true,
+    ownerId: "owner-double-lock", targetOwnerId: "owner-double-lock",
+    agentKey: "owner-control-agent", targetAgentKey: "owner-control-agent"
+  };
+  let sends = 0;
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const send = async () => { sends += 1; await wait; return {}; };
+  const first = deleteBlompEncryptedObject(account, "owner/owner-double-lock/archive.json", authorization, send);
+  const second = deleteBlompEncryptedObject(account, "owner/owner-double-lock/archive.json", authorization, send);
+  await Promise.resolve();
+  if (sends !== 1) throw new Error("Concurrent duplicate deletes did not share the in-process lock");
+  release();
+  await Promise.all([first, second]);
+  if (sends !== 1) throw new Error("Duplicate lock allowed more than one S3 DELETE");
+});
