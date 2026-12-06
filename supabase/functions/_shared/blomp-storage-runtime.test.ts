@@ -277,17 +277,17 @@ Deno.test("Blomp S3 DELETE requires OWNER, AAL2, explicit approval, permission a
     { ...valid, targetOwnerId: "owner-2" },
     { ...valid, targetAgentKey: "other-agent" }
   ];
-  let sends = 0;
-  const send = async () => { sends += 1; return {}; };
+  const sends = { count: 0 };
+  const send = async () => { sends.count += 1; return {}; };
   for (const authorization of invalidCases) {
     let rejected = false;
     try { await deleteBlompEncryptedObject(account, "owner/owner-1/archive.json", authorization, send); }
     catch (error) { rejected = (error as Error).message === "BLOMP_DELETE_FORBIDDEN"; }
     if (!rejected) throw new Error("Unauthorized Blomp DELETE was accepted");
   }
-  if (sends !== 0) throw new Error("Unauthorized DELETE reached the S3 transport");
+  if (sends.count !== 0) throw new Error("Unauthorized DELETE reached the S3 transport");
   await deleteBlompEncryptedObject(account, "owner/owner-1/archive.json", valid, send);
-  if (sends !== 1) throw new Error("Authorized OWNER+AAL2 DELETE did not reach the mock transport exactly once");
+  if (sends.count !== 1) throw new Error("Authorized OWNER+AAL2 DELETE did not reach the mock transport exactly once");
 });
 
 Deno.test("concurrent duplicate Blomp DELETE calls share one in-process object lock", async () => {
