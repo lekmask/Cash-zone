@@ -7,7 +7,7 @@ const source = await readFile("src/OwnerTwoRoadmaps.jsx", "utf8");
 function countEntries(name) {
   const match = source.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];`));
   assert.ok(match, `missing ${name} definition`);
-  return [...match[1].matchAll(/^\\s*"[^"]+",?\\s*$/gm)].length;
+  return [...match[1].matchAll(/^\s*"[^"]+",?\\s*$/gm)].length;
 }
 
 test("the two roadmaps contain exactly 200 steps each", () => {
