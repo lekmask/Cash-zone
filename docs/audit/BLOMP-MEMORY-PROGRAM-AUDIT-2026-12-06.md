@@ -39,13 +39,16 @@ La table `memory_storage_settings` ne contient aucune ligne. Le gestionnaire app
 - Les recherches dans le dépôt ont retrouvé des appels frontend depuis `AIMemory.jsx` et un contrôle de statut depuis `AIOperations.jsx`, ainsi que les appels worker ci-dessus. Aucun branchement général de l'archivage des conversations vers Blomp n'a été confirmé.
 - Les lectures partagées sont conditionnées par le grant `memory.read.shared` et ne ramènent, dans le code examiné, que les enregistrements partagés de l'agent `orchestrator`. L'écriture `SHARED` exige les permissions `memory.write.own` et `memory.write.shared` ainsi qu'une validation OWNER explicite.
 - Les tables de messages et tâches OWNER contiennent respectivement 2 et 1 lignes ; l'existence de lignes ne prouve pas une livraison ou une exécution terminée.
+- Un workflow GitHub `.github/workflows/supabase-blomp-backup.yml` prévoit une sauvegarde PostgreSQL quotidienne chiffrée avec `age`, déposée sur Blomp via S3. Il est explicitement conditionné à `vars.BLOMP_BACKUP_ENABLED == 'true'` et à des identifiants/recipient fournis côté Actions. Le fichier ne permet pas de confirmer la valeur réelle du flag ni la présence des secrets ; aucun transfert ou run réel n'a été vérifié ici.
+- Le registre Supabase consulté contient 56 agents : 4 `ACTIVE`, 50 `CONFIGURED` et les autres états hors de ces deux catégories. Les statuts CONFIGURED ne signifient pas que ces agents exécutent des tâches.
+- Les grants mémoire observés comprennent 50 agents avec `memory.read.own` et 50 avec `memory.write.own`, mais zéro grant `memory.read.shared` et zéro `memory.write.shared`. La mémoire partagée n'est donc pas activée par les permissions observées ; aucune permission n'a été ajoutée.
 
 ## Dix chantiers et critères de sortie
 
 1. **Raccordement Blomp** — prérequis : confirmer que l'API S3-compatible satisfait le besoin de stockage. Sinon, évaluer séparément FTP/SFTP sans remplacer Blomp ni casser l'intégration existante.
-2. **Archivage automatique** — définir les événements admissibles, filtres de données personnelles/secrets, idempotence, rétention et limites de taille ; démarrer en mode simulation. Le branchement de toutes les conversations et réponses d'agents n'est pas présent dans le flux actuellement observé.
-3. **Mémoire partagée des agents** — matrice agent/espace/lecture-écriture, permissions serveur, séparation privé/partagé et audit des accès. Étendre le scope partagé de façon contrôlée au-delà de `orchestrator` après tests de permissions.
-4. **Recherche intelligente** — index Supabase des métadonnées, recherche texte puis sémantique si un moteur autorisé existe ; citations de provenance et suppression/révocation.
+2. **Archivage automatique** — PR #340 propose un premier branchement du chat OWNER privé vers Blomp : échanges regroupés par request_id, filtrage de motifs sensibles, objets chiffrés AES-GCM et retry au prochain échange si l'archivage est en attente. Ce premier périmètre ne couvre pas encore tous les canaux et agents. Le workflow de sauvegarde PostgreSQL Blomp existe mais son activation effective reste inconnue.
+3. **Mémoire partagée des agents** — matrice agent/espace/lecture-écriture, permissions serveur, séparation privé/partagé et audit des accès. Aucun grant partagé n'est observé actuellement ; concevoir et tester les permissions avant d'activer des accès partagés.
+4. **Recherche intelligente** — PR #339 ajoute une recherche textuelle bornée dans les titres/résumés, limitée aux souvenirs privés de l'agent et protégée par `memory.read.own`. La recherche sémantique, les citations de provenance et la révocation globale restent à faire.
 5. **Chiffrement et restauration** — test isolé avec données synthétiques, vérification intégrité/AAD, restauration vers espace temporaire et preuve de suppression du témoin.
 6. **Historique des missions** — corrélation tâche/message/agent/horodatage/statut/preuve ; distinguer demandé, livré, commencé, terminé et vérifié.
 7. **iPhone SE / iPhone 13** — tests responsive et parcours OWNER sur les deux appareils, sans dépendance d'exécution à l'un ou l'autre.
@@ -61,6 +64,11 @@ D. Exécuter CI, tests Deno/Node, tests de sécurité, tests d'intégration isol
 E. Après autorisation distincte, préparer une recette réelle avec un compte Blomp de test et un petit objet synthétique ; effectuer le round-trip puis restauration vers un espace temporaire.
 F. Tester les interfaces sur iPhone SE et iPhone 13.
 G. Présenter toutes les preuves et les écarts avant toute demande de mise en service.
+
+## PRs isolées ouvertes
+- PR #338 : audit et plan global (documentation seulement).
+- PR #339 : recherche textuelle privée dans la mémoire IA (CI à suivre ; pas de déploiement).
+- PR #340 : premier archivage des conversations OWNER vers Blomp (CI à suivre ; pas de déploiement).
 
 ## Blocages actuels
 - Aucun compte Blomp, route ou objet configuré dans les tables inspectées.
