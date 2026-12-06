@@ -1,9 +1,11 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-
 const source = await readFile("supabase/functions/owner-agent-scheduler/index.ts", "utf8");
+const edgeSignature = await readFile("supabase/functions/owner-agent-scheduler/signature.ts", "utf8");
 const config = await readFile("supabase/config.jsonc", "utf8");
 const worker = await readFile("cloudflare/cash-zone-owner-scheduler/src/index.js", "utf8");
+const workerSignature = await readFile("cloudflare/cash-zone-owner-scheduler/src/signature.js", "utf8");
+const migration = await readFile("supabase/migrations/20261204193000_owner_agent_scheduler_run_ledger.sql", "utf8");
 assert.match(source, /verifySchedulerPayload/);
 assert.match(source, /OWNER_AGENT_SCHEDULER_ENABLED/);
 assert.match(source, /requireAgentPermission\(admin, ownerId, "automation", "workflow\.run"\)/);
@@ -13,13 +15,23 @@ assert.match(source, /owner_agent_scheduler_runs/);
 assert.match(source, /SCHEDULER_REPLAY_REJECTED/);
 assert.match(source, /ALLOWED_CATEGORIES/);
 assert.match(source, /AAL2 bearer token/);
-assert.doesNotMatch(source, /hasAal2|Authorization:\s*`Bearer/);
+assert.doesNotMatch(source, /hasAal2|Authorization:\s*\`Bearer/);
 assert.match(source, /generateFreeAI/);
 assert.match(source, /human_approval_required_for_changes: true/);
 assert.match(config, /"owner-agent-scheduler":\s*\{\s*"verify_jwt": false\s*\}/);
 assert.match(config, /"owner-architecture-inspector":\s*\{\s*"verify_jwt": false\s*\}/);
+for (const signatureSource of [workerSignature, edgeSignature]) {
+  assert.match(signatureSource, /v2\\nPOST\\n/);
+  assert.match(signatureSource, /120000/);
+  assert.match(signatureSource, /43/);
+  assert.match(signatureSource, /SHA-256/);
+}
 assert.match(worker, /async scheduled\(/);
 assert.match(worker, /SCHEDULER_SHARED_SECRET/);
 assert.match(worker, /X-CZ-Scheduler-Signature/);
+assert.match(worker, /endpointUrl\.protocol !== "https:"/);
 assert.doesNotMatch(worker, /SUPABASE_SERVICE_ROLE_KEY|AI_API_KEY/);
-console.log("Owner scheduler policy verified: signed service-to-service auth, allowlisted read-only AI, permission gates, and no secrets in Cloudflare code.");
+assert.match(migration, /invocation_id uuid primary key/);
+assert.match(migration, /enable row level security/i);
+assert.match(migration, /grant select, insert, update on table public\.owner_agent_scheduler_runs to service_role/i);
+console.log("Owner scheduler policy verified: HMAC v2, strict timestamp/signature checks, HTTPS target, unique replay ledger, lease RPCs and fail-closed read-only controls.");
