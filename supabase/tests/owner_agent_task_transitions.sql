@@ -1,7 +1,7 @@
 -- pgTAP checks for server-only, audited OWNER task transitions.
 create extension if not exists pgtap with schema extensions;
 begin;
-select extensions.plan(16);
+select extensions.plan(17);
 
 select extensions.ok(
   to_regprocedure('public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)') is not null,
@@ -75,6 +75,28 @@ select extensions.ok(
     'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
   ))) > 0,
   'FAILED to REQUESTED resets the exhausted retry budget, clears stale lease state, and journals the reset'
+);
+
+select extensions.ok(
+  position('AUDIT' in pg_get_functiondef(
+    'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure
+  )) > 0
+  and position('MAINTENANCE' in pg_get_functiondef(
+    'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure
+  )) > 0
+  and position('ARCHITECTURE' in pg_get_functiondef(
+    'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure
+  )) > 0
+  and position('SECURITE' in pg_get_functiondef(
+    'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure
+  )) > 0
+  and position('QUALITE' in pg_get_functiondef(
+    'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure
+  )) > 0
+  and position('DEVOPS' in pg_get_functiondef(
+    'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure
+  )) > 0,
+  'OWNER task submission accepts all eleven documented categories'
 );
 
 
