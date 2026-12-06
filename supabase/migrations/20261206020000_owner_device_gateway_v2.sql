@@ -226,6 +226,10 @@ begin
     raise exception 'Pilotage approver must use the other enrolled device' using errcode='42501';
   end if;
   if not exists (
+    select 1 from public.owner_devices
+    where owner_id=p_owner_id and device_id=v_command.device_id and revoked_at is null
+  ) then raise exception 'Requesting device has been revoked' using errcode='42501'; end if;
+  if not exists (
     select 1 from public.owner_devices d
     where d.owner_id=p_owner_id and d.device_id=p_approver_device_id and d.revoked_at is null
   ) then raise exception 'Approver device is not enrolled' using errcode='42501'; end if;
@@ -400,6 +404,8 @@ returns boolean
 language plpgsql security definer
 set search_path = pg_catalog, public, auth, pg_temp
 as $function$
+declare
+  v_command public.owner_device_commands%rowtype;
 begin
   if auth.role() is distinct from 'service_role' then
     raise exception 'Service role required' using errcode='42501';
@@ -417,6 +423,25 @@ begin
   set revoked_at=now()
   where owner_id=p_owner_id and device_id=p_target_device_id and revoked_at is null;
   if not found then return false; end if;
+
+  for v_command in
+    select * from public.owner_device_commands
+    where owner_id=p_owner_id and device_id=p_target_device_id and status='PILOTAGE_REVIEW'
+    for update
+  loop
+    update public.owner_device_commands
+    set status='CANCELLED', updated_at=now()
+    where id=v_command.id;
+    update public.owner_agent_tasks
+    set status='CANCELLED', completed_at=now(), updated_at=now()
+    where id=v_command.task_id and owner_id=p_owner_id and status='PILOTAGE_REVIEW';
+    insert into public.owner_device_command_events(
+      owner_id, command_id, request_id, actor_user_id, actor_device_id, event_type, details
+    ) values (
+      p_owner_id, v_command.id, v_command.request_id, p_actor_user_id, p_actor_device_id,
+      'COMMAND_CANCELLED', jsonb_build_object('reason','REQUESTING_DEVICE_REVOKED','task_id',v_command.task_id)
+    );
+  end loop;
 
   insert into public.owner_device_command_events(
     owner_id, command_id, request_id, actor_user_id, actor_device_id, event_type, details
