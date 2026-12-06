@@ -114,3 +114,15 @@ Aucune publication Pages n'a été exécutée. Le registre de preuves est donc C
 - Le workflow local Supabase était absent du parcours de PR empilée car ses déclencheurs ne couvraient pas les branches `fix/**`.
 - Correction ajoutée sur la branche #359, commit `d3c4819531d6236fdf35520d570c79409d96d7ab` : déclenchement push `fix/**` et PR base `fix/**` pour les changements migrations/tests/config/workflow.
 - Nouveau Quality run `47610845755` et replay Supabase local run `47610845759` : EN COURS au relevé. Aucun résultat n'est présumé.
+
+
+## Addendum CI — dernier HEAD du registre consolidé
+
+Commit `0b18409de71983ea4349c2d484df6a3eada1a502` :
+- Quality checks push run `47610867265` : SUCCESS.
+- Quality checks PR run `47610870730` : SUCCESS.
+- Secret scan run `47610870745` : SUCCESS.
+- Pages verify/build run `47610870727`, job `145960042702` : SUCCESS; publish job `145960132851` : SKIPPED.
+- PR Review Agent run `47610870728` : SKIPPED.
+
+Le registre consolidé est validé par CI sur ce HEAD; il ne certifie pas les tests physiques, staging, opérations Blomp ou production.
