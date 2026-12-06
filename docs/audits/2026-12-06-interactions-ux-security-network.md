@@ -138,6 +138,18 @@ Les comptes ci-dessous sont des occurrences de motifs dans les fichiers (et non 
 - OWNER UI smoke: https://github.com/lekmask/Cash-zone/blob/main/scripts/owner-ui-smoke-check.mjs
 - PR Blomp/détachement: https://github.com/lekmask/Cash-zone/pull/330
 
+## État des preuves CI — PR #332 (06/12/2026)
+
+- HEAD audité de la PR : `8ebb44f065f25b16667e9c6a43f9130dd934ca4a`.
+- Quality checks : SUCCESS, run [#47600990232](https://github.com/lekmask/Cash-zone/actions/runs/47600990232). Cela inclut `ux-smoke-check`, `owner-ui-smoke-check`, build, vérifications navigation OWNER, navigation UX/accessibilité, Deno type-check et garde-fous mémoire/Offerwall.
+- Secret scan : SUCCESS, run [#47600990204](https://github.com/lekmask/Cash-zone/actions/runs/47600990204).
+- GitHub Pages : artefact préparé avec succès, mais étape **Publish to GitHub Pages SKIPPED** dans run [#47600990196](https://github.com/lekmask/Cash-zone/actions/runs/47600990196). Ce run n'est donc pas une preuve de publication.
+- Les contrôles CI restent des tests de source/build/smoke; aucun clic réel, navigateur iOS, Telegram iOS, VoiceOver ou test réseau physique n'est certifié.
+- iPhone SE : PRÉPARÉ / NON EXÉCUTÉ.
+- iPhone 13 : PRÉPARÉ / NON EXÉCUTÉ.
+- Telegram Mini App réel : NON EXÉCUTÉ.
+- Opérations OWNER sensibles, wallet/retraits, workers/scheduler et Blomp : EXCLUES de cette recette.
+
 **Garantie de périmètre:** aucun changement de production, aucune migration, aucun déploiement, aucune écriture Supabase/Blomp, aucun secret consulté. Ce document est un inventaire de travail et un plan de preuve, pas un certificat de validation fonctionnelle.
 
 
