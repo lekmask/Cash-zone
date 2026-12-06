@@ -3405,7 +3405,7 @@ export default function App() {
         <div className="owner-workbench-grid owner-agent-workbench" id="owner-agent-workbench">
           <article className="owner-panel owner-agent-panel">
             <div className="owner-panel-heading"><div><span className="owner-panel-index">05.1</span><h2>Agent OWNER — diagnostic &amp; demandes</h2></div><span className="status">ANALYSE ACTIVE</span></div>
-            <p className="owner-panel-description">L’agent OWNER répond aux consultations en lecture seule. Pour créer une tâche partagée, passe par l’OWNER Studio > Appareils : chaque ordre suit le Centre de commande et attend l’approbation indépendante du Centre de pilotage avant d’entrer dans la file.</p>
+            <p className="owner-panel-description">L’agent OWNER répond aux consultations en lecture seule. Pour créer une tâche partagée, passe par l’OWNER Studio &gt; Appareils : chaque ordre suit le Centre de commande et attend l’approbation indépendante du Centre de pilotage avant d’entrer dans la file.</p>
             <form className="owner-management-form" onSubmit={consultOwnerAgent}>
               <select name="category" aria-label="Catégorie">
                 <option value="CONTENU">Contenu</option>
