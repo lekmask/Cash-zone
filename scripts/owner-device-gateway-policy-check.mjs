@@ -16,6 +16,7 @@ assert.match(gateway, /crypto\.subtle\.verify/);
 assert.match(gateway, /revoked_at/);
 assert.match(gateway, /owner_device_submit_command/);
 assert.match(gateway, /owner_device_pilotage_decision/);
+assert.match(gateway, /owner_device_revoke_device/);
 assert.match(migration, /unique\s*\(owner_id,\s*request_id\)/i);
 assert.match(migration, /payload_hash is distinct from p_payload_hash/i);
 assert.match(migration, /'PILOTAGE_REVIEW'/);
@@ -23,6 +24,8 @@ assert.match(migration, /revoke insert, update, delete on table public\.owner_ag
 assert.match(migration, /v_command\.device_id = p_approver_device_id/);
 assert.match(migration, /v_command\.actor_user_id = p_approver_user_id/);
 assert.match(migration, /owner_device_command_events_immutable/);
+assert.match(migration, /owner_device_sync_task_terminal_state/);
+assert.match(migration, /owner_device_revoke_device/);
 assert.match(migration, /owner_device_commands c[\s\S]*c\.status='APPROVED'/);
 assert.match(migration, /revoke all on public\.owner_device_command_events from public, anon, authenticated/i);
 assert.match(cryptoClient, /exportKey\("jwk", pair\.privateKey\)/);
