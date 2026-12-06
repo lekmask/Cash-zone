@@ -171,3 +171,19 @@ Conséquences :
 - les PR #343 et #344 ont seulement démontré la cohérence des migrations et tests sur une base jetable.
 
 Aucune tentative d'insertion, de création de table, de migration, de synchronisation du registre ou d'activation d'agent n'a été faite.
+
+
+## 9. Réconciliation avancée — PR #337 et échec pgTAP identifié
+
+La récupération des trois sources distantes est déjà préparée dans la PR [#337](https://github.com/lekmask/Cash-zone/pull/337), branche `audit/supabase-migration-reconciliation-2026-12-06`. Cette PR met à jour son propre snapshot à 62 versions, récupère les trois fichiers SQL depuis la branche source et ajoute des tests pgTAP Offerwall/AYET. Les fichiers restent absents de `main` tant que la PR n'est pas fusionnée.
+
+Preuves CI de la PR #337 au premier passage :
+- Qualité : réussie.
+- Build Pages de prévisualisation : build réussi, publication ignorée.
+- Scan de secrets : réussi.
+- Replay des migrations sur Supabase local : rejeu complet réussi.
+- Tests pgTAP : échec d'une assertion sur `service_role` qui pouvait encore exécuter `owner_sync_ai_agent_permissions`.
+
+Cause : les migrations de gel de l'orchestration révoquent volontairement l'exécution des RPC de synchronisation, y compris pour `service_role`. L'assertion de test était restée alignée sur l'ancien modèle. Elle a été corrigée dans la branche #337 pour vérifier que les deux RPC de synchronisation sont non exécutables par `service_role` après le gel. Le nouveau commit est `d6d931398ebd8e5d41e59959c45fa7cfcf141ee1`; sa nouvelle recette pgTAP doit encore être confirmée par un run terminé.
+
+Cette correction ne réactive pas la synchronisation du registre. Les six rôles absents restent absents du registre distant et la structure reste gelée ; toute réouverture exige une migration distincte, revue et approuvée par OWNER.
