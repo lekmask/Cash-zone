@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cash-zone-supabase-local-migrations-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  group: cash-zone-supabase-local-migrations
   cancel-in-progress: false
 
 jobs:
