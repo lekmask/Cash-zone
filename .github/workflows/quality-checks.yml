@@ -49,6 +49,8 @@ jobs:
         run: deno test supabase/functions/_shared/request-deadline.test.ts supabase/functions/_shared/owner-environment-context.test.ts supabase/functions/_shared/owner-mfa.test.ts supabase/functions/_shared/memory-cloud-security.test.ts supabase/functions/_shared/research-safety_test.ts supabase/functions/_shared/telegram-init-data.test.ts supabase/functions/_shared/blomp-account-security.test.ts supabase/functions/_shared/blomp-storage-runtime.test.ts
       - name: Test AI memory scope permission gates
         run: deno test supabase/functions/_shared/ai-memory-permissions.test.ts supabase/functions/_shared/ai-memory-search.test.ts supabase/functions/_shared/ai-memory-archive.test.ts supabase/functions/_shared/owner-chat-settings.test.ts
+      - name: Test mocked Blomp S3 archive transport (no network writes)
+        run: deno test supabase/functions/_shared/blomp-storage-runtime.test.ts
       - name: Verify partner callback safeguards (no real wallet writes)
         run: npm run offerwall:check && npm run ayet:check
       - name: Validate Supabase CLI v3, JSONC config and migration baseline
