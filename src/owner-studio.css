@@ -197,3 +197,31 @@
   .om-header-actions button, .om-header-actions a { width:34px; }
   .om-identity-strip { padding:11px; }
 }
+
+
+/* OWNER chat controls: compact, keyboard-accessible and independent of production actions. */
+.om-chat-settings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--om-border, rgba(148,163,184,.18));
+}
+.om-chat-settings label {
+  display: grid;
+  gap: 5px;
+  color: var(--om-muted, #94a3b8);
+  font-size: 12px;
+}
+.om-chat-settings select {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--om-border, rgba(148,163,184,.25));
+  border-radius: 9px;
+  padding: 8px 9px;
+  color: inherit;
+  background: var(--om-surface, #111827);
+}
+@media (max-width: 640px) {
+  .om-chat-settings { grid-template-columns: 1fr; }
+}

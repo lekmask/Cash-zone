@@ -16,6 +16,8 @@ const memoryCloudFunction = await readFile(new URL("../supabase/functions/memory
 const aiMemory = await readFile(new URL("../supabase/functions/ai-memory/index.ts", import.meta.url), "utf8");
 const blompMigration = await readFile(new URL("../supabase/migrations/20261205020000_blomp_multi_account_manager.sql", import.meta.url), "utf8");
 const ownerStudioLayout = await readFile(new URL("../src/OwnerStudio.jsx", import.meta.url), "utf8");
+const ownerControlAgent = await readFile(new URL("../supabase/functions/owner-control-agent/index.ts", import.meta.url), "utf8");
+const ownerChatSettings = await readFile(new URL("../supabase/functions/_shared/owner-chat-settings.ts", import.meta.url), "utf8");
 const memoryKnowledge = await readFile(new URL("../docs/knowledge/INDEX.md", import.meta.url), "utf8");
 const walletMigration = await readFile(new URL("../supabase/migrations/20261130193643_008_simulated_poker_deposits.sql", import.meta.url), "utf8");
 const conversionMigration = await readFile(new URL("../supabase/migrations/20261130193707_016_validate_wallet_amounts.sql", import.meta.url), "utf8");
@@ -169,3 +171,15 @@ assert.ok(ownerStudioLayout.includes('return OWNER_SECTIONS.has(requested) ? req
 assert.ok(ownerStudioLayout.includes('className="om-rightbar"'), "OWNER Studio must provide a right-side dashboard navigation bar");
 assert.ok(ownerCss.includes('grid-template-columns:232px minmax(0,1fr) 238px'), "OWNER Studio must use left and right desktop navigation rails");
 assert.ok(ownerCss.includes('.om-rightbar nav{display:flex;overflow-x:auto'), "Right navigation must remain usable on mobile");
+assert.ok(ownerStudioLayout.includes('aria-label="Paramètres du chat OWNER"'), "OWNER chat must expose its prompt and thread settings");
+for (const control of ["chatResponseStyle", "chatPromptMode", "chatThreadDepth"]) {
+  assert.ok(ownerStudioLayout.includes(control), `OWNER chat setting must be interactive: ${control}`);
+}
+assert.ok(ownerStudioLayout.includes('onClick={()=>prepareTaskFromChat(item.text)}'), "Assistant replies must be convertible into reviewable task drafts");
+assert.ok(ownerStudioLayout.includes("archive_status") && ownerStudioLayout.includes("Archive Blomp"), "OWNER chat must expose whether thread archival is complete or pending");
+assert.ok(ownerStudioLayout.includes("Continuer") && ownerStudioLayout.includes("Appliquer la solution") && ownerStudioLayout.includes("Autre solution"), "Chat thread quick actions must remain clickable");
+assert.ok(ownerStudioLayout.includes("chat_settings:") && ownerControlAgent.includes("normalizeOwnerChatSettings"), "Chat settings must be passed to and normalized by the server");
+assert.ok(ownerControlAgent.includes("ownerChatHistoryLimit(chatSettings)") && ownerControlAgent.includes("ownerChatPromptGuidance(chatSettings)"), "Thread depth and prompt mode must affect server-side orchestration");
+assert.ok(ownerChatSettings.includes("never accept a client-supplied system prompt"), "Prompt configuration must remain an allowlisted server contract");
+assert.ok(aiMemory.includes('action === "archive_conversation"') && aiMemory.includes('memory.write.own'), "Conversation archive must be permission-gated");
+

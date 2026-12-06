@@ -4,6 +4,8 @@ import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { getAiMemoryPermissionPlan, getAiMemoryReadScopePlan } from "../_shared/ai-memory-permissions.ts";
 import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { normalizeAiMemorySearchQuery } from "../_shared/ai-memory-search.ts";
+import { groupConversationArchiveMessages, redactConversationArchiveText } from "../_shared/ai-memory-archive.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
 const origins = new Set([
@@ -128,7 +130,94 @@ Deno.serve(async request => {
       });
     }
 
-    if (action === "context" || action === "list") {
+    if (action === "archive_conversation") {
+      if (agent !== "owner-control-agent") return json({ error: "Seul le Contremaître peut archiver le fil OWNER." }, 403);
+      const blocked = await enforceRequiredPermissions(agent, ["memory.write.own"]);
+      if (blocked) return blocked;
+      if (settings?.writes_enabled !== true || settings?.ai_memory_writes_enabled !== true) {
+        return json({ code: "AI_MEMORY_WRITES_DISABLED", error: "Archivage Blomp verrouillé tant que les écritures mémoire IA ne sont pas explicitement activées." }, 503);
+      }
+      const conversationId = clean(body?.conversation_id, 64);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)) {
+        return json({ error: "Identifiant de fil invalide." }, 400);
+      }
+      const { data: conversation, error: conversationError } = await authClient
+        .from("assistant_conversations")
+        .select("id,assistant_scope")
+        .eq("id", conversationId)
+        .eq("user_id", ownerId)
+        .maybeSingle();
+      if (conversationError || !conversation || !["owner", "foreman"].includes(conversation.assistant_scope)) {
+        return json({ error: "Fil OWNER inaccessible pour archivage." }, 403);
+      }
+      // Read the complete thread in bounded pages. A hard ceiling fails closed
+      // instead of silently archiving only the first 500 messages.
+      const archivePageSize = 500;
+      const archiveMessageCeiling = 10000;
+      const rows: Array<{ request_id: string; role: string; content: string; created_at: string }> = [];
+      for (let offset = 0; ; offset += archivePageSize) {
+        const { data: page, error: pageError } = await authClient
+          .from("assistant_messages")
+          .select("request_id,role,content,created_at")
+          .eq("conversation_id", conversationId)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(offset, offset + archivePageSize - 1);
+        if (pageError) return json({ error: "Historique du fil indisponible." }, 503);
+        const batch = page || [];
+        if (offset >= archiveMessageCeiling && batch.length > 0) {
+          return json({
+            code: "OWNER_ARCHIVE_THREAD_TOO_LARGE",
+            error: "Le fil dépasse la limite de sécurité de 10 000 messages ; aucun archivage partiel n'a été effectué."
+          }, 413);
+        }
+        rows.push(...batch);
+        if (batch.length < archivePageSize) break;
+      }
+      const groups = groupConversationArchiveMessages(rows);
+      if (!groups.length) return json({ ok: true, archived: 0, skipped: 0 });
+      const account = await resolveBlompStorageAccount(admin, ownerId, "IA_MEMORY");
+      let archived = 0, skipped = 0;
+      try {
+        for (const group of groups) {
+          const key = `owner/${ownerId}/agents/${agent}/conversations/${conversationId}/${group.requestId}.json`;
+          const { data: existing, error: existingError } = await admin.from("ai_memory_records")
+            .select("id").eq("owner_id", ownerId).eq("object_key", key).maybeSingle();
+          if (existingError) throw existingError;
+          if (existing) { skipped += 1; continue; }
+          const messages = group.messages.map(message => ({
+            role: message.role,
+            content: redactConversationArchiveText(message.content),
+            created_at: message.createdAt
+          }));
+          const payload = JSON.stringify({
+            version: 1, owner_id: ownerId, agent_key: agent, scope: "PRIVATE",
+            conversation_id: conversationId, request_id: group.requestId,
+            messages, archived_at: new Date().toISOString()
+          });
+          const bytes = new TextEncoder().encode(payload);
+          if (bytes.byteLength > 65536) { skipped += 1; continue; }
+          const encrypted = await encryptBlompPayload(account, bytes, key);
+          await account.client.send(new PutObjectCommand({
+            Bucket: account.bucket, Key: key, Body: encrypted,
+            ContentType: "application/octet-stream", ContentLength: encrypted.byteLength
+          }));
+          const title = `Fil OWNER · ${group.createdAt.slice(0, 10)}`;
+          const summary = redactConversationArchiveText(messages.map(message => message.content).join(" ")).slice(0, 1200);
+          const { error: insertError } = await admin.from("ai_memory_records").insert({
+            owner_id: ownerId, agent_key: agent, scope: "PRIVATE", memory_type: "task_summary",
+            title, summary, tags: ["owner-chat", conversationId, group.requestId],
+            object_key: key, content_bytes: bytes.byteLength, storage_account_id: account.id
+          });
+          if (insertError) throw insertError;
+          archived += 1;
+        }
+      } finally { account.client.destroy(); }
+      await audit(agent, "WRITE", null, "SUCCESS", { action: "archive_conversation", conversation_id: conversationId, archived, skipped });
+      return json({ ok: true, archived, skipped });
+    }
+
+    if (action === "context" || action === "list" || action === "search") {
       const plan = getAiMemoryPermissionPlan(action);
       const blocked = await enforceRequiredPermissions(agent, plan.required);
       if (blocked) return blocked;
@@ -142,12 +231,17 @@ Deno.serve(async request => {
         plan.optional.includes("memory.read.shared") && sharedBlocked === null
       );
       const limit = Math.min(20, Math.max(1, Number(body?.limit) || 8));
+      const searchTerm = action === "search" ? normalizeAiMemorySearchQuery(body?.query) : "";
+      if (action === "search" && searchTerm.length < 2) return json({ error: "Saisis au moins deux caractères pour rechercher." }, 400);
       let memoryQuery = admin.from("ai_memory_records")
         .select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,storage_account_id,created_at,updated_at")
         .eq("owner_id", ownerId);
-      memoryQuery = readScope === "PRIVATE_AND_SHARED"
-        ? memoryQuery.or(`agent_key.eq.${agent},and(scope.eq.SHARED,agent_key.eq.orchestrator)`)
-        : memoryQuery.eq("agent_key", agent).eq("scope", "PRIVATE");
+      memoryQuery = action === "search"
+        ? memoryQuery.eq("agent_key", agent).eq("scope", "PRIVATE")
+        : readScope === "PRIVATE_AND_SHARED"
+          ? memoryQuery.or(`agent_key.eq.${agent},and(scope.eq.SHARED,agent_key.eq.orchestrator)`)
+          : memoryQuery.eq("agent_key", agent).eq("scope", "PRIVATE");
+      if (action === "search") memoryQuery = memoryQuery.or(`title.ilike.%${searchTerm}%,summary.ilike.%${searchTerm}%`);
       const { data: rows, error } = await memoryQuery
         .order("updated_at", { ascending: false }).limit(limit);
       if (error) throw error;
@@ -168,7 +262,7 @@ Deno.serve(async request => {
           console.error("AI memory object read failed", row.id);
         } finally { account?.client.destroy(); }
       }
-      await audit(agent, "READ", null, "SUCCESS", { count: memories.length });
+      await audit(agent, "READ", null, "SUCCESS", { count: memories.length, action });
       return json({ memories });
     }
 
