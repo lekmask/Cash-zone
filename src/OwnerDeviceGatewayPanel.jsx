@@ -129,8 +129,7 @@ export default function OwnerDeviceGatewayPanel({ supabase, session }) {
 
   const pending = commands.filter(command =>
     command.status === "PILOTAGE_REVIEW" &&
-    command.device_id !== enrollment?.device_id &&
-    command.actor_user_id !== session?.user?.id
+    command.device_id !== enrollment?.device_id
   );
 
   return <div className="om-device-gateway">
@@ -179,7 +178,7 @@ export default function OwnerDeviceGatewayPanel({ supabase, session }) {
       <header><div><small>VALIDATION SÉPARÉE</small><h3>Ordres en attente du pilotage</h3></div>
         <button className="om-button secondary" type="button" onClick={loadCommands} disabled={!enrollment || loading}><RefreshCw size={14}/>{loading ? "Actualisation…" : "Actualiser"}</button>
       </header>
-      <p className="om-muted">Une approbation doit provenir de l'autre appareil enrôlé et d'une autre identité membre OWNER. Sans cette validation, le worker ne peut pas réclamer la mission.</p>
+      <p className="om-muted">Une approbation doit provenir de l'autre appareil enrôlé, avec sa propre clé cryptographique. Le même compte OWNER peut être utilisé sur les deux appareils ; sans validation du second appareil, le worker ne peut pas réclamer la mission.</p>
       {pending.map(command => <article className="om-task" key={command.id}>
         <div className="om-task-head"><b>Ordre {command.request_id.slice(0, 8)}</b><span className="om-status pending">Revue pilotage</span></div>
         <p>{command.command_text}</p>
