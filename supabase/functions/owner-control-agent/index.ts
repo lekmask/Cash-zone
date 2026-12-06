@@ -437,7 +437,7 @@ Deno.serve(async request => {
       ? await askModel(
           apiKey, model,
           `${FOREMAN_RULES} Tu es un collège de spécialistes métiers CASH ZONE. Analyse uniquement les domaines principaux listés, en un seul passage. Chaque rôle reste consultatif et en lecture seule.`,
-          `MISSION_ID: ${missionId}\\nDemande OWNER :\\n${prompt.trim()}\\n\\nInspection architecture/base de données :\\n${architectureReport}\\n\\nExperts métiers principaux :\\n${permittedPrimary.map(item => `- ${item.name} (${item.slug}, équipe ${item.team_key}) : ${item.instructions}`).join("\\n")}\\n\\nFournis une section distincte par expert, avec preuves, incertitudes et recommandations.`,
+          `MISSION_ID: ${missionId}\nDemande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nExperts métiers principaux :\n${permittedPrimary.map(item => `- ${item.name} (${item.slug}, équipe ${item.team_key}) : ${item.instructions}`).join("\n")}\n\nFournis une section distincte par expert, avec preuves, incertitudes et recommandations.`,
           1000, controller.signal, requestSemaphore, authToken
         )
       : "Aucun spécialiste métier principal n'est activé ou autorisé.";
@@ -447,7 +447,7 @@ Deno.serve(async request => {
       const review = await askModel(
         apiKey, model,
         `${FOREMAN_RULES} Tu es l’adjoint IA personnel ${assistant.slug}. Périmètre exact : ${assistant.instructions} Tu effectues un second avis indépendant. Tu n'exécutes aucune action.`,
-        `MISSION_ID: ${missionId}\\nDemande OWNER :\\n${prompt.trim()}\\n\\nInspecteur :\\n${architectureReport}\\n\\nRapport principal à contre-vérifier (${parent?.slug || "parent non sélectionné"}) :\\n${specialistText}\\n\\nRecherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
+        `MISSION_ID: ${missionId}\nDemande OWNER :\n${prompt.trim()}\n\nInspecteur :\n${architectureReport}\n\nRapport principal à contre-vérifier (${parent?.slug || "parent non sélectionné"}) :\n${specialistText}\n\nRecherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
         520, controller.signal, requestSemaphore, authToken
       );
       return { role: assistant.name, task: assistant.instructions, text: review, ok: true, mission_id: missionId, assistant_of: assistant.assistant_of };
