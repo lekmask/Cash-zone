@@ -208,7 +208,7 @@ begin
     raise exception 'Service role required' using errcode='42501';
   end if;
   if p_owner_id is null or p_approver_user_id is null or p_approver_device_id is null
-     or p_command_id is null or p_decision not in ('APPROVED','REJECTED') then
+     or p_command_id is null or p_decision is null or p_decision not in ('APPROVED','REJECTED') then
     raise exception 'Invalid pilotage decision' using errcode='22023';
   end if;
   select * into v_command from public.owner_device_commands
