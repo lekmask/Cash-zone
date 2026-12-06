@@ -44,7 +44,8 @@ begin
      'offerwall-b-'||v_b::text||'@example.invalid','',now(),
      '{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now());
   insert into offerwall_test_users values ('user-a',v_a),('user-b',v_b);
-  insert into public.wallets(user_id,wallet_type,balance) values (v_a,'FREE',5),(v_b,'FREE',0);
+  insert into public.wallets(user_id,wallet_type,balance) values (v_a,'FREE',5),(v_b,'FREE',0)
+    on conflict (user_id,wallet_type) do update set balance=excluded.balance,updated_at=now();
   insert into public.offerwall_gg_user_refs(user_id) values (v_a),(v_b);
 end;
 $fixture$;
