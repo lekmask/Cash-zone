@@ -43,5 +43,12 @@ assert.match(governor, /owner-governor-device/, "Governor UI must let each phone
 assert.match(governor, /task\.source_device/, "the task history must display the originating phone");
 assert.match(governor, /source_device: sourceDeviceLabel/, "the selected phone label must be sent to the server event log");
 assert.match(governor, /cash-zone-owner-device-label/, "the phone label may persist locally without storing credentials");
+const foreman = await readFile(new URL("../supabase/functions/owner-control-agent/index.ts", import.meta.url), "utf8");
+assert.match(foreman, /RÈGLE D’OR DES RÉPONSES/, "Foreman prompts must require the golden response rule");
+assert.match(foreman, /PRÉDICTIONS/, "Foreman prompts must require explicit predictions");
+assert.match(foreman, /ACTION_1[\s\S]*ACTION_2/, "Foreman prompts must require exactly two structured follow-up actions");
+assert.match(owner, /function parseForemanMessage/, "OWNER chat must parse structured follow-up actions");
+assert.match(owner, /FOREMAN_FALLBACK_ACTIONS/, "Older messages without action markers must still expose two useful follow-ups");
+assert.match(owner, /actions\.slice\(0,2\)\.map/, "OWNER chat must render at most two clickable follow-up actions");
 
 console.log("OWNER UI smoke checks passed: route initialization, all AI sections, mobile navigation, identity and dashboard layout.");
