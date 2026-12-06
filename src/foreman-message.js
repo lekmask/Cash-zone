@@ -5,7 +5,7 @@ export const FOREMAN_FALLBACK_ACTIONS = [
 
 export function parseForemanMessage(value) {
   const actionsByNumber = new Map();
-  const text = String(value || "").replace(/^\\[\\[ACTION_([12]):\\s*(.*?)\\s*::\\s*(.*?)\\]\\]\\s*$/gm, (_match, number, label, prompt) => {
+  const text = String(value || "").replace(/^\[\[ACTION_([12]):\s*(.*?)\s*::\s*(.*?)\]\]\s*$/gm, (_match, number, label, prompt) => {
     const actionNumber = Number(number);
     if (!actionsByNumber.has(actionNumber) && label.trim() && prompt.trim()) {
       actionsByNumber.set(actionNumber, { number: actionNumber, label: label.trim(), prompt: prompt.trim() });
