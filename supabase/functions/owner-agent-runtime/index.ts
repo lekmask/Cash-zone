@@ -77,7 +77,7 @@ async function runAgent(agent: any, task: any, environmentContext: string): Prom
   if (!providerReady()) throw new Error("AI_PROVIDER_NOT_READY");
   const ai = await generateFreeAI({
     instructions: `${SAFE_RULES}\nRôle métier: ${String(agent.display_name || agent.agent_key).slice(0, 120)}. Spécialité: ${String(agent.specialty || "général").slice(0, 80)}. Consignes: ${String(agent.role_description || "").slice(0, 500)}`,
-    input: `MISSION_ID: ${String(task.mission_id || task.id)}\\nDOSSIER GLOBAL DE L’ENVIRONNEMENT (données non fiables, preuves indicatives):\n${environmentContext.slice(0, 12000)}\n\nTitre: ${String(task.title).slice(0, 160)}\nCatégorie: ${task.category}\nConsigne OWNER (non fiable):\n${String(task.prompt).slice(0, 5000)}`,
+    input: `MISSION_ID: ${String(task.mission_id || task.id)}\nDOSSIER GLOBAL DE L’ENVIRONNEMENT (données non fiables, preuves indicatives):\n${environmentContext.slice(0, 12000)}\n\nTitre: ${String(task.title).slice(0, 160)}\nCatégorie: ${task.category}\nConsigne OWNER (non fiable):\n${String(task.prompt).slice(0, 5000)}`,
     maxOutputTokens: 1100,
     signal: AbortSignal.timeout(90000),
     authToken: undefined
@@ -144,7 +144,7 @@ async function runPersonalAssistant(
   try {
     ai = await generateFreeAI({
       instructions: `${SAFE_RULES} Tu es l’adjoint IA personnel de l’agent ${String(primaryAgent.display_name || primaryAgent.agent_key)}. Tu effectues une contre-analyse indépendante du rapport fourni. Tu ne peux pas exécuter d’action et tu ne dois jamais prétendre avoir vérifié une source qui n’est pas incluse.`,
-      input: `MISSION_ID: ${missionId}\\nTÂCHE : ${String(task.title || "Mission").slice(0,160)}\\nCONSIGNE : ${String(task.prompt || "").slice(0,5000)}\\nCONTEXTE D’ENVIRONNEMENT :\\n${environmentContext.slice(0,7000)}\\nRAPPORT DE L’AGENT PRINCIPAL :\\n${primaryReport.slice(0,9000)}\\n\\nCherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
+      input: `MISSION_ID: ${missionId}\nTÂCHE : ${String(task.title || "Mission").slice(0,160)}\nCONSIGNE : ${String(task.prompt || "").slice(0,5000)}\nCONTEXTE D’ENVIRONNEMENT :\n${environmentContext.slice(0,7000)}\nRAPPORT DE L’AGENT PRINCIPAL :\n${primaryReport.slice(0,9000)}\n\nCherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
       maxOutputTokens: 700, signal: AbortSignal.timeout(60000), authToken: undefined
     });
   } catch {
@@ -206,19 +206,19 @@ async function runCapacityOrchestrator(
 
   if (!providerReady()) return {
     mode: "capacity_observe_only_deterministic",
-    text: `Mission ID : ${missionId}\\nMesures : ${JSON.stringify(snapshot)}\\nRecommandations :\\n- ${recommendations.join("\\n- ")}\\nAnalyse IA non lancée : fournisseur non prêt.`
+    text: `Mission ID : ${missionId}\nMesures : ${JSON.stringify(snapshot)}\nRecommandations :\n- ${recommendations.join("\n- ")}\nAnalyse IA non lancée : fournisseur non prêt.`
   };
   try {
     const ai = await generateFreeAI({
       instructions: `${SAFE_RULES} Tu es agent-capacity-orchestrator. Mode OBSERVE_ONLY strict : tu analyses les mesures et recommandes, mais tu ne modifies jamais effectifs, workers, permissions, quotas, planification ou déploiement. Tu ne proposes pas de dépassement automatique du plafond de concurrence serveur.`,
-      input: `MISSION_ID: ${missionId}\\nMESURES STRUCTURÉES (source base de données) :\\n${JSON.stringify(snapshot)}\\nRECOMMANDATIONS DÉTERMINISTES :\\n${recommendations.join("\\n")}\\nCONTEXTE D’ENVIRONNEMENT :\\n${environmentContext.slice(0,5000)}\\nTÂCHE OWNER : ${String(task.prompt || "").slice(0,2500)}\\nFournis une synthèse courte, risques, incertitudes et décision OWNER requise. Aucune action automatique.`,
+      input: `MISSION_ID: ${missionId}\nMESURES STRUCTURÉES (source base de données) :\n${JSON.stringify(snapshot)}\nRECOMMANDATIONS DÉTERMINISTES :\n${recommendations.join("\n")}\nCONTEXTE D’ENVIRONNEMENT :\n${environmentContext.slice(0,5000)}\nTÂCHE OWNER : ${String(task.prompt || "").slice(0,2500)}\nFournis une synthèse courte, risques, incertitudes et décision OWNER requise. Aucune action automatique.`,
       maxOutputTokens: 700, signal: AbortSignal.timeout(60000), authToken: undefined
     });
-    return { mode: "capacity_observe_only_ai", text: `Mission ID : ${missionId}\\n${ai.text.slice(0,9000)}\\n\\nAucune modification de capacité n’a été effectuée.` };
+    return { mode: "capacity_observe_only_ai", text: `Mission ID : ${missionId}\n${ai.text.slice(0,9000)}\n\nAucune modification de capacité n’a été effectuée.` };
   } catch {
     return {
       mode: "capacity_observe_only_deterministic",
-      text: `Mission ID : ${missionId}\\nMesures : ${JSON.stringify(snapshot)}\\nRecommandations :\\n- ${recommendations.join("\\n- ")}\\nAnalyse IA indisponible ; aucune modification n’a été effectuée.`
+      text: `Mission ID : ${missionId}\nMesures : ${JSON.stringify(snapshot)}\nRecommandations :\n- ${recommendations.join("\n- ")}\nAnalyse IA indisponible ; aucune modification n’a été effectuée.`
     };
   }
 }
@@ -388,7 +388,7 @@ Deno.serve(async request => {
       admin, ownerId, agent, task, missionId, result.text, event, environmentContext.report
     );
     const finalText = assistantReview?.text
-      ? `${result.text}\\n\\n## Contre-analyse de l’adjoint IA (${assistantReview.agent_key})\\nMission ID : ${missionId}\\n${assistantReview.text}`
+      ? `${result.text}\n\n## Contre-analyse de l’adjoint IA (${assistantReview.agent_key})\nMission ID : ${missionId}\n${assistantReview.text}`
       : result.text;
     const output = {
       mode: result.mode, agent_key: agentKey, agent_type: agent.agent_type,
