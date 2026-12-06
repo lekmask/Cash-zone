@@ -79,3 +79,19 @@ Le registre et les permissions sont présents, mais le registre spécialistes vi
 - File et données utilisateur : NON MODIFIÉES.
 - Tests physiques SE/13 : NON EXÉCUTÉS.
 - Publication : NON EFFECTUÉE.
+
+
+## Edge Functions — état live vérifié
+
+La liste Supabase retourne 16 Edge Functions en statut `ACTIVE`. Versions importantes observées :
+- `owner-agent-worker` v7.
+- `owner-control-agent` v26.
+- `owner-architecture-inspector` v10.
+- `owner-device-command` : absente.
+- `owner-agent-command` : absente.
+- `owner-agent-runtime` : absente.
+- `owner-agent-scheduler` : absente.
+
+Le code live du worker vérifie `OWNER_AGENT_ENABLED=true`, une session OWNER AAL2, puis exécute l'inspecteur avant d'appeler `owner_agent_claim_task`. Si le flag est désactivé, le worker répond 503 sans réserver de tâche. Si l'inspecteur échoue, le worker s'arrête avant toute mutation. La liste des secrets n'a pas été lue et aucune valeur de secret n'a été consultée.
+
+Le gateway à double appareil de la PR #367 n'est donc pas déployé sur Supabase : sa fonction `owner-device-command` est absente de la liste live. Les tests de la PR et son interface ne prouvent pas un flux actif en production.
