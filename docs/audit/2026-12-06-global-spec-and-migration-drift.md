@@ -315,3 +315,40 @@ Le contrôle est exclusivement SELECT sur pg_proc/pg_get_functiondef. Aucune val
 ### Allowlist de juridictions actuellement configurée
 
 Lecture seule de compliance_settings : une seule juridiction est configurée actuellement, FR / France, avec legal_review_required=true, age_verification_required=true, kyc_required=true et real_money_poker_enabled=false. Les colonnes request_id sur withdrawals et purchase_id sur gift_orders n'existent pas encore. Le durcissement de set_user_jurisdiction doit donc s'appuyer sur l'allowlist de juridictions effectivement configurées et ne pas élargir implicitement les pays supportés. Aucune juridiction n'a été modifiée.
+
+
+## Addendum de contrôle connecté — 6 décembre 2026, 05:xx UTC
+
+### Migrations : état réel recoupé avec le projet connecté
+
+- Supabase gsybqmxspsuvtypmhtwr : projet ACTIVE_HEALTHY, PostgreSQL 17, région eu-west-3.
+- Historique distant interrogé en lecture seule : **62 versions**, dernière 20261206000122.
+- Snapshot versionné supabase/migrations/remote-history.json : **59 versions**, capturé le 5 décembre; il manque donc trois entrées distantes :
+  - 20261205234948 freeze_ai_orchestration_structure
+  - 20261205235728 freeze_owner_specialist_roster
+  - 20261206000122 owner_architecture_inspector_readonly
+- Le dépôt main contient 70 fichiers SQL; 11 fichiers ne sont pas appariés au snapshot (liste ci-dessus dans la section 3). La branche P0 #342 ajoute un douzième fichier local non distant : 20261206040000_owner_task_retry_requeue_fix.sql.
+- Le log du replay local PR #342 confirme explicitement 12 migrations en attente vis-à-vis du projet distant. Le replay local de la branche #342 a appliqué les 71 fichiers de migration locaux, exécuté 14 suites pgTAP, puis affiché "All tests successful." (run 47610407628, job 145958535854). Cela valide le replay sur une base jetable uniquement.
+- Le nom de version 20261205250000_owner_task_transitions.sql utilise une heure 25 non conventionnelle. Le CLI Supabase 3.5.0 l'a accepté dans le replay local, mais l'affichage du journal le conserve comme valeur brute; ne pas le renommer après partage. Faire confirmer son ordre exact lors de la préparation de tout plan distant.
+- Les sources SQL exactes des trois versions distantes absentes restent à récupérer; le nom/version du journal ne remplace pas leur contenu.
+
+### Objets distants vérifiés — lecture seule
+
+Absents du schéma connecté au relevé :
+- Tables : owner_revenue_ideas, owner_agent_research_reports, offerwall_gg_user_refs, offerwall_gg_reward_events, offerwall_gg_recovery_allocations, owner_agent_scheduler_runs, owner_agent_task_events, owner_agent_runtime_runs.
+- RPC : owner_agent_claim_research_task, owner_agent_get_shared_research_idea, owner_agent_record_research_report, get_offerwall_gg_user_ref, apply_offerwall_gg_reward, owner_agent_owner_submit_task, owner_agent_owner_transition_task, owner_reconcile_manifest_roles.
+- apply_ayet_reward(text,uuid,text,text,numeric,numeric,text,text,jsonb) existe déjà, mais sa définition distante est l'ancienne version : clé d'idempotence uniquement transaction_id, chargeback limité au solde courant et pas de recovery_due/recovered_amount. La migration 20261206010000_ayet_chargeback_idempotency.sql n'est donc pas considérée appliquée; la présence de la fonction ne prouve pas l'équivalence.
+- La colonne owner_agent_tasks.next_attempt_at et les RPC de transition/reprise listées ci-dessus restent absentes au relevé précédent; le nouveau correctif #342 est testé uniquement localement.
+
+### Sécurité PostgreSQL/Auth — qualification, sans changement
+
+- Le contrôle Supabase signale 35 fonctions SECURITY DEFINER exécutables par authenticated; aucune de ces fonctions n'est exécutable par anon au relevé.
+- L'examen du catalogue confirme que public.is_owner() exige à la fois le rôle OWNER et le claim JWT aal2; public.is_privileged() délègue à is_owner(). Les RPC OWNER examinées (owner_adjust_wallet, owner_review_withdrawal, owner_review_mission, owner_save_mission, owner_save_gift_card, owner_set_user_role, owner_set_user_suspended, owner_set_catalog_active, owner_list_users, owner_list_withdrawals, configure_wheel) appellent ce garde ou un contrôle équivalent. Les fonctions machine critiques de worker sont réservées à service_role.
+- Les 27 tables RLS sans policy recensées ne donnent aucun privilège SELECT/INSERT à anon ni à authenticated au catalogue; elles sont actuellement fermées côté API client. Les ouvrir avec des policies génériques serait une régression.
+- 17 avertissements de policies permissives multiples concernent principalement des paires lecture publique/propriétaire et gestion OWNER AAL2. Les politiques des portefeuilles, transactions, retraits, commissions et bonus ont été relues : les chemins propriétaire reposent sur is_privileged()/is_owner(); les chemins utilisateur sont filtrés sur l'identifiant utilisateur. Ne pas supprimer ni fusionner automatiquement ces policies.
+- Alerte de configuration à traiter séparément : la protection Supabase Auth contre les mots de passe compromis est désactivée. Le changement de ce réglage Dashboard reste une action de configuration production et nécessite une approbation OWNER explicite.
+- Autres constats informatifs à prioriser après P0 : 13 clés étrangères sans index couvrant, 20 index non utilisés au relevé, et 50 tables sans clé primaire (principalement dans le schéma de sauvegarde cashzone_backup_20261204_01).
+
+### Décision
+
+Aucune migration, DDL/DML, modification Auth, révocation, activation, transfert, dépense, merge ou déploiement n'a été exécuté. Les 12 migrations locales candidates et les 3 sources distantes manquantes doivent être rapprochées individuellement avant toute proposition d'opération distante. Le dossier OWNER+AAL2 devra présenter les diffs SQL exacts, la compatibilité des objets existants, les tests positifs/négatifs, la sauvegarde et le rollback.
