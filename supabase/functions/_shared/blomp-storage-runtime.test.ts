@@ -197,19 +197,23 @@ Deno.test("Blomp S3 GET retries transient 5xx with exponential backoff", async (
   let calls = 0;
   const delays: number[] = [];
   const expected = new Uint8Array([67, 90, 69, 78, 67, 49, 1, 2, 3]);
-  const result = await getBlompEncryptedObjectWithRetry(account, "owner/test/retry.json", {
-    maxAttempts: 3,
-    baseDelayMs: 7,
-    sendCommand: async () => {
-      calls += 1;
-      if (calls < 3) throw Object.assign(new Error("mock server error"), { $metadata: { httpStatusCode: 503 } });
-      return { Body: { transformToByteArray: async () => expected } };
-    },
-    delay: async milliseconds => { delays.push(milliseconds); }
-  });
-  if (calls !== 3) throw new Error("Expected two retries and one successful GET");
-  if (delays.join(",") !== "7,14") throw new Error(`Unexpected exponential backoff: ${delays}`);
-  if (result !== expected) throw new Error("Retry helper did not return the successful object");
+  for (const status of [500, 502, 503, 504]) {
+    calls = 0;
+    delays.length = 0;
+    const result = await getBlompEncryptedObjectWithRetry(account, `owner/test/retry-${status}.json`, {
+      maxAttempts: 3,
+      baseDelayMs: 7,
+      sendCommand: async () => {
+        calls += 1;
+        if (calls < 3) throw Object.assign(new Error("mock server error"), { $metadata: { httpStatusCode: status } });
+        return { Body: { transformToByteArray: async () => expected } };
+      },
+      delay: async milliseconds => { delays.push(milliseconds); }
+    });
+    if (calls !== 3) throw new Error(`Expected two retries for S3 ${status}`);
+    if (delays.join(",") !== "7,14") throw new Error(`Unexpected exponential backoff for ${status}: ${delays}`);
+    if (result !== expected) throw new Error(`Retry helper did not return the successful object for ${status}`);
+  }
 });
 
 Deno.test("Blomp S3 GET retries timeouts but stops after the configured attempt limit", async () => {
