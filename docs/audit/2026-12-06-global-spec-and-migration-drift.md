@@ -1,0 +1,147 @@
+# CASH ZONE — suivi global d'exécution et dérive des migrations
+
+Date du contrôle : 6 décembre 2026  
+Références produit : `docs/CAHIER-DES-CHARGES.md` et addendum prioritaire `docs/PERIMETRE-VALIDÉ-2026-12-05.md`.  
+Dépôt : `lekmask/Cash-zone`, branche de référence `main`.  
+Nature : audit connecté en lecture seule et état des branches de travail. Ce document n'autorise aucun changement de production.
+
+## 1. Règles de périmètre qui prévalent
+
+L'addendum du 5 décembre prévaut sur les passages historiques contradictoires :
+
+- Accès principal : Telegram Mini App `@Czfr65bot`, avec interface web responsive requise.
+- À conserver : comptes, missions, vidéos/publicités rémunérées vérifiées, FREE/POKER/REWARD, roue, parrainage, bonus OWNER 30 %, retraits, poker gratuit, pronostics IA, assistant utilisateur, Contremaître/agents, panel OWNER, Blomp multi-comptes, partenaires PPC validés et liaison CENTRAL BLUMP explicitement autorisée.
+- Poker en argent réel et autres jeux de casino : désactivés tant que l'opérateur, les autorisations, les contrôles territoriaux, KYC/AML et le jeu responsable ne sont pas validés.
+- Hors périmètre produit : applications natives iOS/Android et deux catalogues de cartes cadeaux. Préserver leurs données, tables, historiques, migrations et dépendances jusqu'à audit complet ; aucune suppression physique autorisée par le seul addendum.
+- En attente : application Web autonome indépendante de Telegram. Le client React/Vite et l'hébergement web nécessaires à la Mini App restent requis.
+- Budget supplémentaire : 0 € sans nouvelle décision explicite.
+- Blomp reste le stockage choisi. Le code actuel utilise l'API S3 compatible Blomp ; ne pas le présenter comme FTP/SFTP.
+- Supabase reste la source de vérité pour Auth, PostgreSQL, permissions, index, métadonnées et journaux. Les fichiers mémoire IA sont destinés à Blomp, chiffrés côté serveur.
+
+## 2. Travaux livrés dans des branches isolées
+
+| PR | Chantier | État vérifié | Limite restante |
+|---|---|---|---|
+| [#343](https://github.com/lekmask/Cash-zone/pull/343) | Mandat explicite OWNER+AAL2 du scheduler | CI qualité réussie ; tests Node/Deno ; type-check de l'Edge Function ; migration rejouée sur Supabase jetable et tests SQL réussis | PR non fusionnée ; migration et fonction non déployées ; aucune activation Cron |
+| [#344](https://github.com/lekmask/Cash-zone/pull/344) | Intégrité Blomp S3 / restauration | CI qualité réussie ; tests Node/Deno SHA-256 ; replay local et assertions pgTAP réussis | Aucun compte, secret, objet ou transfert réel ; round-trip fournisseur non testé |
+| [#345](https://github.com/lekmask/Cash-zone/pull/345) | Agent général PR & Workflows | Tests unitaires de classification, échecs, checks ignorés et absence de pouvoir de merge ; CI build/qualité réussie | Le workflow événementiel n'est pas actif tant que sa définition n'est pas présente sur la branche par défaut et approuvée/fusionnée |
+
+### Agent général PR & Workflows
+
+L'agent déterministe :
+- observe ouverture/réouverture/synchronisation d'une PR et fin des workflows qualité, replay local et scan de secrets ;
+- classe les changements (migrations, auth/RLS, finance, secrets, CI, frontend, agents, documentation) ;
+- agrège les checks GitHub, distingue échec, attente et `skipped` ;
+- met à jour un commentaire de synthèse idempotent ;
+- n'a aucun droit de code, merge, approbation, relance de workflow, accès aux secrets ou déploiement.
+
+Il complète le workflow existant de revue PR. Il n'est pas encore un agent actif en production ; aucun événement de son workflow nouveau n'a encore été traité.
+
+### Preuves CI à ne pas confondre
+
+- PR #343 : run qualité `47592104659` réussi ; replay Supabase local `47592109330` réussi. L'étape d'inspection architecture serveur est `skipped`, donc pas validée.
+- PR #344 : run qualité `47592008038` réussi ; replay Supabase local `47592012962` réussi. Le replay utilise une base jetable, pas la production.
+- PR #345 : run qualité `47592297101` réussi ; étape `Test general PR and workflow agent` réussie. Le workflow d'agent PR lui-même n'a pas encore été exécuté depuis la branche par défaut.
+- Les workflows Pages de PR construisent et téléversent un artefact de prévisualisation ; l'étape `Publish to GitHub Pages` est ignorée. Cela ne constitue pas un déploiement de production.
+
+## 3. Dérive des migrations — blocage P0
+
+Relevé Supabase connecté le 6 décembre 2026 :
+- 62 versions de migrations présentes dans l'historique distant.
+- `remote-history.json` versionné décrit encore 59 versions et date du 5 décembre.
+- 3 versions distantes récentes ne figurent pas dans le snapshot local :
+  - `20261205234948 freeze_ai_orchestration_structure`
+  - `20261205235728 freeze_owner_specialist_roster`
+  - `20261206000122 owner_architecture_inspector_readonly`
+- 70 fichiers SQL locaux sur `main`.
+- 11 fichiers locaux ne sont pas appariés par le snapshot actuel :
+
+1. `20261203080000_owner_research_worker.sql`
+2. `20261203120000_offerwall_gg_rewards.sql`
+3. `20261204170000_owner_rpc_require_aal2.sql`
+4. `20261204193000_owner_agent_scheduler_run_ledger.sql`
+5. `20261205200000_align_owner_task_categories.sql`
+6. `20261205210000_harden_owner_agent_lease_nulls.sql`
+7. `20261205240000_owner_agent_orchestration_runtime.sql`
+8. `20261205250000_owner_task_transitions.sql`
+9. `20261205270000_guard_missing_poker_wallet.sql`
+10. `20261205280000_reconcile_agent_manifest_registry.sql`
+11. `20261206010000_ayet_chargeback_idempotency.sql`
+
+Le contrôle `supabase:migrations:verify` vérifie la correspondance version/nom/fichier du snapshot ; il ne compare pas les empreintes SQL avec la production. Le snapshot étant périmé, son succès ne certifie pas la parité actuelle.
+
+### Décision de sécurité
+
+- Ne pas modifier `remote-history.json` pour faire disparaître les écarts.
+- Ne pas marquer une migration comme appliquée sans preuve d'équivalence SQL.
+- Ne pas exécuter `db push`, `migration repair` ou une migration distante dans ce chantier.
+- Récupérer les sources exactes des trois migrations distantes absentes du dépôt ou établir un diff de schéma/objets fiable.
+- Pour chaque migration locale en attente : comparer SQL, objets existants, contraintes, politiques, grants, triggers et dépendances ; rejouer en base jetable ; écrire les tests positifs/négatifs.
+- Après preuve seulement, préparer une proposition de rapprochement à approuver séparément par OWNER+AAL2.
+
+La migration `20261204193000_owner_agent_scheduler_run_ledger.sql` reste en particulier non démontrée comme appliquée sur le projet distant. Le schéma interrogé ne retournait pas de colonnes pour `owner_agent_scheduler_runs`.
+
+## 4. Blomp — état réel et compatibilité
+
+- Tables et Edge Functions présentes dans le projet ; l'inventaire récent de comptes/routes/objets reste à zéro dans les contrôles précédents.
+- Le schéma distant possède déjà `memory_storage_objects.checksum_sha256` et `memory_storage_accounts.roundtrip_verified_at`.
+- La PR #344 calcule SHA-256 à l'upload, contrôle l'empreinte avant restauration et vérifie l'empreinte après le round-trip témoin.
+- Le code échoue volontairement en cas de checksum absent/invalide. Prévoir un backfill contrôlé des métadonnées historiques, après vérification de chaque objet, avant d'ouvrir la restauration d'objets préexistants.
+- La vraie recette S3 attend la configuration du compte et du bucket par OWNER dans l'interface sécurisée. Aucun identifiant ne doit être transmis dans Git, logs ou chat.
+- Les écritures `writes_enabled` et `ai_memory_writes_enabled` doivent rester désactivées tant que la recette complète et la validation OWNER ne sont pas réussies.
+
+## 5. Autres lots du cahier des charges — état et ordre
+
+### P0 — source de vérité et sécurité
+1. Réconcilier les 62 versions distantes, les 70 fichiers locaux et les 3 sources distantes absentes.
+2. Examiner individuellement les fonctions `SECURITY DEFINER`, grants et politiques RLS ; ne pas révoquer en bloc.
+3. Recontrôler le paramètre Supabase Auth de protection contre les mots de passe compromis. L'ancien audit le signalait désactivé ; le réglage doit être confirmé dans Dashboard.
+4. Confirmer OWNER/AAL2, les sessions, l'activation réelle du Contremaître et les permissions des workers.
+5. Conserver la séparation entre identité CASH ZONE, Supabase et CENTRAL BLUMP ; aucune fusion de comptes ou secrets implicite.
+
+### P1 — agents, mémoire et journal commun
+1. Faire relire puis approuver séparément les PR #343, #344 et #345.
+2. Après intégration autorisée de l'agent PR/workflow, vérifier un vrai commentaire idempotent sur une PR de test et le réveil sur fin de workflow.
+3. Réconcilier manifeste, registre IA, permissions, assistants et statuts runtime ; `CONFIGURED` ne signifie pas `ACTIVE`.
+4. Finaliser le journal conversationnel partagé : identifiant de canal, mission, participant, horodatage, action, résultat et preuve, avec droits de lecture par rôle.
+5. Respecter l'isolation des iPhone SE et iPhone 13 : ce sont des clients/terminaux ; aucun relais entre sessions ChatGPT ni worker distant ne doit être supposé.
+6. Préparer Blomp multi-comptes, namespaces, checksum, sauvegarde et restauration après configuration OWNER.
+
+### P2 — parcours Telegram et produit
+1. Tester `@Czfr65bot`, initData signé, expiration, anti-rejeu, liaison de compte et redirections dans le vrai client Telegram.
+2. Tester inscription, connexion, récupération, déconnexion, profil, RLS et session sur les parcours réels.
+3. Recetter missions, vidéos/publicités et callbacks partenaires en sandbox ; aucune récompense sans événement partenaire vérifié.
+4. Tester FREE/POKER/REWARD, roue, parrainage et ledger avec comptes de test ; aucun mouvement financier réel.
+5. Tester le panel OWNER et chaque action cliquable, rôle, permission, état d'erreur et preuve d'exécution.
+6. Désactiver les interfaces cadeaux seulement après cartographie complète des dépendances ; conserver les données et le schéma.
+7. Ne pas développer d'applications natives. Garder la Mini App responsive.
+
+### P3 — revenus et conformité
+1. Verrouiller la définition comptable du bonus OWNER de 30 % : revenus bruts éligibles réellement encaissés et rapprochés, taxes, remboursements, frais et chargebacks.
+2. Définir les taux de parrainage, plafonds et règles d'annulation avant activation.
+3. Valider chaque partenaire publicitaire, contrat, callback, anti-fraude et rapprochement.
+4. Garder les retraits en simulation jusqu'à validation du prestataire, KYC/AML et preuves de paiement.
+5. Garder le poker argent réel et autres jeux désactivés jusqu'à validation juridique et opérateur autorisé.
+
+### P4 — livraison
+1. Tests d'intégration et sécurité sur préproduction isolée.
+2. Vérifier Cloudflare Worker/Assets, variables et bindings sans afficher les valeurs secrètes.
+3. Valider Telegram Mini App sur iPhone SE et iPhone 13, sans prétendre à un test matériel tant qu'il n'a pas été effectué.
+4. Sauvegarde/restauration, rollback, accessibilité et performance.
+5. Déployer uniquement le commit explicitement approuvé, puis vérifier URL, assets, fonctions et parcours réels.
+
+## 6. Éléments à ne pas annoncer comme terminés
+
+- Blomp connecté, round-trip réel ou restauration réelle.
+- Agent général PR/workflow actif sur la branche par défaut.
+- Scheduler actif, Cron actif ou worker autonome.
+- iPhone SE/iPhone 13 validés physiquement.
+- Telegram Mini App validée de bout en bout.
+- Paiements, retraits, commissions ou revenus OWNER réellement exécutés.
+- Poker réel ou autres jeux réglementés autorisés.
+- Déploiement production des branches #343/#344/#345.
+- Historique de migrations réconcilié ou parité SQL certifiée.
+
+## 7. Critère de finalisation globale
+
+CASH ZONE ne sera déclaré finalisé que lorsque chaque ligne du cahier des charges prioritaire aura un statut prouvé parmi : développé, testé localement, testé en intégration, validé par OWNER, validé sur les clients requis, publié. Les éléments hors périmètre ou réglementairement bloqués doivent rester explicitement désactivés et documentés, pas simulés.
