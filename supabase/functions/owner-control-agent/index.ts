@@ -414,6 +414,25 @@ Deno.serve(async request => {
       pairedAssistants.map(specialist => [specialist.slug, specialist])
     ).values()].slice(0, 3);
 
+    const teamBrief = teams.map(team =>
+      `## ${team.role}\n${team.tasks.map(([role, task]) => `- ${role}: ${task}`).join("\n")}`
+    ).join("\n\n");
+    const teamReport = await askModel(
+      apiKey, model,
+      `${FOREMAN_RULES} Tu es le responsable de synthèse des équipes CASH ZONE. Analyse en un seul passage tous les périmètres fournis, distingue les faits des hypothèses et n'invente aucune vérification.`,
+      `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nPérimètres des équipes :\n${teamBrief}\n\nProduis une synthèse concise avec preuves, risques et actions sûres.`,
+      1000, controller.signal, requestSemaphore, authToken
+    );
+    const permittedPrimary: DynamicSpecialist[] = [];
+    const permittedAssistants: DynamicSpecialist[] = [];
+    const blockedAssistantReports: Array<{ role: string; task: string; text: string; ok: boolean; assistant_of?: string | null }> = [];
+
+    // Primary-role authorization remains mandatory for the requested analysis.
+    for (const specialist of selectedPrimary) {
+      await requireAgentPermission(adminClient, canonicalOwnerId, specialist.slug, "models.select");
+      permittedPrimary.push(specialist);
+    }
+
     let capacityObservation: Json | null = null;
     if (selectedPrimary.some(item => item.slug === "agent-capacity-orchestrator")) {
       const observedAt = new Date();
@@ -458,25 +477,6 @@ Deno.serve(async request => {
           ? { status: "AUDIT_UNAVAILABLE", reason: "CAPACITY_AUDIT_INSERT_FAILED", mission_id: missionId }
           : { status: "OBSERVED", mission_id: missionId, snapshot, recommendations };
       }
-    }
-
-    const teamBrief = teams.map(team =>
-      `## ${team.role}\n${team.tasks.map(([role, task]) => `- ${role}: ${task}`).join("\n")}`
-    ).join("\n\n");
-    const teamReport = await askModel(
-      apiKey, model,
-      `${FOREMAN_RULES} Tu es le responsable de synthèse des équipes CASH ZONE. Analyse en un seul passage tous les périmètres fournis, distingue les faits des hypothèses et n'invente aucune vérification.`,
-      `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nPérimètres des équipes :\n${teamBrief}\n\nProduis une synthèse concise avec preuves, risques et actions sûres.`,
-      1000, controller.signal, requestSemaphore, authToken
-    );
-    const permittedPrimary: DynamicSpecialist[] = [];
-    const permittedAssistants: DynamicSpecialist[] = [];
-    const blockedAssistantReports: Array<{ role: string; task: string; text: string; ok: boolean; assistant_of?: string | null }> = [];
-
-    // Primary-role authorization remains mandatory for the requested analysis.
-    for (const specialist of selectedPrimary) {
-      await requireAgentPermission(adminClient, canonicalOwnerId, specialist.slug, "models.select");
-      permittedPrimary.push(specialist);
     }
 
     // Personal assistants are secondary reviewers: a missing grant or failed
