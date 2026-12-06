@@ -7,7 +7,7 @@ This first registry is a server-side **catalog and admission guard**, not a univ
 - Metadata-only provider catalog: Supabase, Blomp, Cloudflare, GitHub, Telegram, Groq, OpenRouter, OpenAI, Anthropic, Stripe, PostHog and Ollama.
 - Two existing implementation references: the shared AI provider router and the GitHub read-only runtime.
 - An explicit operation allowlist and capability check (`read` / `write`).
-- Fail-closed resolution for unknown adapters, provider mismatches, unapproved operations and missing capabilities.
+- Fail-closed resolution for unknown adapters, provider mismatches, unapproved operations, missing capabilities and every adapter not yet explicitly OWNER-validated.
 - A lifecycle vocabulary from `DISCOVERED` through OWNER validation and publication, with `BLOCKED` / `SUSPENDED` safety states.
 
 ## Important boundaries
@@ -17,7 +17,7 @@ This first registry is a server-side **catalog and admission guard**, not a univ
 - GitHub runtime access is read-only. No write operation is registered.
 - Blomp remains the selected memory-storage provider and its required protocol remains FTP/SFTP. This registry does not silently substitute S3, MEGA or another storage service.
 - Credentials are never represented in this catalog. Runtime secrets must stay in server-side secret storage.
-- The registry is not yet wired into every Edge Function or UI workflow. Do not treat this commit as activating provider integrations.
+- The registry is not yet wired into every Edge Function or UI workflow. Do not treat this commit as activating provider integrations. Even the current `REVIEWED` adapters are denied at invocation time until a future OWNER-approved state transition is implemented.
 
 ## Required before activation
 
