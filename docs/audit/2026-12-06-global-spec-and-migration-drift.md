@@ -258,3 +258,43 @@ Ces tables sont donc cohérentes avec un accès backend/service_role-only dans l
 7. Ajouter des tests pgTAP négatifs pour tous les cas ci-dessus et des tests de rejeu/concurrence; les opérations financières restent simulées sur une base jetable uniquement.
 
 Aucune correction de privilège, migration de production, modification wallet, retrait, achat, bonus, commission ou changement de juridiction n'a été exécuté.
+
+## 9. Plan d'implémentation SECURITY DEFINER — prêt pour migration isolée, non appliqué
+
+État des définitions vérifiées sur la branche principale :
+
+- request_withdrawal(numeric) vérifie déjà NULL, NaN, Infinity, -Infinity, montant positif, six décimales et plafond. Il lui manque une clé idempotence serveur.
+- purchase_gift_card(uuid) vérifie déjà authentification, carte active, prix fini/positif/6 décimales, catalogue actif, wallet et stock. Il lui manque une clé idempotence serveur.
+- submit_mission(uuid,jsonb) dérive l'utilisateur de auth.uid(), exige une mission active et protège le statut APPROVED, mais ne borne pas la taille ni le type de p_evidence.
+- set_user_jurisdiction(uuid,text) vérifie le garde privilégié et deux caractères, mais ne vérifie pas l'existence du code dans l'allowlist de juridictions configurées et ne signale pas un profil absent après UPDATE.
+- credit_free et record_referral_commission vérifient les bornes usuelles mais ne rejettent pas explicitement NULL/NaN/±Infinity; ils n'échouent pas explicitement si le wallet ciblé est absent.
+- record_owner_bonus applique 30 % de p_gross, mais sa base comptable et les valeurs permises de p_source doivent être confirmées par OWNER avant toute modification. Ne pas changer le taux ni la base par supposition.
+
+### Contrat de retrait idempotent
+
+- Ajouter withdrawals.request_id uuid nullable pour conserver l'historique, puis un index unique partiel (user_id, request_id) WHERE request_id IS NOT NULL.
+- Faire évoluer l'API RPC vers request_withdrawal(p_amount numeric, p_request_id uuid); supprimer/révoquer l'ancienne signature lors de la migration pour éviter un chemin sans clé.
+- Garder toutes les vérifications existantes de conformité et de montant.
+- Sous verrou wallet, insérer la demande avec ON CONFLICT DO NOTHING RETURNING id. Si la clé existe déjà pour ce user, retourner le même id si le montant correspond; refuser la réutilisation de la clé avec un montant différent. Ne jamais refaire le débit ni la ligne ledger.
+- Le frontend conserve le même UUID pour les retries incertains d'une même intention et crée un nouvel UUID uniquement pour une nouvelle intention.
+- Tests jetables : retry séquentiel, deux sessions concurrentes, même clé/autre montant, clés différentes, solde insuffisant et échec transactionnel.
+
+### Contrat d'achat cadeau idempotent
+
+- Ajouter gift_orders.purchase_id uuid nullable et un index unique partiel (user_id, purchase_id) WHERE purchase_id IS NOT NULL.
+- Faire évoluer le RPC vers purchase_gift_card(p_gift_card uuid, p_purchase_id uuid) et retirer l'ancien chemin sans clé.
+- Verrouiller carte, catalogue et wallet; une clé déjà utilisée retourne la même commande si la carte correspond, et refuse si la clé est réutilisée pour une autre carte.
+- Débit, stock, commande et ledger restent dans la même transaction.
+- Tests jetables : double tap, deux sessions concurrentes, clé réutilisée avec autre carte, stock 1, solde insuffisant, rollback et absence de doublons ledger.
+
+### Contrats de validation des données
+
+- submit_mission: exiger jsonb_typeof(p_evidence) = 'object'; garder {} valide pour le frontend actuel; rejeter JSON null/tableau/scalaires; borner octet_length(p_evidence::text) (limite initiale proposée 16 KiB, à confirmer avec les types de preuve réellement prévus). Ne pas autoriser des URLs arbitraires ou du HTML sans contrat métier.
+- set_user_jurisdiction: normaliser upper(btrim(p_country_code)), valider ^[A-Z]{2}$, exiger que le code existe dans compliance_settings avant UPDATE, puis vérifier FOUND. Cette allowlist est celle des juridictions configurées et légalement supportées, pas une déclaration que tous les codes ISO sont ouverts à l'application.
+- credit_free: vérifier identité/privilege avant mutation; rejeter montants non finis, nuls ou <=0; exiger wallet FREE existant; conserver la référence unique comme clé atomique de rejeu; insérer le ledger et créditer dans la même transaction.
+- record_referral_commission: exiger gross fini et >=0, rate fini dans [0,100], référence non vide, wallet REWARD du parrain existant; protéger l'unicité de référence sous concurrence et créditer/ledger dans la même transaction.
+- record_owner_bonus: vérifier gross fini et >=0, référence non vide et source issue d'une allowlist confirmée; garder la garde OWNER+AAL2. La définition de la base des 30 % demeure un point d'approbation OWNER.
+
+### Limite d'exécution de ce lot
+
+Aucun DDL, aucune nouvelle migration, aucun changement de fonction, aucune écriture wallet, aucune demande de retrait/achat/bonus/commission et aucun changement de juridiction n'a été exécuté. Le runner disponible dans cette session ne fournit pas un shell du dépôt permettant d'exécuter supabase migration new; conformément à la procédure Supabase, aucun nom de fichier de migration n'a été inventé pour contourner cette étape. Ces contrats sont préparés pour être matérialisés par la CLI dans une branche isolée puis testés sur le stack jetable.
