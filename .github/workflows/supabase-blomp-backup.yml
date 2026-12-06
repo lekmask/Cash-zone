@@ -1,8 +1,7 @@
 name: CASH ZONE - Encrypted Supabase backup to Blomp
 
 on:
-  schedule:
-    - cron: "47 3 * * *"
+  # Manual-only: backups require an explicit OWNER request.
   workflow_dispatch:
 
 permissions:

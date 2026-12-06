@@ -58,7 +58,7 @@ assert.match(migration, /revoke all on table public\.owner_agent_runtime_runs fr
 assert.doesNotMatch(migration, /wallets|transactions|withdrawals|delete from/i);
 assert.match(config, /"owner-agent-runtime":\s*\{\s*"verify_jwt": false\s*\}/);
 assert.match(config, /"owner-agent-command":\s*\{\s*"verify_jwt": true\s*\}/);
-assert.match(worker, /\["\*\/5 \* \* \* \*"/);
+assert.doesNotMatch(worker, /crons\s*=/, "OWNER gateway must not have unattended Cron Triggers");
 assert.match(ownerStudio, /owner-agent-command/);
 assert.doesNotMatch(ownerStudio, /\.from\(["']owner_agent_tasks["']\)/);
 assert.doesNotMatch(ownerStudio, /owner-agent-worker/);

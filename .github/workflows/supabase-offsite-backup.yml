@@ -1,8 +1,7 @@
 name: CASH ZONE - Encrypted off-site Supabase backup
 
 on:
-  schedule:
-    - cron: "17 3 * * *"
+  # Manual-only: backups require an explicit OWNER request.
   workflow_dispatch:
 
 permissions:

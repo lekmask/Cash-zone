@@ -1,8 +1,7 @@
 name: CASH ZONE - Free encrypted Supabase backup (GitHub artifact)
 
 on:
-  schedule:
-    - cron: "37 3 * * *"
+  # Manual-only: backups require an explicit OWNER request.
   workflow_dispatch:
 
 permissions:

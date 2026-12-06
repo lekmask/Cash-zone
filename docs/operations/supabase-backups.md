@@ -3,7 +3,7 @@
 ## Option sans nouveau fournisseur : GitHub Actions Artifacts (recommandée en dépannage)
 
 Le dépôt CASH ZONE est public. Le workflow `.github/workflows/supabase-free-artifact-backup.yml` fournit une alternative qui ne demande ni Cloudflare R2, ni bucket, ni clé S3 :
-- export logique Supabase quotidien, chiffré avec `age` avant tout upload ;
+- export logique Supabase à la demande, chiffré avec `age` avant tout upload ;
 - archive et checksum stockés dans les artefacts GitHub Actions ;
 - rétention courte de 7 jours ;
 - plafond de sécurité de 50 MiB par archive : si la sauvegarde dépasse ce seuil, le workflow échoue au lieu d'envoyer un fichier plus gros ;
@@ -18,7 +18,7 @@ Dans GitHub > Settings > Secrets and variables > Actions :
 - **Variable** `CZ_BACKUP_AGE_RECIPIENT` = destinataire public `age1...` ;
 - **Secret** `CZ_BACKUP_DATABASE_URL` = URI PostgreSQL du pooler Supabase.
 
-La clé privée age doit rester hors ligne. Ne pas la mettre dans GitHub, Supabase, le dépôt ou cette conversation. Pour désactiver, remettre `CZ_FREE_BACKUP_ENABLED` à `false`. Le workflow est inactif par défaut et n'a encore effectué aucune sauvegarde réelle.
+La clé privée age doit rester hors ligne. Ne pas la mettre dans GitHub, Supabase, le dépôt ou cette conversation. Pour désactiver, remettre `CZ_FREE_BACKUP_ENABLED` à `false`. Le workflow est manuel uniquement (workflow_dispatch), inactif par défaut et n'a encore effectué aucune sauvegarde réelle. Aucun déclenchement planifié n'est conservé.
 
 ### Récupération d'un artefact
 
@@ -56,7 +56,7 @@ Dans GitHub > Settings > Secrets and variables > Actions, créer :
 - `BLOMP_BACKUP_SECRET_ACCESS_KEY` = secret S3 dédié ;
 - `CZ_BACKUP_DATABASE_URL` = URI PostgreSQL du pooler Supabase.
 
-Le workflow est désactivé tant que `BLOMP_BACKUP_ENABLED` n'est pas `true`. Il ne s'exécute que sur `main`, jamais sur une pull request. Il chiffre avant upload et utilise l'adressage S3 path-style. Le premier lancement devra valider un upload, le téléchargement, le checksum et une restauration sur staging. La compatibilité S3 réelle du compte doit être vérifiée : la présence d'une API S3 compatible ne garantit pas que toutes les opérations AWS soient prises en charge.
+Le workflow est manuel uniquement (workflow_dispatch), désactivé tant que `BLOMP_BACKUP_ENABLED` n'est pas `true`, et ne s'exécute que sur `main`, jamais sur une pull request. Il chiffre avant upload et utilise l'adressage S3 path-style. Le premier lancement devra valider un upload, le téléchargement, le checksum et une restauration sur staging. La compatibilité S3 réelle du compte doit être vérifiée : la présence d'une API S3 compatible ne garantit pas que toutes les opérations AWS soient prises en charge.
 
 **Ne colle aucune clé ici.** Ajoute-les directement dans les paramètres Secrets GitHub. Si tu ne possèdes pas encore de compte Blomp séparé, crée-le uniquement si cela respecte les conditions du fournisseur ; ne multiplie pas les comptes pour gonfler le quota.
 
@@ -70,7 +70,7 @@ Télécharger les objets `.age` et `.sha256` depuis Blomp, vérifier le checksum
 
 - **Production** : le projet Supabase existant reste la base active.
 - **Tests de migrations** : branche Git GitHub + Supabase local jetable dans GitHub Actions. Le workflow de migrations reconstruit déjà une base isolée et rejoue les migrations sans toucher à la production.
-- **Sauvegarde indépendante** : export logique quotidien chiffré avec age vers Blomp S3 (offre gratuite, sous réserve de quota/conditions), avec GitHub Actions Artifacts comme secours court terme ; Cloudflare R2 reste facultatif.
+- **Sauvegarde indépendante** : export logique manuel chiffré avec age vers Blomp S3 (offre gratuite, sous réserve de quota/conditions), avec GitHub Actions Artifacts comme secours court terme ; Cloudflare R2 reste facultatif.
 - **Restauration** : procédure manuelle et vérifiée vers un environnement vide/staging. Aucune restauration automatique vers la production.
 
 Une branche Supabase managée n'est pas activée par défaut : elle est facturée à l'heure. Le tarif actuellement retourné pour l'organisation du projet est de **0,01344 USD/heure**, soit environ **9,81 USD pour 730 heures** si elle reste active en continu. Ne la créer qu'après accord explicite sur ce coût. Les branches Supabase ne copient pas les données de production par défaut.
@@ -89,7 +89,7 @@ Le code des Edge Functions est versionné dans GitHub. Les fichiers Storage néc
 
 ## Option Cloudflare R2 (facultative)
 
-Le workflow `.github/workflows/supabase-offsite-backup.yml` reste volontairement inactif tant que la variable `CZ_BACKUP_ENABLED` n'est pas égale à `true`. Il ne s'exécute que sur `main`, jamais sur une pull request, et ne publie que des archives chiffrées.
+Le workflow `.github/workflows/supabase-offsite-backup.yml` est manuel uniquement (workflow_dispatch) et reste volontairement inactif tant que la variable `CZ_BACKUP_ENABLED` n'est pas égale à `true`. Il ne s'exécute que sur `main`, jamais sur une pull request, et ne publie que des archives chiffrées.
 
 R2 n'est pas requis : Blomp S3 est la cible externe envisagée, et GitHub Artifacts reste un secours court terme. Ne pas activer R2 ni configurer des identifiants de paiement pour débloquer les sauvegardes.
 

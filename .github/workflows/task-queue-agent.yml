@@ -1,13 +1,7 @@
 name: CASH ZONE - Serialized Task Queue Agent
 
 on:
-  # Run read-only quality and consistency checks on GitHub-hosted runners.
-  # This keeps the checks running when the OWNER phone is offline.
-  push:
-    branches:
-      - main
-  schedule:
-    - cron: "17 2,14 * * *"
+  # Manual-only: run only after an explicit OWNER workflow dispatch.
   workflow_dispatch:
     inputs:
       tasks:

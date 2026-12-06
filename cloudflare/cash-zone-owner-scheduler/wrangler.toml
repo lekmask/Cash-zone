@@ -6,5 +6,4 @@ workers_dev = true
 [vars]
 SCHEDULER_ENDPOINT = "https://gsybqmxspsuvtypmhtwr.supabase.co/functions/v1/owner-agent-scheduler"
 
-[triggers]
-crons = ["*/15 * * * *"]
+# No Cron Triggers: scheduler must be invoked only by an explicit, authorized action.
