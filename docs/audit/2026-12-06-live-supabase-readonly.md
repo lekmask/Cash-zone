@@ -59,7 +59,7 @@ Advisor INFO : 27 tables avec RLS activé et aucune policy. Le contrôle des gra
 - `ai_agent_assistant_links` : 27 lignes.
 - `ai_agent_permission_grants` : 618 lignes.
 
-Le registre et les permissions sont présents, mais le registre spécialistes vide et les RPC runtime absentes signifient que cela ne prouve pas l'exécution effective des 56 agents. Ne pas activer automatiquement les spécialistes avant réconciliation du runtime et vérification de chaque permission côté serveur.
+Le registre et les permissions sont présents, mais le registre spécialistes vide et les RPC runtime absentes signifient que cela ne prouve pas l'exécution effective des 56 agents. Aucune entrée ChatGPT/Copilot n'est présente dans le registre; la recherche ciblée ne retourne aucun agent correspondant. Le profil de permission existant `ai_specialist_readonly` accorde notamment des droits mémoire plus larges que nécessaires à ce spécialiste proposé : ne pas le reprendre en bloc sans filtrage des grants. La table `owner_agent_specialists` n'accepte que `ACTIVE` ou `ARCHIVED`; ne pas l'utiliser pour matérialiser un brouillon inactif. La proposition `chatgpt-copilot-specialist` est documentée séparément dans `docs/agents/chatgpt-copilot-specialist.md`, avec registre prévu en `PLANNED` et `enabled=false`, sans insertion ni permissions live. Ne pas activer automatiquement les spécialistes avant réconciliation du runtime et vérification de chaque permission côté serveur.
 
 ## Plan de remédiation ordonné
 
