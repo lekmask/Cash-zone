@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [ai, aiCss, owner, ownerCss, app, main, governor] = await Promise.all([
+const [ai, aiCss, owner, ownerCss, app, main, governor, environment, devicePanel] = await Promise.all([
   readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/ai-command-center.css", import.meta.url), "utf8"),
   readFile(new URL("../src/OwnerStudio.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/owner-studio.css", import.meta.url), "utf8"),
   readFile(new URL("../src/App.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/main.jsx", import.meta.url), "utf8"),
-  readFile(new URL("../src/OwnerGovernorDashboard.jsx", import.meta.url), "utf8")
+  readFile(new URL("../src/OwnerGovernorDashboard.jsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/EnvironmentAwarenessPanel.jsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/OwnerDeviceGatewayPanel.jsx", import.meta.url), "utf8")
 ]);
 
 assert.match(ai, /function AICommandCenter\(\{[^}]*initialTab\s*=\s*"overview"/, "AI Command Center must define its initialTab prop");
@@ -18,10 +20,17 @@ assert.equal((ai.match(/\[\s*"(?:overview|operations|bots|studio|workflows|archi
 assert.match(aiCss, /\.ai-mobile-nav[\s\S]*@media\s*\(max-width:\s*980px\)/, "AI mobile navigation styles must exist");
 assert.match(owner, /className="om-mobile-section-picker"/, "OWNER Studio must expose mobile section navigation");
 assert.match(owner, /OWNER_SECTIONS\.has\(requested\) \? requested : "Tableaux de bord"/, "OWNER Studio must open on the overview when no section is requested");
+assert.match(owner, /section === "Environnement"[\s\S]*EnvironmentAwarenessPanel supabase=\{supabase\} session=\{session\}/, "OWNER environment panel must receive the authenticated session and shared Supabase client");
+assert.match(environment, /OwnerDeviceGatewayPanel supabase=\{supabase\} session=\{session\}/, "Environment center must mount the one paired-device gateway");
+assert.match(devicePanel, /functions\.invoke\("owner-device-command"/, "Paired device enrollment and commands must use the canonical server gateway");
+assert.match(devicePanel, /invokeSigned\("approve"/, "Pilotage approval must be signed by a device key");
 assert.doesNotMatch(owner, /<b>Lek<\/b>|<b>Jenny Wap<\/b>/, "OWNER identity must come from the authenticated session, not hardcoded account labels");
 assert.match(ownerCss, /\.om-mobile-section-picker[\s\S]*@media \(max-width: 760px\)/, "OWNER Studio must have touch-first mobile styles");
 assert.match(ownerCss, /\.om-rightbar \{ display:none !important; \}/, "Duplicate dashboard sidebar must not consume the mobile viewport");
 assert.match(app, /<AICommandCenter[^>]*initialTab=\{initialTab\}/, "App routes must pass the selected OWNER tab");
+assert.match(app, /functions\.invoke\(\s*["']owner-control-agent["']/, "OWNER consultations must continue through the authenticated server function");
+assert.doesNotMatch(app, /\.from\(["']owner_agent_tasks["']\)\s*\.insert/, "App UI must not write OWNER tasks directly from the browser");
+assert.match(app, /Pour créer une tâche partagée[\s\S]*Centre de pilotage/, "The UI must direct task creation through the paired-device approval workflow");
 assert.match(main, /routeParams\.get\("owner"\) === "1"/, "The OWNER Studio route must remain available");
 
 assert.match(ai, /import OwnerGovernorDashboard from "\.\/OwnerGovernorDashboard\.jsx"/, "AI console must mount the OWNER governor dashboard");
