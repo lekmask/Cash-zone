@@ -163,3 +163,14 @@ Les comptes ci-dessous sont des occurrences de motifs dans les fichiers (et non 
 - `owner-agent-command` code du dépôt: `submit`, `bridge_messages`, `status`, `events`, `transition` passent par le gateway, avec contrôle AAL2 et permissions selon l'action. Le dashboard ne touche pas directement aux tables privées. Cela reste une preuve statique, pas une preuve d'exécution du canal.
 - Écart d'architecture à résoudre avant de promettre une délégation complète: soit fournir au Contremaître des outils strictement bornés avec validation et audit, soit conserver le modèle consultatif et demander à un orchestrateur outillé de créer/exécuter les sous-missions. Ne jamais donner au modèle un accès direct large à la base, aux secrets ou à la production.
 - Aucun appel à `owner-agent-worker`, `owner-control-agent` ou `verify-roundtrip` n'a été effectué dans ce relevé; aucun état de file n'a été muté.
+
+## Automatisation complémentaire — inventaire JSX des interactions
+
+- Nouveau script : scripts/ui-interaction-inventory.mjs.
+- Parse tous les fichiers .jsx/.tsx sous src avec l'API AST TypeScript; recense les éléments interactifs et les attributs d'événement React.
+- Échoue sur les handlers JSX absents, vides ou non exécutables; signale séparément les contrôles non natifs sans rôle/focus explicite et les boutons potentiellement sans action.
+- Branché dans package.json (test:ui-interactions) et dans .github/workflows/quality-checks.yml.
+- Premier passage CI : ÉCHEC sur l'import ESM TypeScript (namespace default absent); correction de l'import appliquée dans un commit ultérieur. Ne pas annoncer le nouveau passage réussi avant la conclusion CI.
+- Limite : analyse AST statique, pas navigateur, pas preuve d'appel réseau, pas validation des résultats métier, pas test physique iPhone ou Telegram. Les warnings sont à examiner manuellement, sans transformer automatiquement tous les contrôles en défauts.
+
+État appareil conservé séparément : iPhone SE PRÉPARÉ / NON EXÉCUTÉ; iPhone 13 PRÉPARÉ / NON EXÉCUTÉ; Telegram iOS réel NON EXÉCUTÉ.
