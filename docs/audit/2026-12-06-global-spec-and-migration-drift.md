@@ -405,3 +405,13 @@ Cette classification réduit le risque de faux positifs du lint, mais ne remplac
 | 20261206040000 task retry/requeue (branche #342) | next_attempt_at absent; runtime retry/backoff et requeue OWNER non présents | Reprise planifiée des tâches non disponible |
 
 La CI locale #342 avait prouvé le replay des migrations avant le correctif de sécurité de 20261205280000. Le nouveau HEAD doit refaire Quality, replay et pgTAP; aucun résultat du nouveau patch n'est présumé avant sa CI.
+
+
+### Runtime et activation — état de production en lecture seule
+
+- File owner_agent_tasks : 1 tâche REQUESTED; aucune tâche PROCESSING/FAILED au relevé.
+- Registre : 56 agents enabled=true, répartis en 4 ACTIVE, 50 CONFIGURED, 2 PLANNED.
+- Les quatre agents ACTIVE sont ci-runner, pr-reviewer, release-validator et security-sentinel.
+- Les deux PLANNED sont automation et webhook-guardian.
+- Edge Functions : owner-agent-worker ACTIVE v7 et owner-control-agent ACTIVE v26; owner-agent-scheduler absent. owner-architecture-inspector ACTIVE v10. Les fonctions owner-research-worker et offerwall-gg-rewards sont absentes.
+- Le scheduler Edge Function n'est donc pas déployé; les agents marqués CONFIGURED/PLANNED ne doivent pas être considérés opérationnels. Aucune activation ni invocation de worker n'a été exécutée.
