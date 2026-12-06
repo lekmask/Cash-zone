@@ -150,14 +150,31 @@ Deno.serve(async request => {
       if (conversationError || !conversation || !["owner", "foreman"].includes(conversation.assistant_scope)) {
         return json({ error: "Fil OWNER inaccessible pour archivage." }, 403);
       }
-      const { data: rows, error: rowsError } = await authClient
-        .from("assistant_messages")
-        .select("request_id,role,content,created_at")
-        .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: true })
-        .limit(500);
-      if (rowsError) return json({ error: "Historique du fil indisponible." }, 503);
-      const groups = groupConversationArchiveMessages(rows || []);
+      // Read the complete thread in bounded pages. A hard ceiling fails closed
+      // instead of silently archiving only the first 500 messages.
+      const archivePageSize = 500;
+      const archiveMessageCeiling = 10000;
+      const rows: Array<{ request_id: string; role: string; content: string; created_at: string }> = [];
+      for (let offset = 0; ; offset += archivePageSize) {
+        const { data: page, error: pageError } = await authClient
+          .from("assistant_messages")
+          .select("request_id,role,content,created_at")
+          .eq("conversation_id", conversationId)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(offset, offset + archivePageSize - 1);
+        if (pageError) return json({ error: "Historique du fil indisponible." }, 503);
+        const batch = page || [];
+        if (offset >= archiveMessageCeiling && batch.length > 0) {
+          return json({
+            code: "OWNER_ARCHIVE_THREAD_TOO_LARGE",
+            error: "Le fil dépasse la limite de sécurité de 10 000 messages ; aucun archivage partiel n'a été effectué."
+          }, 413);
+        }
+        rows.push(...batch);
+        if (batch.length < archivePageSize) break;
+      }
+      const groups = groupConversationArchiveMessages(rows);
       if (!groups.length) return json({ ok: true, archived: 0, skipped: 0 });
       const account = await resolveBlompStorageAccount(admin, ownerId, "IA_MEMORY");
       let archived = 0, skipped = 0;
