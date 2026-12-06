@@ -188,7 +188,7 @@ select extensions.ok(
 );
 
 select extensions.diag(
-  'backend-only table RLS failures: ' || coalesce((
+  'backend-only tables missing from public: ' || coalesce((
     select string_agg(expected.table_name, ', ' order by expected.table_name)
     from unnest(array[
       'ai_agent_assistant_links','ai_agent_permission_grants','ai_agent_registry',
@@ -201,11 +201,31 @@ select extensions.diag(
       'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
       'private_chat_usage','telegram_accounts','user_assistant_usage'
     ]) expected(table_name)
-    left join pg_class c on c.relname=expected.table_name and c.relkind='r'
+    left join pg_class c on c.relname=expected.table_name
     left join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
-    where c.oid is null or n.oid is null or not c.relrowsecurity
+    where c.oid is null or n.oid is null
   ), 'none')
 );
+select extensions.diag(
+  'backend-only tables with RLS disabled or wrong relkind: ' || coalesce((
+    select string_agg(expected.table_name || ':' || coalesce(c.relkind::text,'missing') || ':rls=' || coalesce(c.relrowsecurity::text,'missing'), ', ' order by expected.table_name)
+    from unnest(array[
+      'ai_agent_assistant_links','ai_agent_permission_grants','ai_agent_registry',
+      'ai_memory_audit','ai_memory_records','ai_permission_audit','ai_permission_catalog',
+      'ayet_reward_events','integration_admin_audit','integration_admin_operations',
+      'memory_storage_accounts','memory_storage_accounts_audit','memory_storage_audit',
+      'memory_storage_objects','memory_storage_routes','memory_storage_settings',
+      'owner_account_members','owner_agent_resource_locks','owner_agent_specialists',
+      'owner_architecture_config_revisions','owner_architecture_configs',
+      'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
+      'private_chat_usage','telegram_accounts','user_assistant_usage'
+    ]) expected(table_name)
+    left join pg_class c on c.relname=expected.table_name
+    left join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    where c.oid is not null and (n.oid is null or c.relkind<>'r' or not c.relrowsecurity)
+  ), 'none')
+);
+
 
 select extensions.ok(
   not exists (
