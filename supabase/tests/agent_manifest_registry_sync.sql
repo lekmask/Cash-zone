@@ -152,8 +152,8 @@ select extensions.is(
      'blomp-memory-manager','assistant-blomp-memory-manager',
      'execution-integration-main','assistant-supabase-integration','strategy-planning','assistant-strategy-planning')
      and a.supervisor_key = 'deputy-foreman'),
-  7,
-  'all seven roles report to deputy-foreman'
+  8,
+  'all eight roles report to deputy-foreman'
 );
 
 do $$
