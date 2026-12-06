@@ -24,3 +24,21 @@ revoke all on public.owner_agent_scheduler_mandates from anon, authenticated;
 grant select, insert, update, delete on public.owner_agent_scheduler_mandates to service_role;
 comment on table public.owner_agent_scheduler_mandates is
   'Server-only, expiring explicit OWNER consent for consultative scheduled tasks. HMAC authenticates machine calls but never substitutes for this mandate.';
+
+create table if not exists public.owner_agent_scheduler_mandate_audit (
+  id bigint generated always as identity primary key,
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  actor_id uuid not null references auth.users(id),
+  mandate_id uuid references public.owner_agent_scheduler_mandates(id) on delete set null,
+  event text not null check (event in ('CREATED','REVOKED')),
+  aal_level text not null check (aal_level = 'aal2'),
+  occurred_at timestamptz not null default now(),
+  details jsonb not null default '{}'::jsonb
+);
+create index if not exists owner_scheduler_mandate_audit_owner_time_idx
+  on public.owner_agent_scheduler_mandate_audit(owner_id, occurred_at desc);
+alter table public.owner_agent_scheduler_mandate_audit enable row level security;
+revoke all on public.owner_agent_scheduler_mandate_audit from anon, authenticated;
+grant select, insert on public.owner_agent_scheduler_mandate_audit to service_role;
+comment on table public.owner_agent_scheduler_mandate_audit is
+  'Non-secret audit trail for explicit OWNER scheduler mandate creation and revocation.';
