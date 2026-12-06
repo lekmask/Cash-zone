@@ -1,6 +1,6 @@
 -- Exercise the manifest reconciliation against a real disposable OWNER fixture.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(13);
+select extensions.plan(14);
 
 create temporary table agent_manifest_test_owner (id uuid primary key) on commit preserve rows;
 create temporary table agent_manifest_test_non_owner (id uuid primary key) on commit preserve rows;
@@ -70,9 +70,9 @@ select extensions.is(
    join agent_manifest_test_owner o on o.id = a.owner_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration','strategy-planning')),
-  7,
-  'all seven manifest roles are registered for the disposable OWNER'
+     'execution-integration-main','assistant-supabase-integration','strategy-planning','assistant-strategy-planning')),
+  8,
+  'all eight manifest roles are registered for the disposable OWNER'
 );
 
 select extensions.is(
@@ -80,13 +80,13 @@ select extensions.is(
    join agent_manifest_test_owner o on o.id = a.owner_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration','strategy-planning')
+     'execution-integration-main','assistant-supabase-integration','strategy-planning','assistant-strategy-planning')
      and a.runtime_status = 'CONFIGURED'
      and a.execution_mode = 'CONSULTATIVE'
-     and ((a.agent_key = 'strategy-planning' and a.enabled = false)
-       or (a.agent_key <> 'strategy-planning' and a.enabled = true))),
-  7,
-  'all seven roles remain CONFIGURED and consultative; strategy remains disabled pending OWNER approval'
+     and ((a.agent_key in ('strategy-planning','assistant-strategy-planning') and a.enabled = false)
+       or (a.agent_key not in ('strategy-planning','assistant-strategy-planning') and a.enabled = true))),
+  8,
+  'all eight roles remain CONFIGURED and consultative; strategy roles remain disabled pending OWNER approval'
 );
 
 select extensions.is(
@@ -101,13 +101,24 @@ select extensions.is(
 );
 
 select extensions.is(
+  (select count(*)::integer from public.ai_agent_registry a
+   join agent_manifest_test_owner o on o.id = a.owner_id
+   where a.agent_key in ('strategy-planning','assistant-strategy-planning')
+     and a.enabled = false
+     and a.runtime_status = 'CONFIGURED'
+     and a.execution_mode = 'CONSULTATIVE'),
+  2,
+  'strategy primary and counter-auditor remain disabled until explicit OWNER approval'
+);
+
+select extensions.is(
   (select count(*)::integer from public.ai_agent_assistant_links l
    join agent_manifest_test_owner o on o.id = l.owner_id
    join public.ai_agent_registry a on a.id = l.assistant_agent_id
    where a.agent_key in ('assistant-system-cartographer',
-     'assistant-blomp-memory-manager','assistant-supabase-integration')),
-  3,
-  'all three assistant-to-primary links are created'
+     'assistant-blomp-memory-manager','assistant-supabase-integration','assistant-strategy-planning')),
+  4,
+  'all four assistant-to-primary links are created'
 );
 
 select extensions.is(
@@ -116,9 +127,9 @@ select extensions.is(
    join public.ai_agent_registry a on a.id = g.agent_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration','strategy-planning')),
-  71,
-  'only the 71 explicitly declared read-only grants are added'
+     'execution-integration-main','assistant-supabase-integration','strategy-planning','assistant-strategy-planning')),
+  82,
+  'only the 82 explicitly declared read-only grants are added'
 );
 
 select extensions.is(
@@ -128,7 +139,7 @@ select extensions.is(
    join public.ai_permission_catalog c on c.code = g.permission_code
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration','strategy-planning')
+     'execution-integration-main','assistant-supabase-integration','strategy-planning','assistant-strategy-planning')
      and (c.risk in ('high','critical') or c.requires_owner_approval)),
   0,
   'no high-risk or OWNER-approval permission is granted'
@@ -139,7 +150,7 @@ select extensions.is(
    join agent_manifest_test_owner o on o.id = a.owner_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration','strategy-planning')
+     'execution-integration-main','assistant-supabase-integration','strategy-planning','assistant-strategy-planning')
      and a.supervisor_key = 'deputy-foreman'),
   7,
   'all seven roles report to deputy-foreman'
@@ -156,13 +167,13 @@ select extensions.ok(
    join agent_manifest_test_owner o on o.id = a.owner_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration','strategy-planning')) = 7
+     'execution-integration-main','assistant-supabase-integration','strategy-planning','assistant-strategy-planning')) = 8
   and (select count(*)::integer from public.ai_agent_permission_grants g
    join agent_manifest_test_owner o on o.id = g.owner_id
    join public.ai_agent_registry a on a.id = g.agent_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration','strategy-planning')) = 71,
+     'execution-integration-main','assistant-supabase-integration','strategy-planning','assistant-strategy-planning')) = 82,
   'retries remain idempotent without duplicate role rows or permission grants'
 );
 
