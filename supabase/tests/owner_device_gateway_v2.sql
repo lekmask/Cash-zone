@@ -1,7 +1,7 @@
 -- pgTAP security and contract tests for the OWNER paired-device gateway.
 -- Runs only against a disposable local Supabase database.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(14);
+select extensions.plan(15);
 
 select extensions.ok(
   exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
