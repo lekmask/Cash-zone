@@ -75,8 +75,9 @@ select extensions.ok(
   'client roles cannot execute the OWNER permission synchronizer'
 );
 select extensions.ok(
-  has_function_privilege('service_role','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE'),
-  'service_role can execute the OWNER permission synchronizer'
+  not has_function_privilege('service_role','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE')
+  and not has_function_privilege('service_role','public.owner_sync_ai_agent_permissions_base(uuid,uuid,jsonb,jsonb)','EXECUTE'),
+  'runtime permission synchronizers remain locked even from service_role after the orchestration freeze'
 );
 
 select extensions.ok(
