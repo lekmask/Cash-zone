@@ -64,8 +64,10 @@ const foreman = await readFile(new URL("../supabase/functions/owner-control-agen
 assert.match(foreman, /RÈGLE D’OR DES RÉPONSES/, "Foreman prompts must require the golden response rule");
 assert.match(foreman, /PRÉDICTIONS/, "Foreman prompts must require explicit predictions");
 assert.match(foreman, /ACTION_1[\s\S]*ACTION_2/, "Foreman prompts must require exactly two structured follow-up actions");
-assert.match(owner, /function parseForemanMessage/, "OWNER chat must parse structured follow-up actions");
-assert.match(owner, /FOREMAN_FALLBACK_ACTIONS/, "Older messages without action markers must still expose two useful follow-ups");
+const foremanParser = await readFile(new URL("../src/foreman-message.js", import.meta.url), "utf8");
+assert.match(owner, /import \{ parseForemanMessage \} from "\.\/foreman-message\.js"/, "OWNER chat must use the tested structured-action parser");
+assert.match(foremanParser, /FOREMAN_FALLBACK_ACTIONS/, "Older messages without action markers must still expose two useful follow-ups");
+assert.match(foremanParser, /actionsByNumber[\s\S]*\[1, 2\]\.map/, "The parser must normalize exactly action 1 and action 2");
 assert.match(owner, /actions\.slice\(0,2\)\.map/, "OWNER chat must render at most two clickable follow-up actions");
 assert.doesNotMatch(owner, /index===chat\.length-1/, "Every assistant message in the OWNER chat history must retain its two follow-up actions");
 assert.doesNotMatch(owner, /item\.role===\"assistant\"&&!chatBusy/, "Historical follow-up actions must remain visible while the next response is loading");
