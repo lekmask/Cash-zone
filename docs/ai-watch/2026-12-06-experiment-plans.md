@@ -467,3 +467,70 @@ Revue statique du diff et comparaison avec l'état live. Aucun test physique, au
 - Le registre reste la source documentaire centrale; la centralisation technique dans l'application nécessitera ensuite un bus d'intégration côté serveur, une table de registre fournisseur, un contrôle de permissions par outil, un journal d'exécution et des adaptateurs testés. Ne pas exposer les clés fournisseurs dans les iPhones.
 - Revue du diff PR #367 complétée et commentée. Les checks GitHub du head PR sont terminés success pour Workers Builds, build-and-smoke-test, Verify and build, replay migrations local jetable et Secret scan; Publish to GitHub Pages, Automated PR risk review et Supabase Preview sont skipped. PR #367 reste open/draft/non-merged, mergeable_state clean.
 - Les checks réussis n'effacent pas les blocages : Edge Function owner-device-command absente du Supabase live; migration 20261206020000 non appliquée; Worker cash-zone-owner-gateway absent du compte Cloudflare; historique Supabase live en retard; aucune attestation matérielle ni test physique indépendant SE/13.
+
+
+
+## 18. Passe 12 — réconciliation migrations et chemin de commande
+
+### 18.1 Vérification directe du projet Supabase live
+Lecture effectuée sur le projet `gsybqmxspsuvtypmhtwr`, sans écriture :
+- L'historique live contient 62 migrations et s'arrête à `20261206000122` (`owner_architecture_inspector_readonly`).
+- Les versions `20261205240000` (orchestration runtime), `20261205250000` (transitions OWNER) et `20261206020000` (gateway paired-device v2) ne figurent pas dans l'historique live.
+- Contrôle catalog SQL : `owner_agent_task_events`, `owner_agent_runtime_runs` et `owner_agent_scheduler_runs` ne sont pas trouvées; les quatre RPC vérifiées `owner_agent_owner_submit_task`, `owner_agent_owner_transition_task`, `owner_agent_bridge_messages`, `owner_agent_dispatch_messages` ne sont pas trouvées (0/4).
+- Le premier fichier de migration crée `owner_agent_task_events` et `owner_agent_runtime_runs`; le deuxième ajoute les RPC de soumission et transition; le troisième dépend de l'infrastructure précédente et ajoute appareils/commandes/approbations.
+- Le résultat de replay CI local jetable sur la PR #367 ne prouve pas l'état du projet hébergé.
+
+### 18.2 Matrice de prérequis — aucune application distante autorisée dans cette passe
+| Ordre | Élément | Dépendance / vérification requise | État live |
+|---|---|---|---|
+| 1 | `20261205240000_owner_agent_orchestration_runtime.sql` | Colonnes task, FK, rôle service_role, tables privées et index | Absente |
+| 2 | `20261205250000_owner_task_transitions.sql` | Étape 1; états réels et signatures RPC; contraintes event_type | Absente |
+| 3 | `20261206020000_owner_device_gateway_v2.sql` | Étapes 1–2; tables owner_devices/commands/approvals, fonctions RPC, triggers | Absente |
+| 4 | Edge Function `owner-device-command` | Dépendances SQL présentes, JWT/AAL2, CORS, secrets, tests de refus | Absente du catalogue Edge live au dernier contrôle |
+| 5 | Client OWNER | Appel gateway confirmé sur tous les chemins de mutation; aucune écriture directe | À confirmer sur tous les écrans |
+| 6 | Deux enrôlements physiques | SE et iPhone 13 séparés, sessions et clés distinctes, révocation et reprise | Non exécutés |
+
+**Risque d'intégration à résoudre avant promotion :** le README de `cloudflare/cash-zone-owner-gateway` sur la branche principale décrit le flux `owner-agent-command` / OwnerStudio, alors que la PR #367 expose le flux paired-device `owner-device-command`. Ces deux contrats ne doivent pas être considérés interchangeables. Il faut décider si le gateway paired-device enveloppe le flux `owner-agent-command`, le remplace, ou s'intègre derrière lui; documenter une seule API canonique et vérifier tous les appels UI. L'absence de migration distante interdit de tester le flux en production.
+
+### 18.3 Contrôle client
+Sur le fichier `src/App.jsx` lu au head `cc959cf87b15e063cbe96ad255472c7954ab4af6`, le chargement de la file OWNER utilise une lecture Supabase filtrée par `owner_id`; aucune insertion directe dans `owner_agent_tasks` n'a été retrouvée dans ce fichier à ce head. Cela ne couvre pas tous les composants. La recherche du code de la branche principale a, elle, retourné un ancien chemin `.from("owner_agent_tasks").insert(...)` dans `src/App.jsx` à un autre commit. Il faut donc contrôler la totalité des chemins de mutation sur le head de chaque PR et ajouter un test statique qui interdit les insert/update/delete clients sur les tables OWNER sensibles.
+
+### 18.4 Contrôles de revue
+- PR #367 : ouverte, brouillon, non fusionnée; aucune review GitHub soumise retournée par l'API au contrôle de cette passe.
+- PR #370 : ouverte, brouillon, non fusionnée; aucune review GitHub soumise retournée.
+- Aucun statut combiné GitHub n'a été retourné par l'endpoint de combined status pour le SHA #367; les check-runs CI rapportés dans les sections précédentes restent des preuves distinctes et ne doivent pas être extrapolés.
+- Aucune migration, fonction Edge, secret, Worker, tâche, wallet ou donnée métier n'a été modifié.
+
+## 19. Passe 12 — architecture du registre d'adaptateurs fournisseurs
+
+### 19.1 Capacités existantes à réutiliser
+Le dépôt contient déjà des briques ciblées, mais pas un bus universel démontré :
+- `supabase/functions/_shared/ai-provider` : routeur IA partagé et tests de l'adaptateur Cloudflare; la politique de coût impose les fournisseurs/modèles gratuits et bloque le fallback payant.
+- `owner-agent-runtime` : exécution serveur, contrôle de l'agent et adaptateur GitHub déterministe en lecture seule.
+- `owner-agent-scheduler` : validation du fournisseur/modèle et garde-fous d'exécution planifiée; le code repéré autorise notamment OpenRouter avec modèle `:free` et Groq seulement avec confirmation explicite zéro dépense.
+- `cloudflare/cash-zone-owner-gateway/README.md` : contrat de séparation entre clients iPhone, passerelle OWNER, runtime et secrets côté serveur.
+- Ces éléments sont des implémentations de périmètre limité; ils ne prouvent ni connexion à tous les fournisseurs listés au registre, ni activation du runtime sur le projet live.
+
+### 19.2 Contrat cible d'un adaptateur
+Tout nouvel adaptateur doit implémenter un contrat serveur versionné, sans secret dans le navigateur :
+1. `provider_id`, `adapter_id`, version et propriétaire OWNER;
+2. capacités explicites (read, write, webhook, stream) et liste blanche d'opérations;
+3. schéma d'entrée/sortie validé, taille/temps limites, idempotence et politique de retry;
+4. scopes minimaux, vérification OWNER/AAL2 si action sensible et séparation lecture/écriture;
+5. secrets dans les secrets serveur, jamais dans Supabase client ni dans les deux iPhones;
+6. coût/plafond, quotas, kill switch, révocation et mode fail-closed;
+7. journal append-only expurgé : appareil source déclaré, acteur vérifié, fournisseur, action, ressource, approbation, résultat, durée et coût;
+8. tests contrat, sécurité, panne fournisseur, quotas, webhook/signature et révocation avant activation.
+
+### 19.3 États d'admission
+`DISCOVERED -> REVIEWED -> CONNECTION_REQUESTED -> CONNECTED -> CONTRACT_TESTED -> OWNER_VALIDATED -> PUBLISHED`.
+Tout échec de secret, permission, quota, coût ou signature doit produire `BLOCKED` ou `SUSPENDED`; aucune promotion automatique. Les connecteurs ChatGPT et les comptes fournisseur de CASH ZONE sont deux plans distincts : l'installation d'un connecteur dans ChatGPT ne configure pas les secrets ou endpoints de l'application.
+
+### 19.4 Priorisation proposée
+- **P0 — socle** : registre de fournisseurs, registre d'adaptateurs, permissions par opération, secrets côté serveur, journal et révocation. Sans cela, aucun nouveau fournisseur n'est activé.
+- **P1 — réutiliser/tester** : routeur IA gratuit existant et adaptateur GitHub lecture seule; harmoniser leurs contrats avec le registre central et vérifier les limites de coût.
+- **P2 — connecter sur approbation** : Stripe (paiements seulement après revue de conformité), Telegram, OpenAI/Anthropic selon politique de coût, analytics PostHog/Datadog si besoin mesuré.
+- **Stockage mémoire** : Blomp demeure le fournisseur choisi par OWNER. Ne pas substituer S3, MEGA ou un autre service sans accord explicite. Le protocole FTP/SFTP, le compte, les endpoints et les transferts Blomp doivent être prouvés séparément avant d'activer l'adaptateur.
+
+### 19.5 État réel de la passe
+Cette section est une spécification de travail issue de l'inspection du dépôt et du projet live. Aucun adaptateur fournisseur supplémentaire n'a été connecté, aucun secret n'a été lu/configuré, aucune migration ou publication n'a été faite. Le Centre OWNER central reste la source de vérité; toute demande passe par Centre OWNER -> Centre de commande -> Centre de pilotage -> centres d'assistance -> retour au journal OWNER. Les deux iPhones restent deux consoles distinctes, non des hôtes d'agents.
