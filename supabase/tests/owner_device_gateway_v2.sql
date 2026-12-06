@@ -16,7 +16,7 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  and not has_table_privilege('anon','public.owner_devices','SELECT')
+  not has_table_privilege('anon','public.owner_devices','SELECT')
   and not has_table_privilege('anon','public.owner_devices','INSERT')
   and not has_table_privilege('anon','public.owner_devices','UPDATE')
   and not has_table_privilege('anon','public.owner_devices','DELETE')
