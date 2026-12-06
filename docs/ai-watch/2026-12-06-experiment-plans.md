@@ -435,3 +435,25 @@ Avant raccordement : vérifier identité du fournisseur, source officielle, prop
 - Les 16 fonctions Edge live ne comprennent pas owner-device-command. La fonction de la PR n'est donc pas déployée.
 - Aucun test physique sur iPhone SE ou iPhone 13 n'a été exécuté. Aucun déploiement, merge ou push de migration distante n'a eu lieu.
 - Conditions avant promotion : réconcilier l'historique des migrations manquantes, déployer la fonction et le gateway après approbation explicite, vérifier l'AAL2 et les rôles réels, puis effectuer deux enrôlements/tests physiques séparés avec journaux expurgés. Le gel #268 reste applicable.
+
+
+## 16. Revue technique du patch paired-device v2 — limites à traiter
+
+### Points positifs observés dans le diff
+- Le endpoint Edge exige une session OWNER et AAL2, résout l'espace OWNER partagé, borne le corps JSON et contrôle l'origine CORS.
+- Les signatures sont vérifiées côté serveur en ECDSA P-256; les clés privées sont persistées dans IndexedDB et réimportées non extractibles. Le code ne les place pas dans localStorage.
+- Les RPC critiques sont SECURITY DEFINER avec search_path fixé et exécutables uniquement par service_role.
+- La création d'ordre est transactionnelle avec clé d'idempotence et empreinte SHA-256; un contenu différent sous la même clé est rejeté.
+- L'approbation vérifie un identifiant d'appareil distinct, actif et enrôlé; elle fait passer la tâche de PILOTAGE_REVIEW à REQUESTED uniquement après décision.
+- Le worker ne réclame que les tâches liées à une commande APPROVED; les anciennes tâches sans approbation paired-device restent hors file.
+
+### Limites / critères de validation
+1. **Pas d'attestation matérielle.** Le label iphone-se / iphone-13 est choisi dans l'interface et n'est pas une preuve d'identité matérielle Apple. IndexedDB + CryptoKey non extractible ne démontre pas une clé Secure Enclave. Les deux tests physiques séparés restent obligatoires.
+2. **Enrôlement initial sans preuve d'un autre appareil.** L'action enroll s'appuie sur le compte OWNER AAL2 et accepte une clé publique P-256; il faut confirmer que le processus d'enrôlement des deux labels est exécuté depuis les deux appareils physiques, et pas depuis le même navigateur en changeant simplement le sélecteur.
+3. **Migrations distantes en retard.** L'historique live s'arrête à 20261206000122; la migration 20261206020000_owner_device_gateway_v2.sql de PR #367 n'est pas appliquée au projet hébergé. Les migrations 20261205240000_owner_agent_orchestration_runtime.sql et 20261205250000_owner_task_transitions.sql signalées précédemment restent à réconcilier avant tout push. Ne pas exécuter de db push aveugle.
+4. **Dépendances runtime.** Les fonctions RPC appellent owner_device_submit_command, owner_device_pilotage_decision, owner_device_revoke_device et modifient owner_agent_tasks; il faut vérifier sur une base de staging jetable que l'ensemble des migrations antérieures, triggers, contraintes, profils OWNER et RPC worker sont compatibles ensemble.
+5. **Intégration UI.** Le panneau appelle supabase.functions.invoke("owner-device-command"); tant que la fonction Edge n'est pas déployée, ce parcours ne peut pas fonctionner en production.
+6. **Protection des clés locales.** Vérifier les scénarios perte/effacement du stockage, restauration iCloud, navigateur privé, changement de navigateur, révocation, ré-enrôlement et synchronisation multi-onglets. Une sauvegarde de la clé privée dans le cloud ne doit pas être ajoutée.
+
+### Statut de cette revue
+Revue statique du diff et comparaison avec l'état live. Aucun test physique, aucune migration distante, aucun déploiement, aucun merge. Les contrôles CI réussis sont des preuves de pipeline, pas une preuve d'exploitation en production.
