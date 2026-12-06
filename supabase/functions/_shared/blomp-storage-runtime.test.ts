@@ -90,3 +90,80 @@ Deno.test("concurrent Blomp archive retries converge on one deterministic mock o
   if (objects.size !== 1 || !objects.has(key)) throw new Error("Concurrent retries did not converge on the deterministic object key");
   if (objects.get(key)?.byteLength !== encrypted.byteLength) throw new Error("Mock object body was not retained");
 });
+
+
+Deno.test("Blomp encrypted S3 GET validates the request and returns mocked ciphertext", async () => {
+  const { getBlompEncryptedObject } = await import("./blomp-storage-runtime.ts");
+  const expected = new Uint8Array([67, 90, 69, 78, 67, 49, 9, 8, 7]);
+  const mockAccount = { bucket: "cash-zone-test", client: {} } as any;
+  let calls = 0;
+  const stored = await getBlompEncryptedObject(mockAccount, "owner/test/archive.json", async command => {
+    calls += 1;
+    const input = command.input as { Bucket: string; Key: string };
+    if (input.Bucket !== "cash-zone-test") throw new Error("Unexpected GET bucket");
+    if (input.Key !== "owner/test/archive.json") throw new Error("Unexpected GET key");
+    return { Body: { transformToByteArray: async () => expected } };
+  });
+  if (calls !== 1) throw new Error("Expected exactly one mocked S3 GET");
+  if (stored !== expected) throw new Error("GET helper must return the downloaded ciphertext bytes");
+});
+
+Deno.test("Blomp encrypted S3 GET rejects invalid keys and missing bodies", async () => {
+  const { getBlompEncryptedObject } = await import("./blomp-storage-runtime.ts");
+  const mockAccount = { bucket: "cash-zone-test", client: {} } as any;
+  let sends = 0;
+  let keyRejected = false;
+  try {
+    await getBlompEncryptedObject(mockAccount, "", async () => { sends += 1; return {}; });
+  } catch { keyRejected = true; }
+  let bodyRejected = false;
+  try {
+    await getBlompEncryptedObject(mockAccount, "owner/test/missing.json", async () => {
+      sends += 1;
+      return {};
+    });
+  } catch { bodyRejected = true; }
+  if (!keyRejected || !bodyRejected) throw new Error("Invalid GET input or missing body was not rejected");
+  if (sends !== 1) throw new Error("Invalid GET key unexpectedly reached transport");
+});
+
+Deno.test("mocked S3 PUT then GET restores and decrypts the original Blomp archive", async () => {
+  const { getBlompEncryptedObject, putBlompEncryptedObject } = await import("./blomp-storage-runtime.ts");
+  const encryptionKey = await crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  );
+  const account = {
+    id: "33333333-3333-4333-8333-333333333333",
+    encryptionKey,
+    bucket: "cash-zone-test",
+    client: {}
+  } as any;
+  const key = "owner/test/restore/conversation.json";
+  const plaintext = new TextEncoder().encode(JSON.stringify({
+    version: 1,
+    conversation_id: "mock-conversation",
+    messages: [{ role: "user", content: "isolated restore test" }]
+  }));
+  const encrypted = await encryptBlompPayload(account, plaintext, key);
+  const objects = new Map<string, Uint8Array>();
+  await putBlompEncryptedObject(account, key, encrypted, async command => {
+    const input = command.input as { Bucket: string; Key: string; Body: Uint8Array };
+    if (input.Bucket !== "cash-zone-test") throw new Error("Unexpected PUT bucket");
+    objects.set(input.Key, input.Body);
+    return {};
+  });
+  const downloaded = await getBlompEncryptedObject(account, key, async command => {
+    const input = command.input as { Bucket: string; Key: string };
+    if (input.Bucket !== "cash-zone-test") throw new Error("Unexpected GET bucket");
+    const body = objects.get(input.Key);
+    return body ? { Body: { transformToByteArray: async () => body } } : {};
+  });
+  const restored = await decryptBlompPayload(account, downloaded, key);
+  if (new TextDecoder().decode(restored) !== new TextDecoder().decode(plaintext)) {
+    throw new Error("Mocked S3 restore did not reproduce the original plaintext");
+  }
+  const record = JSON.parse(new TextDecoder().decode(restored));
+  if (record.messages?.[0]?.content !== "isolated restore test") {
+    throw new Error("Restored archive content did not match");
+  }
+});
