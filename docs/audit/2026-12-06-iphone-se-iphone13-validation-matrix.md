@@ -165,3 +165,7 @@ Cette vérification est commune au code, mais ne fusionne pas les preuves des ap
 - iPhone 13 : MOB-001 à MOB-013 PRÉPARÉ / NON EXÉCUTÉ tant qu'une capture/trace indépendante n'est pas jointe.
 - Telegram iOS réel : TMA-001 à TMA-007 NON EXÉCUTÉ.
 La CI statique ne passe jamais ces lignes à PASS.
+
+## Preuve CI interaction source — HEAD 8f84c93
+
+Le scanner commun a parcouru 12 fichiers JSX/TSX, recensé 358 éléments interactifs et 309 handlers; 0 handler vide et 0 avertissement après correction du faux positif sur le bouton submit natif du formulaire de retrait. Quality push/PR et Secret scan sont SUCCESS; Pages build SUCCESS, publication SKIPPED. Cette preuve est commune au dépôt, elle ne remplace aucune capture physique SE/13.
