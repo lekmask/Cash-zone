@@ -145,3 +145,29 @@ La migration `20261204193000_owner_agent_scheduler_run_ledger.sql` reste en part
 ## 7. Critère de finalisation globale
 
 CASH ZONE ne sera déclaré finalisé que lorsque chaque ligne du cahier des charges prioritaire aura un statut prouvé parmi : développé, testé localement, testé en intégration, validé par OWNER, validé sur les clients requis, publié. Les éléments hors périmètre ou réglementairement bloqués doivent rester explicitement désactivés et documentés, pas simulés.
+
+
+## 8. Vérification complémentaire du schéma distant — 6 décembre 2026
+
+Une interrogation SQL strictement en lecture seule de `to_regclass` confirme l'absence des dix tables suivantes sur le projet Supabase au moment du contrôle :
+
+- `owner_revenue_ideas`
+- `owner_agent_research_reports`
+- `offerwall_gg_user_refs`
+- `offerwall_gg_reward_events`
+- `offerwall_gg_recovery_allocations`
+- `owner_agent_scheduler_runs`
+- `owner_agent_task_events`
+- `owner_agent_runtime_runs`
+- `owner_agent_scheduler_mandates`
+- `owner_agent_scheduler_mandate_audit`
+
+Le registre distant retournait uniquement `automation=PLANNED` et `owner-control-agent=CONFIGURED` parmi les huit identifiants ciblés. Les six rôles ajoutés par la migration locale `20261205280000_reconcile_agent_manifest_registry.sql` ne sont pas présents dans le registre distant. Cette migration n'est pas appliquée.
+
+Conséquences :
+- le scheduler et les workflows qui dépendent de ces tables doivent rester bloqués en production ;
+- le worker ne doit pas être présenté comme autonome ;
+- les tables Offerwall manquantes rendent impossible de conclure que le chemin Offerwall de production est opérationnel à partir du seul code ;
+- les PR #343 et #344 ont seulement démontré la cohérence des migrations et tests sur une base jetable.
+
+Aucune tentative d'insertion, de création de table, de migration, de synchronisation du registre ou d'activation d'agent n'a été faite.
