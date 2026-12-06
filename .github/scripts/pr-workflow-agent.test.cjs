@@ -51,3 +51,9 @@ test("trusted GitHub Actions workflow inline script is syntactically valid", () 
   assert.ok(scriptLines.length > 0, "workflow script must not be empty");
   assert.doesNotThrow(() => new AsyncFunction("github", "context", "core", "glob", "io", "exec", "require", scriptLines.join(String.fromCharCode(10))));
 });
+
+test("trusted workflow handles the pull_request_target event it subscribes to", () => {
+  const workflow = readFileSync(".github/workflows/general-pr-workflow-agent.yml", "utf8");
+  assert.match(workflow, /pull_request_target:/);
+  assert.match(workflow, /event === "pull_request_target"/);
+});
