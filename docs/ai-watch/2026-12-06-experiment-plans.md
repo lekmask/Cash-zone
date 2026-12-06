@@ -534,3 +534,12 @@ Tout échec de secret, permission, quota, coût ou signature doit produire `BLOC
 
 ### 19.5 État réel de la passe
 Cette section est une spécification de travail issue de l'inspection du dépôt et du projet live. Aucun adaptateur fournisseur supplémentaire n'a été connecté, aucun secret n'a été lu/configuré, aucune migration ou publication n'a été faite. Le Centre OWNER central reste la source de vérité; toute demande passe par Centre OWNER -> Centre de commande -> Centre de pilotage -> centres d'assistance -> retour au journal OWNER. Les deux iPhones restent deux consoles distinctes, non des hôtes d'agents.
+
+
+## 20. Passe suivante — PR #374 et staging conditionnel
+
+- PR #374 `feat: add OWNER provider adapter registry` ouverte en brouillon, branche `feat/owner-provider-adapter-registry`, head `67bc75af5b42bdfa36dbf9c7e5352f066fe5aec8`.
+- Contenu : catalogue de métadonnées, résolution fail-closed, allowlist d'opérations, tests dédiés et inclusion dans `check:ci`. Le registre est une première barrière d'admission; il n'est pas encore branché sur tous les runtimes ou écrans.
+- CI observée à la dernière lecture : Secret scan SUCCESS; Quality checks IN_PROGRESS; Deploy Cash Zone to GitHub Pages IN_PROGRESS; PR Review Agent SKIPPED. Aucun succès global, merge ou publication ne peut être annoncé.
+- Le contrôle Supabase confirme qu'aucune branche de développement n'existe actuellement pour le projet live. La création d'une branche Supabase coûte `0.01344 USD/heure` selon le tarif retourné pour l'organisation. Cette opération attend l'accord explicite de l'OWNER avant création. Une branche vierge ne contient pas les données de production; elle applique l'historique de migrations du projet et permet ensuite un replay contrôlé des trois migrations en attente.
+- Tant que l'accord de coût n'est pas reçu, staging distant non créé et aucun SQL appliqué. Production reste en lecture seule.
