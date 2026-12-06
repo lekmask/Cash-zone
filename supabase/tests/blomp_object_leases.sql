@@ -66,12 +66,12 @@ select extensions.ok(
 select set_config('request.jwt.claim.role','service_role',true);
 
 select extensions.throws_ok(
-  $select * from public.blomp_acquire_object_lease(
+  $q$select * from public.blomp_acquire_object_lease(
     'a9999999-0000-4000-8000-000000000001',
     (select id from public.memory_storage_accounts where owner_id='a1000000-0000-4000-8000-000000000001' and label='Lease test account'),
     'owner/invalid-owner.json',
     'a3000000-0000-4000-8000-000000000009',120
-  )$,
+  )$q$,
   'P0001',
   'Blomp storage account ownership mismatch',
   'a lease cannot be acquired under a different owner identity'
