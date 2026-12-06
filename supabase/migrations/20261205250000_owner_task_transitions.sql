@@ -67,19 +67,8 @@ begin
     raise exception 'Task status changed; refresh before retrying' using errcode = '40001';
   end if;
 
-  -- A task that exhausted its retry budget must not be requeued into an
-  -- unclaimable REQUESTED state. Keep the attempt count as an audit of work done.
-  if p_next_status = 'REQUESTED' and v_task.attempt_count >= v_task.max_attempts then
-    raise exception 'Task retry budget exhausted' using errcode = '22023';
-  end if;
-
   update public.owner_agent_tasks
-  set status = p_next_status,
-      locked_by = case when p_next_status = 'REQUESTED' then null else locked_by end,
-      lock_expires_at = case when p_next_status = 'REQUESTED' then null else lock_expires_at end,
-      error_code = case when p_next_status = 'REQUESTED' then null else error_code end,
-      completed_at = case when p_next_status = 'REQUESTED' then null else completed_at end,
-      updated_at = now()
+  set status = p_next_status, updated_at = now()
   where owner_agent_tasks.id = v_task.id
   returning * into v_task;
 
