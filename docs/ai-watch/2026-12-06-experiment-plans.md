@@ -275,3 +275,32 @@ La revue documentaire du 6 décembre a confirmé que le dépôt possède déjà 
 - Ne pas utiliser un résultat CI comme substitut aux essais physiques des deux consoles.
 - Aucun test iPhone, accès appareil, merge, déploiement ou changement de production n'a été effectué par ce complément.
 - Le gel #268 reste prioritaire; la séquence Centre OWNER central → Centre de commande → Centre de pilotage reste obligatoire avant toute exécution.
+
+
+## 11. Checklist de preuves par appareil — exécution future
+
+Ces lignes sont des champs à remplir pendant deux sessions physiques séparées. Elles ne sont pas préremplies avec des résultats supposés.
+
+### Session iPhone SE
+- [ ] Appareil identifié comme console SE; version/build relevé.
+- [ ] Connexion et session SE neuves; aucun cookie/token partagé avec l'autre console.
+- [ ] Une commande autorisée passe exclusivement par le gateway; correlation ID et acteur visibles.
+- [ ] Session sans AAL2 : refus serveur observé et journalisé.
+- [ ] Compte sans rôle OWNER : refus serveur observé et journalisé.
+- [ ] Rejeu du même identifiant/idempotency key : aucun double effet de bord.
+- [ ] Double clic / double soumission : une seule transition métier.
+- [ ] Le journal identifie SE et la réponse est retournée à la session SE.
+- [ ] Preuves expurgées, horodatage, build, résultat, logs et approbation OWNER archivés.
+
+### Session iPhone 13
+- [ ] Appareil identifié comme console iPhone 13; version/build relevé.
+- [ ] Connexion et session iPhone 13 neuves; aucun cookie/token partagé avec SE.
+- [ ] Une commande autorisée passe exclusivement par le gateway; correlation ID et acteur visibles.
+- [ ] Session sans AAL2 : refus serveur observé et journalisé.
+- [ ] Compte sans rôle OWNER : refus serveur observé et journalisé.
+- [ ] Rejeu du même identifiant/idempotency key : aucun double effet de bord.
+- [ ] Double clic / double soumission : une seule transition métier.
+- [ ] Le journal identifie iPhone 13 et la réponse est retournée à sa propre session.
+- [ ] Preuves expurgées, horodatage, build, résultat, logs et approbation OWNER archivés.
+
+**Règle de clôture :** chaque case doit pointer vers une preuve propre à l'appareil concerné. Une case non exécutée reste non cochée. Aucun test de paiement, retrait, wallet réel, modification de rôle ou opération irréversible ne fait partie de cette recette.
