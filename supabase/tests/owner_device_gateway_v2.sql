@@ -16,18 +16,46 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  not has_table_privilege('anon','public.owner_devices','SELECT')
-  and not has_table_privilege('authenticated','public.owner_devices','SELECT')
+  and not has_table_privilege('anon','public.owner_devices','SELECT')
   and not has_table_privilege('anon','public.owner_devices','INSERT')
+  and not has_table_privilege('anon','public.owner_devices','UPDATE')
+  and not has_table_privilege('anon','public.owner_devices','DELETE')
+  and not has_table_privilege('authenticated','public.owner_devices','SELECT')
   and not has_table_privilege('authenticated','public.owner_devices','INSERT')
+  and not has_table_privilege('authenticated','public.owner_devices','UPDATE')
+  and not has_table_privilege('authenticated','public.owner_devices','DELETE')
+  and not has_table_privilege('anon','public.owner_device_commands','SELECT')
+  and not has_table_privilege('anon','public.owner_device_commands','INSERT')
+  and not has_table_privilege('anon','public.owner_device_commands','UPDATE')
+  and not has_table_privilege('anon','public.owner_device_commands','DELETE')
+  and not has_table_privilege('authenticated','public.owner_device_commands','SELECT')
   and not has_table_privilege('authenticated','public.owner_device_commands','INSERT')
+  and not has_table_privilege('authenticated','public.owner_device_commands','UPDATE')
+  and not has_table_privilege('authenticated','public.owner_device_commands','DELETE')
+  and not has_table_privilege('anon','public.owner_device_approvals','SELECT')
+  and not has_table_privilege('anon','public.owner_device_approvals','INSERT')
+  and not has_table_privilege('anon','public.owner_device_approvals','UPDATE')
+  and not has_table_privilege('anon','public.owner_device_approvals','DELETE')
+  and not has_table_privilege('authenticated','public.owner_device_approvals','SELECT')
   and not has_table_privilege('authenticated','public.owner_device_approvals','INSERT')
-  and not has_table_privilege('authenticated','public.owner_device_command_events','INSERT'),
-  'clients have no direct read or write access to server-owned device records'
+  and not has_table_privilege('authenticated','public.owner_device_approvals','UPDATE')
+  and not has_table_privilege('authenticated','public.owner_device_approvals','DELETE')
+  and not has_table_privilege('anon','public.owner_device_command_events','SELECT')
+  and not has_table_privilege('anon','public.owner_device_command_events','INSERT')
+  and not has_table_privilege('anon','public.owner_device_command_events','UPDATE')
+  and not has_table_privilege('anon','public.owner_device_command_events','DELETE')
+  and not has_table_privilege('authenticated','public.owner_device_command_events','SELECT')
+  and not has_table_privilege('authenticated','public.owner_device_command_events','INSERT')
+  and not has_table_privilege('authenticated','public.owner_device_command_events','UPDATE')
+  and not has_table_privilege('authenticated','public.owner_device_command_events','DELETE')
+  ,
+  'anon and authenticated have no direct read or write access to server-owned device records'
 );
 
 select extensions.ok(
   not has_table_privilege('anon','public.owner_agent_tasks','INSERT')
+  and not has_table_privilege('anon','public.owner_agent_tasks','UPDATE')
+  and not has_table_privilege('anon','public.owner_agent_tasks','DELETE')
   and not has_table_privilege('authenticated','public.owner_agent_tasks','INSERT')
   and not has_table_privilege('authenticated','public.owner_agent_tasks','UPDATE')
   and not has_table_privilege('authenticated','public.owner_agent_tasks','DELETE')
