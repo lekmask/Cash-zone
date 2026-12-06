@@ -87,7 +87,12 @@ export default function EnvironmentAwarenessPanel() {
     setBusy("enroll"); setError(""); setMessage("");
     try {
       const current = await keyRecord(slot);
-      if (current) throw new Error("Une clé locale existe déjà pour cet emplacement. Révoque l'ancien appareil ou restaure sa clé avant de continuer.");
+      if (current) {
+        const liveSnapshot = await invoke({ action: "snapshot" });
+        const registered = (liveSnapshot.devices || []).find(device => device.id === current.deviceId);
+        if (registered && registered.status !== "REVOKED") throw new Error("Une clé active existe déjà pour cet emplacement. Révoque l'appareil avant de le remplacer.");
+        await removeKeyRecord(slot);
+      }
       const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
       const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
       const issued = await invoke({ action: "challenge", purpose: "enroll", slot });
