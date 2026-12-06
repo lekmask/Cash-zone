@@ -55,17 +55,15 @@ function canonicalPayload(action, deviceId, issuedAt, values = {}) {
 export async function prepareOwnerDeviceEnrollment(canonicalLabel) {
   if (!["iphone-se", "iphone-13"].includes(canonicalLabel)) throw new Error("INVALID_DEVICE_LABEL");
   if (!globalThis.crypto?.subtle || !globalThis.indexedDB) throw new Error("SECURE_DEVICE_STORAGE_UNAVAILABLE");
+  // For ECDSA key pairs, WebCrypto keeps the public key exportable while
+  // applying extractable=false to the private key. Never export private JWK
+  // material, even temporarily in JavaScript memory.
   const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]
+    { name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]
   );
   const publicKeyJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
-  const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
-  const privateKey = await crypto.subtle.importKey(
-    "jwk", privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
-  );
-  delete privateJwk.d;
   await withStore("readwrite", store => store.put({
-    label: canonicalLabel, privateKey, deviceId: null, createdAt: new Date().toISOString()
+    label: canonicalLabel, privateKey: pair.privateKey, deviceId: null, createdAt: new Date().toISOString()
   }));
   return { canonical_label: canonicalLabel, public_key_jwk: publicKeyJwk };
 }
