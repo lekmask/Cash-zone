@@ -52,9 +52,11 @@ for (const absolute of files) {
 
   for (const match of source.matchAll(/<button\b([\s\S]*?)>/g)) {
     const attrs = match[1];
-    if (!/\bonClick\s*=/.test(attrs) && !/\btype\s*=\s*["']submit["']/.test(attrs) &&
+    const prefix = source.slice(0, match.index);
+    const insideForm = prefix.lastIndexOf("<form") > prefix.lastIndexOf("</form>");
+    if (!insideForm && !/\bonClick\s*=/.test(attrs) && !/\btype\s*=\s*["']submit["']/.test(attrs) &&
         !/\bdisabled(?:\s|=|$)/.test(attrs)) {
-      warnings.push({ file: relative, line: source.slice(0, match.index).split("\n").length,
+      warnings.push({ file: relative, line: prefix.split("\n").length,
         tag: "button", reason: "bouton sans onClick, sans type submit et non désactivé" });
     }
   }
