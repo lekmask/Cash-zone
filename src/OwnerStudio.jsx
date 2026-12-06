@@ -6,6 +6,7 @@ import {
   Search, Sparkles, Terminal, Workflow, X
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import EnvironmentAwarenessPanel from "./EnvironmentAwarenessPanel.jsx";
 import "./owner-studio.css";
 import "./cash-zone-experience-refresh.css";
 
@@ -23,11 +24,12 @@ const NAV = [
   ["Contremaître", Crown],
   ["Tâches", Workflow],
   ["Services", Cloud],
+  ["Environnement", Activity],
   ["Sécurité", ShieldCheck],
   ["Assistant OWNER", MessageSquare]
 ];
 
-const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
+const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Environnement", "Sécurité", "Assistant OWNER"]);
 const OWNER_DASHBOARDS = [
   { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
   { id: "manager", label: "Manager avancé", description: "Vue générale du poste de pilotage et des équipes", section: "Vue générale", icon: Crown },
@@ -35,6 +37,7 @@ const OWNER_DASHBOARDS = [
   { id: "foreman", label: "Contremaître", description: "Coordination, arbitrage et supervision", section: "Contremaître", icon: Crown },
   { id: "tasks", label: "File de tâches OWNER", description: "Créer, suivre et contrôler les missions", section: "Tâches", icon: Workflow },
   { id: "services", label: "Services & environnements", description: "GitHub, Supabase, Cloudflare et hébergement", section: "Services", icon: Cloud },
+  { id: "environment", label: "Perception environnementale", description: "Inventaire vérifié et enrôlement indépendant des deux iPhones", section: "Environnement", icon: Activity },
   { id: "manager-security", label: "Sécurité du Manager", description: "MFA, accès et garde-fous", section: "Sécurité", icon: ShieldCheck },
   { id: "foreman-chat", label: "Assistant OWNER", description: "Interroger le contremaître", section: "Assistant OWNER", icon: MessageSquare },
   { id: "ai-overview", label: "Vue générale IA", description: "Vue générale de l'écosystème IA", page: "Vue générale IA", tab: "overview", icon: Sparkles },
@@ -798,6 +801,8 @@ export default function OwnerStudio() {
           <p className="om-muted">Bolt ouvre une session séparée et demande sa propre connexion. L'accès au dépôt passe par GitHub. Pour protéger la branche principale, vérifie la branche de travail et privilégie une pull request avant toute fusion.</p>
         </div>
       </div>}
+
+      {section === "Environnement" && <EnvironmentAwarenessPanel />}
 
       {section === "Sécurité" && <div className="om-page">
         <div className="om-section-intro"><div><span className="om-eyebrow">SECURITY & GOVERNANCE</span><h2>Contrôles de sécurité</h2><p>Dernier audit Supabase en lecture seule : 5 décembre 2026. Les valeurs sont des constats datés, pas un monitoring temps réel.</p></div></div>
