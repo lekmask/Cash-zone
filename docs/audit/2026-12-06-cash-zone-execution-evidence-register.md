@@ -80,3 +80,19 @@
 - Aucun compte/projet Supabase n'a été créé.
 - Aucune migration distante, activation, merge, déploiement, écriture/transfert Blomp, dépense ou opération financière réelle n'a été exécutée.
 - Toute opération protégée reste `EN_ATTENTE_OWNER`.
+
+
+## Addendum CI — registre consolidé, 6 décembre 2026
+
+Le commit du registre `5a6d5ea7bdf34986c45518643de0204c4a8aa0d5` a terminé ses workflows :
+- Quality checks run `47610658791`, job `145959342665` : SUCCESS.
+- Secret scan run `47610658777`, job `145959342274` : SUCCESS.
+- Pages verify/build run `47610658793`, job `145959342538` : SUCCESS; publish job `145959408200` : SKIPPED.
+- PR review agent run `47610658821`, job `145959344386` : SKIPPED.
+
+Aucune publication Pages n'a été exécutée. Le registre de preuves est donc CI-validé comme document, pas comme validation physique ou opérationnelle du produit.
+
+## Addendum Blomp / retraits — revue statique
+
+- PR #354 : le test de concurrence entre deux sessions PostgreSQL indépendantes est présent dans `scripts/blomp-object-lease-concurrency-check.mjs` et appelé dans `.github/workflows/supabase-local-migrations.yml` après replay local. Le code est raccordé au workflow; son résultat sur le HEAD courant reste à récupérer. Aucun accès Blomp réel.
+- PR #359 : comparaison à main = 9 commits en avance, 0 en retard; le diff contient migration et pgTAP de l'idempotence serveur plus le garde UI. La preuve CI connue de PR #358 ne vaut pas preuve pour le HEAD #359. CI #359 non confirmée.
