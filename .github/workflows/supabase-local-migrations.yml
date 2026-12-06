@@ -2,7 +2,7 @@ name: Supabase local migration test
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "integration/**"]
     paths:
       - "supabase/migrations/**"
       - "supabase/tests/**"
