@@ -224,3 +224,15 @@ Le contrôle live des 12 migrations candidates confirme notamment :
 - ai_agent_registry : 56 enabled=true; 4 ACTIVE (ci-runner, pr-reviewer, release-validator, security-sentinel), 50 CONFIGURED, 2 PLANNED (automation, webhook-guardian).
 - Edge Functions : owner-agent-worker ACTIVE v7; owner-control-agent ACTIVE v26; owner-architecture-inspector ACTIVE v10; owner-agent-scheduler absent; owner-research-worker et offerwall-gg-rewards absentes.
 - Aucune tâche réclamée, aucun worker/scheduler invoqué et aucune activation effectuée. L'état CONFIGURED/PLANNED ne doit pas être présenté comme opérationnel.
+
+## Preuve finale P0 — HEAD combiné #342, 6 décembre 2026
+
+Le replay corrigé incluant les trois migrations de gel PR #331 a réussi :
+- Snapshot 62 versions distantes; 9 alias; 74 fichiers SQL locaux; 12 migrations candidates en attente.
+- Replay de toutes les migrations locales : SUCCESS.
+- pgTAP : 15 fichiers, 170 tests, All tests successful, Result PASS.
+- Vérification historique et teardown : SUCCESS.
+- Quality PR 47613479271 SUCCESS; Secret scan 47613479299 SUCCESS; Pages build 47613479252 job 145968217611 SUCCESS; publish 145968297941 SKIPPED.
+- Correctifs inclus : aucun EXECUTE service_role sur le helper SECURITY DEFINER de réconciliation; tests d'absence d'écriture directe; onze catégories de soumission OWNER alignées.
+
+Les 12 migrations candidates restent non appliquées en production. Aucun db push, merge, déploiement, activation, achat, retrait ou transfert Blomp.
