@@ -1,4 +1,5 @@
 const encoder = new TextEncoder();
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function decodeBase64Url(value: string) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -14,7 +15,7 @@ export async function verifySchedulerPayload(
   const { secret, timestamp, requestId, body } = payload;
   if (typeof secret !== "string" || secret.length < 32) return false;
   if (!/^\d{13}$/.test(String(timestamp))) return false;
-  if (!/^[0-9a-f-]{36}$/i.test(String(requestId))) return false;
+  if (!UUID_PATTERN.test(String(requestId))) return false;
   if (typeof body !== "string" || body.length > 2048) return false;
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(signature)) return false;
   const sentAt = Number(timestamp);
