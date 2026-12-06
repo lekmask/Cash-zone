@@ -298,3 +298,16 @@ Aucune correction de privilège, migration de production, modification wallet, r
 ### Limite d'exécution de ce lot
 
 Aucun DDL, aucune nouvelle migration, aucun changement de fonction, aucune écriture wallet, aucune demande de retrait/achat/bonus/commission et aucun changement de juridiction n'a été exécuté. Le runner disponible dans cette session ne fournit pas un shell du dépôt permettant d'exécuter supabase migration new; conformément à la procédure Supabase, aucun nom de fichier de migration n'a été inventé pour contourner cette étape. Ces contrats sont préparés pour être matérialisés par la CLI dans une branche isolée puis testés sur le stack jetable.
+
+## 10. Vérification des définitions SQL LIVE — lecture seule
+
+Le contrôle de définition par pg_get_functiondef sur le projet live confirme que les versions actives correspondent aux risques ci-dessus :
+
+- request_withdrawal conserve les contrôles de montant fini/positif/précision/plafond et les contrôles pays, conformité, âge et KYC; la signature n'accepte encore que p_amount.
+- purchase_gift_card conserve les contrôles de carte active, prix fini, catalogue actif, wallet, stock et transaction atomique; la signature n'accepte encore que p_gift_card.
+- submit_mission accepte encore p_evidence sans validation explicite du type objet ni limite de taille.
+- set_user_jurisdiction valide uniquement la longueur 2, normalise ensuite en majuscules, et n'a pas de contrôle FOUND après UPDATE.
+- credit_free et record_referral_commission n'ont pas de garde explicite contre NULL/NaN/±Infinity et ne lèvent pas d'erreur dédiée si le wallet ciblé est absent.
+- record_owner_bonus garde la formule 0,30 * p_gross, sans validation de source; aucun changement n'a été appliqué.
+
+Le contrôle est exclusivement SELECT sur pg_proc/pg_get_functiondef. Aucune valeur secrète, donnée de compte ou ligne de portefeuille n'a été lue. Aucun appel de ces RPC financières ou privilégiées n'a été exécuté.
