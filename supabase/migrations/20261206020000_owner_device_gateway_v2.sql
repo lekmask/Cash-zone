@@ -64,7 +64,7 @@ create index if not exists owner_device_commands_status_idx
 alter table public.owner_device_commands enable row level security;
 alter table public.owner_device_commands force row level security;
 revoke all on public.owner_device_commands from public, anon, authenticated, service_role;
-grant select, insert, update on public.owner_device_commands to service_role;
+grant select on public.owner_device_commands to service_role;
 
 create table if not exists public.owner_device_approvals (
   id uuid primary key default gen_random_uuid(),
@@ -82,7 +82,6 @@ create table if not exists public.owner_device_approvals (
 alter table public.owner_device_approvals enable row level security;
 alter table public.owner_device_approvals force row level security;
 revoke all on public.owner_device_approvals from public, anon, authenticated, service_role;
-grant select, insert on public.owner_device_approvals to service_role;
 
 create table if not exists public.owner_device_command_events (
   id bigint generated always as identity primary key,
@@ -105,7 +104,7 @@ create index if not exists owner_device_command_events_command_idx
 alter table public.owner_device_command_events enable row level security;
 alter table public.owner_device_command_events force row level security;
 revoke all on public.owner_device_command_events from public, anon, authenticated, service_role;
-grant select, insert on public.owner_device_command_events to service_role;
+grant select on public.owner_device_command_events to service_role;
 
 create or replace function public.owner_device_reject_event_mutation()
 returns trigger language plpgsql
