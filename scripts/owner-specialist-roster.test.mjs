@@ -26,6 +26,7 @@ test("registered enabled specialists are eligible; disabled or hierarchy-drifted
     { slug: "database-architecture", assistant_of: null },
     { slug: "assistant-database-architecture", assistant_of: "database-architecture" },
     { slug: "disabled-specialist", assistant_of: null },
+    { slug: "strategy-planning", assistant_of: null },
     { slug: "drifted-assistant", assistant_of: "database-architecture" }
   ];
   const roster = manifest.map(item => ({ slug: item.slug, name: item.slug }));
@@ -33,6 +34,7 @@ test("registered enabled specialists are eligible; disabled or hierarchy-drifted
     { agent_key: "database-architecture", assistant_of: null, enabled: true, runtime_status: "CONFIGURED" },
     { agent_key: "assistant-database-architecture", assistant_of: "database-architecture", enabled: true, runtime_status: "CONFIGURED" },
     { agent_key: "disabled-specialist", assistant_of: null, enabled: false, runtime_status: "DISABLED" },
+    { agent_key: "strategy-planning", assistant_of: null, enabled: false, runtime_status: "CONFIGURED" },
     { agent_key: "drifted-assistant", assistant_of: null, enabled: true, runtime_status: "CONFIGURED" }
   ];
   const enriched = enrichSpecialistRoster(roster, roles, manifest);
