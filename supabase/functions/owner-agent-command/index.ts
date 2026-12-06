@@ -77,7 +77,7 @@ Deno.serve(async request => {
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const category = typeof body.category === "string" ? body.category.toUpperCase() : "";
-    const device = DEVICES.has(body.source_device) ? body.source_device : "unknown";
+    const device = "unknown"; // Client labels are untrusted until a server-enrolled device identity exists.
     const agentKey = typeof body.agent_key === "string" ? body.agent_key : "owner-control-agent";
     if (!UUID.test(requestId) || title.length < 2 || title.length > 160
       || prompt.length < 5 || prompt.length > 5000 || !CATEGORIES.has(category)
@@ -151,7 +151,7 @@ Deno.serve(async request => {
       const prompt = typeof message.body === "string" ? message.body.trim() : "";
       if (prompt.length < 5 || prompt.length > 5000) { failed++; continue; }
       const metadata = message.metadata && typeof message.metadata === "object" ? message.metadata as Json : {};
-      const sourceDevice = typeof metadata.source_device === "string" && DEVICES.has(metadata.source_device) ? metadata.source_device : "unknown";
+      const sourceDevice = "unknown"; // Message metadata cannot authenticate an iPhone identity.
       const { data, error } = await admin.rpc("owner_agent_owner_submit_task", {
         p_owner_id: ownerId,
         p_actor_user_id: auth.user.id,
