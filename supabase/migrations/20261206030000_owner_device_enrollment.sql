@@ -16,8 +16,9 @@ create table if not exists public.owner_enrolled_devices (
  app_version text, user_agent_hint text,
  status text not null default 'ENROLLED' check(status in ('ENROLLED','HEALTHY','STALE','REVOKED')),
  created_at timestamptz not null default now(), last_seen_at timestamptz, revoked_at timestamptz,
- unique(owner_id,slot), unique(owner_id,key_fingerprint)
+ unique(owner_id,key_fingerprint)
 );
+create unique index if not exists owner_enrolled_devices_active_slot_idx on public.owner_enrolled_devices(owner_id,slot) where status <> 'REVOKED';
 create index if not exists owner_enrolled_devices_owner_idx on public.owner_enrolled_devices(owner_id,created_at desc);
 alter table public.owner_device_enrollment_challenges enable row level security;
 alter table public.owner_enrolled_devices enable row level security;
