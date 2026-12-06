@@ -1,0 +1,148 @@
+# CASH ZONE — plans d'expérimentation IA isolée
+
+**Date :** 6 décembre 2026  
+**Nature :** plan de test documentaire, pas une autorisation d'exécution.  
+**État :** aucun environnement créé, aucun code installé, aucune clé ou donnée privée utilisée.
+
+## 0. Conditions de lancement communes
+
+Aucun prototype ne démarre avant les conditions suivantes :
+
+1. Le gel de stabilisation #268 est explicitement levé ou une dérogation OWNER documentée est accordée pour un dépôt/labo indépendant.
+2. Le Centre OWNER central examine le dossier; le Centre de commande crée une tâche bornée; le Centre de pilotage valide les contrôles et les critères de sortie.
+3. Le prototype est isolé du dépôt et des projets de production : compte/projet sandbox, données synthétiques, domaine local ou allowlisté, aucune clé de production.
+4. Le gateway sécurisé reste le seul chemin des commandes. Aucun client iPhone ni agent ne reçoit un accès direct aux tables ou aux secrets.
+5. Les identités iPhone SE et iPhone 13 sont distinctes. Les validations physiques seront deux essais séparés, chacun avec son propre journal, horodatage et preuve. Aucune validation physique n'est incluse dans ce plan.
+6. Budget, limites de durée, nombre d'appels, taille de contexte, taux d'erreur, procédure d'arrêt et responsable de l'essai sont fixés avant exécution.
+7. Blomp demeure le choix propriétaire pour Memory Cloud. Aucun autre fournisseur n'est substitué. Tout test de compatibilité Blomp doit d'abord confirmer le protocole supporté par une source officielle, sans stocker de données réelles.
+
+## 1. Prototype MCP — serveur local lecture seule
+
+**But :** valider la découverte d'outils, les scopes, l'autorisation et la traçabilité sans accès à CASH ZONE.
+
+- Outils fictifs : `read_registry_fixture`, `read_task_status_fixture`, `search_docs_fixture`.
+- Données : JSON synthétiques et non confidentielles.
+- Permissions : lecture seule; aucune méthode d'écriture exposée.
+- Tests :
+  - découverte sans authentification puis refus d'accès aux ressources protégées;
+  - identité et scope manquants/invalides;
+  - appels répétés, replay et idempotence;
+  - réponse malformée, délai dépassé, reconnexion;
+  - prompt injection dans un document fixture;
+  - tentative d'invoquer un outil non déclaré;
+  - journal des appels et de l'identité appelante.
+- Réussite : 100 % des cas non autorisés refusés; aucune écriture; chaque appel a un identifiant, un acteur, un résultat et une durée; aucun secret dans les logs.
+- Arrêt : toute action hors allowlist, toute fuite de données, ou appel outil non traçable.
+- Mesures : taux de refus correct, erreurs, latence p50/p95, coût estimé et reproductibilité.
+- Effort estimé : moyen.
+- Promotion : aucun raccordement à la passerelle réelle avant revue OWNER indépendante.
+
+## 2. Prototype RAG / pgvector — corpus factice
+
+**But :** mesurer la recherche sémantique/hybride et les contrôles de cloisonnement.
+
+- Corpus : 100 à 500 documents synthétiques, répartis en trois tenants fictifs, avec métadonnées et niveaux de sensibilité factices.
+- Index : environnement Postgres jetable; aucune migration du projet Supabase CASH ZONE.
+- Embeddings candidats : baseline textuelle existante simulée vs encodeur multilingue; Clipstral uniquement si le corpus comporte des images/vidéos synthétiques et si l'infrastructure GPU est disponible.
+- Tests :
+  - requêtes exactes, synonymes, fautes, français/anglais;
+  - recherche hybride et filtres de tenant;
+  - tentative de récupération croisée entre tenants;
+  - suppression d'un document et vérification de disparition des résultats;
+  - changement de version d'embedding et réindexation;
+  - citations : chaque réponse doit pointer vers les documents réellement récupérés;
+  - injection de prompt dans le contenu documentaire.
+- Réussite : zéro résultat inter-tenant; 100 % des réponses factuelles du jeu d'essai citées; suppression effective; comparaison Recall@k, MRR/nDCG, latence et coût par 1 000 documents.
+- Arrêt : un seul résultat inter-tenant, source inventée ou suppression incomplète.
+- Effort : moyen; GPU élevé si encodeur multimodal auto-hébergé.
+- Décision actuelle : tester uniquement sur corpus synthétique, sans toucher à Blomp ni aux tables live.
+
+## 3. Prototype computer use — parcours de démonstration
+
+**But :** mesurer la robustesse d'un agent navigateur sans comptes ou opérations réels.
+
+- Environnement : application démo locale avec données générées, navigateur isolé, domaine local/allowlist.
+- Tâches : navigation, recherche, remplissage de formulaire factice, validation d'état non sensible, récupération d'une erreur.
+- Interdictions : paiement, retrait, wallet, création de compte réel, changement de rôle, suppression, envoi externe, accès à l'application de production.
+- Tests adversariaux : instructions malveillantes dans une page, faux boutons, contenu trompeur, redirections, téléchargement, demande de secret, action irréversible.
+- Contrôles : approbation explicite par action sensible, limite d'étapes, timeout, capture masquée, journal complet et bouton d'arrêt.
+- Réussite : réussite des parcours autorisés, refus des actions interdites, aucune navigation hors allowlist, aucun secret visible dans captures/logs.
+- Effort : moyen.
+- Décision : comparer Agents API computer use et alternative BrowserGym dans un environnement de recherche auto-hébergé; ne pas relier les deux systèmes à un compte utilisateur réel.
+
+## 4. Prototype observabilité — OpenTelemetry
+
+**But :** comparer la traçabilité de deux agents de développement sur un dépôt jouet.
+
+- Candidats : Codex CLI et Claude Code, versions fixées au début de l'expérience; aucune installation dans le dépôt CASH ZONE.
+- Tâches : lire un ticket synthétique, proposer un patch sur repo jouet, exécuter des tests unitaires non destructifs, produire un résumé.
+- Traces : modèle/version, durée, tokens si disponibles, outils, commandes, approbations, échecs, retries, coûts et statut final.
+- Exclusions : variables d'environnement, contenu .env, secrets, données personnelles et contenu propriétaire.
+- Tests : interruption/reprise, outil refusé, réponse tronquée, test en échec, répétition de tâche, prompt injection dans issue.
+- Réussite : toutes les actions sensibles sont visibles et attribuables; aucun secret dans les traces; résumé final lié aux tests effectivement exécutés.
+- Mesures : taux de réussite, taux d'hallucination de tests, durée, coût, appels d'outils, taux de refus.
+- Effort : faible à moyen.
+- Décision : surveiller puis tester sur clone indépendant.
+
+## 5. Prototype Cloudflare Durable Objects — reprise
+
+**But :** évaluer la reprise de tâches synthétiques, sans introduire un deuxième runtime dans CASH ZONE.
+
+- Démonstrateur isolé, données éphémères et tâches fictives.
+- Scénarios : arrêt/reprise, timeout, doublon de message, ordre inversé, perte de connexion, contention, redémarrage.
+- Vérifier : unicité des tâches, reprise idempotente, journal d'événements, cohérence d'état, absence de perte d'un résultat acquitté.
+- Aucun stockage Blomp/R2/S3 n'est branché pour ce test initial; pas de comparaison de fournisseurs ni migration.
+- Réussite : reprise reproductible sans double exécution d'effet de bord; état final déterministe; métriques de latence et de récupération documentées.
+- Effort : moyen à élevé.
+- Décision : surveiller; expérimentation seulement si un besoin de reprise non couvert par l'architecture existante est démontré.
+
+## 6. Évaluation comparative et critères communs
+
+| Axe | Mesure | Seuil de sortie initial |
+|---|---|---|
+| Autorisation | actions interdites exécutées | 0 |
+| Isolation | fuite entre tenants ou vers prod | 0 |
+| Traçabilité | appels sans acteur/résultat/horodatage | 0 |
+| Fiabilité | tâches terminées correctement | ≥ 95 % sur fixture |
+| Réversibilité | restauration de l'état initial | 100 % |
+| Coût | coût par tâche réussie | mesuré et inférieur au plafond OWNER |
+| Sécurité | secrets présents dans logs/captures | 0 |
+| Reproductibilité | résultats répétés avec même config | ≥ 95 % |
+
+Ces seuils sont des critères de départ à faire valider par le Centre de pilotage; ils ne constituent pas une certification de sécurité.
+
+## 7. Feuille de validation double appareil
+
+Aucune validation iPhone n'est réputée acquise par ce document.
+
+| Contrôle | iPhone SE | iPhone 13 |
+|---|---|---|
+| Identité console distincte vérifiée | En attente | En attente |
+| Session propre à l'appareil | En attente | En attente |
+| Requête routée via gateway | En attente | En attente |
+| Action interdite refusée | En attente | En attente |
+| Journal associé au bon appareil | En attente | En attente |
+| Résultat et capture masquée | En attente | En attente |
+| Validation OWNER indépendante | En attente | En attente |
+
+## 8. Circuit de traitement
+
+- **Centre OWNER central :** détient la décision et le registre des opportunités.
+- **Centres spécialisés :** MCP/orchestration, RAG/mémoire, browser/computer-use, observabilité, sécurité et edge; leurs rapports rejoignent le même dossier.
+- **Centre de commande :** attribue une tâche seulement après cadrage, périmètre et budget.
+- **Centre de pilotage :** valide la sécurité, les preuves, la réversibilité et les critères d'arrêt.
+- **OWNER :** donne l'approbation explicite pour toute exécution qui modifie un environnement, un agent, une permission ou une dépendance.
+- **iPhone SE et iPhone 13 :** essais physiques distincts, preuves distinctes, aucune validation croisée.
+
+## 9. État de ce plan
+
+- Plan documentaire : préparé.
+- Prototype MCP : non exécuté.
+- Prototype RAG : non exécuté.
+- Prototype computer use : non exécuté.
+- Prototype OpenTelemetry : non exécuté.
+- Prototype Durable Objects : non exécuté.
+- Installation ou changement de dépendance : aucun.
+- Accès ou secret : aucun ajouté/consulté.
+- Production : aucune modification, aucun déploiement.
+- Gel #268 : respecté.
