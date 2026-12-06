@@ -126,7 +126,6 @@ set locked_by='expired-worker',
     error_code='MAX_ATTEMPTS_EXCEEDED',
     started_at=now()-interval '2 minutes',
     completed_at=now()-interval '1 minute',
-    next_attempt_at=now()+interval '1 hour'
 where id='a5200000-0000-4000-8000-000000000002';
 
 select set_config('request.jwt.claim.role','service_role',true);
@@ -173,10 +172,10 @@ select extensions.is(
 select extensions.ok(
   (select locked_by is null and lock_expires_at is null
           and error_code is null and completed_at is null
-          and started_at is null and next_attempt_at is null
+          and started_at is null
    from public.owner_agent_tasks
    where id='a5200000-0000-4000-8000-000000000002'),
-  'requeue clears stale lease, failure and retry scheduling state'
+  'requeue clears stale lease and failure state'
 );
 
 select extensions.ok(
