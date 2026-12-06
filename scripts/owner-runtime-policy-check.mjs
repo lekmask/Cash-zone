@@ -1,5 +1,3 @@
-assert.match(command, /if \(taskId\)/);
-assert.match(command, /\.eq\("task_id", taskId\)/);
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
@@ -27,12 +25,15 @@ assert.match(command, /owner_agent_owner_submit_task/);
 assert.match(command, /body\?\.action === "bridge_messages"/);
 assert.match(command, /\.eq\("message_type", "TASK"\)/);
 assert.match(command, /\.eq\("status", "QUEUED"\)/);
-assert.match(command, /\.is\("task_id", null\)/);
+assert.match(command, /\.select\("id,body,metadata,task_id"\)/);
+assert.match(command, /if \(taskId\)/);
+assert.match(command, /\.eq\("task_id", taskId\)/);
 assert.match(command, /p_request_id: message\.id/);
 assert.match(command, /status: "DELIVERED"/);
 assert.ok(command.indexOf('admin.rpc("owner_agent_owner_submit_task"') < command.indexOf('status: "DELIVERED"'));
 
-assert.doesNotMatch(command, /DEVICES\.has\(body\.source_device\)/);
+assert.doesNotMatch(command, /\.from\(["']owner_agent_tasks["']\)\.insert/);
+assert.doesNotMatch(command, /\.from\(["']owner_agent_task_events["']\)\.insert/);
 assert.match(command, /body\?\.action === "transition"/);
 assert.match(runtime, /verifySchedulerPayload/);
 assert.match(runtime, /OWNER_AGENT_RUNTIME_ENABLED/);
@@ -72,6 +73,7 @@ assert.match(transitions, /TASK_REQUEUED/);
 // Phones are remote command clients only; runtime execution must not depend on either device.
 assert.match(command, /const device = "unknown"/);
 assert.match(command, /p_source_device: "unknown"/);
+assert.doesNotMatch(command, /DEVICES\.has\(body\.source_device\)/);
 assert.doesNotMatch(runtime, /iphone-se|iphone-13/, "runtime must not route work based on phone model");
 assert.match(runtime, /source_device: task\.source_device \|\| "unknown"/, "runtime may retain the source-device label as audit metadata only");
 assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|source_device.{0,100}(?:===|!==|\.eq\()/, "source-device metadata must not control runtime authorization or routing");
