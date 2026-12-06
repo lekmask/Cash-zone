@@ -311,3 +311,7 @@ Le contrôle de définition par pg_get_functiondef sur le projet live confirme q
 - record_owner_bonus garde la formule 0,30 * p_gross, sans validation de source; aucun changement n'a été appliqué.
 
 Le contrôle est exclusivement SELECT sur pg_proc/pg_get_functiondef. Aucune valeur secrète, donnée de compte ou ligne de portefeuille n'a été lue. Aucun appel de ces RPC financières ou privilégiées n'a été exécuté.
+
+### Allowlist de juridictions actuellement configurée
+
+Lecture seule de compliance_settings : une seule juridiction est configurée actuellement, FR / France, avec legal_review_required=true, age_verification_required=true, kyc_required=true et real_money_poker_enabled=false. Les colonnes request_id sur withdrawals et purchase_id sur gift_orders n'existent pas encore. Le durcissement de set_user_jurisdiction doit donc s'appuyer sur l'allowlist de juridictions effectivement configurées et ne pas élargir implicitement les pays supportés. Aucune juridiction n'a été modifiée.
