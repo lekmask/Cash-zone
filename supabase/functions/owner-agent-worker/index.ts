@@ -136,7 +136,9 @@ Deno.serve(async request => {
     });
   }
   const inspection = await inspectionResponse.json();
-  if (typeof inspection?.report !== "string" || !inspection.report.trim()) {
+  // Match the scheduler's strict inspector contract: an error payload with a report
+  // must never be treated as a successful preflight.
+  if (inspection?.ok !== true || typeof inspection?.report !== "string" || !inspection.report.trim()) {
     return json(503, {
       code: "ARCHITECTURE_INSPECTION_INVALID",
       error: "Rapport d’inspection incomplet : la file reste intacte."
