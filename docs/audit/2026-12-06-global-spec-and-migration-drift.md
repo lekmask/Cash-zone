@@ -224,3 +224,37 @@ La fonction `public.is_owner_aal2()` existe déjà dans le schéma distant, mais
 La migration correspondante est l'une des 11 migrations locales en attente. Son rejeu et les tests pgTAP associés passent sur la base jetable de la PR #337 ; cela ne signifie pas que le contrôle AAL2 est actif sur la base distante. Avant toute application future, tester OWNER AAL2, OWNER AAL1, utilisateur standard et session absente, et confirmer que le compte OWNER dispose d'un facteur MFA vérifié afin de ne pas verrouiller l'administration.
 
 Aucune policy, grant, fonction, rôle ou paramètre Auth n'a été modifié lors de ce contrôle.
+
+
+## 8. Complément de l'audit SECURITY DEFINER — preuve Supabase live (6 décembre 2026)
+
+Contrôles SQL en lecture seule sur le projet de production; aucune mutation exécutée.
+
+### Privilèges effectifs
+
+- 55 fonctions SECURITY DEFINER inventoriées au contrôle précédent; le lot d'advisor courant signale **35** fonctions exécutables par authenticated.
+- Pour ces fonctions : **0 exécutable par anon, 0 accord PUBLIC**; toutes ont un search_path explicite (vide ou liste fixe avec pg_temp en dernier). Les 35 alertes ne justifient donc pas un REVOKE global : les RPC de soumission, quotas, messagerie, lecture d'état, wallet et certaines opérations OWNER sont volontairement appelées par le client connecté et contrôlent l'identité/le rôle dans leur corps.
+- Les RPC d'orchestration et de gestion de secrets Blomp examinées restent service_role-only; aucune fonction sensible de cette famille n'a été trouvée exécutable par authenticated.
+- Correction d'une note historique : la définition live de public.is_owner() vérifie bien l'appartenance owner_account_members, le rôle profiles.role='OWNER' et le claim JWT aal='aal2'. Les fonctions OWNER qui appellent ce helper héritent de cette garde AAL2. Conserver des tests négatifs USER, OWNER sans AAL2 et OWNER avec AAL2.
+
+### 27 tables RLS sans policy — classification des droits
+
+L'advisor signale 27 tables avec RLS activé et aucune policy. Le contrôle des privilèges effectifs confirme pour chacune :
+- anon : aucun privilège SELECT/INSERT/UPDATE/DELETE;
+- authenticated : aucun privilège SELECT/INSERT/UPDATE/DELETE;
+- service_role : accès serveur présent;
+- RLS : activé; nombre de policies : 0.
+
+Ces tables sont donc cohérentes avec un accès backend/service_role-only dans l'état interrogé. Ne pas leur ajouter des policies génériques; conserver cette preuve comme baseline et recontrôler les grants après chaque migration.
+
+### Durcissements applicatifs restant à développer sur branche isolée
+
+1. request_withdrawal(p_amount) ne reçoit pas de clé idempotence; le client envoie seulement le montant. Un double envoi peut créer deux demandes et deux débits si le solde le permet. Ajouter une clé de requête UUID générée par intention utilisateur, contrainte unique par utilisateur, et réponse stable au rejeu; adapter UI, migration et tests concurrence ensemble.
+2. purchase_gift_card(p_gift_card) ne reçoit pas de clé d'intention d'achat. Ajouter la même protection idempotente côté commande/ledger et empêcher qu'un rejeu crée une seconde commande.
+3. submit_mission accepte p_evidence jsonb sans limite explicite de taille/structure. Borne de taille sérialisée et schéma minimal à définir avant stockage; préserver le format actuellement envoyé par le frontend ({}).
+4. set_user_jurisdiction exige deux caractères mais ne valide pas l'appartenance ISO 3166-1 alpha-2 et ne signale pas un profil absent après UPDATE. Ajouter allowlist complète, normalisation et contrôle FOUND.
+5. credit_free et record_referral_commission doivent rejeter explicitement NULL/NaN/±Infinity, vérifier l'existence du wallet avant UPDATE et s'appuyer sur l'unicité de référence comme garde idempotente atomique.
+6. record_owner_bonus calcule bien 30 % mais doit valider valeurs finies, référence et source allowlistée. L'appelant applicatif n'a pas été retrouvé; aucune activation avant définition par OWNER de la base de calcul et du point d'intégration.
+7. Ajouter des tests pgTAP négatifs pour tous les cas ci-dessus et des tests de rejeu/concurrence; les opérations financières restent simulées sur une base jetable uniquement.
+
+Aucune correction de privilège, migration de production, modification wallet, retrait, achat, bonus, commission ou changement de juridiction n'a été exécuté.
