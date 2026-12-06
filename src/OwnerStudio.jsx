@@ -6,6 +6,7 @@ import {
   Search, Sparkles, Terminal, Workflow, X
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import { parseForemanMessage } from "./foreman-message.js";
 import "./owner-studio.css";
 import "./cash-zone-experience-refresh.css";
 
@@ -29,20 +30,6 @@ const NAV = [
 
 const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
 
-const FOREMAN_FALLBACK_ACTIONS = [
-  { label: "Continuer l’analyse", prompt: "Contremaître : poursuis l’analyse de la mission en cours, actualise les faits et les prédictions, puis propose la prochaine étape sûre." },
-  { label: "Préparer les vérifications", prompt: "Contremaître : prépare les contrôles, critères d’acceptation et tests nécessaires pour valider la solution proposée, sans exécuter d’action de production." }
-];
-
-function parseForemanMessage(value) {
-  const actions = [];
-  const text = String(value || "").replace(/^\[\[ACTION_([12]):\s*(.*?)\s*::\s*(.*?)\]\]\s*$/gm, (_match, number, label, prompt) => {
-    if (actions.length < 2 && label.trim() && prompt.trim()) actions.push({ number: Number(number), label: label.trim(), prompt: prompt.trim() });
-    return "";
-  }).trim();
-  actions.sort((a, b) => a.number - b.number);
-  return { text, actions };
-}
 const OWNER_DASHBOARDS = [
   { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
   { id: "manager", label: "Manager avancé", description: "Vue générale du poste de pilotage et des équipes", section: "Vue générale", icon: Crown },
