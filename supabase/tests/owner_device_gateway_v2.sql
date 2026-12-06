@@ -83,10 +83,10 @@ select extensions.ok(
   and position('v_command.device_id = p_approver_device_id' in lower(pg_get_functiondef(
     'public.owner_device_pilotage_decision(uuid,uuid,uuid,uuid,text)'::regprocedure
   ))) > 0
-  and position('v_command.actor_user_id = p_approver_user_id' in lower(pg_get_functiondef(
+  and position('v_command.device_id = p_approver_device_id' in lower(pg_get_functiondef(
     'public.owner_device_pilotage_decision(uuid,uuid,uuid,uuid,text)'::regprocedure
   ))) > 0,
-  'pilotage approval requires a distinct member and distinct device'
+  'pilotage approval requires the other active enrolled device'
 );
 
 select extensions.ok(
