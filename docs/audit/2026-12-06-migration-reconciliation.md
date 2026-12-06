@@ -95,3 +95,29 @@ Aucune migration ne doit être appliquée à la production à ce stade. Ne pas u
 - la récupération ou documentation des trois sources distantes manquantes ;
 - la validation indépendante des tests financiers et AAL2 ;
 - une autorisation OWNER explicite pour toute opération de production.
+
+
+## Résultat du rejeu local — 6 décembre 2026
+
+Le workflow `Supabase local migration test` a terminé avec succès sur le commit `92077d01261b9996297fa2bdee4d7aa400c3c728` :
+
+- vérification du mapping des 62 versions distantes : réussie ;
+- démarrage de la stack locale jetable : réussi après isolation du port DB sur 55432 et exclusion des services non requis ;
+- rejeu complet des 70 fichiers SQL locaux : réussi ;
+- tests pgTAP : 15 fichiers, 154 assertions, 0 échec ;
+- vérification de l'historique local : réussie ;
+- arrêt de la stack locale : réussi.
+
+Le premier démarrage a échoué parce que le port local 54322 était déjà occupé. Le workflow a été corrigé pour utiliser le port 55432 et démarrer uniquement les services nécessaires au test de base de données. Le second lancement complet a réussi.
+
+Le contrôle Offerwall.GG existant dans `scripts/offerwall-gg-check.mjs` est un contrôle statique. Il n'existe pas encore de fichier pgTAP dédié à `apply_offerwall_gg_reward` : les crédits, doublons, reversals, récupération de dette, concurrence et rollback restent donc à couvrir par un test SQL d'intégration isolé.
+
+### Réserve protocolaire Offerwall.GG
+
+La fonction Edge suit la spécification officielle du fournisseur : HMAC-SHA256 sur exactement `userId:transactionId:currencyAmount`. Les champs `status` et `test` ne sont pas signés selon la documentation officielle. Le code refuse `test=1`, mais ce champ n'est pas authentifié par la signature ; il faut donc examiner la protection contre la transformation d'un callback de test en callback réel avant activation. La documentation officielle recommande aussi de ne pas utiliser `payoutUsd` comme source financière, ce que le code actuel évite.
+
+Sources officielles consultées :
+- https://offerwall.gg/developers/postbacks
+- https://offerwall.gg/developers/quickstart
+
+Cette réserve ne change pas le résultat du rejeu SQL : elle concerne la sécurité de l'activation réelle du canal Offerwall.
