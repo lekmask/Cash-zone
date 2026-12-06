@@ -32,6 +32,8 @@ assert.match(worker, /async scheduled\(/);
 assert.match(worker, /SCHEDULER_SHARED_SECRET/);
 assert.match(worker, /X-CZ-Scheduler-Signature/);
 assert.match(worker, /endpointUrl\.protocol !== "https:"/);
+assert.match(worker, /endpointUrl\.hostname !== SCHEDULER_HOST/);
+assert.match(worker, /endpointUrl\.search \|\| endpointUrl\.hash/);
 assert.doesNotMatch(worker, /SUPABASE_SERVICE_ROLE_KEY|AI_API_KEY/);
 assert.match(migration, /invocation_id uuid primary key/);
 assert.match(migration, /enable row level security/i);
