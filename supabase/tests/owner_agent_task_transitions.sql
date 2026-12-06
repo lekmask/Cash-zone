@@ -1,6 +1,6 @@
 -- pgTAP checks for server-only, audited OWNER task transitions.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(6);
+select extensions.plan(8);
 
 select extensions.ok(
   to_regprocedure('public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)') is not null,
@@ -58,6 +58,29 @@ select extensions.ok(
     'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure
   ))) > 0,
   'task insert and idempotent event journal are atomic in one RPC'
+);
+
+select extensions.ok(
+  position('v_task.attempt_count >= v_task.max_attempts' in lower(pg_get_functiondef(
+    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
+  ))) > 0,
+  'FAILED to REQUESTED requeue refuses tasks whose retry budget is exhausted'
+);
+
+select extensions.ok(
+  position('locked_by = case when p_next_status = ''requested'' then null else locked_by end' in lower(pg_get_functiondef(
+    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
+  ))) > 0
+  and position('lock_expires_at = case when p_next_status = ''requested'' then null else lock_expires_at end' in lower(pg_get_functiondef(
+    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
+  ))) > 0
+  and position('error_code = case when p_next_status = ''requested'' then null else error_code end' in lower(pg_get_functiondef(
+    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
+  ))) > 0
+  and position('completed_at = case when p_next_status = ''requested'' then null else completed_at end' in lower(pg_get_functiondef(
+    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
+  ))) > 0,
+  'requeue clears stale lease, failure and terminal metadata'
 );
 
 select * from extensions.finish();
