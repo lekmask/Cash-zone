@@ -81,11 +81,14 @@ Un contrôle ne passe à PASS qu'avec une preuve attachée, liée au SHA et à l
 
 | event_id | action | statut | preuve |
 |---|---|---|---|
-| `IP13-362-03-01` | Relecture HEAD PR #362 et CI | RÉUSSI | HEAD `c281785cf62ce031db185b0dac59d9624efe1759`; runs 47609462550, 47609462654, 47609462528 |
+| `IP13-362-03-01` | Relecture HEAD PR #362 et CI initiale | RÉUSSI | HEAD `c281785cf62ce031db185b0dac59d9624efe1759`; runs 47609462550, 47609462654, 47609462528 |
 | `IP13-362-03-02` | Relecture matrice physique et gates staging | RÉUSSI | Matrice mobile de la branche UX |
 | `IP13-362-03-03` | Préparation recette statique/mock indépendante | RÉUSSI | Présent document |
 | `IP13-362-03-04` | Validation physique iPhone 13 | EN ATTENTE APPAREIL | Aucun contrôle physique exécuté |
 | `IP13-362-03-05` | Auth/RPC et parcours OWNER | BLOQUÉ | Aucun staging distant isolé confirmé |
 | `IP13-362-03-06` | Création staging distant | EN ATTENTE OWNER | Devis horaire disponible; aucune ressource créée |
+| `IP13-362-03-07` | Build et smoke tests du commit de préflight | RÉUSSI | Run 47610131625, job 145957670343; build, UX/wallet safety smoke et Offerwall checks SUCCESS |
+| `IP13-362-03-08` | Publication GitHub Pages | IGNORÉ_DÉJÀ_PROUVÉ / SKIPPED | Job 145957737942 SKIPPED; aucun déploiement déclenché |
+| `IP13-362-03-09` | Validation physique et authentifiée iPhone 13 | EN ATTENTE APPAREIL / BLOQUÉ | Aucune preuve physique; staging isolé non confirmé |
 
 Les événements sont append-only. Chaque nouvel essai devra ajouter un event_id. Aucun PASS physique ne peut être déduit d'un workflow CI.
