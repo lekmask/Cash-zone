@@ -36,6 +36,15 @@ Deno.serve(async request => {
       status:"ACTIVE",policy_version:"owner-scheduler-mandate-v1"
     }).select("id,status,scopes,created_at,expires_at,policy_version").single();
     if(error) return json({error:error.code==="23505"?"Clé d'idempotence déjà utilisée.":"Création du mandat impossible."},409);
+    const {error:auditError}=await admin.from("owner_agent_scheduler_mandate_audit").insert({
+      owner_id:identity.user.id,actor_id:identity.user.id,mandate_id:data.id,
+      event:"CREATED",aal_level:"aal2",details:{scope:"automation.workflow.run",expires_at:expiresAt}
+    });
+    if(auditError) {
+      await admin.from("owner_agent_scheduler_mandates").update({status:"REVOKED",revoked_at:new Date().toISOString()})
+        .eq("id",data.id).eq("owner_id",identity.user.id);
+      return json({error:"Journal d'audit indisponible ; mandat révoqué par sécurité."},503);
+    }
     return json({mandate:data},201);
   }
   if(action==="revoke") {
@@ -46,6 +55,11 @@ Deno.serve(async request => {
       .select("id,status,revoked_at").maybeSingle();
     if(error) return json({error:"Révocation indisponible."},503);
     if(!data) return json({error:"Mandat actif introuvable."},404);
+    const {error:auditError}=await admin.from("owner_agent_scheduler_mandate_audit").insert({
+      owner_id:identity.user.id,actor_id:identity.user.id,mandate_id:data.id,
+      event:"REVOKED",aal_level:"aal2",details:{}
+    });
+    if(auditError) return json({error:"Mandat révoqué, mais journal d'audit indisponible. Aucune nouvelle exécution ne sera autorisée."},503);
     return json({mandate:data});
   }
   if(action==="status") {
