@@ -73,3 +73,55 @@ La définition actuelle de `convert_free_to_poker(p_free)` :
 5. Conserver les changements de production bloqués jusqu'à revue et autorisation distinctes.
 
 **État : audit statique avancé, aucune correction de runtime appliquée.**
+
+
+## Compléments de vérification — fonctions Edge, idempotence et sauvegardes
+
+### Edge Functions sans vérification JWT automatique
+
+Le projet compte 16 Edge Functions actives au dernier inventaire. Quatre ont `verify_jwt=false` :
+
+- `telegram-auth` v20 : vérification applicative de Telegram `initData` par HMAC, contrôle des paramètres et de leur validité temporelle via le helper partagé.
+- `link-owner-telegram` v6 : vérifie manuellement la session Supabase, le compte OWNER, AAL2 et les données Telegram signées ; une association existante avec un autre OWNER est refusée.
+- `ayet-rewards` v15 : webhook GET protégé par HMAC SHA-256, rejet des paramètres dupliqués, adslots allowlistés, identifiant utilisateur UUID et bornes de montant.
+- `owner-architecture-inspector` v10 : accès OWNER par JWT vérifié via `auth.getUser`, rôle OWNER et AAL2 ; voie CI alternative par clé dédiée `OWNER_INSPECTOR_INGEST_KEY`. L'ensemble est bloqué si `OWNER_AGENT_ENABLED` n'est pas explicitement `true`.
+
+Ces contrôles applicatifs sont présents dans le code déployé ; cela ne remplace pas des tests HTTP négatifs/positifs sur environnement de test. La clé CI n'a pas été lue. Prévoir rotation, scope minimal, stockage et suivi d'utilisation. Aucun indice de fuite n'a été constaté.
+
+### Callback Ayet — idempotence et chargeback
+
+La RPC `apply_ayet_reward` est exécutable uniquement par `service_role`. Elle enregistre l'événement sur `transaction_id` unique, ignore les doublons, verrouille le portefeuille FREE et inscrit le mouvement du ledger dans la même transaction PostgreSQL.
+
+Limites à tester :
+- aucune fenêtre temporelle d'expiration du callback n'a été observée dans la fonction Edge ; l'anti-rejeu repose principalement sur l'identifiant transactionnel unique ;
+- un chargeback supérieur au solde FREE est plafonné à zéro via `greatest(0, balance + amount)` ; le reliquat de chargeback n'est pas porté dans le wallet. Vérifier que le montant demandé, le delta réellement appliqué et le reliquat sont conciliés dans le journal partenaire.
+
+### Idempotence conversion FREE → POKER
+
+En plus du wallet POKER manquant non contrôlé, la fonction ne reçoit pas de clé idempotente et génère de nouvelles références aléatoires à chaque appel. Une répétition réseau de la même demande peut donc être traitée comme une nouvelle conversion. Les références uniques de transactions ne bloquent pas ce cas puisque les références sont différentes.
+
+**Pré-requis de correction :** contrat de requête avec identifiant stable/idempotency key, contrainte unique correspondante, retour du résultat précédent sur doublon, vérification des deux wallets avant tout débit, vérification des lignes affectées et tests concurrents. Ne pas modifier la signature RPC ou le client avant d'avoir audité tous les appelants.
+
+### Fonctions de bonus — contrat d'exécution à clarifier
+
+Les ACL SQL montrent `record_owner_bonus` et `record_referral_commission` exécutables par `service_role` uniquement. Pourtant :
+- `record_owner_bonus` détermine le propriétaire par `profiles.id = auth.uid()` ;
+- `record_referral_commission` appelle `is_privileged()`, qui délègue à `is_owner()` et exige OWNER + AAL2 via le JWT.
+
+Il existe donc une tension entre l'ACL service-role-only et les contrôles qui dépendent de l'identité utilisateur/AAL2. Aucun appel n'a été exécuté. Tester ce contrat sur une base jetable et décider explicitement si l'appel doit utiliser un JWT OWNER/AAL2 ou un contexte service contrôlé avec identité OWNER explicitement transmise et auditée.
+
+### Fonctions SECURITY DEFINER et search_path
+
+Les 55 fonctions examinées ont un `search_path` explicitement défini. Certaines utilisent `pg_catalog, public, auth, pg_temp` plutôt qu'un search_path vide. Le contrôle de schéma a confirmé que `anon`, `authenticated` et `PUBLIC` n'ont pas le droit CREATE sur `public` ou `auth`, ce qui réduit le risque d'injection par création d'objets dans ces schémas. La recommandation Supabase reste de préférer `search_path = ''` et de qualifier tous les objets ; une normalisation ne doit être envisagée qu'après tests de régression.
+
+### Sauvegardes — preuve d'exécution
+
+Les trois workflows de sauvegarde sont conditionnés par des variables d'activation explicites. Sur la première page des 100 exécutions récentes consultées, aucun run de sauvegarde n'a été trouvé ; sur la première page de 100 artefacts consultés, aucun artefact nommé selon le format `cash-zone-postgres` n'a été trouvé. Cela ne prouve pas qu'aucune sauvegarde n'a jamais existé, mais **aucune preuve récente d'exécution ou d'artefact récupérable n'a été obtenue**. La restauration n'a pas été testée.
+
+### CI documentaire
+
+Le commit de ce rapport sur la branche documentaire a déclenché le workflow `CASH ZONE - Quality checks`, run [#47713283318](https://github.com/lekmask/Cash-zone/actions/runs/47713283318), conclusion `success`. Cette CI valide le commit documentaire ; elle ne teste pas les RPC de production.
+
+## Plan de correction isolé — FREE → POKER
+
+Un plan de correction et une matrice de tests doivent être conservés séparément du code runtime. Aucun correctif SQL n'a été appliqué ni ajouté au dossier des migrations. Cas obligatoires : wallet POKER absent, retry même clé, clé réutilisée avec payload différent, deux appels concurrents, rollback, ledger exact, montant nul/négatif/NaN, et cohérence FREE + POKER.
