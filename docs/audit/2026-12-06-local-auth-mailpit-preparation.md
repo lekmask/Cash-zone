@@ -82,3 +82,29 @@ La suite devra être exécutée uniquement sur une copie de travail locale isol�
 - Uniquement ce document de préparation est ajouté dans cette branche.
 - Aucune exécution, migration, modification de configuration, création d'identité ou publication.
 - Statut : **PRÉPARÉ — NON EXÉCUTÉ — NON VALIDÉ**.
+
+
+## Addendum — client Auth de test isolé (préparation uniquement)
+
+Fichiers ajoutés dans cette branche :
+- `scripts/local-auth-client.mjs` : factory de client séparée du client applicatif.
+- `scripts/local-auth-client.test.mjs` : tests unitaires des garde-fous.
+- `package.json` : commande `npm run test:local-auth-guards`.
+
+Garde-fous codés :
+- activation explicite obligatoire via `CASH_ZONE_ENABLE_LOCAL_AUTH_CLIENT=true` ;
+- URL limitée à HTTP loopback exact `127.0.0.1:54321` ou `localhost:54321` ;
+- rejet des domaines hébergés, IP LAN, ports différents, chemins, paramètres, fragments et identifiants URL ;
+- clé limitée à un JWT de rôle `anon` ou une clé publishable ; rejet de `service_role`, `sb_secret_`, placeholders et JWT d'un autre rôle ;
+- session persistante, auto-refresh et détection d'URL désactivés pour éviter tout effet de bord ;
+- aucun fallback vers les variables `VITE_SUPABASE_*` ou les valeurs du client de production.
+
+La factory ne fait aucun appel réseau à l'import. Les tests de garde-fous n'ont besoin ni de Docker ni d'un serveur Supabase. Ils n'ont pas été exécutés dans cette opération.
+
+### Conditions avant une exécution Auth réelle
+- Démarrer uniquement la stack locale depuis une copie temporaire de configuration déjà décrite ci-dessus.
+- Fournir explicitement l'URL locale et la clé anon locale issues de cette stack ; ne jamais réutiliser une clé de projet hébergé.
+- Garder les confirmations activées dans la copie temporaire pour valider Mailpit.
+- Aucun test de signup/login n'est lancé à ce stade ; cela créera des utilisateurs dans la base locale jetable et devra faire partie de la recette explicitement autorisée.
+
+Statut : **CLIENT ET GARDE-FOUS AJOUTÉS — TESTS NON EXÉCUTÉS — DOCKER NON DÉMARRÉ — AUCUNE MIGRATION**.
