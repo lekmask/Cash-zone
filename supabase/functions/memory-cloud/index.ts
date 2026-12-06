@@ -12,7 +12,7 @@ import {
   MEMORY_CLOUD_MAX_UPLOAD_BYTES
 } from "../_shared/memory-cloud-security.ts";
 import { isBlompNamespace } from "../_shared/blomp-account-security.ts";
-import { sha256Hex, verifySha256 } from "../_shared/blomp-integrity.ts";
+import { sha256Hex, verifySha256 } from "../_shared/blomp-integrity.js";
 
 const env = (name: string) => Deno.env.get(name) || "";
 const additionalOrigins = env("MEMORY_CLOUD_ALLOWED_ORIGINS")
