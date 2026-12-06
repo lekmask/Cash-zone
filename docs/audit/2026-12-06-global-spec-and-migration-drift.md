@@ -404,7 +404,7 @@ Cette classification réduit le risque de faux positifs du lint, mais ne remplac
 | 20261206010000 AYET chargeback idempotency | apply_ayet_reward existe mais reste sur transaction_id seul et l'ancien calcul chargeback | Idempotence conversion/chargeback non déployée |
 | 20261206040000 task retry/requeue (branche #342) | next_attempt_at absent; runtime retry/backoff et requeue OWNER non présents | Reprise planifiée des tâches non disponible |
 
-La CI locale #342 avait prouvé le replay des migrations avant le correctif de sécurité de 20261205280000. Le nouveau HEAD doit refaire Quality, replay et pgTAP; aucun résultat du nouveau patch n'est présumé avant sa CI.
+Le HEAD corrigé #342 inclut les trois migrations de gel PR #331, le helper de réconciliation sans EXECUTE runtime et l'alignement des onze catégories OWNER. Replay prouvé : 74 fichiers SQL locaux, 62 versions distantes, 12 migrations locales candidates en attente, 15 fichiers pgTAP / 170 tests, résultat PASS; Quality PR, Secret scan et build Pages SUCCESS, publication SKIPPED (run 47613479268, job 145968427496). Les 12 migrations en attente n'ont pas été appliquées en production.
 
 
 ### Runtime et activation — état de production en lecture seule
@@ -415,3 +415,8 @@ La CI locale #342 avait prouvé le replay des migrations avant le correctif de s
 - Les deux PLANNED sont automation et webhook-guardian.
 - Edge Functions : owner-agent-worker ACTIVE v7 et owner-control-agent ACTIVE v26; owner-agent-scheduler absent. owner-architecture-inspector ACTIVE v10. Les fonctions owner-research-worker et offerwall-gg-rewards sont absentes.
 - Le scheduler Edge Function n'est donc pas déployé; les agents marqués CONFIGURED/PLANNED ne doivent pas être considérés opérationnels. Aucune activation ni invocation de worker n'a été exécutée.
+
+
+### Résultat de la correction P0 sur le HEAD combiné #342
+
+Le replay complet sur base jetable valide désormais la séquence de gel PR #331 + migrations runtime candidates. Le helper SECURITY DEFINER de réconciliation ne dispose plus d'EXECUTE pour service_role; les tests vérifient l'absence de privilège direct et le RPC OWNER accepte les onze catégories prévues. Le replay reste une preuve locale, non une autorisation d'application distante.
