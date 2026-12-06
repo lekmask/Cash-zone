@@ -26,7 +26,7 @@ for (const signatureSource of [workerSignature, edgeSignature]) {
   assert.match(signatureSource, /120000/);
   assert.match(signatureSource, /43/);
   assert.match(signatureSource, /SHA-256/);
-  assert.match(signatureSource, /[0-9a-f].*{8}/);
+  assert.ok(signatureSource.includes("[0-9a-f]{8}"), "Strict UUID format must be enforced");
 }
 assert.match(worker, /async scheduled\(/);
 assert.match(worker, /SCHEDULER_SHARED_SECRET/);
