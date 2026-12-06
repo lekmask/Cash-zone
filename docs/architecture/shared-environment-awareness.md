@@ -1,6 +1,6 @@
 # Shared environment awareness — CASH ZONE
 
-Status: proposal/specification only. This document does not claim that device telemetry, synchronization, or live monitoring is implemented.
+Status: partial implementation. The evidence-aware inventory helper and unit tests are committed on this branch. Device telemetry, authenticated enrolment, synchronization, and live monitoring are not implemented or active.
 
 ## Goal
 
@@ -58,6 +58,8 @@ Use least privilege. Collect only app/runtime telemetry needed for operation. Re
 ## Implementation phases and acceptance criteria
 
 ### P0 — contracts and inventory
+
+Implemented in this branch: `src/environment-awareness.js` classifies observations with provenance/freshness and builds a read-only inventory while omitting secrets and sensor payloads; `src/environment-awareness.test.mjs` covers unknown, stale, low-confidence, duplicate and SE/13-separated records. The test is wired into `check:ci`. These helpers do not fetch telemetry or authenticate a physical handset.
 - Define shared environment snapshot schema, device identity contract and event envelope.
 - Map existing Supabase tables/RPCs and gateway routes; identify canonical gateway contract before wiring.
 - Add a read-only OWNER dashboard view with freshness indicators and source provenance.
