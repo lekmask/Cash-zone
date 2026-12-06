@@ -36,6 +36,15 @@ assert.match(foreman, /assistantReviewReports = await Promise\.all/);
 assert.match(foreman, /MISSION_ID: \$\{missionId\}/);
 assert.match(foreman, /owner_agent_capacity_observations/);
 assert.match(foreman, /OBSERVE_ONLY/);
+assert.match(foreman, /pairedAssistants\.map/);
+assert.doesNotMatch(foreman, /const topicAssistants =/);
+assert.match(foreman, /blockedAssistantReports/);
+assert.match(foreman, /parent\.slug/);
+assert.match(foreman, /ASSISTANT_MODEL_FAILED/);
+assert.match(foreman, /ASSISTANT_PERMISSION_CHECK_FAILED/);
+assert.match(foreman, /Le rapport principal est conservé/);
+assert.doesNotMatch(foreman, /parent\?\.slug \|\| "parent non sélectionné"/);
+
 
 const capacity = manifest.specialists.find(role => role.slug === "agent-capacity-orchestrator");
 const capacityAssistant = manifest.specialists.find(role => role.slug === "assistant-agent-capacity-orchestrator");
