@@ -13,6 +13,7 @@ Deno.test("groups conversation messages by request id and preserves chronology",
   ]);
   if (groups.length !== 1) throw new Error("Expected one valid request group");
   if (groups[0].messages.length !== 2) throw new Error("Expected both user and assistant messages");
+  if (groups[0].messages[0].role !== "user" || groups[0].messages[1].role !== "assistant") throw new Error("Expected chronological message order within the request");
   if (groups[0].createdAt !== "2026-12-06T00:01:00.000Z") throw new Error("Expected earliest group timestamp");
 });
 
