@@ -81,10 +81,10 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  position('pilotage_review' in lower(pg_get_constraintdef(oid))) > 0
-  from pg_constraint
-  where conrelid='public.owner_agent_tasks'::regclass
-    and conname='owner_agent_tasks_status_check',
+  (select position('pilotage_review' in lower(pg_get_constraintdef(oid))) > 0
+   from pg_constraint
+   where conrelid='public.owner_agent_tasks'::regclass
+     and conname='owner_agent_tasks_status_check'),
   'task status includes a non-claimable PILOTAGE_REVIEW state'
 );
 
