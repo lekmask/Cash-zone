@@ -169,3 +169,11 @@ assert.ok(ownerStudioLayout.includes('return OWNER_SECTIONS.has(requested) ? req
 assert.ok(ownerStudioLayout.includes('className="om-rightbar"'), "OWNER Studio must provide a right-side dashboard navigation bar");
 assert.ok(ownerCss.includes('grid-template-columns:232px minmax(0,1fr) 238px'), "OWNER Studio must use left and right desktop navigation rails");
 assert.ok(ownerCss.includes('.om-rightbar nav{display:flex;overflow-x:auto'), "Right navigation must remain usable on mobile");
+
+const environmentPanel = await readFile(new URL("../src/EnvironmentAwarenessPanel.jsx", import.meta.url), "utf8");
+assert.ok(ownerStudio.includes('section === "Environnement"') && ownerStudio.includes("<EnvironmentAwarenessPanel />"), "OWNER must expose the environment awareness panel");
+assert.ok(ownerStudio.includes('["Environnement", Activity]'), "Environment awareness must be a dedicated OWNER navigation destination");
+assert.ok(environmentPanel.includes('functions.invoke("owner-device-enrollment"'), "Device enrollment must use the authenticated server function, not direct table writes");
+assert.ok(environmentPanel.includes("crypto.subtle.generateKey"), "Device keys must be generated using WebCrypto");
+assert.ok(environmentPanel.includes("Heartbeat signé") && environmentPanel.includes("Révoquer"), "The OWNER panel must expose signed heartbeat and revocation actions");
+assert.ok(environmentPanel.includes("Secure Enclave"), "The UI must not claim physical-device hardware attestation");
