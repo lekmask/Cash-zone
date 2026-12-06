@@ -250,3 +250,28 @@ Les essais iPhone ne sont pas exécutés par ce plan. Le registre de preuve doit
 | Refus AAL2 insuffisant | preuve SE | preuve 13 | En attente |
 | Refus replay / double soumission | preuve SE | preuve 13 | En attente |
 | Approbation OWNER | décision séparée | décision séparée | En attente |
+
+
+## 10. Complément de readiness — contrôles CI existants et séparation des preuves
+
+La revue documentaire du 6 décembre a confirmé que le dépôt possède déjà des contrôles automatisés. L'ancienne phrase de `.github/copilot-instructions.md` indiquant qu'aucune suite automatisée n'existait était obsolète; elle a été corrigée sur cette branche.
+
+### Contrôles versionnés repérés
+- `npm run check:ci` orchestre le build, les smoke checks UI/UX, les contrôles mail et partenaires, ainsi que les tests IA, scheduler, catégories de tâches, registre des spécialistes, ordre des permissions worker, runtime, gateway, sauvegarde et prédiction.
+- Le workflow `.github/workflows/quality-checks.yml` ajoute notamment `npm ci`, les tests Deno, la validation de la configuration et de l'historique des migrations Supabase, la validation du manifeste d'agents, l'audit des dépendances et un build de production.
+- La présence d'un script ou d'une étape dans le YAML prouve uniquement qu'un contrôle est défini, pas qu'il a été exécuté ni réussi. Le résultat doit être associé au SHA exact, au workflow/run ID, à la conclusion et aux logs pertinents.
+
+### Matrice des preuves à conserver séparément
+| Niveau | Preuve minimale | Ce que cela ne valide pas |
+|---|---|---|
+| Contrôle local | commande exacte, SHA, code de sortie et résumé | CI GitHub, appareils, production |
+| GitHub Actions | run ID, SHA, conclusion et étapes | comportement physique iPhone |
+| iPhone SE | build/app version, identité/session SE, correlation ID, traces gateway, cas réussis/refusés et approbation OWNER | iPhone 13 |
+| iPhone 13 | build/app version, identité/session 13, correlation ID, traces gateway, cas réussis/refusés et approbation OWNER | iPhone SE |
+| Publication | commit déployé, environnement, URL/version et smoke check post-déploiement | validation indépendante des deux appareils |
+
+### Garde-fous
+- Ne pas déclencher `npm run check:ci` ni un workflow dans le cadre de cette revue documentaire; les résultats doivent être consultés lorsqu'ils existent, pas supposés.
+- Ne pas utiliser un résultat CI comme substitut aux essais physiques des deux consoles.
+- Aucun test iPhone, accès appareil, merge, déploiement ou changement de production n'a été effectué par ce complément.
+- Le gel #268 reste prioritaire; la séquence Centre OWNER central → Centre de commande → Centre de pilotage reste obligatoire avant toute exécution.
