@@ -25,7 +25,7 @@ function redactSensitiveText(value) {
     .replace(/\b(?:\d[ -]*?){13,19}\b/g, "[numéro sensible masqué]")
     .replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._~-]{20,})\b/gi, "[secret masqué]");
 }
-function normalizeMessages(globalInstructions, input) {
+function normalizeMessages(instructions, input) {
   const messages = [];
   if (typeof instructions === "string" && instructions.trim()) messages.push({ role: "system", content: redactSensitiveText(instructions).slice(0, 8000) });
   if (typeof input === "string") messages.push({ role: "user", content: redactSensitiveText(input) });
