@@ -55,7 +55,6 @@ select extensions.ok(
   'only service_role can execute lease and deletion transition RPCs'
 );
 
-set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
 
 select extensions.ok(
