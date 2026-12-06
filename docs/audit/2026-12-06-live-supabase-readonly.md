@@ -38,7 +38,11 @@ Les politiques live autorisent encore le rôle `authenticated` à faire des écr
 - `owner_agent_messages` : INSERT/UPDATE via les mêmes contrôles OWNER AAL2 et contraintes de sender/recipient.
 - `owner_agent_runtime_settings` : INSERT/UPDATE via OWNER AAL2.
 
-Ces règles réduisent l'accès aux sessions OWNER AAL2 mais ne respectent pas complètement la règle d'architecture CASH ZONE selon laquelle les iPhones doivent passer par la passerelle serveur et ne pas muter directement les tables. Ne pas révoquer en production sans vérifier toutes les routes UI/Edge et préparer un chemin de remplacement transactionnel.
+Ces règles réduisent l'accès aux sessions OWNER AAL2 mais ne respectent pas complètement la règle d'architecture CASH ZONE selon laquelle les iPhones doivent passer par la passerelle serveur et ne pas muter directement les tables.
+
+Recherche de code sur `main` : `src/App.jsx` lit `owner_agent_tasks` puis effectue encore un `.insert(...).select().single()` depuis le navigateur après l'appel à `owner-control-agent`. `src/AICommandCenter.jsx` lit `owner_agent_runtime_settings`; les appels serveur du Contremaître passent par des clients service-role. La migration de la PR #367 prévoit de révoquer INSERT/UPDATE/DELETE authenticated sur `owner_agent_tasks`; si elle est fusionnée sans adapter le chemin d'écriture dans `src/App.jsx`, l'historisation actuelle sera refusée. Ce point est un blocage d'intégration P1 explicite pour #367.
+
+Ne pas révoquer en production sans vérifier toutes les routes UI/Edge et préparer un chemin de remplacement transactionnel.
 
 ### Tables RLS sans policy
 Advisor INFO : 27 tables avec RLS activé et aucune policy. Le contrôle des grants confirme que les rôles `anon` et `authenticated` n'ont pas de droits SELECT/INSERT/UPDATE/DELETE sur les tables listées (dont les registres IA, tables Memory Cloud, liens et audits). Cela correspond à un modèle fermé/service-role-only et n'est pas en soi une fuite; il faut néanmoins vérifier que les accès prévus passent réellement par les fonctions serveur.
