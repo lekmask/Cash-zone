@@ -175,3 +175,16 @@ Ce résultat clôt le test isolé de la branche #337 uniquement. Les 11 migratio
 - iPhone SE : preuve statique partagée seulement; recette physique MOB-001 à MOB-013 NON EXÉCUTÉE.
 - iPhone 13 : prévol mis à jour avec la preuve statique commune; recette physique MOB-001 à MOB-013 NON EXÉCUTÉE.
 - Telegram Mini App iOS réel : TMA-001 à TMA-007 NON EXÉCUTÉ.
+
+## Addendum final — classification sécurité et scanner UI
+
+### Catalogue SECURITY DEFINER
+- 55 fonctions SECURITY DEFINER publiques; 35 exécutables par authenticated; 0 exécutables par anon; 55/55 ont un search_path explicitement fixé.
+- Les 35 fonctions authenticated sont classées en 18 gardes OWNER/AAL2 directes ou via is_privileged(), 3 gardes AAL2 conditionnelles pour scopes OWNER/foreman, et 14 fonctions user-scoped/quota/simulation liées à auth.uid().
+- Les 27 tables RLS sans policy n'accordent aucun SELECT/INSERT à anon/authenticated au relevé; elles restent privées backend. Les 17 politiques permissives multiples ont été revues sur les tables financières/OWNER sélectionnées; aucune suppression en bloc.
+- Protection Supabase Auth contre mots de passe compromis désactivée; action de configuration production bloquée en attente OWNER.
+
+### Inventaire interactions — HEAD 8f84c93
+- Scanner source JSX/TSX exécuté : 12 fichiers, 358 éléments interactifs natifs, 309 handlers, 0 handler vide/non exécutable, 0 avertissement.
+- Quality push run 47612173022 SUCCESS; Quality PR run 47612177432 SUCCESS; Secret scan 47612177453 SUCCESS; Pages build 47612177466 job 145964093811 SUCCESS; publication job 145964162247 SKIPPED.
+- Cette preuve est statique et commune au code; elle ne prouve pas l'exécution réelle des parcours, les appels réseau ou les tests physiques iPhone SE/iPhone 13/Telegram.
