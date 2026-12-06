@@ -302,7 +302,7 @@ Deno.serve(async request => {
   let triggerSource = "owner_action";
   let conversationId = "";
   let requestId = "";
-  let missionId = diagnosticRequestId;
+  let missionId = MISSION_ID_PATTERN.test(diagnosticRequestId) ? diagnosticRequestId : crypto.randomUUID();
   let conversationContext = "";
   try {
     const body = await request.json();
