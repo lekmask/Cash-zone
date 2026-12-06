@@ -1,0 +1,87 @@
+# CASH ZONE — Plan de validation staging (adjoints IA et capacité)
+
+Date : 6 décembre 2026  
+PR : #381  
+Branche : `feat/personal-agent-runtime-capacity-observer`
+
+## Décision de sécurité
+
+Ce plan est préparatoire. Aucune migration n'a été appliquée, aucune fonction Edge n'a été déployée et aucune donnée distante n'a été modifiée pendant cet audit.
+
+**Ne pas utiliser la base de production `cash-zone` comme staging. Ne pas utiliser `central-blump` comme staging** : c'est un projet Supabase distinct associé au périmètre Blomp, pas un environnement de recette CASH ZONE.
+
+## État Supabase observé en lecture seule
+
+- Projet CASH ZONE : `gsybqmxspsuvtypmhtwr`, région `eu-west-3`, statut `ACTIVE_HEALTHY`.
+- Historique distant : 59 migrations.
+- Dépôt local : 71 fichiers SQL, dont 12 migrations en attente selon le contrôle CI.
+- `owner_agent_task_events` et `owner_agent_runtime_runs` ne sont pas présents dans le schéma distant observé.
+- La migration locale `20261205240000_owner_agent_orchestration_runtime.sql` crée ces deux tables. Elle est en attente côté distant et constitue un prérequis à la nouvelle migration.
+- `owner_agent_specialists` existe mais contient actuellement 0 ligne.
+- La fonction distante `owner_architecture_inspect` annonce `registry_write_enabled = false` et ne synchronise pas le manifeste dans le catalogue. La nouvelle migration ajoute donc explicitement les deux nouveaux rôles au catalogue avec `status = ACTIVE`, tout en laissant leurs lignes de runtime dans `ai_agent_registry` en `CONFIGURED`.
+- Le catalogue `ACTIVE` signifie « sélectionnable par l'inspecteur » ; il ne signifie pas runtime activé.
+- Aucune table `owner_agent_capacity_observations` n'existe encore.
+
+## Migrations locales en attente recensées par CI
+
+À la date de cet audit, les 12 migrations locales en attente sont :
+
+1. `20261203080000_owner_research_worker.sql`
+2. `20261203120000_offerwall_gg_rewards.sql`
+3. `20261204170000_owner_rpc_require_aal2.sql`
+4. `20261204193000_owner_agent_scheduler_run_ledger.sql`
+5. `20261205200000_align_owner_task_categories.sql`
+6. `20261205210000_harden_owner_agent_lease_nulls.sql`
+7. `20261205240000_owner_agent_orchestration_runtime.sql`
+8. `20261205250000_owner_task_transitions.sql`
+9. `20261205270000_guard_missing_poker_wallet.sql`
+10. `20261205280000_reconcile_agent_manifest_registry.sql`
+11. `20261206010000_ayet_chargeback_idempotency.sql`
+12. `20261206100000_agent_personal_runtime_capacity_observer.sql`
+
+Ne pas pousser uniquement la migration #12 : elle dépend des tables créées par #7. Ne pas appliquer aveuglément les 12 migrations : faire une revue de compatibilité de chacune, puis tester l'ensemble ordonné dans une base de staging neuve ou restaurée.
+
+Le contrôle `supabase:migrations:verify` confirme la correspondance version/nom, mais ne certifie pas les checksums du SQL distant.
+
+## Préparation de l'environnement staging
+
+1. Créer ou sélectionner un projet Supabase dédié à CASH ZONE staging, distinct de `cash-zone` et de `central-blump`.
+2. Relever son Project Ref et vérifier qu'il est actif.
+3. Restaurer un schéma et des données de test anonymisées, ou construire une base de test à partir de la baseline connue. Ne pas copier de secrets de production.
+4. Vérifier la liste de migrations appliquées et comparer les versions aux fichiers locaux.
+5. Exécuter un `db push --dry-run` ciblant exclusivement le Project Ref staging ; vérifier que la cible affichée est bien celle de staging.
+6. Revoir toutes les migrations en attente et leurs dépendances avant toute application.
+7. Appliquer les migrations dans l'ordre chronologique uniquement sur staging.
+
+## Contrôles SQL obligatoires après migration staging
+
+- `owner_agent_tasks.mission_id` existe, est UUID et NOT NULL ; chaque tâche préexistante a un identifiant déterministe.
+- `owner_agent_task_events.mission_id` existe ; les événements associés à une tâche héritent de la mission de cette tâche.
+- Les triggers d'affectation/corrélation sont présents et leurs fonctions ne sont pas exécutables par `anon` ou `authenticated`.
+- `owner_agent_capacity_observations` a RLS activé, aucun droit direct `anon/authenticated`, et le mode est contraint à `OBSERVE_ONLY`.
+- `service_role` possède uniquement SELECT/INSERT sur le journal ; UPDATE, DELETE et TRUNCATE sont révoqués ; un trigger bloque UPDATE/DELETE.
+- Les deux nouveaux rôles existent dans `owner_agent_specialists` en `ACTIVE`, mais dans `ai_agent_registry` en `CONFIGURED` avec `enabled = true`.
+- L'adjoint est lié au bon parent dans `ai_agent_assistant_links`.
+- Les liens assistants existants sont conservés ; aucun doublon n'est créé.
+- Aucune table de portefeuille, transaction, solde, retrait ou paiement n'est modifiée.
+
+## Tests runtime obligatoires
+
+1. Créer une tâche de test avec `mission_id` fourni et une tâche sans `mission_id` ; vérifier l'affectation UUID.
+2. Vérifier que worker, Contremaître, spécialiste et adjoint reçoivent exactement le même `mission_id`.
+3. Tester un adjoint lié, un lien absent, une permission absente, un adjoint désactivé et une erreur fournisseur ; aucun cas bloqué ne doit être compté comme succès.
+4. Sélectionner l'orchestrateur de capacité ; vérifier les métriques et l'écriture d'un snapshot `OBSERVE_ONLY`.
+5. Vérifier qu'aucune activation, suspension, modification de quota, de concurrence, de permission ou de déploiement n'est déclenchée.
+6. Exécuter les tests RLS/pgTAP, les contrôles de politique, `deno check` et les tests CI applicables.
+
+## Critères de sortie
+
+- Tous les contrôles SQL et runtime passent dans staging.
+- Les workflows GitHub requis sont verts sur le SHA exact de la PR.
+- Le diff final est revu et la PR est prête à être approuvée.
+- Une autorisation OWNER distincte est obtenue avant toute application en production ou tout déploiement.
+- Après déploiement autorisé : contrôler les journaux, les statuts des rôles et les deux iPhone. Les rôles restent CONFIGURED tant qu'une activation explicite n'est pas approuvée.
+
+## Blocage actuel
+
+Aucun projet staging CASH ZONE n'apparaît dans la liste des projets Supabase connectés. La validation staging ne peut donc pas commencer sans créer/sélectionner cet environnement. Aucune action sur le projet `cash-zone` de production n'est autorisée par ce plan.
