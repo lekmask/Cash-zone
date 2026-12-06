@@ -126,3 +126,14 @@ Commit `0b18409de71983ea4349c2d484df6a3eada1a502` :
 - PR Review Agent run `47610870728` : SKIPPED.
 
 Le registre consolidé est validé par CI sur ce HEAD; il ne certifie pas les tests physiques, staging, opérations Blomp ou production.
+
+
+## Addendum CI — PR #359 après correction du workflow
+
+HEAD `d3c4819531d6236fdf35520d570c79409d96d7ab` :
+- Quality checks push run `47610845755` : SUCCESS.
+- Secret scan PR run `47610848192` : SUCCESS.
+- Supabase local migration replay push run `47610845759`, job `145959960011` : SUCCESS; replay complet, pgTAP assertions, migration history et teardown SUCCESS.
+- Supabase local migration replay PR run `47610848197` : SUCCESS.
+
+La migration et les tests idempotence de PR #359 sont validés sur le stack jetable de CI sur ce HEAD. Aucun changement de production ni transaction financière réelle.
