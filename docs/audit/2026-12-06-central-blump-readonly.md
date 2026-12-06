@@ -21,6 +21,12 @@ Projet Supabase séparé : `central-blump` / `mudinaanjnmzsnqeqfvo`, région `eu
 
 Le schéma `blump_private` est inaccessible aux rôles `anon` et `authenticated` au niveau USAGE; `service_role` a USAGE. Les tables privées ont RLS activé et aucune policy, ce qui correspond à une surface fermée côté Data API. Les advisors signalent 15 tables RLS sans policy (INFO), ainsi que 5 fonctions SECURITY DEFINER du schéma public exécutables par `authenticated`; aucune n'est exécutable par `anon`. Les cinq fonctions fixent `search_path = ''`.
 
+### Écart P1 — niveau AAL2 absent du garde-fou OWNER
+
+La définition live de `public.is_blump_owner()` vérifie l'utilisateur authentifié, l'appartenance active dans `blump_private.owner_memberships` et le rôle `owner`, mais ne vérifie pas le claim JWT `aal = aal2`. Les fonctions `get_blump_agent_prompt`, `get_or_create_blump_assistant_conversation` et `append_blump_assistant_messages` s'appuient sur ce garde-fou. Tant qu'aucune membership n'est active (0 actuellement), aucun accès OWNER n'est ouvert; avant toute activation, le contrôle doit être aligné sur l'exigence commune OWNER AAL2 et testé avec les cas aal1/a al2, rôle USER/OWNER et membership invited/active.
+
+La fonction `request_blump_owner_access()` permet à un utilisateur authentifié de demander une membership `owner / invited`; elle ne l'active pas. Le mécanisme d'invitation/approbation doit rester obligatoire et indépendant de cette demande.
+
 Cette configuration réduit l'accès direct aux données privées, mais les fonctions RPC publiques doivent être examinées individuellement pour confirmer les contrôles d'identité OWNER, la portée des conversations, l'exposition des prompts d'agents et les limites de contenu.
 
 ## Conclusion Blomp / Memory Cloud
