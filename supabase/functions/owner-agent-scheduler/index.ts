@@ -152,7 +152,8 @@ Deno.serve(async request => {
 
   const now = new Date().toISOString();
   const [requestedCheck, expiredCheck] = await Promise.all([
-    admin.from("owner_agent_tasks").select("id").eq("owner_id", ownerId).eq("status", "REQUESTED").limit(1),
+    admin.from("owner_agent_tasks").select("id").eq("owner_id", ownerId).eq("status", "REQUESTED")
+      .or(`next_attempt_at.is.null,next_attempt_at.lte.${now}`).limit(1),
     admin.from("owner_agent_tasks").select("id").eq("owner_id", ownerId).eq("status", "PROCESSING")
       .or(`lock_expires_at.is.null,lock_expires_at.lte.${now}`).limit(1)
   ]);
