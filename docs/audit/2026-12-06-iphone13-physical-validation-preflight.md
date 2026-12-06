@@ -102,3 +102,9 @@ Cette preuve est une vérification statique du code partagé. Elle ne constitue 
 ## Dernière preuve commune du scanner (HEAD 3bbc9d9)
 
 Quality CI push/PR et Secret scan réussis; Pages build réussi, publication ignorée. Scanner : 12 fichiers JSX/TSX, 358 contrôles natifs, 309 handlers, 0 handler vide et 0 avertissement. Cette preuve ne valide pas les clics sur l'iPhone 13 lui-même; MOB-001 à MOB-013 restent PRÉPARÉ / NON EXÉCUTÉ.
+
+## Cartographie des actions partagée
+
+La cartographie complète des 309 handlers (fichier, ligne, événement, type et expression d'action) est versionnée dans la PR #332 : https://github.com/lekmask/Cash-zone/blob/audit/ux-interactions-network-security-2026-12-06/docs/audit/2026-12-06-ui-interaction-inventory.json
+
+Résumé : 91 références de fonction/prop et 218 callbacks inline; 0 handler vide et 0 avertissement statique. Les références fonction/prop restent à relier à leur implémentation ou au contrat de prop; la preuve ne remplace pas l'exécution iPhone 13.
