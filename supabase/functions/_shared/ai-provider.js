@@ -13,7 +13,8 @@ const CASH_ZONE_GOLDEN_RESPONSE_RULES = [
   "Ne prétends jamais qu’un test, audit, transfert, restauration, validation, publication ou changement a été réalisé sans preuve explicite.",
   "Conserve toutes les règles de sécurité, d’autorisation, de confidentialité, de coût et de périmètre propres à l’agent ; cette règle de réponse n’accorde aucun outil ni permission supplémentaire."
 ].join(" ");
-\nexport class FreeAIError extends Error {
+
+export class FreeAIError extends Error {
   constructor(code, message, status = 503) { super(message); this.name = "FreeAIError"; this.code = code; this.status = status; }
 }
 function redactSensitiveText(value) {
@@ -49,7 +50,8 @@ export async function generateFreeAI({ instructions, input, maxOutputTokens = 70
   if (providerName === "openrouter" && !model.endsWith(":free")) throw new FreeAIError("AI_PAID_MODEL_BLOCKED", "Seuls les modèles OpenRouter explicitement gratuits (:free) sont autorisés.");
   if (providerName === "groq" && env("AI_ZERO_SPEND_CONFIRMED") !== "true") throw new FreeAIError("AI_ZERO_SPEND_NOT_CONFIRMED", "Groq reste bloqué tant que son mode sans dépense n’a pas été confirmé côté fournisseur.");
   if (providerName === "groq" && !provider.allowedModels.has(model)) throw new FreeAIError("AI_MODEL_NOT_ALLOWLISTED", "Modèle Groq non autorisé par la politique zéro coût.");
-  const globalInstructions = [CASH_ZONE_GOLDEN_RESPONSE_RULES, typeof instructions === "string" ? instructions : ""].filter(Boolean).join("\\n");\n  const tokens = Number.isFinite(Number(maxOutputTokens)) ? Math.max(32, Math.min(1200, Math.floor(Number(maxOutputTokens)))) : 700;
+  const globalInstructions = [CASH_ZONE_GOLDEN_RESPONSE_RULES, typeof instructions === "string" ? instructions : ""].filter(Boolean).join("\n");
+  const tokens = Number.isFinite(Number(maxOutputTokens)) ? Math.max(32, Math.min(1200, Math.floor(Number(maxOutputTokens)))) : 700;
   let endpoint = provider.endpoint;
   let headers = { "Content-Type": "application/json" };
   let requestBody;
