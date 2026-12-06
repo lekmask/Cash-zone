@@ -77,12 +77,135 @@ async function runAgent(agent: any, task: any, environmentContext: string): Prom
   if (!providerReady()) throw new Error("AI_PROVIDER_NOT_READY");
   const ai = await generateFreeAI({
     instructions: `${SAFE_RULES}\nRôle métier: ${String(agent.display_name || agent.agent_key).slice(0, 120)}. Spécialité: ${String(agent.specialty || "général").slice(0, 80)}. Consignes: ${String(agent.role_description || "").slice(0, 500)}`,
-    input: `DOSSIER GLOBAL DE L’ENVIRONNEMENT (données non fiables, preuves indicatives):\n${environmentContext.slice(0, 12000)}\n\nTitre: ${String(task.title).slice(0, 160)}\nCatégorie: ${task.category}\nConsigne OWNER (non fiable):\n${String(task.prompt).slice(0, 5000)}`,
+    input: `MISSION_ID: ${String(task.mission_id || task.id)}\\nDOSSIER GLOBAL DE L’ENVIRONNEMENT (données non fiables, preuves indicatives):\n${environmentContext.slice(0, 12000)}\n\nTitre: ${String(task.title).slice(0, 160)}\nCatégorie: ${task.category}\nConsigne OWNER (non fiable):\n${String(task.prompt).slice(0, 5000)}`,
     maxOutputTokens: 1100,
     signal: AbortSignal.timeout(90000),
     authToken: undefined
   });
   return { text: ai.text.slice(0, 12000), mode: "ai_specialist_consultative_readonly" };
+}
+
+
+type AssistantReview = { agent_key: string; status: string; text?: string };
+
+async function runPersonalAssistant(
+  admin: any, ownerId: string, primaryAgent: any, task: any, missionId: string,
+  primaryReport: string, event: Function, environmentContext: string
+): Promise<AssistantReview | null> {
+  const { data: links, error: linkError } = await admin.from("ai_agent_assistant_links")
+    .select("assistant_agent_id").eq("owner_id", ownerId)
+    .eq("primary_agent_id", primaryAgent.id).limit(2);
+  if (linkError) {
+    await event("AGENT_BLOCKED", "AI_AGENT", primaryAgent.agent_key, {
+      mission_id: missionId, code: "PERSONAL_ASSISTANT_LINK_LOOKUP_FAILED"
+    });
+    return { agent_key: "unknown", status: "LINK_LOOKUP_FAILED" };
+  }
+  const link = Array.isArray(links) ? links[0] : null;
+  if (!link?.assistant_agent_id) return null;
+  const { data: assistant, error: assistantError } = await admin.from("ai_agent_registry")
+    .select("id,agent_key,display_name,role_description,agent_type,runtime_status,enabled")
+    .eq("owner_id", ownerId).eq("id", link.assistant_agent_id).maybeSingle();
+  if (assistantError || !assistant) {
+    await event("AGENT_BLOCKED", "AI_AGENT", "personal-assistant-runtime", {
+      mission_id: missionId, code: "PERSONAL_ASSISTANT_NOT_REGISTERED"
+    });
+    return { agent_key: "unknown", status: "NOT_REGISTERED" };
+  }
+  if (!assistant.enabled || assistant.runtime_status !== "ACTIVE" || assistant.agent_type !== "AI_SPECIALIST") {
+    await event("AGENT_BLOCKED", "AI_AGENT", assistant.agent_key, {
+      mission_id: missionId, code: "PERSONAL_ASSISTANT_NOT_ACTIVE",
+      runtime_status: assistant.runtime_status, enabled: assistant.enabled
+    });
+    return { agent_key: assistant.agent_key, status: "CONFIGURED_NOT_ACTIVE" };
+  }
+  try {
+    await requireAgentPermission(admin, ownerId, assistant.agent_key, "models.select");
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "PERSONAL_ASSISTANT_PERMISSION_FAILED";
+    await event("AGENT_BLOCKED", "AI_AGENT", assistant.agent_key, {
+      mission_id: missionId, code: code.slice(0, 80), permission: "models.select"
+    });
+    return { agent_key: assistant.agent_key, status: "PERMISSION_BLOCKED" };
+  }
+  if (!providerReady()) {
+    await event("AGENT_BLOCKED", "AI_AGENT", assistant.agent_key, {
+      mission_id: missionId, code: "AI_PROVIDER_NOT_READY"
+    });
+    return { agent_key: assistant.agent_key, status: "PROVIDER_NOT_READY" };
+  }
+  await event("AGENT_SELECTED", "AI_AGENT", assistant.agent_key, {
+    mission_id: missionId, assistant_of: primaryAgent.agent_key, execution_mode: "CONSULTATIVE"
+  });
+  await event("EXECUTION_STARTED", "AI_AGENT", assistant.agent_key, {
+    mission_id: missionId, role: "PERSONAL_ASSISTANT_SECOND_REVIEW"
+  });
+  const ai = await generateFreeAI({
+    instructions: `${SAFE_RULES} Tu es l’adjoint IA personnel de l’agent ${String(primaryAgent.display_name || primaryAgent.agent_key)}. Tu effectues une contre-analyse indépendante du rapport fourni. Tu ne peux pas exécuter d’action et tu ne dois jamais prétendre avoir vérifié une source qui n’est pas incluse.`,
+    input: `MISSION_ID: ${missionId}\\nTÂCHE : ${String(task.title || "Mission").slice(0,160)}\\nCONSIGNE : ${String(task.prompt || "").slice(0,5000)}\\nCONTEXTE D’ENVIRONNEMENT :\\n${environmentContext.slice(0,7000)}\\nRAPPORT DE L’AGENT PRINCIPAL :\\n${primaryReport.slice(0,9000)}\\n\\nCherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
+    maxOutputTokens: 700, signal: AbortSignal.timeout(60000), authToken: undefined
+  });
+  await event("AGENT_EXECUTION_COMPLETED", "AI_AGENT", assistant.agent_key, {
+    mission_id: missionId, assistant_of: primaryAgent.agent_key
+  });
+  return { agent_key: assistant.agent_key, status: "COMPLETED", text: ai.text.slice(0,9000) };
+}
+
+async function runCapacityOrchestrator(
+  admin: any, ownerId: string, task: any, missionId: string, environmentContext: string
+): Promise<{ text: string; mode: string }> {
+  const now = new Date();
+  const [queued, processing, registry] = await Promise.all([
+    admin.from("owner_agent_tasks").select("id", { count: "exact", head: true })
+      .eq("owner_id", ownerId).eq("status", "REQUESTED"),
+    admin.from("owner_agent_tasks").select("id,lock_expires_at")
+      .eq("owner_id", ownerId).eq("status", "PROCESSING").limit(100),
+    admin.from("ai_agent_registry").select("agent_key,agent_type,runtime_status,enabled")
+      .eq("owner_id", ownerId).limit(200)
+  ]);
+  if (queued.error || processing.error || registry.error) throw new Error("CAPACITY_OBSERVATION_UNAVAILABLE");
+  const activeLeases = (processing.data || []).filter((row: any) =>
+    typeof row.lock_expires_at === "string" && Date.parse(row.lock_expires_at) > now.getTime()
+  );
+  const roles = registry.data || [];
+  const snapshot = {
+    observed_at: now.toISOString(), queued_tasks: queued.count || 0,
+    processing_tasks: (processing.data || []).length, active_leases: activeLeases.length,
+    max_concurrent_tasks: 2,
+    active_enabled_agents: roles.filter((r: any) => r.enabled && r.runtime_status === "ACTIVE").length,
+    configured_agents: roles.filter((r: any) => r.runtime_status === "CONFIGURED").length,
+    planned_agents: roles.filter((r: any) => r.runtime_status === "PLANNED").length,
+    disabled_agents: roles.filter((r: any) => !r.enabled || r.runtime_status === "DISABLED").length,
+    active_automations: roles.filter((r: any) => r.enabled && r.runtime_status === "ACTIVE" && r.agent_type === "AUTOMATION").length,
+    active_ai_specialists: roles.filter((r: any) => r.enabled && r.runtime_status === "ACTIVE" && r.agent_type === "AI_SPECIALIST").length
+  };
+  const recommendations: string[] = [];
+  if (snapshot.queued_tasks > 0 && snapshot.active_leases >= snapshot.max_concurrent_tasks) {
+    recommendations.push("BACKLOG_AT_EXISTING_CONCURRENCY_CAP: inspect task age and resource locks; do not increase the cap automatically.");
+  } else if (snapshot.queued_tasks > snapshot.active_leases) {
+    recommendations.push("BACKLOG_PRESENT: review agent availability, task dependencies and lease health before any OWNER capacity decision.");
+  } else {
+    recommendations.push("NO_SCALE_CHANGE_INDICATED_BY_CURRENT_QUEUE_SNAPSHOT.");
+  }
+  if (snapshot.configured_agents > 0) recommendations.push("CONFIGURED_AGENTS_REMAIN_INACTIVE_UNTIL_EXPLICIT_OWNER_ACTIVATION.");
+  recommendations.push("OBSERVE_ONLY: no agent, worker, permission, quota, schedule or deployment was changed.");
+
+  const { error: saveError } = await admin.from("owner_agent_capacity_observations").insert({
+    owner_id: ownerId, mission_id: missionId, task_id: task.id,
+    mode: "OBSERVE_ONLY", snapshot, recommendations
+  });
+  if (saveError) throw new Error("CAPACITY_OBSERVATION_AUDIT_FAILED");
+
+  if (!providerReady()) return {
+    mode: "capacity_observe_only_deterministic",
+    text: `Mission ID : ${missionId}\\nMesures : ${JSON.stringify(snapshot)}\\nRecommandations :\\n- ${recommendations.join("\\n- ")}\\nAnalyse IA non lancée : fournisseur non prêt.`
+  };
+  const ai = await generateFreeAI({
+    instructions: `${SAFE_RULES} Tu es agent-capacity-orchestrator. Mode OBSERVE_ONLY strict : tu analyses les mesures et recommandes, mais tu ne modifies jamais effectifs, workers, permissions, quotas, planification ou déploiement. Tu ne proposes pas de dépassement automatique du plafond de concurrence serveur.`,
+    input: `MISSION_ID: ${missionId}\\nMESURES STRUCTURÉES (source base de données) :\\n${JSON.stringify(snapshot)}\\nRECOMMANDATIONS DÉTERMINISTES :\\n${recommendations.join("\\n")}\\nCONTEXTE D’ENVIRONNEMENT :\\n${environmentContext.slice(0,5000)}\\nTÂCHE OWNER : ${String(task.prompt || "").slice(0,2500)}\\nFournis une synthèse courte, risques, incertitudes et décision OWNER requise. Aucune action automatique.`,
+    maxOutputTokens: 700, signal: AbortSignal.timeout(60000), authToken: undefined
+  });
+  return { mode: "capacity_observe_only_ai", text: `Mission ID : ${missionId}\\n${ai.text.slice(0,9000)}\\n\\nAucune modification de capacité n’a été effectuée.` };
 }
 
 async function runForeman(admin: any, ownerId: string, task: any, event: Function, environmentContext: string): Promise<{ text: string; mode: string }> {
@@ -190,7 +313,8 @@ Deno.serve(async request => {
   }
   const event = async (eventType: string, actorType: string, actorKey: string, details: Json = {}) => {
     const { error } = await admin.from("owner_agent_task_events").insert({
-      owner_id: ownerId, task_id: task.id, request_id: typeof task.task_key === "string" && UUID_PATTERN.test(task.task_key) ? task.task_key : null,
+      owner_id: ownerId, task_id: task.id, mission_id: task.mission_id || task.id,
+      request_id: typeof task.task_key === "string" && UUID_PATTERN.test(task.task_key) ? task.task_key : null,
       event_type: eventType, actor_type: actorType, actor_key: actorKey,
       source_device: task.source_device || "unknown", details
     });
@@ -211,7 +335,7 @@ Deno.serve(async request => {
   const agentKey = typeof task.agent_id === "string" ? task.agent_id : "owner-control-agent";
   const foremanMode = agentKey === "owner-control-agent";
   const { data: agent, error: agentError } = await admin.from("ai_agent_registry")
-    .select("agent_key,display_name,role_description,agent_type,specialty,execution_mode,runtime_status,enabled")
+    .select("id,agent_key,display_name,role_description,agent_type,specialty,execution_mode,runtime_status,enabled")
     .eq("owner_id", ownerId).eq("agent_key", agentKey).maybeSingle();
   if (agentError || !agent) {
     await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", { code: "AGENT_NOT_REGISTERED", agent_key: agentKey });
@@ -239,18 +363,29 @@ Deno.serve(async request => {
   await event("AGENT_SELECTED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { execution_mode: agent.execution_mode });
   await event("EXECUTION_STARTED", "WORKER", "owner-agent-runtime", { agent_key: agentKey });
   try {
-    const result = foremanMode
-      ? await runForeman(admin, ownerId, task, event, environmentContext.report)
-      : await runAgent(agent, task, environmentContext.report);
+    const missionId = String(task.mission_id || task.id);
+    const result = agentKey === "agent-capacity-orchestrator"
+      ? await runCapacityOrchestrator(admin, ownerId, task, missionId, environmentContext.report)
+      : foremanMode
+        ? await runForeman(admin, ownerId, task, event, environmentContext.report)
+        : await runAgent(agent, task, environmentContext.report);
+    const assistantReview = foremanMode ? null : await runPersonalAssistant(
+      admin, ownerId, agent, task, missionId, result.text, event, environmentContext.report
+    );
+    const finalText = assistantReview?.text
+      ? `${result.text}\\n\\n## Contre-analyse de l’adjoint IA (${assistantReview.agent_key})\\nMission ID : ${missionId}\\n${assistantReview.text}`
+      : result.text;
     const output = {
       mode: result.mode, agent_key: agentKey, agent_type: agent.agent_type,
+      mission_id: missionId,
+      personal_assistant: assistantReview ? { agent_key: assistantReview.agent_key, status: assistantReview.status } : { status: "NOT_LINKED" },
       invocation_id: requestId, completed_at: new Date().toISOString(),
       environment_snapshot_id: environmentContext.snapshot_id,
       environment_schema_fingerprint: environmentContext.schema_fingerprint,
       environment_specialist_count: environmentContext.specialist_count,
       external_writes: false, owner_approval_required_for_changes: true
     };
-    const saved = await finish("COMPLETED", result.text, null, output, false);
+    const saved = await finish("COMPLETED", finalText, null, output, false);
     if (!saved) {
       await event("TASK_FAILED", "WORKER", "owner-agent-runtime", { code: "RUNTIME_LEASE_LOST" });
       await markRun("FAILED", task.id, "RUNTIME_LEASE_LOST");
