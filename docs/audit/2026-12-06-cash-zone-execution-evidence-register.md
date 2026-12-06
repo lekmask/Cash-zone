@@ -217,3 +217,10 @@ Le contrôle live des 12 migrations candidates confirme notamment :
 - apply_ayet_reward distant utilise encore l'ancienne idempotence transaction_id seule.
 
 **Conflit critique identifié :** la migration locale 20261205280000_reconcile_agent_manifest_registry accordait EXECUTE à service_role sur une fonction SECURITY DEFINER qui écrit dans ai_agent_registry, ai_agent_permission_grants et ai_agent_assistant_links, alors que PR #331 a verrouillé ces tables. Correctif préparé dans PR #342 : aucun rôle runtime (y compris service_role) ne peut exécuter ce helper; le seed ne peut s'exécuter que dans la migration approuvée. Le test pgTAP vérifie aussi que service_role n'a aucun INSERT direct sur les tables gelées. Attendre la nouvelle CI avant d'annoncer le correctif validé.
+
+## Addendum runtime — état de production en lecture seule
+
+- owner_agent_tasks : 1 REQUESTED, aucune PROCESSING/FAILED au relevé.
+- ai_agent_registry : 56 enabled=true; 4 ACTIVE (ci-runner, pr-reviewer, release-validator, security-sentinel), 50 CONFIGURED, 2 PLANNED (automation, webhook-guardian).
+- Edge Functions : owner-agent-worker ACTIVE v7; owner-control-agent ACTIVE v26; owner-architecture-inspector ACTIVE v10; owner-agent-scheduler absent; owner-research-worker et offerwall-gg-rewards absentes.
+- Aucune tâche réclamée, aucun worker/scheduler invoqué et aucune activation effectuée. L'état CONFIGURED/PLANNED ne doit pas être présenté comme opérationnel.
