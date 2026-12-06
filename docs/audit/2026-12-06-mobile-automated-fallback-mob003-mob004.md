@@ -92,3 +92,36 @@ Les sections « état actuel » ci-dessus décrivent l'état au moment de la pre
 - iPhone SE et iPhone 13 : validation physique toujours `DEVICE_UNVERIFIED`.
 
 Les deux premières tentatives du nouveau job ont échoué sur une expression régulière mal échappée dans le test MOB-003. Le script a été corrigé ; les deux runs indiqués ci-dessus sont les exécutions réussies après correction. Aucun accès Auth en production, aucune migration et aucune écriture de données de production n'ont été effectués.
+
+
+## MOB-005 — simulation réseau hors production
+
+Ajout du fichier `scripts/mobile-network-simulation.test.mjs` et de l'étape CI correspondante dans `.github/workflows/mobile-validation.yml`.
+
+Scénarios couverts par transport mémoire simulé, sans `fetch()`, endpoint, clé, compte, Supabase ou écriture :
+1. hors ligne : erreur claire `NETWORK_OFFLINE`, aucun appel transport ;
+2. GET : une reprise bornée après erreur transitoire ;
+3. POST non idempotent : aucun rejeu après échec ambigu ;
+4. timeout : nombre d'essais borné ;
+5. retour en ligne : une nouvelle requête simulée peut aboutir ;
+6. garde-fous CI : absence d'identifiants Supabase/Auth et commandes de mutation.
+
+Limite : ce harnais valide des règles de comportement réseau simulées, pas le transport réseau réel du navigateur ni l'intégration dans les composants de l'application. Statut avant exécution CI : `PREPARED`.
+
+## Étude — environnement Supabase Auth de préproduction (aucune création)
+
+Aucune branche Supabase, aucun projet, secret ou compte de test n'a été créé. Aucune action facturable n'a été lancée.
+
+### Options étudiées
+- **Supabase Preview Branch** : environnement isolé avec Auth, DB, Storage, clés et endpoint propres. La documentation actuelle précise que les branches Preview requièrent le plan Pro pour le branching GitHub. Le coût Micro annoncé commence à **0,01344 USD/heure**, soit environ **0,02688 USD pour 2 heures** de compute, hors egress, stockage et autres usages. Les Preview Branches ne sont pas couvertes par le Spend Cap. Sources : https://supabase.com/docs/guides/deployment et https://supabase.com/docs/guides/platform/manage-your-usage/branching
+- **Projet Supabase autonome de staging** : isolation plus nette du projet de production, mais nécessite création explicite par OWNER, choix du plan, région, règles de rétention et surveillance de facturation. Coût exact non estimé ici car il dépend du plan, de la taille et de l'usage.
+- **Supabase local / Auth mock en CI** : meilleure première étape sans coût cloud supplémentaire ; nécessite un runner local/Docker ou des mocks, et ne remplace pas un test Auth cloud complet.
+
+### Recommandation de sécurité
+1. D'abord terminer les tests Auth mockés et vérifier le workflow de déploiement.
+2. Ne pas activer un Preview Branch GitHub sur cette PR tant que le drift/migration baseline n'est pas réconcilié : un workflow de preview peut appliquer les migrations commitées dans la branche distante. Les migrations sont un risque de changement sur l'environnement preview (pas production), mais doivent être revues.
+3. Si l'OWNER approuve ensuite un vrai test Auth, préférer un projet staging autonome sans données de production, avec adresse e-mail de test, SMTP de test, clés séparées, aucune clé service_role dans le client, aucune connexion Blomp/Worker de production, et destruction/arrêt planifié après recette.
+4. Confirmer le budget maximum et le plan avant toute création.
+
+### Décision
+`NOT CREATED` — en attente d'une approbation explicite OWNER pour tout environnement cloud susceptible d'engendrer un coût. Les tests de la PR restent sans secrets ni accès production.
