@@ -4,13 +4,13 @@ import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 
 const enc = new TextEncoder();
 const slots = new Set(["iphone-se","iphone-13"]);
-const reply = (status:number, body:Record<string,unknown>) => new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+const allowedOrigins = new Set(["https://lekmask.github.io","https://cash-zone.krs93bangbang.workers.dev",...(Deno.env.get("OWNER_AGENT_ALLOWED_ORIGINS")||"").split(",").map(x=>x.trim()).filter(Boolean)]);\nconst reply = (status:number, body:Record<string,unknown>, origin:string|null=null) => new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...(origin&&allowedOrigins.has(origin)?{"Access-Control-Allow-Origin":origin}:{}),"Vary":"Origin"}});
 const toB64 = (bytes:Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
 const fromB64 = (s:string) => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 const canonical = (c:any) => [c.purpose,c.id,c.nonce,c.owner_id,c.slot,c.device_id||"",c.expires_at].join("\n");
 const fingerprint = async (j:JsonWebKey) => toB64(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(JSON.stringify({kty:j.kty,crv:j.crv,x:j.x,y:j.y})))));
 Deno.serve(async req => {
- if(req.method==="OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"}});
+ const origin=req.headers.get("Origin");\n if(origin&&!allowedOrigins.has(origin))return reply(403,{error:"Origine non autorisée."},origin);\n if(req.method==="OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS",...(origin?{"Access-Control-Allow-Origin":origin}:{}),"Vary":"Origin"}});
  if(req.method!=="POST") return reply(405,{error:"Méthode non autorisée."});
  const token=req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
  const url=Deno.env.get("SUPABASE_URL"), anon=Deno.env.get("SUPABASE_ANON_KEY")||Deno.env.get("SUPABASE_PUBLISHABLE_KEY"), service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -75,7 +75,7 @@ Deno.serve(async req => {
    const {data:d,error}=await admin.from("owner_enrolled_devices").insert({owner_id:ownerId,actor_user_id:auth.user.id,slot:c.slot,public_jwk:jwk,key_fingerprint:fp,status:"ENROLLED",app_version:String(body.app_version||"").slice(0,40),user_agent_hint:String(body.user_agent_hint||"").slice(0,180)}).select("id,slot,status,created_at,key_fingerprint").single();
    if(error)return reply(503,{error:"Enrôlement non enregistré.",code:error.code}); return reply(201,{enrolled:true,device:d});
   }
-  const {data:d,error}=await admin.from("owner_enrolled_devices").update({status:"HEALTHY",last_seen_at:new Date().toISOString(),app_version:String(body.app_version||"").slice(0,40)}).eq("id",c.device_id).eq("owner_id",ownerId).eq("status","ENROLLED").select("id,slot,status,last_seen_at").maybeSingle();
+  const {data:d,error}=await admin.from("owner_enrolled_devices").update({status:"HEALTHY",last_seen_at:new Date().toISOString(),app_version:String(body.app_version||"").slice(0,40)}).eq("id",c.device_id).eq("owner_id",ownerId).in("status",["ENROLLED","HEALTHY","STALE"]).select("id,slot,status,last_seen_at").maybeSingle();
   if(error||!d)return reply(409,{error:"Heartbeat refusé ou appareil révoqué."}); return reply(200,{heartbeat:true,device:d});
  }
  if(body.action==="revoke"){
