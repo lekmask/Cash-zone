@@ -69,6 +69,9 @@ select extensions.ok(
   ))) > 0
   and position('retry_budget_reset' in lower(pg_get_functiondef(
     'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
+  ))) > 0
+  and position('next_attempt_at = case when p_next_status = ''requested'' then null' in lower(pg_get_functiondef(
+    'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure
   ))) > 0,
   'FAILED to REQUESTED resets the exhausted retry budget, clears stale lease state, and journals the reset'
 );
