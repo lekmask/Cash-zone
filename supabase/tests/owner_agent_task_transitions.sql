@@ -125,7 +125,7 @@ set locked_by='expired-worker',
     lock_expires_at=now()+interval '1 minute',
     error_code='MAX_ATTEMPTS_EXCEEDED',
     started_at=now()-interval '2 minutes',
-    completed_at=now()-interval '1 minute',
+    completed_at=now()-interval '1 minute'
 where id='a5200000-0000-4000-8000-000000000002';
 
 select set_config('request.jwt.claim.role','service_role',true);
