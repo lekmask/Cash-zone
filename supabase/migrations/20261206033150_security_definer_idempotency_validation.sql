@@ -323,7 +323,7 @@ as $function$
 declare
   v_country_code text;
 begin
-  if not public.is_privileged() then
+  if not public.is_owner_aal2() then
     raise exception 'Modification de juridiction réservée à l’administration';
   end if;
 
@@ -443,7 +443,7 @@ declare
   v_wallet public.wallets%rowtype;
   v_existing public.referral_commissions%rowtype;
 begin
-  if not public.is_privileged() then
+  if not public.is_owner_aal2() then
     raise exception 'Accès refusé';
   end if;
 
