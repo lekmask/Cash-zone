@@ -1,0 +1,266 @@
+-- CASH ZONE OWNER device gateway v2.
+-- Additive, isolated implementation. Never apply to the hosted project without explicit approval.
+begin;
+
+alter table public.owner_agent_tasks
+  drop constraint if exists owner_agent_tasks_status_check;
+alter table public.owner_agent_tasks
+  add constraint owner_agent_tasks_status_check
+  check (status in ('REQUESTED','PILOTAGE_REVIEW','PROCESSING','COMPLETED','CANCELLED','FAILED'));
+
+create table if not exists public.owner_devices (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  device_id uuid not null,
+  canonical_label text not null check (canonical_label in ('iphone-se','iphone-13')),
+  enrolled_by uuid not null references auth.users(id) on delete restrict,
+  public_key_jwk jsonb not null check (
+    jsonb_typeof(public_key_jwk) = 'object'
+    and public_key_jwk->>'kty' = 'EC'
+    and public_key_jwk->>'crv' = 'P-256'
+    and public_key_jwk ? 'x'
+    and public_key_jwk ? 'y'
+  ),
+  enrolled_at timestamptz not null default now(),
+  last_seen_at timestamptz,
+  revoked_at timestamptz,
+  unique (owner_id, device_id)
+);
+create unique index if not exists owner_devices_active_label_uidx
+  on public.owner_devices(owner_id, canonical_label) where revoked_at is null;
+create index if not exists owner_devices_owner_idx on public.owner_devices(owner_id, enrolled_at desc);
+alter table public.owner_devices enable row level security;
+alter table public.owner_devices force row level security;
+revoke all on public.owner_devices from public, anon, authenticated;
+grant select, insert, update on public.owner_devices to service_role;
+
+create table if not exists public.owner_device_commands (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  actor_user_id uuid not null references auth.users(id) on delete restrict,
+  device_id uuid not null,
+  request_id uuid not null,
+  payload_hash text not null check (payload_hash ~ '^[0-9a-f]{64}$'),
+  command_text text not null check (length(btrim(command_text)) between 5 and 5000),
+  status text not null default 'PILOTAGE_REVIEW'
+    check (status in ('PILOTAGE_REVIEW','APPROVED','REJECTED','COMPLETED','FAILED','CANCELLED')),
+  task_id uuid references public.owner_agent_tasks(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint owner_device_commands_owner_request_uidx unique(owner_id, request_id),
+  constraint owner_device_commands_device_fk foreign key(owner_id, device_id)
+    references public.owner_devices(owner_id, device_id) on delete restrict
+);
+create index if not exists owner_device_commands_owner_created_idx
+  on public.owner_device_commands(owner_id, created_at desc);
+create index if not exists owner_device_commands_status_idx
+  on public.owner_device_commands(owner_id, status, created_at asc);
+alter table public.owner_device_commands enable row level security;
+alter table public.owner_device_commands force row level security;
+revoke all on public.owner_device_commands from public, anon, authenticated;
+grant select, insert, update on public.owner_device_commands to service_role;
+
+create table if not exists public.owner_device_approvals (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  command_id uuid not null references public.owner_device_commands(id) on delete cascade,
+  approval_stage text not null check (approval_stage = 'PILOTAGE'),
+  approver_user_id uuid not null references auth.users(id) on delete restrict,
+  approver_device_id uuid not null,
+  decision text not null check (decision in ('APPROVED','REJECTED')),
+  created_at timestamptz not null default now(),
+  unique(command_id, approval_stage),
+  foreign key(owner_id, approver_device_id)
+    references public.owner_devices(owner_id, device_id) on delete restrict
+);
+alter table public.owner_device_approvals enable row level security;
+alter table public.owner_device_approvals force row level security;
+revoke all on public.owner_device_approvals from public, anon, authenticated;
+grant select, insert on public.owner_device_approvals to service_role;
+
+create table if not exists public.owner_device_command_events (
+  id bigint generated always as identity primary key,
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  command_id uuid not null references public.owner_device_commands(id) on delete cascade,
+  request_id uuid not null,
+  actor_user_id uuid references auth.users(id) on delete set null,
+  actor_device_id uuid,
+  event_type text not null check (event_type in (
+    'COMMAND_RECEIVED','COMMAND_DEDUPLICATED','PILOTAGE_APPROVED',
+    'PILOTAGE_REJECTED','DEVICE_REVOKED','COMMAND_COMPLETED','COMMAND_FAILED'
+  )),
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists owner_device_command_events_owner_created_idx
+  on public.owner_device_command_events(owner_id, created_at desc);
+create index if not exists owner_device_command_events_command_idx
+  on public.owner_device_command_events(command_id, id);
+alter table public.owner_device_command_events enable row level security;
+alter table public.owner_device_command_events force row level security;
+revoke all on public.owner_device_command_events from public, anon, authenticated;
+grant select, insert on public.owner_device_command_events to service_role;
+
+create or replace function public.owner_device_reject_event_mutation()
+returns trigger language plpgsql
+set search_path = pg_catalog, public
+as $function$
+begin
+  raise exception 'OWNER device command events are append-only' using errcode = '42501';
+end
+$function$;
+revoke all on function public.owner_device_reject_event_mutation() from public, anon, authenticated;
+create trigger owner_device_command_events_immutable
+before update or delete on public.owner_device_command_events
+for each row execute function public.owner_device_reject_event_mutation();
+
+create or replace function public.owner_device_submit_command(
+  p_owner_id uuid, p_actor_user_id uuid, p_device_id uuid,
+  p_request_id uuid, p_command_text text, p_payload_hash text
+)
+returns table(command_id uuid, task_id uuid, command_status text, deduplicated boolean)
+language plpgsql security definer
+set search_path = pg_catalog, public, auth
+as $function$
+declare
+  v_command public.owner_device_commands%rowtype;
+  v_task public.owner_agent_tasks%rowtype;
+  v_duplicate boolean := false;
+begin
+  if auth.role() is distinct from 'service_role' then
+    raise exception 'Service role required' using errcode='42501';
+  end if;
+  if p_owner_id is null or p_actor_user_id is null or p_device_id is null
+     or p_request_id is null or p_command_text is null
+     or length(btrim(p_command_text)) not between 5 and 5000
+     or p_payload_hash is null or p_payload_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'Invalid command payload' using errcode='22023';
+  end if;
+  if not exists (
+    select 1 from public.owner_devices d
+    where d.owner_id=p_owner_id and d.device_id=p_device_id and d.revoked_at is null
+  ) then raise exception 'Device is not enrolled' using errcode='42501'; end if;
+
+  insert into public.owner_device_commands(
+    owner_id, actor_user_id, device_id, request_id, payload_hash, command_text
+  ) values (
+    p_owner_id, p_actor_user_id, p_device_id, p_request_id, p_payload_hash, btrim(p_command_text)
+  )
+  on conflict(owner_id, request_id) do nothing
+  returning * into v_command;
+
+  if not found then
+    select * into v_command from public.owner_device_commands
+    where owner_id=p_owner_id and request_id=p_request_id for update;
+    if not found then raise exception 'Idempotency record unavailable' using errcode='40001'; end if;
+    if v_command.payload_hash is distinct from p_payload_hash then
+      raise exception 'Idempotency key reused with different payload' using errcode='22023';
+    end if;
+    v_duplicate := true;
+    insert into public.owner_device_command_events(
+      owner_id, command_id, request_id, actor_user_id, actor_device_id, event_type, details
+    ) values (
+      p_owner_id, v_command.id, p_request_id, p_actor_user_id, p_device_id,
+      'COMMAND_DEDUPLICATED', jsonb_build_object('payload_hash',p_payload_hash)
+    );
+    return query select v_command.id, v_command.task_id, v_command.status, v_duplicate;
+    return;
+  end if;
+
+  insert into public.owner_agent_tasks(
+    owner_id, task_key, title, prompt, category, agent_id, source_device,
+    requested_by, status, priority, resource_keys
+  ) values (
+    p_owner_id, p_request_id::text, left(btrim(p_command_text),160), btrim(p_command_text),
+    'GENERAL', 'owner-control-agent',
+    (select case canonical_label when 'iphone-se' then 'iphone-se' else 'iphone-13' end
+     from public.owner_devices where owner_id=p_owner_id and device_id=p_device_id),
+    p_actor_user_id, 'PILOTAGE_REVIEW', 100, array['owner-command:owner-control-agent']
+  ) returning * into v_task;
+
+  update public.owner_device_commands set task_id=v_task.id, updated_at=now()
+  where id=v_command.id returning * into v_command;
+
+  insert into public.owner_device_command_events(
+    owner_id, command_id, request_id, actor_user_id, actor_device_id, event_type, details
+  ) values (
+    p_owner_id, v_command.id, p_request_id, p_actor_user_id, p_device_id,
+    'COMMAND_RECEIVED', jsonb_build_object('task_id',v_task.id,'payload_hash',p_payload_hash)
+  );
+  return query select v_command.id, v_task.id, v_command.status, false;
+end
+$function$;
+
+create or replace function public.owner_device_pilotage_decision(
+  p_owner_id uuid, p_approver_user_id uuid, p_approver_device_id uuid,
+  p_command_id uuid, p_decision text
+)
+returns table(command_id uuid, task_id uuid, command_status text)
+language plpgsql security definer
+set search_path = pg_catalog, public, auth
+as $function$
+declare
+  v_command public.owner_device_commands%rowtype;
+  v_task public.owner_agent_tasks%rowtype;
+  v_event text;
+begin
+  if auth.role() is distinct from 'service_role' then
+    raise exception 'Service role required' using errcode='42501';
+  end if;
+  if p_owner_id is null or p_approver_user_id is null or p_approver_device_id is null
+     or p_command_id is null or p_decision not in ('APPROVED','REJECTED') then
+    raise exception 'Invalid pilotage decision' using errcode='22023';
+  end if;
+  select * into v_command from public.owner_device_commands
+  where id=p_command_id and owner_id=p_owner_id for update;
+  if not found then raise exception 'Command not found' using errcode='P0002'; end if;
+  if v_command.status <> 'PILOTAGE_REVIEW' then
+    raise exception 'Command is not awaiting pilotage' using errcode='40001';
+  end if;
+  if v_command.device_id = p_approver_device_id
+     or v_command.actor_user_id = p_approver_user_id then
+    raise exception 'Pilotage approver must be the other enrolled device and member' using errcode='42501';
+  end if;
+  if not exists (
+    select 1 from public.owner_devices d
+    where d.owner_id=p_owner_id and d.device_id=p_approver_device_id and d.revoked_at is null
+  ) then raise exception 'Approver device is not enrolled' using errcode='42501'; end if;
+
+  select * into v_task from public.owner_agent_tasks
+  where id=v_command.task_id and owner_id=p_owner_id for update;
+  if not found or v_task.status <> 'PILOTAGE_REVIEW' then
+    raise exception 'Task is not awaiting pilotage' using errcode='40001';
+  end if;
+
+  insert into public.owner_device_approvals(
+    owner_id, command_id, approval_stage, approver_user_id, approver_device_id, decision
+  ) values (p_owner_id,p_command_id,'PILOTAGE',p_approver_user_id,p_approver_device_id,p_decision);
+
+  update public.owner_agent_tasks set
+    status=case when p_decision='APPROVED' then 'REQUESTED' else 'CANCELLED' end,
+    updated_at=now(),
+    completed_at=case when p_decision='REJECTED' then now() else null end
+  where id=v_task.id returning * into v_task;
+
+  update public.owner_device_commands set
+    status=case when p_decision='APPROVED' then 'APPROVED' else 'REJECTED' end,
+    updated_at=now()
+  where id=v_command.id returning * into v_command;
+
+  v_event := case when p_decision='APPROVED' then 'PILOTAGE_APPROVED' else 'PILOTAGE_REJECTED' end;
+  insert into public.owner_device_command_events(
+    owner_id,command_id,request_id,actor_user_id,actor_device_id,event_type,details
+  ) values (
+    p_owner_id,p_command_id,v_command.request_id,p_approver_user_id,p_approver_device_id,
+    v_event,jsonb_build_object('decision',p_decision,'task_id',v_task.id)
+  );
+  return query select v_command.id,v_task.id,v_command.status;
+end
+$function$;
+
+revoke all on function public.owner_device_submit_command(uuid,uuid,uuid,uuid,text,text) from public,anon,authenticated;
+revoke all on function public.owner_device_pilotage_decision(uuid,uuid,uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.owner_device_submit_command(uuid,uuid,uuid,uuid,text,text) to service_role;
+grant execute on function public.owner_device_pilotage_decision(uuid,uuid,uuid,uuid,text) to service_role;
+
+commit;
