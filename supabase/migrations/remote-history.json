@@ -257,13 +257,11 @@
     },
     {
       "version": "20261205235728",
-      "name": "freeze_owner_specialist_roster",
-      "source_missing": true
+      "name": "freeze_owner_specialist_roster"
     },
     {
       "version": "20261206000122",
-      "name": "owner_architecture_inspector_readonly",
-      "source_missing": true
+      "name": "owner_architecture_inspector_readonly"
     }
   ]
 }
