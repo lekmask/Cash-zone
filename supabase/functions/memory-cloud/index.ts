@@ -12,6 +12,7 @@ import {
   MEMORY_CLOUD_MAX_UPLOAD_BYTES
 } from "../_shared/memory-cloud-security.ts";
 import { isBlompNamespace } from "../_shared/blomp-account-security.ts";
+import { sha256Hex, verifySha256 } from "../_shared/blomp-integrity.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
 const additionalOrigins = env("MEMORY_CLOUD_ALLOWED_ORIGINS")
@@ -144,6 +145,7 @@ Deno.serve(async request => {
       const account = await resolveBlompStorageAccount(admin, ownerId, namespace);
       try {
         const bytes = new Uint8Array(await uploadedFile.arrayBuffer());
+        const checksum = await sha256Hex(bytes);
         const encrypted = await encryptBlompPayload(account, bytes, key);
         await account.client.send(new PutObjectCommand({
           Bucket: account.bucket,
@@ -161,6 +163,7 @@ Deno.serve(async request => {
           label: String(body.label || uploadedFile.name || key.split("/").pop()).slice(0, 255),
           content_type: String(uploadedFile.type || "application/octet-stream").slice(0, 255),
           size_bytes: bytes.byteLength,
+          checksum_sha256: checksum,
           storage_account_id: account.id
         }, { onConflict: "owner_id,provider,object_key" });
         if (error) {
@@ -180,7 +183,7 @@ Deno.serve(async request => {
       const key = String(body.key || "");
       if (!isValidMemoryObjectKey(key, undefined, ownerId)) return json({ error: "Chemin de fichier invalide." }, 400);
       const { data: record, error } = await admin.from("memory_storage_objects")
-        .select("id,storage_account_id,namespace,content_type,label,size_bytes")
+        .select("id,storage_account_id,namespace,content_type,label,size_bytes,checksum_sha256")
         .eq("owner_id", ownerId).eq("object_key", key).maybeSingle();
       if (error || !record) return json({ error: "Fichier introuvable." }, 404);
       if (!record.storage_account_id || !isBlompNamespace(record.namespace)) return json({ error: "Ce fichier n'est pas rattaché à un compte Blomp actif." }, 409);
@@ -191,6 +194,7 @@ Deno.serve(async request => {
         if (!storedBytes) return json({ error: "Fichier distant vide ou illisible." }, 502);
         const plaintext = await decryptBlompPayload(account, new Uint8Array(storedBytes), key);
         if (plaintext.byteLength !== Number(record.size_bytes)) return json({ error: "La taille du fichier déchiffré ne correspond pas à son index." }, 409);
+        if (!(await verifySha256(plaintext, record.checksum_sha256))) return json({ error: "L’empreinte SHA-256 ne correspond pas à l’index. Restauration refusée." }, 409);
         const { error: auditError } = await admin.from("memory_storage_audit").insert({
           owner_id: ownerId, action: "DOWNLOAD", provider: "blomp_s3",
           object_key: key, outcome: "SUCCESS", storage_account_id: account.id
