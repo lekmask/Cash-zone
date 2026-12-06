@@ -2049,6 +2049,7 @@ export default function App() {
 
     withdrawalInFlightRef.current = true;
     setWithdrawalBusy(true);
+    let withdrawalCommitted = false;
     try {
       const storageKey = `cash-zone:withdrawal-request:${session.user.id}:${amount.toFixed(6)}`;
       let requestId = withdrawalRequestRef.current?.amount === amount
@@ -2092,6 +2093,7 @@ export default function App() {
         setNotice(formatBackendError(error));
         return;
       }
+      withdrawalCommitted = true;
       withdrawalRequestRef.current = null;
       try {
         window.sessionStorage.removeItem(storageKey);
@@ -2108,7 +2110,9 @@ export default function App() {
       if (historyError) setNotice(formatBackendError(historyError));
       else setWithdrawals(data || []);
     } catch (requestError) {
-      setNotice(formatBackendError(requestError));
+      setNotice(withdrawalCommitted
+        ? "Demande de retrait enregistrée, mais l’actualisation de l’historique a échoué."
+        : formatBackendError(requestError));
     } finally {
       withdrawalInFlightRef.current = false;
       setWithdrawalBusy(false);
