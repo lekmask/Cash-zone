@@ -1,0 +1,32 @@
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+
+const [migration, gateway, cryptoClient, config] = await Promise.all([
+  readFile("supabase/migrations/20261206020000_owner_device_gateway_v2.sql", "utf8"),
+  readFile("supabase/functions/owner-device-command/index.ts", "utf8"),
+  readFile("src/owner-device-crypto.js", "utf8"),
+  readFile("supabase/config.jsonc", "utf8")
+]);
+
+assert.match(config, /"owner-device-command"\s*:\s*\{\s*"verify_jwt"\s*:\s*true/s);
+assert.match(gateway, /auth\.getUser\(token\)/);
+assert.match(gateway, /hasAal2\(token\)/);
+assert.match(gateway, /resolveOwnerAccountId\(user\)/);
+assert.match(gateway, /crypto\.subtle\.verify/);
+assert.match(gateway, /revoked_at/);
+assert.match(gateway, /owner_device_submit_command/);
+assert.match(gateway, /owner_device_pilotage_decision/);
+assert.match(migration, /unique\s*\(owner_id,\s*request_id\)/i);
+assert.match(migration, /payload_hash is distinct from p_payload_hash/i);
+assert.match(migration, /'PILOTAGE_REVIEW'/);
+assert.match(migration, /v_command\.device_id = p_approver_device_id/);
+assert.match(migration, /v_command\.actor_user_id = p_approver_user_id/);
+assert.match(migration, /owner_device_command_events_immutable/);
+assert.match(migration, /revoke all on public\.owner_device_command_events from public, anon, authenticated/i);
+assert.match(cryptoClient, /extractKey\("jwk", pair\.privateKey\)/);
+assert.match(cryptoClient, /false, \["sign"\]/);
+assert.match(cryptoClient, /indexedDB\.open/);
+assert.doesNotMatch(cryptoClient, /localStorage/);
+assert.match(cryptoClient, /crypto\.subtle\.sign/);
+
+console.log("OWNER paired-device gateway policy checks passed (static contract checks only).");
