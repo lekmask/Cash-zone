@@ -12,6 +12,7 @@ export function getAiMemoryPermissionPlan(action: string, scope?: unknown): AiMe
   if (action === "context" || action === "list") {
     return { required: ["memory.read.own"], optional: ["memory.read.shared"] };
   }
+  if (action === "search") return { required: ["memory.read.own"], optional: [] };
   if (action === "remember") {
     return {
       required: scope === "SHARED"

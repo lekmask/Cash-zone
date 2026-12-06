@@ -38,3 +38,9 @@ Deno.test("private-only memory reads cannot include shared-scope rows", () => {
   assert.equal(getAiMemoryReadScopePlan(false), "PRIVATE_ONLY");
   assert.equal(getAiMemoryReadScopePlan(true), "PRIVATE_AND_SHARED");
 });
+
+Deno.test("memory search requires only private-memory read permission", () => {
+  const plan = getAiMemoryPermissionPlan("search");
+  if (plan.required.join(",") !== "memory.read.own") throw new Error("Search must require memory.read.own");
+  if (plan.optional.length !== 0) throw new Error("Private search must not request shared-memory permission");
+});
