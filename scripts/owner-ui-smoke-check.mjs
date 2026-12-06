@@ -50,5 +50,8 @@ assert.match(foreman, /ACTION_1[\s\S]*ACTION_2/, "Foreman prompts must require e
 assert.match(owner, /function parseForemanMessage/, "OWNER chat must parse structured follow-up actions");
 assert.match(owner, /FOREMAN_FALLBACK_ACTIONS/, "Older messages without action markers must still expose two useful follow-ups");
 assert.match(owner, /actions\.slice\(0,2\)\.map/, "OWNER chat must render at most two clickable follow-up actions");
+assert.match(ai, /RÈGLE D’OR · PRÉDICTIONS & ACTIONS/, "AI Command Center must expose the golden rule");
+assert.match(ai, /onClick=\{\(\)=>setTab\("workflows"\)\}/, "Golden-rule automation action must navigate to workflows");
+assert.match(ai, /onClick=\{\(\)=>setTab\("architecture"\)\}/, "Golden-rule architecture action must navigate to architecture");
 
 console.log("OWNER UI smoke checks passed: route initialization, all AI sections, mobile navigation, identity and dashboard layout.");
