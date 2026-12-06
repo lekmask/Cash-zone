@@ -11,7 +11,6 @@ on:
       - "Secret scan"
       - "CASH ZONE - PR Review Agent"
     types: [completed]
-    branches: [main]
 
 permissions:
   contents: read
