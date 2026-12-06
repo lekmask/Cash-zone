@@ -480,6 +480,16 @@ export default function OwnerStudio() {
 
 
 
+  const prepareTaskFromChat = (assistantText) => {
+    const prompt = String(assistantText || "").trim().slice(0, 5000);
+    if (!prompt) return;
+    setTaskTitle("Suite du fil Contremaître");
+    setTaskPrompt(prompt);
+    setTaskCategory("GENERAL");
+    setSection("Tâches");
+    setNotice("Brouillon de tâche préparé depuis le fil. Vérifie-le puis confirme son envoi.");
+  };
+
   const sendToAgent = async (event, suggestedText = null) => {
     event?.preventDefault?.();
     const message = String(suggestedText ?? chatPrompt).trim();
@@ -851,7 +861,7 @@ export default function OwnerStudio() {
               {item.role==="assistant"&&index===chat.length-1&&!chatBusy&&<div className="om-chat-quick-actions">
                 <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")}>Continuer</button>
                 <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")}>Appliquer la solution</button>
-                <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")}>Autre solution</button>
+                <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")}>Autre solution</button><button type="button" onClick={()=>prepareTaskFromChat(item.text)}>Préparer une tâche</button>
               </div>}
             </article>)}
             {chatBusy&&<p className="om-muted">Les équipes analysent en parallèle et consolident leurs rapports…</p>}
