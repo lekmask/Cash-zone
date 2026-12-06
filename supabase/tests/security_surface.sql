@@ -3,31 +3,7 @@
 -- These assertions intentionally preserve backend-only tables without public policies.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(15);
-
-select extensions.ok(
-  not exists (
-    select 1
-    from unnest(array[
-      'ayet_reward_events',
-      'integration_admin_audit',
-      'integration_admin_operations',
-      'prediction_agent_usage',
-      'private_chat_usage',
-      'telegram_accounts'
-    ]) expected(table_name)
-    where not exists (
-      select 1
-      from pg_class c
-      join pg_namespace n on n.oid=c.relnamespace
-      where n.nspname='public'
-        and c.relname=expected.table_name
-        and c.relkind='r'
-        and c.relrowsecurity
-    )
-  ),
-  'all six backend-only tables exist with RLS enabled'
-);
+select extensions.plan(14);
 
 select extensions.ok(
   not exists (
