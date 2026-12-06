@@ -190,3 +190,7 @@ Le rapport complet des 309 handlers, avec fichier, ligne, événement, type d'ac
 docs/audit/2026-12-06-ui-interaction-inventory.json
 
 Résumé du run 47613855068 : 91 références de fonction/prop et 218 callbacks inline; 192 Click, 80 Change, 6 Notice, 1 Navigate, 28 Submit, 2 MouseDown. Aucun handler vide et aucun avertissement statique. Les références de fonction/prop doivent encore être reliées à leur implémentation ou au contrat de prop; la cartographie n'exécute pas le code.
+
+## Vérification des références directes
+
+Le rapport JSON inclut maintenant un contrôle source heuristique des références de fonction/prop : 91 occurrences sur 79 paires fichier/symbole; 91/91 correspondent à une déclaration de fonction, variable, import ou prop destructurée dans le même fichier; 0 référence non résolue. Ce contrôle n'est pas un type-checker et ne prouve pas l'exécution runtime.
