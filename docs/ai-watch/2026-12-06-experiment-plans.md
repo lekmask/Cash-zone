@@ -399,15 +399,15 @@ Les iPhones ne doivent pas appeler directement les tables Supabase ni transporte
 
 ### 14.4 Découverte du catalogue d'intégrations ChatGPT
 La recherche a retourné des intégrations disponibles mais non installées :
-- **OpenAI Developers** : documentation et bonnes pratiques de développement IA/agents.
-- **Stripe** : intégration, SDK et conseils pour les paiements.
-- **PostHog** : analytics produit, feature flags, erreurs, logs et métriques LLM.
-- Autres candidats visibles : Firebase, Railway, Vercel, Datadog, Google Calendar, Notion, Trello, monday.com, Zoom, Windsor.ai, Supermetrics, Render, MongoDB Atlas, Power BI et outils marketing.
+- **OpenAI Developers** : documentation et bonnes pratiques de développement IA/agents (indiqué installé dans le catalogue au dernier contrôle).
+- **Stripe** : intégration, SDK et conseils pour les paiements (disponible, non installé).
+- **PostHog** : analytics produit, feature flags, erreurs, logs et métriques LLM (disponible, non installé).
+- Autres candidats visibles : Datadog, Vercel, Render, Railway, Firebase, MongoDB Atlas, Redis, Amplitude, Klaviyo, Zoom, Windsor.ai (350+ sources marketing/analytics annoncées), Supermetrics, Power BI, Google Calendar, Notion, Trello, monday.com et Box.
 
 Disponibilité :
 - Gmail est indiqué installé.
 - Google Drive, Google Contacts et BigQuery sont désactivés par l'administrateur.
-- Google Calendar, Stripe, OpenAI Developers et PostHog sont disponibles mais non installés.
+- Google Calendar, Stripe et PostHog sont disponibles mais non installés; OpenAI Developers est désormais indiqué installé. Installation du connecteur ne prouve pas qu'une clé API ou un projet CASH ZONE soit lié.
 - La recherche n'a pas retourné de connecteur Blomp, Telegram ou Anthropic dans cette sélection. Cela ne prouve pas qu'aucune intégration tierce ou méthode API ne puisse exister.
 - Des suggestions de connexion OpenAI Developers, Stripe et PostHog ont été soumises; l'utilisateur doit effectuer chaque connexion et accorder les permissions nécessaires. Aucune connexion n'est considérée comme établie avant confirmation.
 
@@ -457,3 +457,13 @@ Avant raccordement : vérifier identité du fournisseur, source officielle, prop
 
 ### Statut de cette revue
 Revue statique du diff et comparaison avec l'état live. Aucun test physique, aucune migration distante, aucun déploiement, aucun merge. Les contrôles CI réussis sont des preuves de pipeline, pas une preuve d'exploitation en production.
+
+
+## 17. Actualisation catalogue prestataires et clôture de la passe 12
+
+- Recherche complémentaire du catalogue : Datadog, Vercel, Render, Railway, Firebase, MongoDB Atlas, Redis, Amplitude, Klaviyo, Zoom, Windsor.ai, Supermetrics, Power BI, Box et d'autres intégrations marketing/analytics sont repérés comme candidats disponibles. Ils ne sont pas tous nécessaires au runtime CASH ZONE; le Centre OWNER doit les classer par besoin, coût, risque et propriétaire avant toute installation.
+- OpenAI Developers apparaît maintenant comme installé dans le catalogue ChatGPT. Cela n'établit pas à lui seul une connexion à une clé API CASH ZONE, ni un routage de requêtes depuis l'application.
+- Stripe et PostHog restent disponibles mais non installés dans le catalogue au dernier contrôle. Aucun secret fournisseur n'a été lu ni configuré.
+- Le registre reste la source documentaire centrale; la centralisation technique dans l'application nécessitera ensuite un bus d'intégration côté serveur, une table de registre fournisseur, un contrôle de permissions par outil, un journal d'exécution et des adaptateurs testés. Ne pas exposer les clés fournisseurs dans les iPhones.
+- Revue du diff PR #367 complétée et commentée. Les checks GitHub du head PR sont terminés success pour Workers Builds, build-and-smoke-test, Verify and build, replay migrations local jetable et Secret scan; Publish to GitHub Pages, Automated PR risk review et Supabase Preview sont skipped. PR #367 reste open/draft/non-merged, mergeable_state clean.
+- Les checks réussis n'effacent pas les blocages : Edge Function owner-device-command absente du Supabase live; migration 20261206020000 non appliquée; Worker cash-zone-owner-gateway absent du compte Cloudflare; historique Supabase live en retard; aucune attestation matérielle ni test physique indépendant SE/13.
