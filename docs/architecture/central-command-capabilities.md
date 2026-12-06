@@ -24,9 +24,36 @@ La commande centrale **« Faire toutes ces tâches »** est l'entrée unique des
 14. **Traçabilité** — maintenir un registre des tâches, décisions, statuts, HEAD, workflows, résultats, PR et blocages ; lier chaque statut PROUVÉ à une preuve.
 15. **Rapports** — fournir état global, priorités, travaux terminés, en cours, bloqués, risques, coûts, prochaines dépendances et liens directs vers l'application, PR, CI et recette mobile.
 16. **Continuité conversationnelle** — réutiliser les décisions CASH ZONE déjà établies dans les discussions ; garder le projet séparé de SnapCenter AI ; ne pas prétendre fusionner les fils ChatGPT ou synchroniser leurs interfaces.
-19. **Deux commandes centrales indépendantes** — maintenir une commande centrale propre à l'iPhone SE et une autre propre à l'iPhone 13. Elles partagent l'infrastructure, l'architecture, les contrats techniques et les standards, mais conservent chacune leurs ordres, leur contexte conversationnel, leurs décisions, leur suivi et leur responsabilité. Aucune commande ne fusionne, ne réécrit ou ne valide les décisions de l'autre. Les échanges de résultats techniques ne valent pas synchronisation des conversations ; toute tâche déléguée garde sa provenance (SE ou iPhone 13).
-17. **Contrôle des répétitions** — comparer le HEAD et le périmètre avant un test ; ne pas relancer un contrôle inchangé déjà réussi ; revalider si le code, la configuration, l'environnement ou les dépendances ont changé.
-18. **Arrêt sûr** — poursuivre les tâches non protégées ; isoler les tâches bloquées ; expliquer précisément l'approbation ou la preuve manquante ; ne jamais franchir un verrou protégé.
+17. **Deux commandes centrales indépendantes** — maintenir une commande centrale propre à l'iPhone SE et une autre propre à l'iPhone 13. Elles partagent l'infrastructure, l'architecture, les contrats techniques et les standards, mais conservent chacune leurs ordres, leur contexte conversationnel, leurs décisions, leur suivi et leur responsabilité. Aucune commande ne fusionne, ne réécrit ou ne valide les décisions de l'autre. Les échanges de résultats techniques ne valent pas synchronisation des conversations ; toute tâche déléguée garde sa provenance (SE ou iPhone 13).
+18. **Contrôle des répétitions** — comparer le HEAD et le périmètre avant un test ; ne pas relancer un contrôle inchangé déjà réussi ; revalider si le code, la configuration, l'environnement ou les dépendances ont changé.
+19. **Arrêt sûr** — poursuivre les tâches non protégées ; isoler les tâches bloquées ; expliquer précisément l'approbation ou la preuve manquante ; ne jamais franchir un verrou protégé.
+
+## Intégration de l'iPhone 13 — instance indépendante
+
+L'intégration de l'iPhone 13 signifie l'alignement de son instance de commande sur les contrats et services communs CASH ZONE, pas la fusion avec l'instance iPhone SE.
+
+### Identité et séparation obligatoires
+- Identifiant d'instance : `iphone-13` ; l'instance de l'autre appareil reste `iphone-se`.
+- Chaque instance conserve son propre fil ChatGPT, ses instructions de commande, son registre de tâches, ses décisions, ses validations et son historique.
+- Chaque tâche et chaque preuve portent une provenance explicite (`iphone-13` ou `iphone-se`).
+- Les clés de déduplication et identifiants de tâches sont scopés par instance ; une répétition sur un appareil ne doit ni écraser ni annuler une tâche de l'autre.
+- Les agents, APIs, schémas, standards de sécurité, documentation et composants techniques peuvent être communs. Les autorisations et validations restent attachées à leur instance et à l'opération demandée.
+- Une synthèse technique peut être transmise à l'autre instance comme information ; elle ne devient jamais un ordre, une approbation ou une décision de cette instance.
+- Aucun partage de cookies, jetons, session utilisateur ou secret entre appareils. Les tests physiques et les preuves mobiles sont recueillis séparément.
+
+### Commande d'initialisation à recopier dans la discussion iPhone 13
+
+> CASH ZONE — FAIRE TOUTES CES TÂCHES. Cette discussion est la commande centrale indépendante de l'iPhone 13 (instance `iphone-13`). Utilise l'infrastructure, l'architecture, les agents et les standards communs CASH ZONE, mais conserve exclusivement ici les ordres, décisions, tâches, validations et l'historique propres à l'iPhone 13. Ne fusionne ni ne remplace ceux de l'iPhone SE. Préserve la provenance de chaque résultat, coordonne techniquement si utile sans transférer d'autorité, poursuis les chantiers sur branches isolées, vérifie les preuves et arrête-toi avant toute opération protégée nécessitant mon approbation OWNER.
+
+### Critères d'intégration
+- [ ] La discussion iPhone 13 reçoit et conserve sa propre commande d'initialisation.
+- [ ] L'instance iPhone 13 utilise les mêmes références de dépôt, contrats techniques et règles de sécurité.
+- [ ] Le suivi iPhone 13 distingue ses tâches et décisions de celles de l'iPhone SE.
+- [ ] Les clés de tâches/d'idempotence sont isolées par instance lorsque leur périmètre est conversationnel.
+- [ ] Aucun fil ChatGPT, session, ordre ou historique n'est présenté comme synchronisé.
+- [ ] La recette physique iPhone 13 est exécutée séparément selon la matrice mobile ; une intégration documentaire ne vaut pas validation physique.
+
+L'initialisation de la discussion iPhone 13 nécessite que la commande ci-dessus soit envoyée depuis cette discussion. Le présent dépôt ne peut pas écrire dans l'interface ChatGPT ni synchroniser les conversations à distance.
 
 ## Modes de commande
 
