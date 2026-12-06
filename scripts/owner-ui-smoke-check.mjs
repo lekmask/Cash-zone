@@ -51,7 +51,7 @@ assert.match(owner, /function parseForemanMessage/, "OWNER chat must parse struc
 assert.match(owner, /FOREMAN_FALLBACK_ACTIONS/, "Older messages without action markers must still expose two useful follow-ups");
 assert.match(owner, /actions\.slice\(0,2\)\.map/, "OWNER chat must render at most two clickable follow-up actions");
 assert.doesNotMatch(owner, /index===chat\.length-1/, "Every assistant message in the OWNER chat history must retain its two follow-up actions");
-assert.match(owner, /Quelle mission doit-on organiser\?[\s\S]*?Continuer[\s\S]*?Appliquer la solution/, "The empty OWNER chat state must offer its two follow-up actions");
+assert.match(owner, /Quelle mission doit-on organiser\s*\?[\s\S]*?Continuer[\s\S]*?Appliquer la solution/, "The empty OWNER chat state must offer its two follow-up actions");
 assert.doesNotMatch(owner, /Autre solution/, "The OWNER chat must not render a third follow-up action");
 assert.match(ownerCss, /min-height:48px[\s\S]*@media\(max-width:620px\)/, "Follow-up actions must be touch-friendly on both iPhones");
 assert.match(ownerCss, /nth-child\(2\)[\s\S]*color:#ffe49a/, "The second follow-up action must use the CASH ZONE gold contrast");
