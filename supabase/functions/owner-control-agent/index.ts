@@ -408,12 +408,10 @@ Deno.serve(async request => {
     const pairedAssistants = assistantParents
       .map(parent => eligibleRoster.find(specialist => specialist.assistant_of === parent.slug))
       .filter((specialist): specialist is DynamicSpecialist => Boolean(specialist));
-    const topicAssistants = eligibleRoster.filter(specialist =>
-      Boolean(specialist.assistant_of)
-      && (specialist.keywords || []).some(keyword => normalizedPrompt.includes(keyword))
-    );
+    // An adjoint is selected only with its own selected parent; keyword-only
+    // matching could otherwise attach an unrelated assistant to another report.
     const assistantReports = [...new Map(
-      [...pairedAssistants, ...topicAssistants].map(specialist => [specialist.slug, specialist])
+      pairedAssistants.map(specialist => [specialist.slug, specialist])
     ).values()].slice(0, 3);
     const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 6);
 
@@ -472,13 +470,33 @@ Deno.serve(async request => {
       `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nPérimètres des équipes :\n${teamBrief}\n\nProduis une synthèse concise avec preuves, risques et actions sûres.`,
       1000, controller.signal, requestSemaphore, authToken
     );
-    const permittedSpecialists: DynamicSpecialist[] = [];
-    for (const specialist of selectedSpecialists) {
+    const permittedPrimary: DynamicSpecialist[] = [];
+    const permittedAssistants: DynamicSpecialist[] = [];
+    const blockedAssistantReports: Array<{ role: string; task: string; text: string; ok: boolean; assistant_of?: string | null }> = [];
+
+    // Primary-role authorization remains mandatory for the requested analysis.
+    for (const specialist of selectedPrimary) {
       await requireAgentPermission(adminClient, canonicalOwnerId, specialist.slug, "models.select");
-      permittedSpecialists.push(specialist);
+      permittedPrimary.push(specialist);
     }
-    const permittedPrimary = permittedSpecialists.filter(item => !item.assistant_of);
-    const permittedAssistants = permittedSpecialists.filter(item => Boolean(item.assistant_of));
+
+    // Personal assistants are secondary reviewers: a missing grant or failed
+    // permission lookup blocks that assistant only, never the primary report.
+    for (const assistant of assistantReports) {
+      try {
+        await requireAgentPermission(adminClient, canonicalOwnerId, assistant.slug, "models.select");
+        permittedAssistants.push(assistant);
+      } catch (error) {
+        const code = error instanceof Error ? error.message.slice(0, 80) : "ASSISTANT_PERMISSION_CHECK_FAILED";
+        blockedAssistantReports.push({
+          role: assistant.name,
+          task: assistant.instructions,
+          text: `Adjoint bloqué : contrôle de permission ${code}. Aucun appel de modèle effectué.`,
+          ok: false,
+          assistant_of: assistant.assistant_of
+        });
+      }
+    }
     const specialistText = permittedPrimary.length
       ? await askModel(
           apiKey, model,
@@ -490,18 +508,35 @@ Deno.serve(async request => {
 
     const assistantReviewReports = await Promise.all(permittedAssistants.map(async assistant => {
       const parent = permittedPrimary.find(item => item.slug === assistant.assistant_of);
-      const review = await askModel(
-        apiKey, model,
-        `${FOREMAN_RULES} Tu es l’adjoint IA personnel ${assistant.slug}. Périmètre exact : ${assistant.instructions} Tu effectues un second avis indépendant. Tu n'exécutes aucune action.`,
-        `MISSION_ID: ${missionId}\nDemande OWNER :\n${prompt.trim()}\n\nInspecteur :\n${architectureReport}\n\nRapport principal à contre-vérifier (${parent?.slug || "parent non sélectionné"}) :\n${specialistText}\n\nRecherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
-        520, controller.signal, requestSemaphore, authToken
-      );
-      return { role: assistant.name, task: assistant.instructions, text: review, ok: true, mission_id: missionId, assistant_of: assistant.assistant_of };
+      if (!parent) {
+        return {
+          role: assistant.name, task: assistant.instructions,
+          text: "Adjoint bloqué : son agent parent n'est pas présent dans cette mission.",
+          ok: false, mission_id: missionId, assistant_of: assistant.assistant_of
+        };
+      }
+      try {
+        const review = await askModel(
+          apiKey, model,
+          `${FOREMAN_RULES} Tu es l’adjoint IA personnel ${assistant.slug}. Périmètre exact : ${assistant.instructions} Tu effectues un second avis indépendant. Tu n'exécutes aucune action.`,
+          `MISSION_ID: ${missionId}\\nDemande OWNER :\\n${prompt.trim()}\\n\\nInspecteur :\\n${architectureReport}\\n\\nRapport principal à contre-vérifier (${parent.slug}) :\\n${specialistText}\\n\\nRecherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
+          520, controller.signal, requestSemaphore, authToken
+        );
+        return { role: assistant.name, task: assistant.instructions, text: review, ok: true, mission_id: missionId, assistant_of: assistant.assistant_of };
+      } catch (error) {
+        const code = error instanceof Error ? error.message.slice(0, 80) : "ASSISTANT_MODEL_FAILED";
+        return {
+          role: assistant.name, task: assistant.instructions,
+          text: `Contre-analyse indisponible : ${code}. Le rapport principal est conservé.`,
+          ok: false, mission_id: missionId, assistant_of: assistant.assistant_of
+        };
+      }
     }));
     const teamReports = [{ role: "Responsables consolidés", report: teamReport, agents: [{ role: "Analyse multi-équipe consolidée", ok: true }] }];
     const specialistReports = [
       ...(permittedPrimary.length ? [{ role: "Spécialistes métiers consolidés", task: "Analyse groupée des domaines principaux autorisés", text: specialistText, ok: true, mission_id: missionId }] : []),
-      ...assistantReviewReports
+      ...assistantReviewReports,
+      ...blockedAssistantReports
     ];
     const teamContext = teamReports.map(team =>
       `## ${team.role}\n${team.report}`
