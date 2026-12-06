@@ -125,3 +125,55 @@ Le commit de ce rapport sur la branche documentaire a déclenché le workflow `C
 ## Plan de correction isolé — FREE → POKER
 
 Un plan de correction et une matrice de tests doivent être conservés séparément du code runtime. Aucun correctif SQL n'a été appliqué ni ajouté au dossier des migrations. Cas obligatoires : wallet POKER absent, retry même clé, clé réutilisée avec payload différent, deux appels concurrents, rollback, ledger exact, montant nul/négatif/NaN, et cohérence FREE + POKER.
+
+
+## Compléments de vérification — relevé Supabase approfondi du 7 décembre 2026
+
+Contrôles SQL en lecture seule et Supabase Advisor. Aucun appel de RPC métier, DML, DDL, migration ou changement de configuration n'a été exécuté.
+
+### Advisor — compteurs observés
+- 35 fonctions SECURITY DEFINER exécutables par authenticated (alerte Supabase ; chaque fonction doit être évaluée selon son contrôle interne).
+- 17 groupes de politiques permissives multiples pour authenticated / SELECT.
+- 27 tables du schéma public avec RLS activé et sans policy explicite.
+- Protection Leaked Password Protection toujours signalée désactivée.
+- 13 clés étrangères non indexées et 20 index signalés inutilisés dans ce relevé ; ne pas créer/supprimer d'index sans revue du workload et plan de migration distinct.
+
+### Tables RLS sans policy — grants
+La lecture des ACL des 27 tables sans policy n'a trouvé aucun privilège direct de table pour anon ou authenticated. Les privilèges observés sont ceux du propriétaire PostgreSQL et, selon la table, de service_role (SELECT seul ou droits d'écriture complets). Cela soutient l'hypothèse d'un accès backend-only / default-deny côté API pour ces tables, mais ne remplace pas un test d'accès avec des JWT synthétiques ni l'audit des RPC/Edge Functions qui les utilisent.
+
+### Politiques multiples — prédicats inspectés
+- wallets et transactions : lecture par propriétaire, plus lecture OWNER via is_privileged() ; cette fonction délègue à is_owner(), qui vérifie l'appartenance OWNER et le claim AAL2.
+- withdrawals : lecture propriétaire et lecture OWNER ; la seconde utilise is_owner().
+- poker_tables : lecture publique limitée aux tables FREE actives ; lecture REAL limitée à un compte privilégié et à real_money_authorized=true. La policy de gestion exige également is_privileged().
+- poker_games : lecture publique limitée au mode FREE ; gestion privilégiée via is_privileged().
+- owner_bonuses : les deux policies OWNER observées utilisent le même prédicat AAL2 + compte OWNER ; elles semblent redondantes, sans preuve d'élargissement d'accès.
+- referral_commissions : lecture propriétaire du parrain et lecture privilégiée ; à couvrir par des tests d'isolation entre deux utilisateurs.
+Ces constats portent sur les tables listées dans la requête ciblée, pas sur l'ensemble des 17 groupes.
+
+### Conversion FREE → POKER — risque confirmé par le schéma
+La colonne transactions.balance_after est nullable. Dans convert_free_to_poker, après verrouillage du wallet FREE, la recherche du wallet POKER n'est pas suivie d'un contrôle FOUND / v_poker.id. Si le wallet POKER manque, l'UPDATE POKER peut toucher zéro ligne ; le débit FREE peut néanmoins être suivi d'une écriture de transaction POKER avec balance_after = NULL, puisque cette colonne l'autorise. Le risque de débit sans crédit est donc confirmé par le chemin statique et la nullabilité du schéma. Aucun appel n'a été lancé sur la base réelle.
+**Blocage P0 :** ne pas utiliser cette RPC avant correctif et tests sur base jetable. Le correctif doit vérifier les deux wallets avant toute mutation, vérifier les lignes affectées, introduire une idempotency key stable et tester retry/concurrence/rollback/ledger. Le facteur FREE/POKER reste 2:1 et ne doit pas changer.
+
+### Bonus OWNER / parrainage — contrat de rôle incohérent à tester
+Les privilèges effectifs confirment :
+- record_owner_bonus : authenticated=false, service_role=true, anon=false.
+- record_referral_commission : mêmes privilèges.
+Mais leurs corps SQL exigent une identité JWT utilisateur : record_owner_bonus lit auth.uid() comme profil OWNER ; record_referral_commission appelle is_privileged(), qui exige OWNER + AAL2 via le JWT. Un appel avec le seul contexte service_role ne fournit normalement pas cette identité utilisateur. Il existe donc un risque élevé d'incompatibilité entre l'ACL service-role-only et les préconditions métier. Aucun appel n'a été tenté. Tester sur base jetable et choisir un contrat explicite (JWT OWNER/AAL2 ou identité OWNER signée/transmise par un service de confiance avec audit), sans ouvrir les RPC aux utilisateurs.
+
+### Fonctions OWNER — contrôles internes revus
+is_owner() vérifie le membre du compte OWNER, le rôle de profil OWNER et le claim JWT aal2. is_owner_aal2() applique également OWNER + AAL2. Les fonctions owner_adjust_wallet, owner_set_user_role et owner_review_withdrawal appellent is_owner(). Leurs contrôles de verrouillage, limites, interdiction d'auto-modification/auto-ajustement et journalisation sont visibles dans le SQL ; aucun test fonctionnel n'a été exécuté.
+
+### Inspector OWNER et clé CI
+La fonction déployée owner-architecture-inspector v10 contient un verrou OWNER_AGENT_ENABLED === "true", un parcours OWNER utilisant auth.getUser puis AAL2, et une voie CI utilisant OWNER_INSPECTOR_INGEST_KEY. La valeur de cette clé n'a pas été lue. L'état réel du feature flag et l'historique d'utilisation de la clé ne sont pas prouvés par cette lecture de code ; rotation/scope et test négatif restent à planifier. Aucun agent n'a été activé.
+
+### Central BLOMP — Advisor
+Le relevé Supabase CENTRAL (mudinaanjnmzsnqeqfvo) signale 5 fonctions SECURITY DEFINER exécutables par authenticated, 15 tables RLS sans policy, 3 clés étrangères non indexées et 14 index inutilisés. Il faut appliquer la même analyse grants + fonctions + appels serveur table par table ; aucun changement n'a été effectué.
+
+### Vercel — journaux de build
+La recherche des événements de build pour les deux déploiements en erreur précédemment identifiés n'a renvoyé aucun événement exploitable. Les causes git_info_fail restent donc non diagnostiquées à partir des journaux disponibles ; aucune nouvelle tentative de déploiement ou rollback n'a été faite.
+
+### Garde-fous et suites
+- Production Supabase, Vercel et Cloudflare : lecture seule.
+- Aucun secret lu ou copié ; aucune rotation effectuée.
+- Aucun PR fusionné, aucune migration, aucun worker/agent activé.
+- Priorités : (P0) bloquer la conversion FREE→POKER tant que le chemin wallet absent n'est pas corrigé et testé en isolé ; (P0) résoudre le contrat d'identité des deux fonctions de bonus ; (P1) tester grants/RLS avec comptes synthétiques ; (P1) analyser les 17 groupes restants et les fonctions SECURITY DEFINER par familles ; (P1) vérifier les journaux CI/backup/restore et les contrôles du canal CI OWNER.
