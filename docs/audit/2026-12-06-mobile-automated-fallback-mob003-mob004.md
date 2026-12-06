@@ -71,3 +71,24 @@ La simulation du clavier ne reproduit pas fidèlement le clavier natif iOS, Voic
 ## Décision de sécurité
 
 Aucune modification de production, migration, écriture Supabase, stockage Blomp, déploiement Worker ou activation d'agent n'est autorisée par cette procédure. Cette branche ne contient qu'un document de procédure et ne change aucun comportement applicatif.
+
+
+## Addendum — résultats CI réels du 6 décembre 2026
+
+Les sections « état actuel » ci-dessus décrivent l'état au moment de la première rédaction. Depuis, un job CI dédié a été ajouté dans `.github/workflows/mobile-validation.yml`, avec assertions dans `scripts/mobile-validation.test.mjs`.
+
+### Résultats exécutés
+- Run GitHub Actions : [47612617706](https://github.com/lekmask/Cash-zone/actions/runs/47612617706) — conclusion `success`.
+- Second run de validation sur le même commit : [47612611408](https://github.com/lekmask/Cash-zone/actions/runs/47612611408) — conclusion `success`.
+- Installation `npm ci` : réussie.
+- Build Vite sans variables d'accès Supabase : réussi.
+- Assertions MOB-003 responsive / safe-area / reduced-motion / focus : réussies.
+- Assertions MOB-004 sur les contrats de formulaire, anti-double-submit, feedback accessible, présence des appels de restauration et déconnexion : réussies.
+- Garde-fou du workflow : aucune URL/clé Auth de production, clé service_role, commande de migration/push ou déploiement de fonction dans le job.
+
+### Statuts mis à jour
+- MOB-003 : `CI_PASS_STATIC_CONTRACT` — les règles CSS et garde-fous déclarés dans le code ont passé les assertions CI. Aucun navigateur headless ni rendu DOM multi-viewport n'a été exécuté ; clavier natif iOS et appareil physique restent `DEVICE_UNVERIFIED`.
+- MOB-004 : `CI_PASS_STATIC_CONTRACT` — le contrat du code Auth a passé les assertions statiques. Aucun échange Auth réel, session Supabase, persistance après rechargement ni déconnexion sur backend n'a été exécuté ; intégration Auth réelle reste `BLOCKED` tant qu'une préproduction isolée n'est pas disponible.
+- iPhone SE et iPhone 13 : validation physique toujours `DEVICE_UNVERIFIED`.
+
+Les deux premières tentatives du nouveau job ont échoué sur une expression régulière mal échappée dans le test MOB-003. Le script a été corrigé ; les deux runs indiqués ci-dessus sont les exécutions réussies après correction. Aucun accès Auth en production, aucune migration et aucune écriture de données de production n'ont été effectués.
