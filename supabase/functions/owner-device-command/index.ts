@@ -176,7 +176,7 @@ Deno.serve(async request => {
     if (error) return json(503, { error: "Journal partagé indisponible." }, cors);
     const { data: events, error: eventError } = await admin.from("owner_device_command_events")
       .select("id,command_id,event_type,actor_user_id,actor_device_id,details,created_at")
-      .eq("owner_id", ownerId).order("id", { ascending: true }).limit(250);
+      .eq("owner_id", ownerId).order("id", { ascending: false }).limit(250);
     if (eventError) return json(503, { error: "Événements du journal indisponibles." }, cors);
     const { data: devices, error: devicesError } = await admin.from("owner_devices")
       .select("device_id,canonical_label,enrolled_at,last_seen_at,revoked_at")
