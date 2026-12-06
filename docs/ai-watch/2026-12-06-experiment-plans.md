@@ -213,3 +213,40 @@ Les essais iPhone ne sont pas exécutés par ce plan. Le registre de preuve doit
 - Documenter le futur modèle d'intégration : app dédiée, permissions minimales, tokens à durée limitée, rotation, audit et révocation.
 - Aucun jeton ni app n'est créé ou inspecté par le protocole actuel.
 - L'intégration doit passer par le gateway sécurisé et ne jamais permettre aux deux consoles mobiles d'appeler directement les APIs privilégiées.
+
+
+## Complément de validation — identité, alertes et compatibilité des modèles
+
+### A. Alerte conditionnelle GitHub Copilot — échéance 14 décembre 2026
+- Dans un clone read-only ou par inspection documentaire autorisée, repérer toute configuration de modèle Copilot explicitement versionnée.
+- Ne pas lire de secrets, variables d'environnement, paramètres privés d'organisation ni tokens.
+- Si une configuration versionnée référence Claude Fable 5, Claude Haiku 4.5, Gemini 3.8 Flash, Gemini 4 Argon, Grok 4.6 ou Kimi K3, créer une alerte OWNER avec le fichier et la ligne; ne pas corriger automatiquement.
+- Si aucun usage n'est visible, consigner « aucun usage prouvé dans le dépôt » et ne pas conclure sur l'organisation GitHub.
+
+### B. Tests de file checks sur fixtures
+- Générer fixtures bénignes, fichiers malformés, fichiers trop volumineux et fichiers contenant des marqueurs de données sensibles fictives.
+- Évaluer détection, faux positifs, latence, auditabilité et absence de conservation après refus.
+- Comparer le contrôle local du gateway et un éventuel hook fournisseur sans envoyer de fichier réel.
+- Aucun endpoint Anthropic n'est créé ou configuré.
+
+### C. Tests de métriques / alertes
+- Produire des métriques synthétiques de latence, taux d'erreur, dépassement de budget et taux de refus.
+- Tester seuils, hystérésis, déduplication, escalade et retour à l'état normal.
+- Éviter les notifications vers des canaux réels; vérifier les logs sans données personnelles.
+- Toute connexion à une API Admin ou service de production nécessite autorisation OWNER distincte.
+
+### D. Revue indépendante SE / iPhone 13
+- Vérification documentaire des critères : identité logique propre, corrélation ID, session séparée, chemin gateway, refus AAL2, refus rôle non OWNER, refus replay.
+- Aucun test physique ni accès aux appareils n'a été exécuté dans cette tâche.
+- La preuve de validation doit être collectée séparément pour chaque téléphone et approuvée par OWNER.
+
+## Matrice de sortie des validations
+
+| Contrôle | iPhone SE | iPhone 13 | État actuel |
+|---|---|---|---|
+| Identité distincte | fiche SE requise | fiche 13 requise | En attente |
+| Session isolée | preuve séparée | preuve 13 | En attente |
+| Routage gateway | trace SE | trace 13 | En attente |
+| Refus AAL2 insuffisant | preuve SE | preuve 13 | En attente |
+| Refus replay / double soumission | preuve SE | preuve 13 | En attente |
+| Approbation OWNER | décision séparée | décision séparée | En attente |
