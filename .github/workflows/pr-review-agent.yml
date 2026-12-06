@@ -27,9 +27,11 @@ jobs:
     steps:
       - name: Inspect changed files and publish review
         uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
         with:
           script: |
-            const prNumber = Number(core.getInput('pr_number'));
+            const prNumber = Number(process.env.PR_NUMBER);
             if (!Number.isSafeInteger(prNumber) || prNumber <= 0) throw new Error('Invalid PR number');
             const { data: pr } = await github.rest.pulls.get({ owner: context.repo.owner, repo: context.repo.repo, pull_number: prNumber });
             if (pr.state !== 'open' || pr.draft) throw new Error('The selected PR must be open and ready for review');
