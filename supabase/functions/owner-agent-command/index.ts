@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { hasRecentAal2 } from "../_shared/owner-mfa.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 
@@ -61,7 +61,7 @@ Deno.serve(async request => {
     .select("role").eq("id", auth.user.id).maybeSingle();
   if (profileError) return response(503, { error: "Contrôle OWNER indisponible." }, headers);
   if (profile?.role !== "OWNER") return response(403, { error: "Accès réservé à OWNER." }, headers);
-  if (!hasAal2(token)) return response(403, {
+  if (!hasRecentAal2(token)) return response(403, {
     code: "OWNER_MFA_REQUIRED", error: "Une session OWNER AAL2 récente est requise."
   }, headers);
 
