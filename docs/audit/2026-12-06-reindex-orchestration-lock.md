@@ -135,7 +135,7 @@ La documentation communautaire décrit également un accès Swift v2 via `https:
 
 ## 4. Verrouillage serveur appliqué à CASH ZONE
 
-Migrations appliquées : `20261205234948_freeze_ai_orchestration_structure` et `20261205235728_freeze_owner_specialist_roster`.
+Migrations appliquées : `20261205234948_freeze_ai_orchestration_structure`, `20261205235728_freeze_owner_specialist_roster` et `20261206000122_owner_architecture_inspector_readonly`.
 
 Tables désormais en lecture seule pour les rôles API et `service_role` :
 - `ai_agent_registry`
@@ -146,7 +146,7 @@ Tables désormais en lecture seule pour les rôles API et `service_role` :
 - `owner_architecture_config_revisions`
 - `owner_agent_specialists` (registre secondaire des spécialistes)
 
-Le RPC `owner_architecture_inspect` a également perdu EXECUTE pour `service_role`, afin qu'il ne puisse plus resynchroniser le registre secondaire. Un futur inspecteur devra séparer strictement les instantanés de diagnostic de toute écriture de roster.
+Le RPC `owner_architecture_inspect` a été remplacé par une version strictement non mutante du roster : il lit les métadonnées et peut seulement ajouter un instantané d'audit dans `owner_architecture_snapshots`. Le rôle `service_role` n'a aucun DML direct sur cette table ; seul le RPC contrôlé peut y ajouter un instantané. Le registre `owner_agent_specialists` reste en lecture seule.
 
 Le rôle `service_role` conserve SELECT pour les écrans de consultation et les audits, mais n'a plus INSERT/UPDATE/DELETE. Les fonctions serveur qui pouvaient réécrire l'organisation ont perdu EXECUTE pour `service_role` :
 - `owner_save_architecture_config`
