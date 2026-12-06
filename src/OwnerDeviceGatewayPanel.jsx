@@ -164,6 +164,18 @@ export default function OwnerDeviceGatewayPanel({ supabase, session }) {
     {error && <p className="om-error" role="alert">{error}</p>}
 
     <section className="om-panel">
+      <header><div><small>JOURNAL DES COMMANDES</small><h3>Historique partagé</h3></div><Clock3 size={18}/></header>
+      {commands.map(command => <article className="om-task" key={command.id}>
+        <div className="om-task-head"><b>Ordre {command.request_id.slice(0, 8)}</b><span className="om-status">{command.task_status || command.status}</span></div>
+        <p>{command.command_text}</p>
+        <small>{new Date(command.created_at).toLocaleString("fr-FR")} · appareil {command.device_id.slice(0, 12)}</small>
+        {command.task_result && <details><summary>Résultat du worker</summary><p>{command.task_result}</p></details>}
+        {command.task_error_code && <small className="om-error">Code : {command.task_error_code}</small>}
+      </article>)}
+      {enrollment && commands.length === 0 && <p className="om-muted">Aucun ordre transmis depuis les deux appareils.</p>}
+    </section>
+
+    <section className="om-panel">
       <header><div><small>VALIDATION SÉPARÉE</small><h3>Ordres en attente du pilotage</h3></div>
         <button className="om-button secondary" type="button" onClick={loadCommands} disabled={!enrollment || loading}><RefreshCw size={14}/>{loading ? "Actualisation…" : "Actualiser"}</button>
       </header>
