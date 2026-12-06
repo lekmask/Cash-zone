@@ -3,7 +3,7 @@
 -- catalog, authorization boundary and role metadata without requiring a fake OWNER.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(17);
+select extensions.plan(19);
 
 select extensions.ok(
   exists (select 1 from information_schema.columns where table_schema='public' and table_name='ai_agent_registry' and column_name='job_title')
@@ -66,10 +66,17 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  to_regprocedure('public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)') is not null
-  and not has_function_privilege('authenticated','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE')
-  and has_function_privilege('service_role','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE'),
-  'only service role can synchronize grants after OWNER verification'
+  to_regprocedure('public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)') is not null,
+  'OWNER permission synchronizer wrapper exists'
+);
+select extensions.ok(
+  not has_function_privilege('authenticated','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE')
+  and not has_function_privilege('anon','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE'),
+  'client roles cannot execute the OWNER permission synchronizer'
+);
+select extensions.ok(
+  has_function_privilege('service_role','public.owner_sync_ai_agent_permissions(uuid,uuid,jsonb,jsonb)','EXECUTE'),
+  'service_role can execute the OWNER permission synchronizer'
 );
 
 select extensions.ok(
