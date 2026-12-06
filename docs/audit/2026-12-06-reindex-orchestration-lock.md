@@ -173,7 +173,30 @@ Cette protection s'applique aux chemins applicatifs/API et aux Edge Functions ut
 6. **Préparer les tests réels Blomp :** protocole S3/AES-GCM/SHA-256/restauration défini ; Blomp annonce officiellement S3 et Swift, mais l'endpoint S3 présent dans le code reste à confirmer dans le compte. Test réel bloqué par l'absence de comptes et de secrets fournisseur configurés.
 7. **Recette bout-en-bout :** non passée ; elle dépend de la passerelle, du runtime, de l'activation OWNER et des comptes Blomp testés.
 
-## 6. Risques et suites
+## 6. Revue des alertes de sécurité Supabase
+
+### Fonctions SECURITY DEFINER
+
+| Projet | Total | Exécutables par authenticated | Exécutables par anon | Sans search_path explicite |
+|---|---:|---:|---:|---:|
+| CASH ZONE | 55 | 35 | 0 | 0 |
+| BLOMP | 5 | 5 | 0 | 0 |
+
+Les fonctions observées ont un `search_path` défini. Cela ne suffit pas à valider leur logique : les 35 fonctions CASH ZONE et les 5 fonctions BLOMP accessibles à `authenticated` doivent être relues individuellement pour confirmer les contrôles d'identité, de propriétaire, de portée et d'entrée. Aucune révocation massive n'a été appliquée.
+
+### RLS sans policy
+
+- CASH ZONE : 27 tables signalées.
+- BLOMP : 15 tables signalées, dont des tables du schéma privé `blump_private`.
+
+RLS activé sans policy signifie refus par défaut pour les rôles soumis à RLS. Les tables privées BLOMP observées ne donnent pas de privilèges DML à `anon`, `authenticated` ou `service_role`. Ne pas ajouter de policy générique pour faire disparaître l'alerte.
+
+### Autres alertes
+
+- La protection Supabase Auth contre les mots de passe compromis est désactivée sur CASH ZONE. C'est à activer après validation de la politique de connexion et du parcours de récupération.
+- Les quatre Edge Functions CASH ZONE avec `verify_jwt=false` ont des mécanismes spécifiques repérés dans le code : initData Telegram signé, HMAC partenaire, association OWNER AAL2, et clé CI dédiée/OWNER AAL2 pour l'inspecteur. L'inspecteur ne peut plus écrire dans le registre secondaire depuis le verrouillage.
+
+## 7. Risques et suites
 
 - Réconcilier les migrations BLOMP : 9 migrations sont appliquées en base, alors que le dépôt ne contient que 5 fichiers de migration et que plusieurs versions ne correspondent pas exactement. Ne pas appliquer de migration BLOMP avant réconciliation.
 - Revoir individuellement les 35 fonctions `SECURITY DEFINER` de CASH ZONE exécutables par `authenticated`. Les fonctions ne doivent pas être révoquées en masse sans vérifier leurs contrats métier.
@@ -183,6 +206,6 @@ Cette protection s'applique aux chemins applicatifs/API et aux Edge Functions ut
 - Activer l'accès OWNER BLOMP via l'invitation en attente, puis valider AAL2.
 - Réconcilier le compte de 57 rôles documentés avec les 56 entrées live sans créer ni supprimer de rôle sans décision OWNER.
 
-## 7. Périmètre de sécurité
+## 8. Périmètre de sécurité
 
 Cette opération n'a modifié aucun solde, portefeuille, transaction, profil, compte Telegram, données de missions, compte fournisseur Blomp, clé secrète, route de stockage ou fichier utilisateur. Aucun déploiement frontend, aucun merge de cette branche et aucun déploiement de la passerelle n'ont été effectués.
