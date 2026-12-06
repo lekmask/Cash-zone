@@ -151,3 +151,10 @@ La migration et les tests idempotence de PR #359 sont validés sur le stack jeta
 | 075–080 | Recette physique appareils et Telegram | EN ATTENTE APPAREIL | aucune preuve matérielle reçue |
 
 **Important :** les tests CI de #354 et #359 valident des scénarios isolés spécifiques. Ils ne certifient pas l'ensemble des étapes de leur lot, l'environnement réel Blomp, le parcours utilisateur complet ou la production.
+
+
+## Addendum — réconciliation des sources SQL (#337)
+
+Commit testé `d6d931398ebd8e5d41e59959c45fa7cfcf141ee1` : Quality run `47592661151` SUCCESS; Secret scan `47592661178` SUCCESS; replay local `47592661149`, job `145902372810` SUCCESS; Pages build `47592661203`, job `145902372804` SUCCESS et publication `145902447254` SKIPPED. Le rapport #337 documente 73 fichiers SQL rejoués, 17 fichiers pgTAP et 191 assertions sans échec sur stack jetable.
+
+Ce résultat clôt le test isolé de la branche #337 uniquement. Les 11 migrations locales en attente restent à examiner individuellement; aucune équivalence SQL de production ni migration distante n'est certifiée.
