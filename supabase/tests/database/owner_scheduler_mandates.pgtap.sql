@@ -1,10 +1,12 @@
 begin;
-select plan(6);
+select plan(8);
 select has_table('public','owner_agent_scheduler_mandates','mandate table exists');
 select has_column('public','owner_agent_scheduler_mandates','owner_id','mandate scoped to owner');
 select has_column('public','owner_agent_scheduler_mandates','expires_at','mandate expiry is mandatory');
 select has_column('public','owner_agent_scheduler_mandates','revoked_at','mandate revocation is tracked');
 select ok(not has_table_privilege('authenticated','public.owner_agent_scheduler_mandates','SELECT'),'authenticated cannot read mandate records directly');
 select ok(has_table_privilege('service_role','public.owner_agent_scheduler_mandates','SELECT'),'service role can read mandate records');
+select has_table('public','owner_agent_scheduler_mandate_audit','mandate lifecycle audit table exists');
+select ok(not has_table_privilege('authenticated','public.owner_agent_scheduler_mandate_audit','SELECT'),'authenticated cannot read mandate audit directly');
 select * from finish();
 rollback;
