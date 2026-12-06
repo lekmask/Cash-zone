@@ -188,10 +188,16 @@ Deno.serve(async request => {
     if (!await verifyDeviceSignature(device.public_key_jwk, signature, signedPayload)) {
       return json(403, { error: "Signature de l'appareil invalide." }, cors);
     }
-    const { data, error } = await admin.from("owner_devices").update({ revoked_at: new Date().toISOString() })
-      .eq("owner_id", ownerId).eq("device_id", targetId).is("revoked_at", null).select("device_id").maybeSingle();
-    if (error) return json(503, { error: "Révocation indisponible." }, cors);
-    if (!data) return json(404, { error: "Appareil actif introuvable." }, cors);
+    const { data, error } = await admin.rpc("owner_device_revoke_device", {
+      p_owner_id: ownerId, p_actor_user_id: auth.user.id,
+      p_actor_device_id: deviceId, p_target_device_id: targetId
+    });
+    if (error) {
+      if (error.code === "42501") return json(403, { error: "Révocation non autorisée." }, cors);
+      console.error("OWNER device revocation failed", error.code || "unknown");
+      return json(503, { error: "Révocation non enregistrée dans le journal." }, cors);
+    }
+    if (data !== true) return json(404, { error: "Appareil actif introuvable." }, cors);
     return json(200, { ok: true, revoked_device_id: targetId }, cors);
   }
 
