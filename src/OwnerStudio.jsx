@@ -534,14 +534,17 @@ export default function OwnerStudio() {
         .order("created_at", { ascending: true })
         .limit(100);
       if (historyError) throw historyError;
-      setChat((rows || []).map(row => ({
+      const refreshedChat = (rows || []).map(row => ({
         id: row.id,
         request_id: row.request_id,
         role: row.role,
         text: row.content,
         created_at: row.created_at,
-        ...(row.role === "assistant" && row.request_id === requestId ? { hierarchy: data?.hierarchy } : {})
-      })));
+        ...(row.role === "assistant" && row.request_id === requestId
+          ? { hierarchy: data?.hierarchy, archive_status: data?.archive_status || "pending" }
+          : {})
+      }));
+      setChat(refreshedChat);
     } catch (error) {
       setChat(previous);
       setChatPrompt(message);
@@ -857,7 +860,7 @@ export default function OwnerStudio() {
                 <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")} disabled={!chatConversationId||chatBusy}>Autre solution</button>
               </div>
             </div>}
-            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}
+            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}{item.archive_status&&<small>Archive Blomp : {item.archive_status==="archived"?"archivée": "en attente de validation du stockage"}</small>}
               {item.role==="assistant"&&index===chat.length-1&&!chatBusy&&<div className="om-chat-quick-actions">
                 <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")}>Continuer</button>
                 <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")}>Appliquer la solution</button>
