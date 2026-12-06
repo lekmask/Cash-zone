@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
+import { normalizeOwnerChatSettings } from "../_shared/owner-chat-settings.ts";
 
 type Json = Record<string, unknown>;
 const CATEGORIES = new Set(["CONTENU", "APPARENCE", "ERREUR", "FONCTIONNALITE", "GENERAL"]);
@@ -71,6 +72,38 @@ Deno.serve(async request => {
   const admin = createClient(url, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
+
+  // Preferences are persisted server-side so the OWNER sees the same settings
+  // on both control devices. This endpoint is already guarded by OWNER + AAL2.
+  if (body?.action === "chat_preferences" || body?.action === "save_chat_preferences") {
+    if (body.action === "chat_preferences") {
+      const { data, error } = await admin.from("owner_chat_preferences")
+        .select("response_style,prompt_mode,thread_depth")
+        .eq("owner_id", ownerId).maybeSingle();
+      if (error) return response(503, { error: "Les préférences du chat OWNER sont indisponibles." }, headers);
+      const settings = normalizeOwnerChatSettings(data ? {
+        responseStyle: data.response_style,
+        promptMode: data.prompt_mode,
+        threadDepth: data.thread_depth
+      } : null);
+      return response(200, { ok: true, settings }, headers);
+    }
+
+    const settings = normalizeOwnerChatSettings(body.settings);
+    const { error } = await admin.from("owner_chat_preferences").upsert({
+      owner_id: ownerId,
+      response_style: settings.responseStyle,
+      prompt_mode: settings.promptMode,
+      thread_depth: settings.threadDepth,
+      updated_by: auth.user.id,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "owner_id" });
+    if (error) {
+      console.error("OWNER chat preferences could not be saved.", error.code || "unknown");
+      return response(503, { error: "Les préférences du chat OWNER n'ont pas été enregistrées." }, headers);
+    }
+    return response(200, { ok: true, settings }, headers);
+  }
 
   if (body?.action === "submit") {
     const requestId = typeof body.request_id === "string" ? body.request_id : "";
