@@ -24,6 +24,8 @@ jobs:
     name: Replay migrations in disposable local Supabase
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      SUPABASE_DB_PORT: 55432
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,7 +39,7 @@ jobs:
       - name: Verify local filenames against recorded remote baseline
         run: npm run supabase:migrations:verify
       - name: Start disposable local Supabase stack
-        run: npx --yes supabase@3.5.0 start
+        run: npx --yes supabase@3.5.0 start -x gotrue,postgrest,realtime,storage-api,studio,mailpit,logflare,vector,supavisor,edge-runtime,imgproxy,postgres-meta
       - name: Replay all migrations on the disposable database
         run: npx --yes supabase@3.5.0 db reset --local
       - name: Run database security and schema assertions

@@ -1,0 +1,11 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { isValidMandate } from "./mandate-policy.js";
+const valid = { status:"ACTIVE", aal_level:"aal2", scopes:["automation.workflow.run"], expires_at:"2030-01-01T00:00:00.000Z", revoked_at:null };
+test("accepts active unexpired AAL2 mandate with allowed scope",()=>assert.equal(isValidMandate(valid, Date.parse("2029-01-01")),true));
+test("fails closed for missing mandate",()=>assert.equal(isValidMandate(null),false));
+test("rejects expired mandate",()=>assert.equal(isValidMandate({...valid,expires_at:"2020-01-01T00:00:00Z"},Date.parse("2021-01-01")),false));
+test("rejects non-AAL2 mandate",()=>assert.equal(isValidMandate({...valid,aal_level:"aal1"}),false));
+test("rejects revoked mandate",()=>assert.equal(isValidMandate({...valid,status:"REVOKED",revoked_at:"2029-01-01"},Date.parse("2028-01-01")),false));
+test("rejects missing scope",()=>assert.equal(isValidMandate({...valid,scopes:[]}),false));
+test("rejects invalid expiry",()=>assert.equal(isValidMandate({...valid,expires_at:"not-a-date"}),false));
