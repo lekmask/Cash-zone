@@ -1,0 +1,87 @@
+name: CASH ZONE - General PR and Workflow Agent
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main]
+  workflow_run:
+    workflows:
+      - "CASH ZONE - Quality checks"
+      - "Supabase local migration test"
+      - "Secret scan"
+      - "CASH ZONE - PR Review Agent"
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+  checks: read
+  actions: read
+
+concurrency:
+  group: cash-zone-general-pr-workflow-${{ github.event.pull_request.number || github.event.workflow_run.id }}
+  cancel-in-progress: true
+
+jobs:
+  coordinate:
+    name: Aggregate PR risk and workflow evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout trusted default-branch agent
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+      - name: Run deterministic PR and workflow review
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { summarize } = require("./.github/scripts/pr-workflow-agent.cjs");
+            const event = context.eventName;
+            let prs = [];
+            let workflowRun = null;
+            if (event === "pull_request") {
+              prs = [context.payload.pull_request];
+            } else {
+              workflowRun = context.payload.workflow_run;
+              prs = workflowRun.pull_requests || [];
+              if (!prs.length && workflowRun.head_sha) {
+                const associated = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  commit_sha: workflowRun.head_sha
+                });
+                prs = associated.data;
+              }
+            }
+            for (const pr of prs.slice(0, 10)) {
+              if (!pr || !pr.number || pr.base?.ref !== "main") continue;
+              const { data: files } = await github.rest.pulls.listFiles({
+                owner: context.repo.owner, repo: context.repo.repo,
+                pull_number: pr.number, per_page: 100
+              });
+              const { data: checkData } = await github.rest.checks.listForRef({
+                owner: context.repo.owner, repo: context.repo.repo,
+                ref: pr.head.sha, per_page: 100
+              });
+              const checks = checkData.check_runs || [];
+              const body = summarize({ pr, files, checks, workflowRun });
+              const { data: comments } = await github.rest.issues.listComments({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: pr.number, per_page: 100
+              });
+              const marker = "<!-- cash-zone-general-pr-workflow-agent -->";
+              const existing = comments.find(c => c.user?.type === "Bot" && c.body?.includes(marker));
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner: context.repo.owner, repo: context.repo.repo,
+                  comment_id: existing.id, body
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner, repo: context.repo.repo,
+                  issue_number: pr.number, body
+                });
+              }
