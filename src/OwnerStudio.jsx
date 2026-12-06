@@ -36,7 +36,7 @@ const FOREMAN_FALLBACK_ACTIONS = [
 
 function parseForemanMessage(value) {
   const actions = [];
-  const text = String(value || "").replace(/^\\[\\[ACTION_([12]):\\s*(.*?)\\s*::\\s*(.*?)\\]\\]\\s*$/gm, (_match, number, label, prompt) => {
+  const text = String(value || "").replace(/^\[\[ACTION_([12]):\s*(.*?)\s*::\s*(.*?)\]\]\s*$/gm, (_match, number, label, prompt) => {
     if (actions.length < 2 && label.trim() && prompt.trim()) actions.push({ number: Number(number), label: label.trim(), prompt: prompt.trim() });
     return "";
   }).trim();
