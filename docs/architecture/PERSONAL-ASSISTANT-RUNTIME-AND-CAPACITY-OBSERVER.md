@@ -30,6 +30,7 @@ Cette branche ajoute des composants de code et une migration additive. Elle ne l
 Nouveau rôle : `agent-capacity-orchestrator`, avec son adjoint `assistant-agent-capacity-orchestrator`.
 
 - Les deux rôles sont insérés dans le registre en `CONFIGURED`, jamais activés par la migration.
+- Ils sont également ajoutés au catalogue `owner_agent_specialists` avec `status = ACTIVE` pour être sélectionnables par l'inspecteur. Ce statut de catalogue ne signifie pas que leur runtime est actif : `ai_agent_registry.runtime_status` reste `CONFIGURED`.
 - Le runtime mesure la file `REQUESTED`, les tâches `PROCESSING`, les baux actifs et les états des rôles.
 - Le plafond observé de deux tâches simultanées correspond à la limite déjà imposée par `owner_agent_claim_task`.
 - Chaque observation est conservée dans `owner_agent_capacity_observations`, table RLS, sans accès direct client et avec droits serveur limités à SELECT/INSERT.
@@ -66,8 +67,9 @@ L'orchestrateur peut recommander une vérification de file, de dépendances, de 
 
 ## Étapes obligatoires avant activation
 
-1. Vérifier la migration contre le schéma distant exact et l'historique Supabase.
-2. Exécuter les tests SQL et les contrôles de politique dans une base de staging.
-3. Vérifier le journal de mission et les invocations d'adjoints sur une mission de test.
-4. Activer le MFA OWNER AAL2 si nécessaire, puis faire approuver séparément toute activation de rôle.
-5. Déployer uniquement après revue OWNER et validation des tests.
+1. Utiliser une base de staging dédiée. La base `central-blump` n'est pas une base de staging CASH ZONE.
+2. Vérifier la migration contre le schéma distant exact et l'historique Supabase ; appliquer d'abord les migrations préalables manquantes, notamment celle qui crée `owner_agent_task_events`.
+3. Exécuter les tests SQL et les contrôles de politique dans cette base de staging.
+4. Vérifier le journal de mission et les invocations d'adjoints sur une mission de test.
+5. Activer le MFA OWNER AAL2 si nécessaire, puis faire approuver séparément toute activation de rôle.
+6. Déployer uniquement après revue OWNER et validation des tests.
