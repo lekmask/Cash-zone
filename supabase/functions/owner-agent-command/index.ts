@@ -5,7 +5,6 @@ import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 
 type Json = Record<string, unknown>;
 const CATEGORIES = new Set(["CONTENU", "APPARENCE", "ERREUR", "FONCTIONNALITE", "GENERAL"]);
-const DEVICES = new Set(["iphone-se", "iphone-13", "unknown"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const publishableKey = () => {
