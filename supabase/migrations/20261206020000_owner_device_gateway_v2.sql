@@ -431,4 +431,57 @@ $function$;
 revoke all on function public.owner_device_revoke_device(uuid,uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function public.owner_device_revoke_device(uuid,uuid,uuid,uuid) to service_role;
 
+
+-- Keep command status and journal synchronized with the worker's terminal task state.
+alter table public.owner_device_command_events
+  drop constraint if exists owner_device_command_events_event_type_check;
+alter table public.owner_device_command_events
+  add constraint owner_device_command_events_event_type_check
+  check (event_type in (
+    'COMMAND_RECEIVED','COMMAND_DEDUPLICATED','PILOTAGE_APPROVED',
+    'PILOTAGE_REJECTED','DEVICE_REVOKED','COMMAND_COMPLETED',
+    'COMMAND_FAILED','COMMAND_CANCELLED'
+  ));
+
+create or replace function public.owner_device_sync_task_terminal_state()
+returns trigger
+language plpgsql security definer
+set search_path = pg_catalog, public, auth
+as $function$
+declare
+  v_command public.owner_device_commands%rowtype;
+  v_event text;
+begin
+  if new.status not in ('COMPLETED','FAILED','CANCELLED')
+     or old.status is not distinct from new.status then
+    return new;
+  end if;
+
+  v_event := case new.status
+    when 'COMPLETED' then 'COMMAND_COMPLETED'
+    when 'FAILED' then 'COMMAND_FAILED'
+    else 'COMMAND_CANCELLED'
+  end;
+
+  update public.owner_device_commands
+  set status=new.status, updated_at=now()
+  where task_id=new.id and owner_id=new.owner_id and status='APPROVED'
+  returning * into v_command;
+
+  if found then
+    insert into public.owner_device_command_events(
+      owner_id,command_id,request_id,event_type,details
+    ) values (
+      v_command.owner_id,v_command.id,v_command.request_id,v_event,
+      jsonb_build_object('task_id',new.id,'task_status',new.status,'error_code',new.error_code)
+    );
+  end if;
+  return new;
+end
+$function$;
+revoke all on function public.owner_device_sync_task_terminal_state() from public,anon,authenticated;
+create trigger owner_device_sync_task_terminal_state
+after update of status on public.owner_agent_tasks
+for each row execute function public.owner_device_sync_task_terminal_state();
+
 commit;
