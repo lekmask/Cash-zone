@@ -28,8 +28,8 @@ The gateway rejects timestamps outside a five-minute window, invalid signatures,
 - RLS + FORCE RLS on server-owned device, command, approval and event tables.
 - No direct anon/authenticated access to device records or command journal.
 - Authenticated clients can read owner-scoped tasks but cannot INSERT/UPDATE/DELETE task rows directly.
-- Service-role-only write paths and state-changing RPCs.
-- Append-only event journal: no UPDATE/DELETE grants and a mutation-rejection trigger.
+- State-changing RPCs are executable only by service_role; direct service-role table grants are minimal, with command, approval and journal writes confined to definer RPCs.
+- Append-only event journal: no INSERT/UPDATE/DELETE/TRUNCATE grants to the Edge service role and a mutation-rejection trigger.
 - Exact-payload idempotency; atomic command/task/first-event creation.
 - Separate approval and approved-only worker claim gate.
 - No client-supplied owner ID, actor ID, permission, or approval is trusted.
@@ -44,6 +44,8 @@ The gateway rejects timestamps outside a five-minute window, invalid signatures,
 - The pgTAP tests and static CI check are authored. Passing CI is not a substitute for disposable local Supabase replay, Edge Function integration tests, and physical iPhone SE / iPhone 13 validation.
 
 ## Validation commands
+
+The pgTAP suite contains 15 assertions. The static check is part of `npm run check:ci`.
 
 - `npm run test:owner-device-gateway` — static contract checks only.
 - `supabase/tests/owner_device_gateway_v2.sql` — pgTAP checks in a disposable local Supabase environment.
