@@ -486,6 +486,21 @@ export default function AICommandCenter({ onNotice, supabase, session, initialTa
             <div className="ai-panel"><div className="ai-panel-title"><div><h3>Agents configurés</h3><p>État de configuration enregistré sur cet appareil (pas encore synchronisé au serveur).</p></div><button className="ai-text-button" onClick={()=>setTab("bots")}>Tous les bots <ChevronRight size={14}/></button></div>
               <div className="ai-agent-list">{bots.slice(0,5).map(bot=>{const serverAgent=serverAgents?.find(agent=>agent.agent_key===bot.id);const serverState=serverAgents===null?"NON VÉRIFIÉ":serverAgent?(serverAgent.enabled?serverAgent.runtime_status:"DISABLED"):"NON SYNCHRONISÉ";return <div className="ai-agent-row" key={bot.id}><div className="ai-agent-avatar"><Bot size={18}/></div><div className="ai-agent-copy"><strong>{bot.name}</strong><small>{bot.role}</small></div><span className={serverState==="ACTIVE"?"ai-state-on":"ai-state-off"}>{serverState}</span><button className="ai-icon-button" onClick={()=>{setSelectedBot(bot.id);setTab("bots")}}><Settings2 size={16}/></button></div>})}</div>
             </div>
+            <section className="ai-panel ai-hierarchy-panel" aria-labelledby="ai-golden-rule-title">
+              <div className="ai-panel-title">
+                <div><span className="ai-eyebrow">RÈGLE D’OR · PRÉDICTIONS & ACTIONS</span><h3 id="ai-golden-rule-title">Chaque réponse doit préparer la suite</h3><p>Les réponses du Contremaître et des canaux de travail distinguent les faits vérifiés des prévisions, puis se terminent par exactement deux propositions cliquables.</p></div>
+                <span className="ai-hierarchy-stamp">FORMAT REQUIS</span>
+              </div>
+              <div className="ai-hierarchy-counts">
+                <article><strong>01</strong><span>Prédictions</span><small>Risques, dépendances, blocages et conséquences probables, explicitement non garantis</small></article>
+                <article><strong>02</strong><span>Propositions</span><small>Étapes sûres, critères d’acceptation et contrôles à réaliser</small></article>
+                <article><strong>02</strong><span>Actions cliquables</span><small>Deux suivis contextuels qui envoient une consigne, sans exécuter directement d’opération</small></article>
+              </div>
+              <div className="ai-chat-quick-actions">
+                <button type="button" onClick={()=>setTab("workflows")}>Examiner les automatisations <ChevronRight size={14}/></button>
+                <button type="button" onClick={()=>setTab("architecture")}>Vérifier les dépendances IA <ChevronRight size={14}/></button>
+              </div>
+            </section>
           </>}
 
           {tab === "bots" && <>
