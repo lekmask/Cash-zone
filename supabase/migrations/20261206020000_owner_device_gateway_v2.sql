@@ -388,4 +388,47 @@ $function$;
 revoke all on function public.owner_agent_claim_task(uuid,text,integer) from public,anon,authenticated;
 grant execute on function public.owner_agent_claim_task(uuid,text,integer) to service_role;
 
+
+-- Device revocation is also a journalled server transaction.
+alter table public.owner_device_command_events
+  alter column command_id drop not null,
+  alter column request_id drop not null;
+
+create or replace function public.owner_device_revoke_device(
+  p_owner_id uuid, p_actor_user_id uuid, p_actor_device_id uuid, p_target_device_id uuid
+)
+returns boolean
+language plpgsql security definer
+set search_path = pg_catalog, public, auth
+as $function$
+begin
+  if auth.role() is distinct from 'service_role' then
+    raise exception 'Service role required' using errcode='42501';
+  end if;
+  if p_owner_id is null or p_actor_user_id is null or p_actor_device_id is null
+     or p_target_device_id is null then
+    raise exception 'Invalid device revocation request' using errcode='22023';
+  end if;
+  if not exists (
+    select 1 from public.owner_devices
+    where owner_id=p_owner_id and device_id=p_actor_device_id and revoked_at is null
+  ) then raise exception 'Revoking device is not active' using errcode='42501'; end if;
+
+  update public.owner_devices
+  set revoked_at=now()
+  where owner_id=p_owner_id and device_id=p_target_device_id and revoked_at is null;
+  if not found then return false; end if;
+
+  insert into public.owner_device_command_events(
+    owner_id, command_id, request_id, actor_user_id, actor_device_id, event_type, details
+  ) values (
+    p_owner_id, null, null, p_actor_user_id, p_actor_device_id, 'DEVICE_REVOKED',
+    jsonb_build_object('target_device_id',p_target_device_id)
+  );
+  return true;
+end
+$function$;
+revoke all on function public.owner_device_revoke_device(uuid,uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.owner_device_revoke_device(uuid,uuid,uuid,uuid) to service_role;
+
 commit;
