@@ -34,6 +34,7 @@
 | MOB-006 | Interaction | Double-taper un contrôle de lecture/recherche | Un seul résultat logique; boutons désactivés pendant chargement si nécessaire | Capture + journal réseau |
 | MOB-007 | Accessibilité | VoiceOver, focus, ordre de tabulation, contraste, Dynamic Type | Contrôles nommés, focus visible, texte utilisable | Enregistrement + notes |
 | MOB-008 | Historique | Retour navigateur, fermeture/réouverture, rafraîchissement | Pas de fuite d'une page protégée ni d'état incohérent | Captures |
+| MOB-009 | Anti-double-envoi retrait (PR #355) | En environnement isolé avec RPC mockée/différée, double-taper Demander | Un seul appel RPC en vol, bouton désactivé et libellé Envoi… puis réactivation; aucun test de retrait réel | Capture + compteur d'appels réseau |
 
 ## Parcours OWNER — lecture seule uniquement
 
@@ -81,3 +82,8 @@ Copier cette fiche pour iPhone SE puis iPhone 13.
 - Aucun test marqué PASS sans preuve attachée.
 - Aucun déploiement, activation de worker, écriture Blomp ou mutation de production dans cette recette.
 - Les différences entre appareils sont consignées séparément; aucune validation croisée implicite.
+
+
+## Limite spécifique retrait — PR #355
+
+La branche PR #355 ajoute un verrou client synchrone et un état de chargement pour empêcher les doubles taps pendant une requête en vol. La recette MOB-009 doit confirmer ce comportement sur iPhone SE et iPhone 13 avec un RPC mocké ou un projet jetable. Cette protection ne remplace pas l'idempotence serveur : rejeu réseau, second appareil ou nouvelle session peuvent encore soumettre une seconde demande tant que le RPC n'accepte pas une clé de requête unique. Ne jamais valider ce test en envoyant un retrait réel sur la production.
