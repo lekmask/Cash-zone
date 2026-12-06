@@ -304,3 +304,26 @@ Ces lignes sont des champs à remplir pendant deux sessions physiques séparées
 - [ ] Preuves expurgées, horodatage, build, résultat, logs et approbation OWNER archivés.
 
 **Règle de clôture :** chaque case doit pointer vers une preuve propre à l'appareil concerné. Une case non exécutée reste non cochée. Aucun test de paiement, retrait, wallet réel, modification de rôle ou opération irréversible ne fait partie de cette recette.
+
+
+## 12. Centralisation des preuves et circuit obligatoire des deux consoles
+
+Toutes les demandes et preuves SE/13 sont regroupées sous le dossier de référence du **Centre OWNER central**. Les centres auxiliaires ne valident pas isolément et ne changent pas le statut global.
+
+Circuit obligatoire, dans cet ordre :
+1. **Centre OWNER central** — reçoit la demande, conserve le registre commun, l'identifiant de tâche, les preuves et les validations indépendantes.
+2. **Centre de commande** — transforme la demande en étapes autorisées, assigne les contrôles et vérifie les prérequis.
+3. **Centre de pilotage** — suit l'exécution, les dépendances, les risques et les résultats; retourne le compte rendu au Centre OWNER.
+4. **Centres d'assistance** — apportent recherche, expertise, analyse et prévisions au dossier OWNER; ils ne contournent pas les trois étapes précédentes.
+5. **Retour Centre OWNER** — rapproche les preuves, maintient deux statuts distincts (SE et iPhone 13) et demande une approbation explicite avant toute opération sensible.
+
+Les deux iPhones utilisent le même circuit et le même journal central, mais des sessions, identifiants d'appareil et preuves séparés. Une preuve manquante reste « non exécutée ». La documentation du circuit ne prouve pas que les centres sont techniquement intégrés ou que les deux appareils ont communiqué.
+
+### État observé de la PR #370 — SHA 4800ffa
+- Cloudflare Workers Build check : **success** sur le SHA, avec URL de détails indiquant un chemin de preview; cela confirme le contrôle de preview, pas une publication de production.
+- Secret scan : **success**.
+- build-and-smoke-test : **in_progress** lors de la dernière lecture.
+- Supabase Preview : **skipped**, branche non associée à une branche Supabase.
+- PR #370 : ouverte, brouillon; API GitHub mergeable=true, mergeable_state=unstable. Ne pas fusionner tant que les contrôles requis et la revue ne sont pas terminés.
+
+Ce registre est documentaire : aucune communication inter-iPhone, validation physique, intégration de centre, fusion ou publication n'est affirmée par ces lignes.
