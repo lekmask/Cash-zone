@@ -9,9 +9,10 @@ export type AiMemoryPermissionPlan = {
  * when it has not been granted access to the shared namespace.
  */
 export function getAiMemoryPermissionPlan(action: string, scope?: unknown): AiMemoryPermissionPlan {
-  if (action === "context" || action === "list" || action === "search") {
+  if (action === "context" || action === "list") {
     return { required: ["memory.read.own"], optional: ["memory.read.shared"] };
   }
+  if (action === "search") return { required: ["memory.read.own"], optional: [] };
   if (action === "remember") {
     return {
       required: scope === "SHARED"
