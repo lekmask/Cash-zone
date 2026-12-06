@@ -20,11 +20,13 @@ assert.match(source, /generateFreeAI/);
 assert.match(source, /human_approval_required_for_changes: true/);
 assert.match(config, /"owner-agent-scheduler":\s*\{\s*"verify_jwt": false\s*\}/);
 assert.match(config, /"owner-architecture-inspector":\s*\{\s*"verify_jwt": false\s*\}/);
+assert.match(workerSignature, /return "v2\\nPOST\\n" \+ SIGNED_PATH/);
+assert.match(edgeSignature, /"v2\\n" \+ SIGNED_METHOD \+ "\\n" \+ SIGNED_PATH/);
 for (const signatureSource of [workerSignature, edgeSignature]) {
-  assert.match(signatureSource, /v2\\nPOST\\n/);
   assert.match(signatureSource, /120000/);
   assert.match(signatureSource, /43/);
   assert.match(signatureSource, /SHA-256/);
+  assert.match(signatureSource, /[0-9a-f].*{8}/);
 }
 assert.match(worker, /async scheduled\(/);
 assert.match(worker, /SCHEDULER_SHARED_SECRET/);
