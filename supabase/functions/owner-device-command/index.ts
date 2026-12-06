@@ -179,13 +179,15 @@ Deno.serve(async request => {
       ? await admin.from("owner_agent_tasks").select("id,status,result,error_code").eq("owner_id", ownerId).in("id", taskIds)
       : { data: [], error: null };
     if (tasksError) return json(503, { error: "États des missions indisponibles." }, cors);
-    const taskById = new Map((tasks || []).map((task: any) => [task.id, task]));
-    const commandItems = (data || []).map((item: any) => ({
-      ...item,
-      task_status: item.task_id ? taskById.get(item.task_id)?.status || null : null,
-      task_result: item.task_id ? taskById.get(item.task_id)?.result || null : null,
-      task_error_code: item.task_id ? taskById.get(item.task_id)?.error_code || null : null
-    }));
+    const commandItems = (data || []).map((item: any) => {
+      const task = (tasks || []).find((candidate: any) => candidate.id === item.task_id);
+      return {
+        ...item,
+        task_status: task?.status || null,
+        task_result: task?.result || null,
+        task_error_code: task?.error_code || null
+      };
+    });
     const { data: events, error: eventError } = await admin.from("owner_device_command_events")
       .select("id,command_id,event_type,actor_user_id,actor_device_id,details,created_at")
       .eq("owner_id", ownerId).order("id", { ascending: false }).limit(250);
