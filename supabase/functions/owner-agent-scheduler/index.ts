@@ -4,7 +4,10 @@ import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { verifySchedulerPayload } from "./signature.ts";
 
 type Json = Record<string, unknown>;
-const ALLOWED_CATEGORIES = new Set(["FONCTIONNALITE", "AUDIT", "MAINTENANCE", "ARCHITECTURE", "SECURITE", "QUALITE", "DEVOPS"]);
+const ALLOWED_CATEGORIES = new Set([
+  "CONTENU", "APPARENCE", "ERREUR", "FONCTIONNALITE", "GENERAL",
+  "AUDIT", "MAINTENANCE", "ARCHITECTURE", "SECURITE", "QUALITE", "DEVOPS"
+]);
 const SYSTEM_RULES = [
   "Tu es l'agent de traitement consultatif CASH ZONE, exécuté côté serveur.",
   "Tu es strictement en lecture seule : tu ne possèdes aucun outil, navigateur, terminal, accès GitHub, accès Supabase ni capacité de déploiement.",
