@@ -1,9 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
+import { GetObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { getAiMemoryPermissionPlan, getAiMemoryReadScopePlan } from "../_shared/ai-memory-permissions.ts";
-import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { decryptBlompPayload, encryptBlompPayload, putBlompEncryptedObject, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 import { normalizeAiMemorySearchQuery } from "../_shared/ai-memory-search.ts";
 import { groupConversationArchiveMessages, redactConversationArchiveText } from "../_shared/ai-memory-archive.ts";
 
@@ -198,10 +198,7 @@ Deno.serve(async request => {
           const bytes = new TextEncoder().encode(payload);
           if (bytes.byteLength > 65536) { skipped += 1; continue; }
           const encrypted = await encryptBlompPayload(account, bytes, key);
-          await account.client.send(new PutObjectCommand({
-            Bucket: account.bucket, Key: key, Body: encrypted,
-            ContentType: "application/octet-stream", ContentLength: encrypted.byteLength
-          }));
+          await putBlompEncryptedObject(account, key, encrypted);
           const title = `Fil OWNER · ${group.createdAt.slice(0, 10)}`;
           const summary = redactConversationArchiveText(messages.map(message => message.content).join(" ")).slice(0, 1200);
           // Concurrent retries may upload the same deterministic request object.
