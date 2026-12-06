@@ -176,6 +176,7 @@ for (const control of ["chatResponseStyle", "chatPromptMode", "chatThreadDepth"]
   assert.ok(ownerStudioLayout.includes(control), `OWNER chat setting must be interactive: ${control}`);
 }
 assert.ok(ownerStudioLayout.includes('onClick={()=>prepareTaskFromChat(item.text)}'), "Assistant replies must be convertible into reviewable task drafts");
+assert.ok(ownerStudioLayout.includes("archive_status") && ownerStudioLayout.includes("Archive Blomp"), "OWNER chat must expose whether thread archival is complete or pending");
 assert.ok(ownerStudioLayout.includes("Continuer") && ownerStudioLayout.includes("Appliquer la solution") && ownerStudioLayout.includes("Autre solution"), "Chat thread quick actions must remain clickable");
 assert.ok(ownerStudioLayout.includes("chat_settings:") && ownerControlAgent.includes("normalizeOwnerChatSettings"), "Chat settings must be passed to and normalized by the server");
 assert.ok(ownerControlAgent.includes("ownerChatHistoryLimit(chatSettings)") && ownerControlAgent.includes("ownerChatPromptGuidance(chatSettings)"), "Thread depth and prompt mode must affect server-side orchestration");
