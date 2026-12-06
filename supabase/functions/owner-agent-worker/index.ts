@@ -155,6 +155,7 @@ Deno.serve(async request => {
 
   const task = Array.isArray(claimed) ? claimed[0] : claimed;
   if (!task?.id) return json(200, { no_task: true, message: "Aucune tâche en attente et éligible." });
+  const missionId = String(task.mission_id || task.id);
 
   const finishTask = async (status: "COMPLETED" | "FAILED", result: string | null, errorCode: string | null, output: Json | null, retry: boolean) => {
     const { data, error } = await adminClient.rpc("owner_agent_finish_task", {
@@ -226,7 +227,7 @@ ${prompt}
 
 Retourne un rapport actionnable, les risques, les critères d’acceptation et les actions qui exigent une approbation. N’affirme pas qu’un changement a été exécuté.`,
         trigger_source: "queue_worker",
-        mission_id: task.mission_id || task.id
+        mission_id: missionId
       })
     });
 
@@ -250,7 +251,7 @@ Retourne un rapport actionnable, les risques, les critères d’acceptation et l
           action: "remember", agent_key: "automation", memory_type: "task_summary", scope: "PRIVATE",
           title: `Mission terminée : ${String(task.title || "Tâche").slice(0, 130)}`,
           summary: "",
-          content: `Mission : ${String(task.title || "")}\nCatégorie : ${String(task.category || "")}\nRésultat :\n${String(agentData.text).slice(0, 5000)}`
+          content: `Mission ID : ${missionId}\nMission : ${String(task.title || "")}\nCatégorie : ${String(task.category || "")}\nRésultat :\n${String(agentData.text).slice(0, 5000)}`
         }),
         signal: AbortSignal.timeout(12000)
       });
@@ -264,6 +265,7 @@ Retourne un rapport actionnable, les risques, les critères d’acceptation et l
     const output = {
       mode: agentData.mode || "consultative",
       hierarchy: agentData.hierarchy || null,
+      mission_id: missionId,
       completed_at: new Date().toISOString()
     };
     const finalized = await finishTask("COMPLETED", agentData.text, null, output, false);
@@ -273,6 +275,7 @@ Retourne un rapport actionnable, les risques, les critères d’acceptation et l
 
     return json(200, {
       task_id: task.id,
+      mission_id: missionId,
       title: task.title,
       status: "COMPLETED",
       result: agentData.text,
