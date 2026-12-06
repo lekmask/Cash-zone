@@ -291,24 +291,23 @@ Deno.test("Blomp S3 DELETE requires OWNER, AAL2, explicit approval, permission a
   if (getSendCount() !== 1) throw new Error("Authorized OWNER+AAL2 DELETE did not reach the mock transport exactly once");
 });
 
-Deno.test("concurrent duplicate Blomp DELETE calls share one in-process object lock", async () => {
+Deno.test("Blomp DELETE transport has no isolate-local mutex; caller must use the database lease", async () => {
   const { deleteBlompEncryptedObject } = await import("./blomp-storage-runtime.ts");
   const account = { bucket: "cash-zone-test", client: {} } as any;
   const authorization = {
     role: "OWNER", aal2: true, ownerApproved: true, permissionGranted: true,
     writesEnabled: true, aiMemoryWritesEnabled: true,
-    ownerId: "owner-double-lock", targetOwnerId: "owner-double-lock",
+    ownerId: "owner-no-local-lock", targetOwnerId: "owner-no-local-lock",
     agentKey: "owner-control-agent", targetAgentKey: "owner-control-agent"
   };
   let sends = 0;
   let release!: () => void;
   const wait = new Promise<void>(resolve => { release = resolve; });
   const send = async () => { sends += 1; await wait; return {}; };
-  const first = deleteBlompEncryptedObject(account, "owner/owner-double-lock/archive.json", authorization, send);
-  const second = deleteBlompEncryptedObject(account, "owner/owner-double-lock/archive.json", authorization, send);
+  const first = deleteBlompEncryptedObject(account, "owner/owner-no-local-lock/archive.json", authorization, send);
+  const second = deleteBlompEncryptedObject(account, "owner/owner-no-local-lock/archive.json", authorization, send);
   await Promise.resolve();
-  if (sends !== 1) throw new Error("Concurrent duplicate deletes did not share the in-process lock");
+  if (sends !== 2) throw new Error("S3 helper unexpectedly claims to serialize requests locally");
   release();
   await Promise.all([first, second]);
-  if (sends !== 1) throw new Error("Duplicate lock allowed more than one S3 DELETE");
 });

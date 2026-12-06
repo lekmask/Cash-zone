@@ -234,8 +234,9 @@ Deno.serve(async request => {
       const searchTerm = action === "search" ? normalizeAiMemorySearchQuery(body?.query) : "";
       if (action === "search" && searchTerm.length < 2) return json({ error: "Saisis au moins deux caractères pour rechercher." }, 400);
       let memoryQuery = admin.from("ai_memory_records")
-        .select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,storage_account_id,created_at,updated_at")
+        .select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,storage_account_id,deletion_state,created_at,updated_at")
         .eq("owner_id", ownerId);
+      if (action !== "list") memoryQuery = memoryQuery.eq("deletion_state", "ACTIVE");
       memoryQuery = action === "search"
         ? memoryQuery.eq("agent_key", agent).eq("scope", "PRIVATE")
         : readScope === "PRIVATE_AND_SHARED"
@@ -247,6 +248,10 @@ Deno.serve(async request => {
       if (error) throw error;
       const memories = [];
       for (const row of rows || []) {
+        if (row.deletion_state !== "ACTIVE") {
+          memories.push({ ...row, content: "", deletion_pending: true });
+          continue;
+        }
         if (!row.storage_account_id) continue;
         let account;
         try {
@@ -332,8 +337,25 @@ Deno.serve(async request => {
       if (error || !row) return json({ error: "Mémoire introuvable." }, 404);
       if (!row.storage_account_id) return json({ error: "Compte de stockage introuvable pour cette mémoire." }, 409);
       const account = await resolveBlompStorageAccount(admin, ownerId, "IA_MEMORY", row.storage_account_id);
+      const holderId = crypto.randomUUID();
+      const leaseKey = row.object_key;
+      let fencingToken: number | null = null;
       try {
-        await deleteBlompEncryptedObject(account, row.object_key, {
+        const { data: leaseRows, error: leaseError } = await admin.rpc("blomp_acquire_object_lease", {
+          p_owner_id: ownerId,
+          p_storage_account_id: account.id,
+          p_object_key: leaseKey,
+          p_holder_id: holderId,
+          p_lease_seconds: 120
+        });
+        if (leaseError) throw new Error("BLOMP_LEASE_ACQUIRE_FAILED");
+        const lease = Array.isArray(leaseRows) ? leaseRows[0] : leaseRows;
+        if (!lease?.acquired || !Number.isSafeInteger(Number(lease.fencing_token))) {
+          return json({ code: "BLOMP_OBJECT_BUSY", error: "Cette mémoire est déjà en cours de suppression. Réessaie plus tard." }, 409);
+        }
+        fencingToken = Number(lease.fencing_token);
+
+        const authorization = {
           role: profile.role,
           aal2: hasAal2(token),
           ownerApproved: body?.owner_approved === true,
@@ -344,13 +366,46 @@ Deno.serve(async request => {
           targetOwnerId: row.owner_id,
           agentKey: agent,
           targetAgentKey: row.agent_key
+        };
+        const { data: marked, error: markError } = await admin.rpc("blomp_begin_ai_memory_delete", {
+          p_memory_id: id,
+          p_owner_id: ownerId,
+          p_agent_key: agent,
+          p_storage_account_id: account.id,
+          p_object_key: leaseKey,
+          p_holder_id: holderId,
+          p_fencing_token: fencingToken
         });
-        const { error: deleteError } = await admin.from("ai_memory_records")
-          .delete().eq("id", id).eq("owner_id", ownerId);
-        if (deleteError) throw deleteError;
-        await audit(agent, "DELETE", id, "SUCCESS", { storage_account_id: account.id });
+        if (markError || marked !== true) throw new Error("BLOMP_DELETE_TOMBSTONE_REJECTED");
+
+        await deleteBlompEncryptedObject(account, leaseKey, authorization);
+
+        const { data: finalized, error: finalizeError } = await admin.rpc("blomp_finalize_ai_memory_delete", {
+          p_memory_id: id,
+          p_owner_id: ownerId,
+          p_storage_account_id: account.id,
+          p_object_key: leaseKey,
+          p_holder_id: holderId,
+          p_fencing_token: fencingToken
+        });
+        if (finalizeError || finalized !== true) {
+          // Keep the durable DELETING tombstone: a later retry can acquire a
+          // newer fence, repeat the idempotent S3 DELETE, and finalize safely.
+          throw new Error("BLOMP_DELETE_FINALIZATION_PENDING");
+        }
+        await audit(agent, "DELETE", id, "SUCCESS", { storage_account_id: account.id, fencing_token: fencingToken });
         return json({ deleted: true });
-      } finally { account.client.destroy(); }
+      } finally {
+        if (fencingToken !== null) {
+          await admin.rpc("blomp_release_object_lease", {
+            p_storage_account_id: account.id,
+            p_object_key: leaseKey,
+            p_holder_id: holderId,
+            p_fencing_token: fencingToken
+          });
+        }
+        account.client.destroy();
+      }
     }
 
     return json({ error: "Action inconnue." }, 400);

@@ -1,13 +1,23 @@
 name: Supabase local migration test
 
 on:
-  pull_request:
-    branches: [main, "integration/**"]
+  push:
+    branches: ["feat/**"]
     paths:
       - "supabase/migrations/**"
       - "supabase/tests/**"
       - "supabase/config.jsonc"
       - "scripts/verify-migration-history.mjs"
+      - "scripts/blomp-object-lease-concurrency-check.mjs"
+      - ".github/workflows/supabase-local-migrations.yml"
+  pull_request:
+    branches: [main, "integration/**", "feat/**", "test/**"]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - "supabase/config.jsonc"
+      - "scripts/verify-migration-history.mjs"
+      - "scripts/blomp-object-lease-concurrency-check.mjs"
       - "docs/audit/2026-12-04-pending-migrations-review.md"
       - ".github/workflows/supabase-local-migrations.yml"
   workflow_dispatch:
@@ -40,6 +50,18 @@ jobs:
         run: npx --yes supabase@3.5.0 start
       - name: Replay all migrations on the disposable database
         run: npx --yes supabase@3.5.0 db reset --local
+      - name: Test distributed Blomp lease contention across independent PostgreSQL sessions
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          psql --version
+          db_url="$(npx --yes supabase@3.5.0 status -o env | grep '^DB_URL=' | cut -d= -f2- | tr -d '"')"
+          test -n "$db_url"
+          echo "::add-mask::$db_url"
+          SUPABASE_DB_URL="$db_url" node scripts/blomp-object-lease-concurrency-check.mjs
       - name: Run database security and schema assertions
         run: npx --yes supabase@3.5.0 test db --local
       - name: Verify local migration history
