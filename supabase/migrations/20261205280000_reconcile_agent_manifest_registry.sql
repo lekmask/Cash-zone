@@ -128,8 +128,10 @@ on conflict (owner_id,assistant_agent_id) do nothing;
 end;
 $function$;
 
-revoke all on function public.owner_reconcile_manifest_roles(uuid) from public, anon, authenticated;
-grant execute on function public.owner_reconcile_manifest_roles(uuid) to service_role;
+-- Preserve the orchestration freeze: this helper is callable only by the migration/database owner.
+-- Do not grant EXECUTE to service_role or any API role; runtime registry writes remain disabled.
+revoke all on function public.owner_reconcile_manifest_roles(uuid)
+  from public, anon, authenticated, service_role;
 
 do $$
 declare
