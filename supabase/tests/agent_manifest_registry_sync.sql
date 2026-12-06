@@ -1,6 +1,6 @@
 -- Exercise the manifest reconciliation against a real disposable OWNER fixture.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(13);
 
 create temporary table agent_manifest_test_owner (id uuid primary key) on commit preserve rows;
 create temporary table agent_manifest_test_non_owner (id uuid primary key) on commit preserve rows;
@@ -81,10 +81,23 @@ select extensions.is(
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
      'execution-integration-main','assistant-supabase-integration','strategy-planning')
-     and a.runtime_status = 'CONFIGURED' and a.enabled = true
-     and a.execution_mode = 'CONSULTATIVE'),
+     and a.runtime_status = 'CONFIGURED'
+     and a.execution_mode = 'CONSULTATIVE'
+     and ((a.agent_key = 'strategy-planning' and a.enabled = false)
+       or (a.agent_key <> 'strategy-planning' and a.enabled = true))),
   7,
-  'all seven roles remain CONFIGURED and consultative, never autonomous'
+  'all seven roles remain CONFIGURED and consultative; strategy remains disabled pending OWNER approval'
+);
+
+select extensions.is(
+  (select count(*)::integer from public.ai_agent_registry a
+   join agent_manifest_test_owner o on o.id = a.owner_id
+   where a.agent_key = 'strategy-planning'
+     and a.enabled = false
+     and a.runtime_status = 'CONFIGURED'
+     and a.execution_mode = 'CONSULTATIVE'),
+  1,
+  'strategy specialist is registered but not eligible for execution before OWNER approval'
 );
 
 select extensions.is(
