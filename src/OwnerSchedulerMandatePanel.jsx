@@ -104,16 +104,16 @@ export default function OwnerSchedulerMandatePanel({ supabase, session }) {
         </div>
         <span className="ai-status-pill">{aal2 ? "SESSION AAL2" : "AAL2 REQUIS"}</span>
       </div>
-      <p className="ai-callout">Scope unique : <strong>automation.workflow.run</strong>. Aucun paiement, retrait, portefeuille, changement de rôle, migration ou déploiement.</p>
+      <div className="ai-callout"><p>Scope unique : <strong>automation.workflow.run</strong>. Aucun paiement, retrait, portefeuille, changement de rôle, migration ou déploiement.</p></div>
       <div className="ai-workflow-row">
         <label htmlFor="owner-scheduler-mandate-hours">Durée du mandat (heures, maximum 720)</label>
         <input id="owner-scheduler-mandate-hours" type="number" min="1" max="720" step="1" value={hours} onChange={event => setHours(event.target.value)} disabled={busy}/>
       </div>
-      <div className="ai-actions">
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button className="ai-save-button" type="button" onClick={createMandate} disabled={busy || !supabase || !session?.access_token}>
           {busy ? "Traitement…" : "Créer le mandat AAL2"}
         </button>
-        <button className="ai-secondary-button" type="button" onClick={refresh} disabled={busy || !supabase || !session?.access_token}>
+        <button className="ai-icon-button" type="button" onClick={refresh} disabled={busy || !supabase || !session?.access_token}>
           Actualiser
         </button>
       </div>
@@ -126,7 +126,7 @@ export default function OwnerSchedulerMandatePanel({ supabase, session }) {
               <small>Expire : {mandate.expires_at ? new Date(mandate.expires_at).toLocaleString() : "Non définie"}</small>
             </div>
             {mandate.status === "ACTIVE" && (
-              <button className="ai-secondary-button" type="button" onClick={() => revokeMandate(mandate.id)} disabled={busy}>Révoquer</button>
+              <button className="ai-danger-button" type="button" onClick={() => revokeMandate(mandate.id)} disabled={busy}>Révoquer</button>
             )}
           </div>
         )) : <p>Aucun mandat enregistré ou service indisponible.</p>}
