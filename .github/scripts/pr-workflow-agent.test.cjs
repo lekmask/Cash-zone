@@ -40,7 +40,7 @@ const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 
 test("trusted GitHub Actions workflow inline script is syntactically valid", () => {
   const workflow = readFileSync(".github/workflows/general-pr-workflow-agent.yml", "utf8");
-  const lines = workflow.split("\\n");
+  const lines = workflow.split(/\\r?\\n/);
   const start = lines.findIndex(line => line.trim() === "script: |");
   assert.notEqual(start, -1, "workflow must define an inline script");
   const scriptLines = [];
@@ -49,5 +49,5 @@ test("trusted GitHub Actions workflow inline script is syntactically valid", () 
     scriptLines.push(line.startsWith("            ") ? line.slice(12) : "");
   }
   assert.ok(scriptLines.length > 0, "workflow script must not be empty");
-  assert.doesNotThrow(() => new AsyncFunction("github", "context", "core", "glob", "io", "exec", "require", scriptLines.join("\\n")));
+  assert.doesNotThrow(() => new AsyncFunction("github", "context", "core", "glob", "io", "exec", "require", scriptLines.join(String.fromCharCode(10))));
 });
