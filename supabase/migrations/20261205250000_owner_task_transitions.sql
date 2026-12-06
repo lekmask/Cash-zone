@@ -123,7 +123,7 @@ begin
   end if;
   if length(btrim(coalesce(p_title,''))) not between 2 and 160
      or length(btrim(coalesce(p_prompt,''))) not between 5 and 5000
-     or p_category not in ('CONTENU','APPARENCE','ERREUR','FONCTIONNALITE','GENERAL')
+     or p_category not in ('CONTENU','APPARENCE','ERREUR','FONCTIONNALITE','GENERAL','AUDIT','MAINTENANCE','ARCHITECTURE','SECURITE','QUALITE','DEVOPS')
      or p_agent_key is distinct from 'owner-control-agent'
      or p_source_device is null
      or p_source_device not in ('iphone-se','iphone-13','unknown') then
