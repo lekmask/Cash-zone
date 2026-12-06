@@ -32,6 +32,8 @@ jobs:
         run: npm run test:owner-scheduler && npm run test:owner-scheduler-policy
       - name: Test explicit OWNER AAL2 scheduler mandate
         run: npm run test:owner-scheduler-mandate
+      - name: Test Blomp SHA-256 integrity helpers
+        run: deno test supabase/functions/_shared/blomp-integrity.test.ts && npm run test:blomp-integrity
       - name: Test persistent OWNER task category compatibility
         run: npm run test:owner-task-categories
       - name: Test OWNER specialist registry and assistant hierarchy
