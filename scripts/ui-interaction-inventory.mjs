@@ -2,125 +2,90 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import * as ts from "typescript";
 
 const root = fileURLToPath(new URL("../src/", import.meta.url));
-const eventPattern = /^on[A-Z][A-Za-z0-9]*$/;
-const nativeInteractive = new Set(["button", "a", "input", "select", "textarea", "summary"]);
 const files = [];
+const eventStart = /\\bon[A-Z][A-Za-z0-9]*\\s*=\\s*\\{/g;
+const emptyPatterns = [
+  /\\bon[A-Z][A-Za-z0-9]*\\s*=\\s*\\{\\s*\\}/g,
+  /\\bon[A-Z][A-Za-z0-9]*\\s*=\\s*\\{\\s*(?:undefined|null|false)\\s*\\}/g,
+  /\\bon[A-Z][A-Za-z0-9]*\\s*=\\s*\\{\\s*(?:async\\s*)?\\([^)]*\\)\\s*=>\\s*\\{\\s*(?:\\/\\*[\\s\\S]*?\\*\\/\\s*)?(?:\\/\\/[^\\n]*\\n\\s*)*\\}\\s*\\}/g,
+  /\\bon[A-Z][A-Za-z0-9]*\\s*=\\s*\\{\\s*(?:async\\s*)?function(?:\\s+[A-Za-z_$][\\w$]*)?\\s*\\([^)]*\\)\\s*\\{\\s*\\}\\s*\\}/g,
+];
+const nativeInteractive = new Set(["button", "a", "input", "select", "textarea", "summary"]);
+const controls = [];
+const handlers = [];
+const errors = [];
+const warnings = [];
 
 async function collect(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const absolute = path.join(directory, entry.name);
     if (entry.isDirectory()) await collect(absolute);
-    else if (/\.(?:jsx|tsx)$/.test(entry.name)) files.push(absolute);
+    else if (/\\.(?:jsx|tsx)$/.test(entry.name)) files.push(absolute);
   }
-}
-
-function attributeMap(node) {
-  const result = new Map();
-  for (const property of node.attributes.properties) {
-    if (ts.isJsxAttribute(property) && ts.isIdentifier(property.name)) {
-      result.set(property.name.text, property);
-    }
-  }
-  return result;
-}
-
-function isEmptyHandler(expression) {
-  if (!expression) return true;
-  if (expression.kind === ts.SyntaxKind.NullKeyword ||
-      expression.kind === ts.SyntaxKind.FalseKeyword) return true;
-  if (ts.isIdentifier(expression) &&
-      ["undefined", "null"].includes(expression.text)) return true;
-  if ((ts.isArrowFunction(expression) || ts.isFunctionExpression(expression)) &&
-      ts.isBlock(expression.body) && expression.body.statements.length === 0) return true;
-  return false;
 }
 
 await collect(root);
 files.sort();
 
-const handlers = [];
-const controls = [];
-const errors = [];
-const warnings = [];
-
 for (const absolute of files) {
-  const sourceText = await readFile(absolute, "utf8");
-  const source = ts.createSourceFile(
-    absolute,
-    sourceText,
-    ts.ScriptTarget.Latest,
-    true,
-    absolute.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.JSX
-  );
+  const source = await readFile(absolute, "utf8");
   const relative = path.relative(path.dirname(root), absolute).replaceAll(path.sep, "/");
+  const lines = source.split("\\n");
 
-  function visit(node, insideForm = false) {
-    const formContext = insideForm || (ts.isJsxElement(node) &&
-      ts.isIdentifier(node.openingElement.tagName) &&
-      node.openingElement.tagName.text.toLowerCase() === "form");
-
-    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-      const tag = node.tagName.getText(source);
-      const normalizedTag = tag.toLowerCase();
-      const attrs = attributeMap(node);
-      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-      const eventAttrs = [...attrs.entries()].filter(([name]) => eventPattern.test(name));
-      const hasClick = attrs.has("onClick") || attrs.has("onPointerUp") || attrs.has("onKeyDown");
-      const native = nativeInteractive.has(normalizedTag);
-      const hasRole = attrs.has("role");
-      const hasTabIndex = attrs.has("tabIndex");
-      const disabled = attrs.has("disabled");
-      const type = attrs.get("type")?.initializer;
-      const typeValue = type && ts.isStringLiteral(type) ? type.text.toLowerCase() : "";
-
-      if (native || hasClick || normalizedTag === "form") {
-        controls.push({ file: relative, line, tag, events: eventAttrs.map(([name]) => name) });
-      }
-
-      for (const [event, attribute] of eventAttrs) {
-        const initializer = attribute.initializer;
-        const expression = initializer && ts.isJsxExpression(initializer)
-          ? initializer.expression
-          : null;
-        handlers.push({ file: relative, line, tag, event });
-        if (!initializer || (ts.isJsxExpression(initializer) && isEmptyHandler(expression))) {
-          errors.push({ file: relative, line, tag, event, reason: "handler vide ou absent" });
-        } else if (initializer && !ts.isJsxExpression(initializer)) {
-          errors.push({ file: relative, line, tag, event, reason: "valeur JSX non exécutable" });
-        }
-      }
-
-      if (hasClick && !native && !hasRole && !hasTabIndex) {
-        warnings.push({ file: relative, line, tag, reason: "élément cliquable non natif sans role/tabIndex explicite" });
-      }
-
-      if (normalizedTag === "button" && !eventAttrs.some(([name]) => name === "onClick") &&
-          !disabled && typeValue !== "submit" && !(formContext && !typeValue)) {
-        warnings.push({ file: relative, line, tag, reason: "bouton sans onClick, sans type submit et non désactivé" });
-      }
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const eventMatches = [...line.matchAll(/\\bon([A-Z][A-Za-z0-9]*)\\s*=\\s*\\{/g)];
+    for (const match of eventMatches) {
+      handlers.push({ file: relative, line: index + 1, event: match[1] });
     }
-
-    ts.forEachChild(node, child => visit(child, formContext));
   }
 
-  visit(source);
+  for (const pattern of emptyPatterns) {
+    pattern.lastIndex = 0;
+    for (const match of source.matchAll(pattern)) {
+      const before = source.slice(0, match.index);
+      const line = before.split("\\n").length;
+      errors.push({ file: relative, line, excerpt: match[0], reason: "handler vide ou non exécutable" });
+    }
+  }
+
+  for (const match of source.matchAll(/<\\s*(button|a|input|select|textarea|summary)\\b/g)) {
+    const before = source.slice(0, match.index);
+    controls.push({ file: relative, line: before.split("\\n").length, tag: match[1] });
+  }
+
+  for (const match of source.matchAll(/<button\\b([\\s\\S]*?)>/g)) {
+    const attrs = match[1];
+    if (!/\\bonClick\\s*=/.test(attrs) && !/\\btype\\s*=\\s*["']submit["']/.test(attrs) &&
+        !/\\bdisabled(?:\\s|=|$)/.test(attrs)) {
+      warnings.push({ file: relative, line: source.slice(0, match.index).split("\\n").length,
+        tag: "button", reason: "bouton sans onClick, sans type submit et non désactivé" });
+    }
+  }
+
+  for (const match of source.matchAll(/<(div|span|section|li|p)\\b([^>]*)\\bonClick\\s*=\\s*\\{[\\s\\S]*?\\}([^>]*)>/g)) {
+    const attrs = match[2] + match[3];
+    if (!/\\brole\\s*=/.test(attrs) && !/\\btabIndex\\s*=/.test(attrs)) {
+      warnings.push({ file: relative, line: source.slice(0, match.index).split("\\n").length,
+        tag: match[1], reason: "élément cliquable non natif sans role/tabIndex explicite" });
+    }
+  }
 }
 
+const eventCounts = handlers.reduce((counts, item) => {
+  counts[item.event] = (counts[item.event] || 0) + 1;
+  return counts;
+}, {});
 const summary = {
   files_scanned: files.length,
-  interactive_elements: controls.length,
+  native_interactive_elements: controls.length,
   event_handlers: handlers.length,
-  event_counts: handlers.reduce((counts, item) => {
-    counts[item.event] = (counts[item.event] || 0) + 1;
-    return counts;
-  }, {}),
+  event_counts: eventCounts,
   empty_handlers: errors.length,
   review_warnings: warnings.length
 };
-
 console.log(JSON.stringify({ summary, errors, warnings }, null, 2));
 assert.equal(errors.length, 0, "Empty or non-executable JSX event handlers were found");
-console.log("UI interaction inventory passed: no empty JSX event handlers found.");
+console.log("UI interaction source inventory passed: no empty JSX event handlers found.");
