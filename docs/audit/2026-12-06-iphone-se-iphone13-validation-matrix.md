@@ -1,0 +1,83 @@
+# Matrice de recette physique — iPhone SE et iPhone 13
+
+**Statut initial : PRÉPARÉE — NON EXÉCUTÉE.** Aucun appareil physique n'a été piloté depuis l'environnement de développement. Chaque ligne doit être remplie avec une preuve réelle avant de passer à VALIDÉ.
+
+## Règles de recette
+
+- Tester les deux appareils séparément; ne pas déduire le résultat de l'un à partir de l'autre.
+- Relever le modèle exact, version iOS, version Safari/Telegram, build Git SHA, URL, date/heure et type de réseau.
+- Utiliser des comptes de test distincts lorsque cela est possible; ne jamais partager les sessions ou les cookies entre appareils.
+- Commencer par les parcours en lecture seule. Les mutations wallet/retrait/mission, commandes OWNER, mémoire Blomp, workers, scheduler, et toute opération financière restent désactivées ou sur projet isolé.
+- Ne pas activer les écritures mémoire ou les flags Blomp pour la recette. Pas de transfert ou suppression d'objet réel.
+- Pour chaque action cliquable, vérifier l'état avant/après, l'URL/route, le retour visuel, l'appel réseau attendu et l'absence d'appel non attendu.
+- Toute preuve doit être expurgée des jetons, cookies, identifiants personnels, clés, données bancaires et secrets.
+
+## États à utiliser
+
+| État | Définition |
+|---|---|
+| PRÉPARÉ | Étape décrite, pas encore jouée |
+| PASS | Résultat observé conforme avec preuve attachée |
+| FAIL | Résultat observé non conforme; ticket/PR lié |
+| BLOCKED | Prérequis absent ou action protégée |
+| NOT APPLICABLE | Contrôle hors périmètre de l'appareil |
+
+## Parcours communs — à répéter sur chaque téléphone
+
+| ID | Parcours | Action sûre | Résultat attendu | Preuve |
+|---|---|---|---|---|
+| MOB-001 | Démarrage | Ouvrir l'URL de l'app | Chargement sans écran blanc ni erreur JS | Capture + console expurgée |
+| MOB-002 | Navigation | Ouvrir chaque entrée du menu, retour, liens internes | Route et titre cohérents, aucun lien mort | Vidéo courte ou captures |
+| MOB-003 | Mise en page | Tester largeur portrait, clavier ouvert/fermé, safe-area bas/haut | Aucun contrôle masqué, aucun débordement horizontal | Captures |
+| MOB-004 | Session | Connexion e-mail sur compte de test, rechargement, déconnexion | État cohérent; session révoquée après déconnexion | Capture + trace auth expurgée |
+| MOB-005 | Réseau | Passer Wi-Fi → cellulaire → hors-ligne → retour en ligne | Erreur explicite et reprise sans double action | Vidéo + requêtes expurgées |
+| MOB-006 | Interaction | Double-taper un contrôle de lecture/recherche | Un seul résultat logique; boutons désactivés pendant chargement si nécessaire | Capture + journal réseau |
+| MOB-007 | Accessibilité | VoiceOver, focus, ordre de tabulation, contraste, Dynamic Type | Contrôles nommés, focus visible, texte utilisable | Enregistrement + notes |
+| MOB-008 | Historique | Retour navigateur, fermeture/réouverture, rafraîchissement | Pas de fuite d'une page protégée ni d'état incohérent | Captures |
+
+## Parcours OWNER — lecture seule uniquement
+
+| ID | Parcours | Action sûre | Résultat attendu | Preuve |
+|---|---|---|---|---|
+| OWN-001 | Accès espace OWNER | Ouvrir l'entrée OWNER avec compte de test OWNER autorisé | L'espace est visible uniquement avec rôle OWNER et AAL2 | Capture des états autorisé/refusé |
+| OWN-002 | Compte utilisateur | Ouvrir la session avec un compte USER de test | L'entrée OWNER est absente ou refusée côté serveur | Capture + réponse HTTP expurgée |
+| OWN-003 | Contremaître | Lire l'état de la file et le journal | Aucune tâche n'est créée/claimée par simple ouverture | Capture + journal lecture seule |
+| OWN-004 | Architecture Live | Ouvrir les panneaux, développer/réduire les sections | Les contrôles de lecture répondent sans mutation | Vidéo courte |
+| OWN-005 | Mémoire IA | Lire le statut/configuration sans action remember/delete | Les flags restent inchangés; aucune requête PUT/DELETE Blomp | Trace réseau expurgée |
+| OWN-006 | Commandes protégées | Vérifier seulement la présence de confirmation/disabled state; ne pas confirmer | Aucune commande ne part sans approbation explicite | Capture + réseau |
+
+## Telegram Mini App
+
+| ID | Contrôle | Résultat attendu | Preuve |
+|---|---|---|---|
+| TMA-001 | Ouvrir dans Telegram iOS réel | WebApp initialise sans dépendre d'un navigateur externe | Capture + version Telegram |
+| TMA-002 | Vérifier initData côté serveur | Signature, auth_date et user contrôlés côté serveur; pas de confiance au client | Log serveur expurgé |
+| TMA-003 | Fermer/réouvrir la Mini App | Session et retour Telegram cohérents | Vidéo courte |
+| TMA-004 | Safe-area / clavier | Aucun champ ni bouton masqué par l'interface Telegram | Captures |
+
+## Fiche de preuve par appareil
+
+Copier cette fiche pour iPhone SE puis iPhone 13.
+
+- Appareil / modèle :
+- Version iOS :
+- Navigateur ou Telegram + version :
+- CASH ZONE commit SHA / URL :
+- Date et heure avec fuseau :
+- Réseau :
+- Compte de test / rôle (identifiant anonymisé) :
+- ID de test :
+- État : PRÉPARÉ / PASS / FAIL / BLOCKED / NOT APPLICABLE
+- Résultat observé :
+- Capture / vidéo / trace expurgée :
+- Ticket ou PR si FAIL :
+- Testeur :
+
+## Critères de sortie
+
+- Chaque contrôle MOB-001 à MOB-008 exécuté sur les deux appareils.
+- Parcours OWNER exécutés uniquement avec comptes de test et sans mutation protégée.
+- Telegram Mini App exécutée dans Telegram réel; Safari seul ne valide pas ce volet.
+- Aucun test marqué PASS sans preuve attachée.
+- Aucun déploiement, activation de worker, écriture Blomp ou mutation de production dans cette recette.
+- Les différences entre appareils sont consignées séparément; aucune validation croisée implicite.
