@@ -132,14 +132,13 @@ Deno.serve(async request => {
     }
 
     const { data: queued, error: queueError } = await admin.from("owner_agent_messages")
-      .select("id,body,metadata")
+      .select("id,body,metadata,task_id")
       .eq("owner_id", ownerId)
       .eq("channel_key", "foreman")
       .eq("sender_key", "owner")
       .eq("recipient_key", "owner-control-agent")
       .eq("message_type", "TASK")
       .eq("status", "QUEUED")
-      .is("task_id", null)
       .order("created_at", { ascending: true })
       .limit(20);
     if (queueError) return response(503, { error: "La file des anciens messages est indisponible." }, headers);
@@ -147,31 +146,37 @@ Deno.serve(async request => {
     const bridged: string[] = [];
     let failed = 0;
     for (const message of queued || []) {
-      const prompt = typeof message.body === "string" ? message.body.trim() : "";
-      if (prompt.length < 5 || prompt.length > 5000) { failed++; continue; }
-      const metadata = message.metadata && typeof message.metadata === "object" ? message.metadata as Json : {};
-      const sourceDevice = "unknown"; // Message metadata cannot authenticate an iPhone identity.
-      const { data, error } = await admin.rpc("owner_agent_owner_submit_task", {
-        p_owner_id: ownerId,
-        p_actor_user_id: auth.user.id,
-        p_request_id: message.id,
-        p_title: prompt.slice(0, 160),
-        p_prompt: prompt,
-        p_category: "GENERAL",
-        p_agent_key: "owner-control-agent",
-        p_source_device: sourceDevice
-      });
-      if (error) {
-        console.error("Queued OWNER message bridge failed.", error.code || "unknown");
-        failed++;
-        continue;
+      let taskId = typeof message.task_id === "string" ? message.task_id : "";
+      if (taskId) {
+        // Reconcile legacy messages already linked to a task; never create a duplicate task.
+        const { data: linkedTask, error: linkedTaskError } = await admin.from("owner_agent_tasks")
+          .select("id").eq("id", taskId).eq("owner_id", ownerId).maybeSingle();
+        if (linkedTaskError || !linkedTask?.id) { failed++; continue; }
+      } else {
+        const prompt = typeof message.body === "string" ? message.body.trim() : "";
+        if (prompt.length < 5 || prompt.length > 5000) { failed++; continue; }
+        const { data, error } = await admin.rpc("owner_agent_owner_submit_task", {
+          p_owner_id: ownerId,
+          p_actor_user_id: auth.user.id,
+          p_request_id: message.id,
+          p_title: prompt.slice(0, 160),
+          p_prompt: prompt,
+          p_category: "GENERAL",
+          p_agent_key: "owner-control-agent",
+          p_source_device: "unknown"
+        });
+        if (error) {
+          console.error("Queued OWNER message bridge failed.", error.code || "unknown");
+          failed++;
+          continue;
+        }
+        const task = Array.isArray(data) ? data[0] : data;
+        if (!task?.id) { failed++; continue; }
+        taskId = task.id;
       }
-      const task = Array.isArray(data) ? data[0] : data;
-      if (!task?.id) { failed++; continue; }
 
       const { data: updated, error: updateError } = await admin.from("owner_agent_messages")
         .update({
-          task_id: task.id,
           status: "DELIVERED",
           processed_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
@@ -179,23 +184,23 @@ Deno.serve(async request => {
         .eq("id", message.id)
         .eq("owner_id", ownerId)
         .eq("status", "QUEUED")
-        .is("task_id", null)
+        .eq("task_id", taskId)
         .select("id")
         .maybeSingle();
       if (updateError) {
-        console.error("Queued OWNER message link could not be finalized.", updateError.code || "unknown");
+        console.error("Queued OWNER message status could not be finalized.", updateError.code || "unknown");
         failed++;
         continue;
       }
       if (updated?.id) {
-        bridged.push(task.id);
+        bridged.push(taskId);
       } else {
         const { data: existing, error: verifyError } = await admin.from("owner_agent_messages")
-          .select("task_id")
+          .select("task_id,status")
           .eq("id", message.id)
           .eq("owner_id", ownerId)
           .maybeSingle();
-        if (!verifyError && existing?.task_id === task.id) bridged.push(task.id);
+        if (!verifyError && existing?.task_id === taskId && existing?.status === "DELIVERED") bridged.push(taskId);
         else failed++;
       }
     }
