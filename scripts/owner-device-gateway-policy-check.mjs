@@ -1,13 +1,14 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [migration, gateway, cryptoClient, config, ownerStudio, panel] = await Promise.all([
+const [migration, gateway, cryptoClient, config, ownerStudio, panel, environmentPanel] = await Promise.all([
   readFile("supabase/migrations/20261206020000_owner_device_gateway_v2.sql", "utf8"),
   readFile("supabase/functions/owner-device-command/index.ts", "utf8"),
   readFile("src/owner-device-crypto.js", "utf8"),
   readFile("supabase/config.jsonc", "utf8"),
   readFile("src/OwnerStudio.jsx", "utf8"),
-  readFile("src/OwnerDeviceGatewayPanel.jsx", "utf8")
+  readFile("src/OwnerDeviceGatewayPanel.jsx", "utf8"),
+  readFile("src/EnvironmentAwarenessPanel.jsx", "utf8")
 ]);
 
 assert.match(config, /"owner-device-command"\s*:\s*\{\s*"verify_jwt"\s*:\s*true/s);
@@ -19,7 +20,8 @@ assert.match(gateway, /revoked_at/);
 assert.match(gateway, /owner_device_submit_command/);
 assert.match(gateway, /owner_device_pilotage_decision/);
 assert.match(gateway, /owner_device_revoke_device/);
-assert.match(ownerStudio, /section === "Appareils"/);
+assert.match(ownerStudio, /section === "Environnement"[\\s\\S]*EnvironmentAwarenessPanel supabase=\\{supabase\\} session=\\{session\\}/);
+assert.match(environmentPanel, /OwnerDeviceGatewayPanel supabase=\\{supabase\\} session=\\{session\\}/);
 assert.match(panel, /prepareOwnerDeviceEnrollment/);
 assert.match(panel, /signOwnerDeviceRequest/);
 assert.match(panel, /owner-device-command/);
