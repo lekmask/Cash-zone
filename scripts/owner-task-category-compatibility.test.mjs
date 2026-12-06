@@ -29,8 +29,8 @@ test("category alignment preserves every category accepted by the original schem
 });
 
 test("OWNER UI categories are accepted by the scheduler", () => {
-  const uiCategories = quotedValues(ownerStudio, /const CATEGORIES = \\[([\\s\\S]*?)\\]/);
-  const schedulerCategories = quotedValues(scheduler, /const ALLOWED_CATEGORIES = new Set\\(\\[([\\s\\S]*?)\\]\\)/);
+  const uiCategories = quotedValues(ownerStudio, /const CATEGORIES = \[([\s\S]*?)\]/);
+  const schedulerCategories = quotedValues(scheduler, /const ALLOWED_CATEGORIES = new Set\(\[([\s\S]*?)\]\)/);
   for (const category of uiCategories) {
     assert.ok(schedulerCategories.includes(category), `OWNER UI category rejected by scheduler: ${category}`);
   }
