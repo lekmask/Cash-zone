@@ -34,14 +34,17 @@ La table `memory_storage_settings` ne contient aucune ligne. Le gestionnaire app
 - Les secrets d'accès sont récupérés côté serveur depuis les wrappers Vault ; le code exige OWNER et AAL2 avant les opérations protégées.
 - Le runtime chiffre les objets en AES-GCM, avec IV aléatoire et AAD dérivée de l'identifiant du compte et de la clé d'objet.
 - Les fonctions `ai-memory`, `memory-cloud` et `blomp-account-manager` et l'interface Memory Cloud existent dans le dépôt. Leur présence ne prouve ni raccordement d'un compte réel, ni fonctionnement bout-en-bout.
-- Le code expose un parcours de test aller-retour, mais aucun compte configuré, objet archivé, horodatage de round-trip ou restauration réelle n'a été observé lors de cet audit.
+- Le code expose un parcours de test aller-retour (objet témoin chiffré, lecture, déchiffrement, comparaison puis suppression), mais aucun compte configuré, objet archivé, horodatage de round-trip ou restauration réelle n'a été observé lors de cet audit.
+- La fonction `ai-memory` permet les opérations `context`, `list`, `remember` et `delete`. Le worker OWNER appelle `context` pour `automation` et tente d'enregistrer un résumé de mission ; cela ne constitue pas un branchement automatique de toutes les conversations ou de tous les agents.
+- Les recherches dans le dépôt ont retrouvé des appels frontend depuis `AIMemory.jsx` et un contrôle de statut depuis `AIOperations.jsx`, ainsi que les appels worker ci-dessus. Aucun branchement général de l'archivage des conversations vers Blomp n'a été confirmé.
+- Les lectures partagées sont conditionnées par le grant `memory.read.shared` et ne ramènent, dans le code examiné, que les enregistrements partagés de l'agent `orchestrator`. L'écriture `SHARED` exige les permissions `memory.write.own` et `memory.write.shared` ainsi qu'une validation OWNER explicite.
 - Les tables de messages et tâches OWNER contiennent respectivement 2 et 1 lignes ; l'existence de lignes ne prouve pas une livraison ou une exécution terminée.
 
 ## Dix chantiers et critères de sortie
 
 1. **Raccordement Blomp** — prérequis : confirmer que l'API S3-compatible satisfait le besoin de stockage. Sinon, évaluer séparément FTP/SFTP sans remplacer Blomp ni casser l'intégration existante.
-2. **Archivage automatique** — définir les événements admissibles, filtres de données personnelles/secrets, idempotence, rétention et limites de taille ; démarrer en mode simulation.
-3. **Mémoire partagée des agents** — matrice agent/espace/lecture-écriture, permissions serveur, séparation privé/partagé et audit des accès.
+2. **Archivage automatique** — définir les événements admissibles, filtres de données personnelles/secrets, idempotence, rétention et limites de taille ; démarrer en mode simulation. Le branchement de toutes les conversations et réponses d'agents n'est pas présent dans le flux actuellement observé.
+3. **Mémoire partagée des agents** — matrice agent/espace/lecture-écriture, permissions serveur, séparation privé/partagé et audit des accès. Étendre le scope partagé de façon contrôlée au-delà de `orchestrator` après tests de permissions.
 4. **Recherche intelligente** — index Supabase des métadonnées, recherche texte puis sémantique si un moteur autorisé existe ; citations de provenance et suppression/révocation.
 5. **Chiffrement et restauration** — test isolé avec données synthétiques, vérification intégrité/AAD, restauration vers espace temporaire et preuve de suppression du témoin.
 6. **Historique des missions** — corrélation tâche/message/agent/horodatage/statut/preuve ; distinguer demandé, livré, commencé, terminé et vérifié.
@@ -62,7 +65,7 @@ G. Présenter toutes les preuves et les écarts avant toute demande de mise en s
 ## Blocages actuels
 - Aucun compte Blomp, route ou objet configuré dans les tables inspectées.
 - Aucun round-trip ni restauration réel démontré.
-- Le protocole S3-compatible doit être confirmé par rapport à la préférence FTP/SFTP initialement exprimée.
+- Le site officiel Blomp indique que le stockage expose les standards S3 et OpenStack Swift et présente SFTPGo comme un serveur FTP/SFTP/WebDAV adossé à Blomp S3 ; cela confirme l'adéquation du connecteur S3 actuel au protocole objet Blomp, mais pas l'existence d'un endpoint FTP/SFTP natif. Source : https://www.blomp.com/ (consultée le 6 décembre 2026).
 - Aucun test physique iPhone n'est fourni par cet audit.
 - La règle de réponse globale du PR #336 impose encore deux actions ; elle devra être harmonisée avec la nouvelle exigence de dix propositions cliquables, y compris les parseurs UI et tests de contrat.
 
