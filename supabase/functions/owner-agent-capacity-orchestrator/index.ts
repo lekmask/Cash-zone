@@ -43,7 +43,6 @@ const MAX_LOCKS = 500;
 const MAX_TREE_DEPTH = 8;
 const MAX_CHILDREN = 16;
 const MAX_CONCURRENT_TASKS_PER_OWNER = 2; // enforced by owner_agent_claim_task SQL
-const MAX_LEASE_SECONDS = 300; // existing claim RPC upper bound
 
 function json(status: number, body: Json, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
