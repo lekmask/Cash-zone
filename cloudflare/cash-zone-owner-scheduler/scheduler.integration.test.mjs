@@ -40,7 +40,9 @@ test("Cron fails closed for missing secrets and non-HTTPS or wrong-path endpoint
   try {
     await scheduler.scheduled({ scheduledTime: Date.now(), cron: "*/15 * * * *" }, { SCHEDULER_ENDPOINT: endpoint });
     await scheduler.scheduled({ scheduledTime: Date.now(), cron: "*/15 * * * *" }, { SCHEDULER_ENDPOINT: "http://example.test/functions/v1/owner-agent-scheduler", SCHEDULER_SHARED_SECRET: secret });
-    await scheduler.scheduled({ scheduledTime: Date.now(), cron: "*/15 * * * *" }, { SCHEDULER_ENDPOINT: "https://example.test/other", SCHEDULER_SHARED_SECRET: secret });
+    await scheduler.scheduled({ scheduledTime: Date.now(), cron: "*/15 * * * *" }, { SCHEDULER_ENDPOINT: "https://example.test/functions/v1/owner-agent-scheduler", SCHEDULER_SHARED_SECRET: secret });
+    await scheduler.scheduled({ scheduledTime: Date.now(), cron: "*/15 * * * *" }, { SCHEDULER_ENDPOINT: endpoint + "?redirect=https://example.test", SCHEDULER_SHARED_SECRET: secret });
+    await scheduler.scheduled({ scheduledTime: Date.now(), cron: "*/15 * * * *" }, { SCHEDULER_ENDPOINT: endpoint + "#fragment", SCHEDULER_SHARED_SECRET: secret });
   } finally { globalThis.fetch = originalFetch; }
   assert.equal(calls, 0);
 });
