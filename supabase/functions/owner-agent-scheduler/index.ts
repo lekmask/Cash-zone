@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateFreeAI, FreeAIError } from "../_shared/ai-provider.js";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { verifySchedulerPayload } from "./signature.ts";
-import { isValidMandate } from "./mandate-policy.ts";
+import { isValidMandate } from "./mandate-policy.js";
 
 type Json = Record<string, unknown>;
 const ALLOWED_CATEGORIES = new Set(["FONCTIONNALITE", "AUDIT", "MAINTENANCE", "ARCHITECTURE", "SECURITE", "QUALITE", "DEVOPS"]);
