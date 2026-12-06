@@ -20,8 +20,8 @@ assert.match(migration, /grant select, insert on public\.owner_agent_capacity_ob
 assert.doesNotMatch(migration, /grant (?:all|update|delete).*owner_agent_capacity_observations/i);
 assert.match(migration, /agent-capacity-orchestrator/);
 assert.match(migration, /assistant-agent-capacity-orchestrator/);
-assert.match(migration, /insert into public\\.owner_agent_specialists/);
-assert.match(migration, /assistant-agent-capacity-orchestrator[\\s\\S]*?\x27ACTIVE\x27/);
+assert.ok(migration.includes("insert into public.owner_agent_specialists"));
+assert.ok(migration.includes("'assistant-agent-capacity-orchestrator'") && migration.includes("'ACTIVE'"));
 
 assert.match(worker, /mission_id: task\.mission_id \|\| task\.id/);
 assert.match(runtime, /ai_agent_assistant_links/);
