@@ -60,8 +60,10 @@ L'orchestrateur peut recommander une vérification de file, de dépendances, de 
 - Code poussé sur la branche dédiée : oui.
 - Migration appliquée à Supabase : non vérifié / non effectué dans cette livraison.
 - Fonctions Edge déployées : non effectué.
-- Contrôle statique ajouté : `scripts/agent-personal-capacity-policy-check.mjs` (non exécuté).
-- Tests exécutés : non.
+- Contrôle statique `scripts/agent-personal-capacity-policy-check.mjs` : exécuté par GitHub Actions, succès sur le SHA `00f38c54c4817d616b3cc12cbf90970d8a7a3d04`.
+- Workflow qualité GitHub : succès, incluant `deno check`, tests OWNER/AAL2, contrôle du manifeste, contrôle OBSERVE_ONLY, build et smoke checks.
+- Rejeu local de toutes les migrations Supabase : encore en cours au dernier relevé ; résultat non déclaré.
+- Tests d'intégration contre Supabase staging : non exécutés ; aucun staging CASH ZONE n'est actuellement connecté.
 - Activation des nouveaux rôles : non ; ils restent `CONFIGURED`.
 - Validation sur iPhone SE et iPhone 13 : non effectuée.
 
