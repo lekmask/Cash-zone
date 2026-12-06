@@ -30,6 +30,8 @@ jobs:
         run: npm run test:ai-policy
       - name: Test signed OWNER scheduler requests and replay protection
         run: npm run test:owner-scheduler && npm run test:owner-scheduler-policy
+      - name: Test explicit OWNER AAL2 scheduler mandate
+        run: npm run test:owner-scheduler-mandate
       - name: Test persistent OWNER task category compatibility
         run: npm run test:owner-task-categories
       - name: Test OWNER specialist registry and assistant hierarchy
