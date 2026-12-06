@@ -466,6 +466,30 @@ Deno.serve(async request => {
       }
     }
 
+    let archiveStatus = "not_requested";
+    if (triggerSource === "owner_action") {
+      archiveStatus = "pending";
+      try {
+        const archiveResponse = await fetch(`${url}/functions/v1/ai-memory`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            apikey: anon,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            action: "archive_conversation",
+            agent_key: "owner-control-agent",
+            conversation_id: conversationId
+          }),
+          signal: AbortSignal.timeout(10000)
+        });
+        const archiveResult = await archiveResponse.json().catch(() => ({}));
+        archiveStatus = archiveResponse.ok && archiveResult?.ok === true ? "archived" : "pending";
+      } catch {
+        console.warn("OWNER foreman thread archive remains pending; Supabase history is retained.");
+      }
+    }
     const successfulAgents = teamReports.reduce((count, team) =>
       count + team.agents.filter(agent => agent.ok).length, 0)
       + specialistReports.filter(agent => agent.ok).length;
@@ -490,6 +514,7 @@ Deno.serve(async request => {
         completedSubagents: successfulAgents,
         totalSubagents: 2 + specialistReports.length
       },
+      archive_status: archiveStatus,
       createdAt: new Date().toISOString()
     });
   } catch (error) {
