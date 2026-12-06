@@ -1,0 +1,45 @@
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+
+const [migration, runtime, worker, foreman, manifestText] = await Promise.all([
+  readFile("supabase/migrations/20261206100000_agent_personal_runtime_capacity_observer.sql", "utf8"),
+  readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
+  readFile("supabase/functions/owner-agent-worker/index.ts", "utf8"),
+  readFile("supabase/functions/owner-control-agent/index.ts", "utf8"),
+  readFile("supabase/functions/_shared/owner-agent-domains.json", "utf8")
+]);
+const manifest = JSON.parse(manifestText);
+
+assert.match(migration, /add column if not exists mission_id uuid/i);
+assert.match(migration, /owner_agent_tasks_assign_mission_id/);
+assert.match(migration, /owner_agent_task_events_correlate_mission/);
+assert.match(migration, /create table if not exists public\.owner_agent_capacity_observations/i);
+assert.match(migration, /check \(mode = 'OBSERVE_ONLY'\)/);
+assert.match(migration, /revoke all on public\.owner_agent_capacity_observations from public, anon, authenticated/i);
+assert.match(migration, /grant select, insert on public\.owner_agent_capacity_observations to service_role/i);
+assert.doesNotMatch(migration, /grant (?:all|update|delete).*owner_agent_capacity_observations/i);
+assert.match(migration, /agent-capacity-orchestrator/);
+assert.match(migration, /assistant-agent-capacity-orchestrator/);
+
+assert.match(worker, /mission_id: task\.mission_id \|\| task\.id/);
+assert.match(runtime, /ai_agent_assistant_links/);
+assert.match(runtime, /requireAgentPermission\(admin, ownerId, assistant\.agent_key, "models\.select"\)/);
+assert.match(runtime, /mission_id: task\.mission_id \|\| task\.id/);
+assert.match(runtime, /runCapacityOrchestrator/);
+assert.match(runtime, /mode: "OBSERVE_ONLY"/);
+assert.match(runtime, /"DISABLED", "PLANNED"/);
+
+assert.match(foreman, /MISSION_ID_PATTERN/);
+assert.match(foreman, /assistantReviewReports = await Promise\.all/);
+assert.match(foreman, /MISSION_ID: \$\{missionId\}/);
+assert.match(foreman, /owner_agent_capacity_observations/);
+assert.match(foreman, /OBSERVE_ONLY/);
+
+const capacity = manifest.specialists.find(role => role.slug === "agent-capacity-orchestrator");
+const capacityAssistant = manifest.specialists.find(role => role.slug === "assistant-agent-capacity-orchestrator");
+assert.ok(capacity && capacity.runtime_status === "CONFIGURED");
+assert.ok(capacityAssistant && capacityAssistant.runtime_status === "CONFIGURED");
+assert.equal(capacityAssistant.assistant_of, capacity.slug);
+assert.ok(manifest.specialists.filter(role => role.assistant_of).length >= 31);
+
+console.log("Personal assistant correlation and OBSERVE_ONLY capacity policy checks passed.");
