@@ -179,6 +179,6 @@ assert.ok(ownerStudioLayout.includes('onClick={()=>prepareTaskFromChat(item.text
 assert.ok(ownerStudioLayout.includes("Continuer") && ownerStudioLayout.includes("Appliquer la solution") && ownerStudioLayout.includes("Autre solution"), "Chat thread quick actions must remain clickable");
 assert.ok(ownerStudioLayout.includes("chat_settings:") && ownerControlAgent.includes("normalizeOwnerChatSettings"), "Chat settings must be passed to and normalized by the server");
 assert.ok(ownerControlAgent.includes("ownerChatHistoryLimit(chatSettings)") && ownerControlAgent.includes("ownerChatPromptGuidance(chatSettings)"), "Thread depth and prompt mode must affect server-side orchestration");
-assert.ok(ownerChatSettings.includes("Client system prompt must be ignored") === false, "Prompt configuration must remain an allowlisted server contract");
+assert.ok(ownerChatSettings.includes("never accept a client-supplied system prompt"), "Prompt configuration must remain an allowlisted server contract");
 assert.ok(aiMemory.includes('action === "archive_conversation"') && aiMemory.includes('memory.write.own'), "Conversation archive must be permission-gated");
 
