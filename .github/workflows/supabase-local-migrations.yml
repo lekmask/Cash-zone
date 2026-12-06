@@ -1,6 +1,15 @@
 name: Supabase local migration test
 
 on:
+  push:
+    branches: ["feat/**"]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - "supabase/config.jsonc"
+      - "scripts/verify-migration-history.mjs"
+      - "scripts/blomp-object-lease-concurrency-check.mjs"
+      - ".github/workflows/supabase-local-migrations.yml"
   pull_request:
     branches: [main, "integration/**", "feat/**", "test/**"]
     paths:
