@@ -32,6 +32,8 @@ jobs:
         run: npm run test:owner-scheduler && npm run test:owner-scheduler-policy
       - name: Test persistent OWNER task category compatibility
         run: npm run test:owner-task-categories
+      - name: Verify the two expandable 200-step OWNER roadmaps
+        run: npm run test:owner-roadmaps
       - name: Test OWNER specialist registry and assistant hierarchy
         run: npm run test:owner-specialist-roster
       - name: Verify prediction-agent bounded request and cache policy
