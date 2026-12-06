@@ -1,6 +1,7 @@
 -- pgTAP checks for server-only, audited OWNER task transitions.
 create extension if not exists pgtap with schema extensions;
-begin;\nselect extensions.plan(16);
+begin;
+select extensions.plan(16);
 
 select extensions.ok(
   to_regprocedure('public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)') is not null,
