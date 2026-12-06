@@ -413,7 +413,6 @@ Deno.serve(async request => {
     const assistantReports = [...new Map(
       pairedAssistants.map(specialist => [specialist.slug, specialist])
     ).values()].slice(0, 3);
-    const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 6);
 
     let capacityObservation: Json | null = null;
     if (selectedPrimary.some(item => item.slug === "agent-capacity-orchestrator")) {
