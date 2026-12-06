@@ -5,7 +5,7 @@ const workflow = await readFile(".github/workflows/supabase-offsite-backup.yml",
 const guide = await readFile("docs/operations/supabase-backups.md", "utf8");
 
 for (const required of [
-  'cron: "17 3 * * *"',
+  "workflow_dispatch:",
   "github.ref == 'refs/heads/main'",
   "vars.CZ_BACKUP_ENABLED == 'true'",
   "supabase@3.5.0 db dump",
@@ -17,6 +17,7 @@ for (const required of [
 ]) assert.ok(workflow.includes(required), `Backup workflow missing: ${required}`);
 
 assert.ok(!/pull_request:/m.test(workflow), "Backup must never run on untrusted pull requests");
+assert.ok(!/schedule:|cron:/m.test(workflow), "Backup must never run unattended");
 assert.ok(!/echo[^\\n]*(?:\\$CZ_BACKUP_DATABASE_URL|\\$\\{CZ_BACKUP_DATABASE_URL\\}|\\$R2_SECRET_ACCESS_KEY|\\$\\{R2_SECRET_ACCESS_KEY\\})|set -x/m.test(workflow), "Backup secret values must never be printed or traced");
 assert.ok(workflow.includes('rm -f "$archive" roles.sql schema.sql data.sql manifest.txt'), "Plaintext dump files must be removed after encryption");
 assert.ok(guide.includes("Storage"), "Restore guide must state Storage objects are separate");
