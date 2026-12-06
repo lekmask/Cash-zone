@@ -70,9 +70,9 @@ select extensions.is(
    join agent_manifest_test_owner o on o.id = a.owner_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration')),
-  6,
-  'all six manifest roles are registered for the disposable OWNER'
+     'execution-integration-main','assistant-supabase-integration','strategy-planning')),
+  7,
+  'all seven manifest roles are registered for the disposable OWNER'
 );
 
 select extensions.is(
@@ -80,11 +80,11 @@ select extensions.is(
    join agent_manifest_test_owner o on o.id = a.owner_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration')
+     'execution-integration-main','assistant-supabase-integration','strategy-planning')
      and a.runtime_status = 'CONFIGURED' and a.enabled = true
      and a.execution_mode = 'CONSULTATIVE'),
-  6,
-  'all six roles remain CONFIGURED and consultative, never autonomous'
+  7,
+  'all seven roles remain CONFIGURED and consultative, never autonomous'
 );
 
 select extensions.is(
@@ -103,9 +103,9 @@ select extensions.is(
    join public.ai_agent_registry a on a.id = g.agent_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration')),
-  60,
-  'only the 60 explicitly declared read-only grants are added'
+     'execution-integration-main','assistant-supabase-integration','strategy-planning')),
+  71,
+  'only the 71 explicitly declared read-only grants are added'
 );
 
 select extensions.is(
@@ -115,7 +115,7 @@ select extensions.is(
    join public.ai_permission_catalog c on c.code = g.permission_code
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration')
+     'execution-integration-main','assistant-supabase-integration','strategy-planning')
      and (c.risk in ('high','critical') or c.requires_owner_approval)),
   0,
   'no high-risk or OWNER-approval permission is granted'
@@ -126,10 +126,10 @@ select extensions.is(
    join agent_manifest_test_owner o on o.id = a.owner_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration')
+     'execution-integration-main','assistant-supabase-integration','strategy-planning')
      and a.supervisor_key = 'deputy-foreman'),
-  6,
-  'all six roles report to deputy-foreman'
+  7,
+  'all seven roles report to deputy-foreman'
 );
 
 do $$
@@ -143,13 +143,13 @@ select extensions.ok(
    join agent_manifest_test_owner o on o.id = a.owner_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration')) = 6
+     'execution-integration-main','assistant-supabase-integration','strategy-planning')) = 7
   and (select count(*)::integer from public.ai_agent_permission_grants g
    join agent_manifest_test_owner o on o.id = g.owner_id
    join public.ai_agent_registry a on a.id = g.agent_id
    where a.agent_key in ('system-cartographer','assistant-system-cartographer',
      'blomp-memory-manager','assistant-blomp-memory-manager',
-     'execution-integration-main','assistant-supabase-integration')) = 60,
+     'execution-integration-main','assistant-supabase-integration','strategy-planning')) = 71,
   'retries remain idempotent without duplicate role rows or permission grants'
 );
 
