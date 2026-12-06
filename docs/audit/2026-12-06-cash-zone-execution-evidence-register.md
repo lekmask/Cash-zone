@@ -96,3 +96,21 @@ Aucune publication Pages n'a été exécutée. Le registre de preuves est donc C
 
 - PR #354 : le test de concurrence entre deux sessions PostgreSQL indépendantes est présent dans `scripts/blomp-object-lease-concurrency-check.mjs` et appelé dans `.github/workflows/supabase-local-migrations.yml` après replay local. Le code est raccordé au workflow; son résultat sur le HEAD courant reste à récupérer. Aucun accès Blomp réel.
 - PR #359 : comparaison à main = 9 commits en avance, 0 en retard; le diff contient migration et pgTAP de l'idempotence serveur plus le garde UI. La preuve CI connue de PR #358 ne vaut pas preuve pour le HEAD #359. CI #359 non confirmée.
+
+
+## Addendum CI — Blomp distribué et retraits, 6 décembre 2026
+
+### PR #354 — Blomp distributed leases
+- HEAD de branche vérifié par comparaison : `ab5c59932f3532e5da22e53e0783c39aa30cd88`.
+- Quality checks run `47602176212` : SUCCESS.
+- Secret scan run `47602179635` : SUCCESS.
+- Supabase local migration test run `47602179644`, job `145932665293` : SUCCESS.
+- Étape `Test distributed Blomp lease contention across independent PostgreSQL sessions` : SUCCESS.
+- Cette preuve couvre deux sessions PostgreSQL indépendantes sur une base jetable; elle ne couvre pas un DELETE S3 réellement parti ni le fournisseur Blomp.
+
+### PR #359 — idempotence serveur + garde UI
+- HEAD initial contrôlé : `5e10397d7a06dbef0bd5c41e5c835a829c9fa92a`.
+- Quality checks run `47606842199` : SUCCESS; Secret scan run `47606846366` : SUCCESS.
+- Le workflow local Supabase était absent du parcours de PR empilée car ses déclencheurs ne couvraient pas les branches `fix/**`.
+- Correction ajoutée sur la branche #359, commit `d3c4819531d6236fdf35520d570c79409d96d7ab` : déclenchement push `fix/**` et PR base `fix/**` pour les changements migrations/tests/config/workflow.
+- Nouveau Quality run `47610845755` et replay Supabase local run `47610845759` : EN COURS au relevé. Aucun résultat n'est présumé.
