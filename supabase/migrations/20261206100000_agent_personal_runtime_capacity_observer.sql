@@ -101,7 +101,24 @@ create index if not exists owner_agent_capacity_observations_mission_idx
 
 alter table public.owner_agent_capacity_observations enable row level security;
 revoke all on public.owner_agent_capacity_observations from public, anon, authenticated;
+revoke update, delete, truncate on public.owner_agent_capacity_observations from service_role;
 grant select, insert on public.owner_agent_capacity_observations to service_role;
+
+create or replace function public.owner_agent_capacity_observation_immutable()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $
+begin
+  raise exception 'Capacity observations are append-only' using errcode = '42501';
+end;
+$;
+
+drop trigger if exists owner_agent_capacity_observations_immutable on public.owner_agent_capacity_observations;
+create trigger owner_agent_capacity_observations_immutable
+before update or delete on public.owner_agent_capacity_observations
+for each row execute function public.owner_agent_capacity_observation_immutable();
+revoke all on function public.owner_agent_capacity_observation_immutable() from public, anon, authenticated;
 
 -- Register the new coordinator and its personal reviewer as CONFIGURED only.
 -- Existing 27 assistant links are never deleted or rewritten.
