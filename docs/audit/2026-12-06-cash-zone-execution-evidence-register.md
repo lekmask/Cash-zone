@@ -188,3 +188,10 @@ Ce résultat clôt le test isolé de la branche #337 uniquement. Les 11 migratio
 - Scanner source JSX/TSX exécuté : 12 fichiers, 358 éléments interactifs natifs, 309 handlers, 0 handler vide/non exécutable, 0 avertissement.
 - Quality push run 47612173022 SUCCESS; Quality PR run 47612177432 SUCCESS; Secret scan 47612177453 SUCCESS; Pages build 47612177466 job 145964093811 SUCCESS; publication job 145964162247 SKIPPED.
 - Cette preuve est statique et commune au code; elle ne prouve pas l'exécution réelle des parcours, les appels réseau ou les tests physiques iPhone SE/iPhone 13/Telegram.
+
+## Addendum final — scanner interaction renforcé, HEAD 3bbc9d9
+
+- Scanner source amélioré pour compter aussi les handlers multi-lignes et rejeter les callbacks fléchés no-op.
+- Résultat : 12 fichiers JSX/TSX; 358 éléments interactifs natifs; 309 handlers; 192 Click, 80 Change, 6 Notice, 1 Navigate, 28 Submit, 2 MouseDown; 0 vide; 0 avertissement.
+- Quality push run 47612351046 SUCCESS; Quality PR run 47612354911 SUCCESS; Secret scan 47612354858 SUCCESS; Pages build run 47612354897 job 145964657249 SUCCESS; publish job 145964724892 SKIPPED.
+- Aucun test physique iPhone SE/iPhone 13 ni Telegram n'est déduit de cette preuve.
