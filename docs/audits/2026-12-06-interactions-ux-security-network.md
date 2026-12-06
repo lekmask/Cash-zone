@@ -183,3 +183,10 @@ Les comptes ci-dessous sont des occurrences de motifs dans les fichiers (et non 
 - Pages build run 47612177466, job 145964093811 : SUCCESS; publication job 145964162247 : SKIPPED.
 - Scanner : 12 fichiers JSX/TSX parcourus, 358 éléments interactifs natifs recensés, 309 handlers recensés (192 Click, 80 Change, 6 Notice, 1 Navigate, 28 Submit, 2 MouseDown), 0 handler vide/non exécutable, 0 avertissement après prise en compte des boutons submit natifs dans les formulaires.
 - Le contrôle est statique; il ne prouve pas les actions réseau/métier ni les tests physiques.
+
+## Cartographie des actions extraite du CI
+
+Le rapport complet des 309 handlers, avec fichier, ligne, événement, type d'action et expression d'action, est versionné ici :
+docs/audit/2026-12-06-ui-interaction-inventory.json
+
+Résumé du run 47613855068 : 91 références de fonction/prop et 218 callbacks inline; 192 Click, 80 Change, 6 Notice, 1 Navigate, 28 Submit, 2 MouseDown. Aucun handler vide et aucun avertissement statique. Les références de fonction/prop doivent encore être reliées à leur implémentation ou au contrat de prop; la cartographie n'exécute pas le code.
