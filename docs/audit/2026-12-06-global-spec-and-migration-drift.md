@@ -330,7 +330,7 @@ Lecture seule de compliance_settings : une seule juridiction est configurée act
 - Le dépôt main contient 70 fichiers SQL; 11 fichiers ne sont pas appariés au snapshot (liste ci-dessus dans la section 3). La branche P0 #342 ajoute un douzième fichier local non distant : 20261206040000_owner_task_retry_requeue_fix.sql.
 - Le log du replay local PR #342 confirme explicitement 12 migrations en attente vis-à-vis du projet distant. Le replay local de la branche #342 a appliqué les 71 fichiers de migration locaux, exécuté 14 suites pgTAP, puis affiché "All tests successful." (run 47610407628, job 145958535854). Cela valide le replay sur une base jetable uniquement.
 - Le nom de version 20261205250000_owner_task_transitions.sql utilise une heure 25 non conventionnelle. Le CLI Supabase 3.5.0 l'a accepté dans le replay local, mais l'affichage du journal le conserve comme valeur brute; ne pas le renommer après partage. Faire confirmer son ordre exact lors de la préparation de tout plan distant.
-- Les sources SQL exactes des trois versions distantes absentes restent à récupérer; le nom/version du journal ne remplace pas leur contenu.
+- Correction de provenance : les trois sources SQL ont été retrouvées sur la branche security/freeze-orchestration-structure-20261206 de la PR #331 (draft), dans les fichiers 20261205234948_freeze_ai_orchestration_structure.sql, 20261205235728_freeze_owner_specialist_roster.sql et 20261206000122_owner_architecture_inspector_readonly.sql. Les versions figurent dans l'historique Supabase connecté. Elles ne sont pas encore dans main car la PR #331 n'est pas fusionnée; ne pas les rejouer, elles sont déjà enregistrées à distance.
 
 ### Objets distants vérifiés — lecture seule
 
@@ -351,7 +351,7 @@ Absents du schéma connecté au relevé :
 
 ### Décision
 
-Aucune migration, DDL/DML, modification Auth, révocation, activation, transfert, dépense, merge ou déploiement n'a été exécuté. Les 12 migrations locales candidates et les 3 sources distantes manquantes doivent être rapprochées individuellement avant toute proposition d'opération distante. Le dossier OWNER+AAL2 devra présenter les diffs SQL exacts, la compatibilité des objets existants, les tests positifs/négatifs, la sauvegarde et le rollback.
+Aucune migration, DDL/DML, modification Auth, révocation, activation, transfert, dépense, merge ou déploiement n'a été exécuté. Les 12 migrations locales candidates doivent être rapprochées individuellement. Les trois sources distantes auparavant manquantes sont maintenant retrouvées et leur verrouillage est corroboré par le catalogue live; conserver la traçabilité PR #331 et ne pas les rejouer. Le dossier OWNER+AAL2 devra présenter les diffs SQL exacts, la compatibilité des objets existants, les tests positifs/négatifs, la sauvegarde et le rollback.
 
 
 ### Complément de classification SECURITY DEFINER — catalogue complet
@@ -376,3 +376,12 @@ cashzone_ensure_mailbox, cashzone_mark_message_read, cashzone_send_message, cons
 Les fonctions de simulation poker inspectées utilisent le portefeuille POKER de démonstration et inscrivent explicitement payment_processed=false/simulation=true; elles ne constituent pas une intégration de paiement réel. Les RPC machine de workers/stockage et les fonctions de crédit serveur non comprises dans les 35 restent non exécutables par authenticated et sont réservées au rôle serveur observé.
 
 Cette classification réduit le risque de faux positifs du lint, mais ne remplace pas les tests positifs/négatifs sur un compte test et un environnement isolé. Le point de configuration Auth (protection contre mots de passe compromis) demeure séparé et bloqué par l'approbation OWNER.
+
+
+### Vérification complémentaire de la branche #331 — verrou d'orchestration
+
+- PR #331 / branche security/freeze-orchestration-structure-20261206 contient les trois fichiers source des versions distantes 20261205234948, 20261205235728 et 20261206000122.
+- Historique Supabase connecté : les trois versions sont présentes parmi les 62 versions distantes.
+- Catalogue live des huit tables verrouillées : RLS activé; service_role a SELECT mais aucun INSERT/UPDATE/DELETE/TRUNCATE; authenticated et anon n'ont pas d'accès en écriture.
+- RPC de mutation owner_save_architecture_config, owner_sync_ai_agent_permissions et owner_sync_ai_agent_permissions_base : EXECUTE refusé à service_role, authenticated et anon. L'inspecteur owner_architecture_inspect : EXECUTE service_role seulement; aucun accès authenticated/anon; son corps insère un snapshot et ne modifie ni ai_agent_registry ni owner_agent_specialists.
+- PR #331 Quality checks et Secret scan SUCCESS; son replay Supabase local CI a échoué avant les tests pgTAP à cause du port Docker 54324 déjà utilisé. Ne pas annoncer ce replay CI réussi. Le contrôle catalogue live ci-dessus est une vérification SELECT/metadata indépendante.
