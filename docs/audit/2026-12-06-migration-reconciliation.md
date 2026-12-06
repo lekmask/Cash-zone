@@ -83,7 +83,7 @@ La branche de réconciliation contient `.github/workflows/supabase-local-migrati
 4. exécute `supabase test db --local` ;
 5. vérifie l'historique local puis arrête la stack.
 
-Le snapshot `remote-history.json` est actualisé ici à 62 migrations. Le vérificateur distingue désormais les trois migrations distantes sans source SQL et avertit qu'elles ne seront pas reproduites par le rejeu local. Le rejeu complet des 70 fichiers teste donc les migrations du dépôt, mais ne certifie pas la reproduction des trois effets distants non versionnés.
+Le snapshot `remote-history.json` référence les 62 versions distantes, dont neuf alias et les trois sources récupérées. Les 73 fichiers SQL de cette branche comprennent 62 sources mappées à l'historique distant et 11 migrations locales en attente. Le vérificateur confirme les 62 correspondances version/fichier, sans checksum SQL. Le rejeu local complet des 73 fichiers a réussi ; il ne certifie pas une équivalence cryptographique des sources distantes.
 
 La création d'une branche Supabase distante n'a pas été effectuée : le tarif retourné était de 0,01344 USD par heure. Le rejeu local GitHub évite cette ressource Supabase facturée.
 
@@ -103,7 +103,7 @@ Le workflow `Supabase local migration test` a terminé avec succès sur le commi
 
 - vérification du mapping des 62 versions distantes : réussie ;
 - démarrage de la stack locale jetable : réussi après isolation du port DB sur 55432 et exclusion des services non requis ;
-- rejeu complet des 70 fichiers SQL locaux : réussi ;
+- rejeu complet des 73 fichiers SQL locaux : réussi ;
 - tests pgTAP : 15 fichiers, 154 assertions, 0 échec ;
 - vérification de l'historique local : réussie ;
 - arrêt de la stack locale : réussi.
