@@ -3046,7 +3046,7 @@ export default function App() {
     );
   };
 
-  const submitOwnerAgentTask = async event => {
+  const consultOwnerAgent = async event => {
     event.preventDefault();
     const formElement = event.currentTarget;
     if (!isOwner || !session?.access_token) {
@@ -3089,15 +3089,8 @@ export default function App() {
         return;
       }
       setOwnerAgentReply(agentData.text);
-      const { data: task, error: taskError } = await runSupabase(supabase
-        .from("owner_agent_tasks")
-        .insert({ owner_id: session.user.id, title: prompt.slice(0, 100), prompt, category,
-          status: "REQUESTED", result: agentData.text })
-        .select("*").single());
-      if (!taskError && task) setOwnerAgentTasks(tasks => [task, ...tasks]);
       formElement.reset();
-      setNotice(taskError ? "Réponse reçue. Son historique n'a pas pu être enregistré."
-        : "L'agent OWNER a répondu en mode lecture seule.");
+      setNotice("Réponse de consultation reçue en lecture seule. Pour créer une tâche partagée, utilise l’OWNER Studio > Appareils : l’ordre passera par le Centre de commande puis attendra l’approbation indépendante du Centre de pilotage.");
     } catch (error) {
       setNotice(error?.message || "Impossible de joindre l'agent OWNER.");
     } finally {
@@ -3412,8 +3405,8 @@ export default function App() {
         <div className="owner-workbench-grid owner-agent-workbench" id="owner-agent-workbench">
           <article className="owner-panel owner-agent-panel">
             <div className="owner-panel-heading"><div><span className="owner-panel-index">05.1</span><h2>Agent OWNER — diagnostic &amp; demandes</h2></div><span className="status">ANALYSE ACTIVE</span></div>
-            <p className="owner-panel-description">L’agent OWNER analyse les demandes et les enregistre dans la file de travail. Il n’est pas encore relié à un exécuteur GitHub : il ne modifie pas directement le dépôt et ne crée pas de déploiement.</p>
-            <form className="owner-management-form" onSubmit={submitOwnerAgentTask}>
+            <p className="owner-panel-description">L’agent OWNER répond aux consultations en lecture seule. Pour créer une tâche partagée, passe par l’OWNER Studio > Appareils : chaque ordre suit le Centre de commande et attend l’approbation indépendante du Centre de pilotage avant d’entrer dans la file.</p>
+            <form className="owner-management-form" onSubmit={consultOwnerAgent}>
               <select name="category" aria-label="Catégorie">
                 <option value="CONTENU">Contenu</option>
                 <option value="APPARENCE">Apparence</option>
@@ -3421,8 +3414,8 @@ export default function App() {
                 <option value="FONCTIONNALITE">Fonctionnalité</option>
                 <option value="GENERAL">Général</option>
               </select>
-              <textarea name="prompt" rows="5" minLength="10" maxLength="4000" required placeholder="Décris la modification à préparer. L’agent devra ouvrir une proposition vérifiable, sans déployer automatiquement." />
-              <button type="submit" className="primary-button">Enregistrer la demande</button>
+              <textarea name="prompt" rows="5" minLength="10" maxLength="4000" required placeholder="Pose une question ou demande un diagnostic en lecture seule. Pour lancer un chantier, utilise OWNER Studio > Appareils." />
+              <button type="submit" className="primary-button">Consulter l’agent</button>
             </form>
           </article>
           <article className="owner-panel owner-agent-queue">
@@ -3896,9 +3889,9 @@ export default function App() {
                   name="prompt"
                   rows="3"
                   required
-                  placeholder="Demandez une modification..."
+                  placeholder="Posez une question à l’agent OWNER. Pour enregistrer un ordre, utilisez OWNER Studio > Appareils."
                 />
-                <button type="submit" className="primary-button" disabled={ownerAgentBusy}>{ownerAgentBusy ? "Analyse en cours…" : "Envoyer à l’agent"} <ArrowRight size={16} /></button>
+                <button type="submit" className="primary-button" disabled={ownerAgentBusy}>{ownerAgentBusy ? "Analyse en cours…" : "Consulter l’agent"} <ArrowRight size={16} /></button>
               </form>
               {ownerAgentReply && <article className="owner-agent-reply" aria-live="polite"><strong>Réponse de l’agent</strong><p>{ownerAgentReply}</p></article>}
               <div className="owner-assistant-tasks" aria-live="polite">
