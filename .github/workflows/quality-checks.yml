@@ -20,6 +20,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Inventory JSX interactions and reject empty handlers
+        run: npm run test:ui-interactions
       - name: Verify off-site backup encryption and activation safeguards
         run: npm run test:backup-policy
       - name: Test Cloudflare AI adapter security and free-quota behavior
