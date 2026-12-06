@@ -3,7 +3,7 @@
 -- These assertions intentionally preserve backend-only tables without public policies.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(14);
 
 select extensions.ok(
   not exists (
@@ -234,11 +234,64 @@ select extensions.ok(
        or has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE')
        or has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE')
        or not has_table_privilege('service_role',c.oid,'SELECT')
+  ),
+  'all 27 backend-only tables retain RLS, no client grants or policies, and service_role access'
+);
+
+select extensions.ok(
+  not exists (
+    select 1
+    from unnest(array[
+      'ai_memory_audit',
+      'ai_memory_records',
+      'ai_permission_audit',
+      'ayet_reward_events',
+      'integration_admin_audit',
+      'integration_admin_operations',
+      'memory_storage_accounts',
+      'memory_storage_accounts_audit',
+      'memory_storage_audit',
+      'memory_storage_objects',
+      'memory_storage_routes',
+      'memory_storage_settings',
+      'owner_account_members',
+      'owner_agent_resource_locks',
+      'owner_telegram_links',
+      'prediction_agent_usage',
+      'private_chat_usage',
+      'telegram_accounts',
+      'user_assistant_usage'
+    ]) expected(table_name)
+    join pg_class c on c.relname=expected.table_name
+    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    where not has_table_privilege('service_role',c.oid,'SELECT')
        or not has_table_privilege('service_role',c.oid,'INSERT')
        or not has_table_privilege('service_role',c.oid,'UPDATE')
        or not has_table_privilege('service_role',c.oid,'DELETE')
   ),
-  'all 27 backend-only tables retain RLS, no client grants or policies, and service_role access'
+  'the 19 mutable backend tables retain service_role CRUD grants'
+);
+
+select extensions.ok(
+  not exists (
+    select 1
+    from unnest(array[
+      'ai_agent_assistant_links',
+      'ai_agent_permission_grants',
+      'ai_agent_registry',
+      'ai_permission_catalog',
+      'owner_agent_specialists',
+      'owner_architecture_config_revisions',
+      'owner_architecture_configs',
+      'owner_architecture_snapshots'
+    ]) expected(table_name)
+    join pg_class c on c.relname=expected.table_name
+    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    where has_table_privilege('service_role',c.oid,'INSERT')
+       or has_table_privilege('service_role',c.oid,'UPDATE')
+       or has_table_privilege('service_role',c.oid,'DELETE')
+  ),
+  'the 8 registry/catalog/revision tables remain read-only to service_role'
 );
 
 select * from extensions.finish();
