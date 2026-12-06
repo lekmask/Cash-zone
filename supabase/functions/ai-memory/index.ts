@@ -234,9 +234,9 @@ Deno.serve(async request => {
       const searchTerm = action === "search" ? normalizeAiMemorySearchQuery(body?.query) : "";
       if (action === "search" && searchTerm.length < 2) return json({ error: "Saisis au moins deux caractères pour rechercher." }, 400);
       let memoryQuery = admin.from("ai_memory_records")
-        .select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,storage_account_id,created_at,updated_at")
-        .eq("owner_id", ownerId)
-        .eq("deletion_state", "ACTIVE");
+        .select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,storage_account_id,deletion_state,created_at,updated_at")
+        .eq("owner_id", ownerId);
+      if (action !== "list") memoryQuery = memoryQuery.eq("deletion_state", "ACTIVE");
       memoryQuery = action === "search"
         ? memoryQuery.eq("agent_key", agent).eq("scope", "PRIVATE")
         : readScope === "PRIVATE_AND_SHARED"
@@ -248,6 +248,10 @@ Deno.serve(async request => {
       if (error) throw error;
       const memories = [];
       for (const row of rows || []) {
+        if (row.deletion_state !== "ACTIVE") {
+          memories.push({ ...row, content: "", deletion_pending: true });
+          continue;
+        }
         if (!row.storage_account_id) continue;
         let account;
         try {
