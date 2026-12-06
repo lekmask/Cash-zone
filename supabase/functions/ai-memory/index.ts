@@ -1,9 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
+import { PutObjectCommand, DeleteObjectCommand } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { getAiMemoryPermissionPlan, getAiMemoryReadScopePlan } from "../_shared/ai-memory-permissions.ts";
-import { decryptBlompPayload, deleteBlompEncryptedObject, encryptBlompPayload, putBlompEncryptedObject, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
+import { decryptBlompPayload, deleteBlompEncryptedObject, encryptBlompPayload, getBlompEncryptedObjectWithRetry, putBlompEncryptedObject, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 import { normalizeAiMemorySearchQuery } from "../_shared/ai-memory-search.ts";
 import { groupConversationArchiveMessages, redactConversationArchiveText } from "../_shared/ai-memory-archive.ts";
 
@@ -251,10 +251,8 @@ Deno.serve(async request => {
         let account;
         try {
           account = await resolveBlompStorageAccount(admin, ownerId, "IA_MEMORY", row.storage_account_id);
-          const object = await account.client.send(new GetObjectCommand({ Bucket: account.bucket, Key: row.object_key }));
-          const stored = await object.Body?.transformToByteArray();
-          if (!stored) continue;
-          const plaintext = await decryptBlompPayload(account, new Uint8Array(stored), row.object_key);
+          const stored = await getBlompEncryptedObjectWithRetry(account, row.object_key);
+          const plaintext = await decryptBlompPayload(account, stored, row.object_key);
           const raw = new TextDecoder().decode(plaintext);
           const record = JSON.parse(raw);
           memories.push({ ...row, content: clean(record.content, 8000) });
