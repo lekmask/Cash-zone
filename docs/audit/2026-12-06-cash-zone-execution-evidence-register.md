@@ -205,3 +205,15 @@ Vérification catalogue live en lecture seule :
 - owner_save_architecture_config, owner_sync_ai_agent_permissions, owner_sync_ai_agent_permissions_base : EXECUTE refusé à service_role, authenticated et anon.
 - owner_architecture_inspect : EXECUTE service_role seulement; aucun accès API client; insertion de snapshots d'audit uniquement, aucune écriture du registre d'agents ou du roster spécialistes.
 - PR #331 : Quality et Secret scan SUCCESS; replay local CI FAILURE avant pgTAP à cause du port Docker 54324 déjà utilisé. Ne pas présenter cette CI de replay comme réussie.
+
+## Addendum P0 — écarts précis des migrations et conflit de gel
+
+Le contrôle live des 12 migrations candidates confirme notamment :
+- Catégories owner_agent_tasks : production accepte seulement CONTENU/APPARENCE/ERREUR/FONCTIONNALITE/GENERAL; AUDIT/MAINTENANCE/ARCHITECTURE/SECURITE/QUALITE/DEVOPS manquent.
+- Les RPC acquire_resource_lock et heartbeat_task ne rejettent pas lease_seconds NULL.
+- owner_agent_task_events, owner_agent_runtime_runs, owner_agent_scheduler_runs, owner_agent_tasks.source_device, requested_by et next_attempt_at sont absents.
+- RPC owner_agent_owner_submit_task, owner_agent_owner_transition_task, owner_reconcile_manifest_roles, apply_offerwall_gg_reward et les RPC de recherche sont absents.
+- convert_free_to_poker ne vérifie pas l'existence du portefeuille POKER de destination.
+- apply_ayet_reward distant utilise encore l'ancienne idempotence transaction_id seule.
+
+**Conflit critique identifié :** la migration locale 20261205280000_reconcile_agent_manifest_registry accordait EXECUTE à service_role sur une fonction SECURITY DEFINER qui écrit dans ai_agent_registry, ai_agent_permission_grants et ai_agent_assistant_links, alors que PR #331 a verrouillé ces tables. Correctif préparé dans PR #342 : aucun rôle runtime (y compris service_role) ne peut exécuter ce helper; le seed ne peut s'exécuter que dans la migration approuvée. Le test pgTAP vérifie aussi que service_role n'a aucun INSERT direct sur les tables gelées. Attendre la nouvelle CI avant d'annoncer le correctif validé.
