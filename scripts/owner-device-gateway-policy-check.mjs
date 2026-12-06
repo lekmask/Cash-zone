@@ -26,7 +26,7 @@ assert.match(panel, /owner-device-command/);
 assert.match(migration, /unique\s*\(owner_id,\s*request_id\)/i);
 assert.match(migration, /payload_hash is distinct from p_payload_hash/i);
 assert.match(migration, /'PILOTAGE_REVIEW'/);
-assert.match(migration, /revoke insert, update, delete on table public\.owner_agent_tasks from anon, authenticated/i);
+assert.match(migration, /revoke insert, update, delete on table public\.owner_agent_tasks from public, anon, authenticated/i);
 assert.match(migration, /v_command\.device_id = p_approver_device_id/);
 assert.match(migration, /v_command\.actor_user_id = p_approver_user_id/);
 assert.match(migration, /owner_device_command_events_immutable/);
