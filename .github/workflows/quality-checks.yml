@@ -20,6 +20,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Test shared environment awareness and device state classification
+        run: npm run test:environment-awareness
       - name: Verify off-site backup encryption and activation safeguards
         run: npm run test:backup-policy
       - name: Test Cloudflare AI adapter security and free-quota behavior
