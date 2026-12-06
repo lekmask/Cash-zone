@@ -32,6 +32,8 @@ jobs:
         run: npm run test:owner-scheduler && npm run test:owner-scheduler-policy
       - name: Test persistent OWNER task category compatibility
         run: npm run test:owner-task-categories
+      - name: Verify cross-device OWNER chat preference persistence and AAL2 gates
+        run: npm run test:owner-chat-preferences
       - name: Test OWNER specialist registry and assistant hierarchy
         run: npm run test:owner-specialist-roster
       - name: Verify prediction-agent bounded request and cache policy
