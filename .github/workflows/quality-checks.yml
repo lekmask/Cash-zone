@@ -22,6 +22,8 @@ jobs:
       - run: npm ci
       - name: Verify off-site backup encryption and activation safeguards
         run: npm run test:backup-policy
+      - name: Verify OWNER manual-only automation and backup policy
+        run: npm run test:manual-automation-policy
       - name: Test Cloudflare AI adapter security and free-quota behavior
         run: npm run test:cloudflare-ai
       - name: Test free-only AI provider router and billing guards
