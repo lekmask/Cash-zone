@@ -1,4 +1,5 @@
 const encoder = new TextEncoder();
+const SIGNED_METHOD = "POST";
 const SIGNED_PATH = "/functions/v1/owner-agent-scheduler";
 function decodeBase64Url(value: string) {
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) throw new Error("SCHEDULER_SIGNATURE_ENCODING_INVALID");
