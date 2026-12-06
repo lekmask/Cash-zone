@@ -58,7 +58,7 @@ export default function OwnerDeviceGatewayPanel({ supabase, session }) {
     try {
       const data = await invokeSigned("list");
       setCommands(Array.isArray(data.commands) ? data.commands : []);
-      setEvents(Array.isArray(data.events) ? data.events.slice(-40).reverse() : []);
+      setEvents(Array.isArray(data.events) ? data.events.slice(0, 40) : []);
       setDevices(Array.isArray(data.devices) ? data.devices : []);
     } catch (failure) {
       setError(failure?.message || "Journal partagé indisponible.");
@@ -68,7 +68,7 @@ export default function OwnerDeviceGatewayPanel({ supabase, session }) {
   }, [enrollment, invokeSigned, session?.access_token, supabase]);
 
   useEffect(() => { refreshLocalEnrollment(); }, [refreshLocalEnrollment]);
-  useEffect(() => { setCommands([]); setEvents([]); }, [label]);
+  useEffect(() => { setCommands([]); setEvents([]); setDevices([]); }, [label]);
 
   const enroll = async () => {
     if (busy || enrollment) return;
