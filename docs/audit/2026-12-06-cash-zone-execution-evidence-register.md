@@ -1,0 +1,82 @@
+# CASH ZONE — Registre d'exécution et preuves, 6 décembre 2026
+
+**Commande racine :** `CASHZONE-20261206-100-STEP-EXPANSION`  
+**Références :** [PR #342](https://github.com/lekmask/Cash-zone/pull/342), [PR #362](https://github.com/lekmask/Cash-zone/pull/362), [plan de 100 étapes](2026-12-06-cash-zone-100-step-execution-plan.md), [registre priorisé existant PR #360](https://github.com/lekmask/Cash-zone/pull/360).  
+**Portée :** état des preuves vérifiées au moment du relevé. Pas un certificat global de livraison.
+
+## 1. État de preuves récentes
+
+| ID / étape du plan | Contrôle | Statut | Preuve et portée |
+|---|---|---|---|
+| 001 | Capturer PRs/branches/CI pertinentes | PARTIEL | Snapshot GitHub ouvert consulté; inventaire complet de toutes les branches/PRs encore à consolider |
+| 002 | Dépendances inter-PR | PARTIEL | Dépendances identifiées pour #342, #353→#354, #358→#359, #360, #362; graphe exhaustif non clos |
+| 003 | Déduplication | PARTIEL | #355 client-only doublonné par #359 plus robuste; #360 et plan 100 étapes conservés distincts (priorisé vs complémentaire) |
+| 004 | Registre environnements | RÉUSSI | Supabase local jetable CI, production, mock statique, staging distant non confirmé; aucun staging créé |
+| 009 | Contrat journal append-only | PARTIEL | Schéma d'événements documenté et commentaires PR séparés; persistance runtime Blomp/Supabase non implémentée |
+| 010 | Tableau de statuts par type de preuve | RÉUSSI | Présent registre + PR #360 |
+| 014–020 | RLS / SECURITY DEFINER / OWNER AAL2 | PARTIEL | Garde-fous et suites CI présentes; revue complète de toutes les fonctions et tests multi-rôles reste à faire |
+| 021 | Réconciliation historique migration | PARTIEL | PR #346 documente les écarts; source de 3 migrations distantes et analyse de 11 locales à poursuivre |
+| 024 | Replay complet migrations Supabase local jetable | RÉUSSI | Run `47610407628`, job `145958535854`, replay et assertions SUCCESS; teardown terminé SUCCESS |
+| 025 | Assertions DB/pgTAP dans ce workflow | RÉUSSI | Même job : étape “Run database security and schema assertions” SUCCESS. Nombre détaillé de tests non inféré depuis ce résumé |
+| 026–028 | Permissions, concurrence, leases et idempotence | PARTIEL | Tests dédiés existent dans PRs; preuve réelle multi-transaction Blomp et intégration encore requise |
+| 031–040 | Agents / Contremaître / scheduler | PARTIEL / BLOQUÉ | Code et CI partiels; aucun scheduler cron distant confirmé, runtime OWNER non activé; activation reste gate OWNER |
+| 045 | Base de calcul du bonus OWNER 30 % | BLOQUÉ — décision métier | Base de calcul non précisée; aucune formule inventée |
+| 046–050 | Wallet / retraits / ledger | PARTIEL | PR #358 fournit tests idempotence pgTAP; aucun retrait réel ni paiement effectué |
+| 051–060 | Offerwall / publicité | PARTIEL | Garde-fous HMAC et smoke CI; aucun callback réel crédité |
+| 061–070 | Blomp | PARTIEL / BLOQUÉ | Tests mockés et préparation présents; aucun PUT/DELETE/round-trip réel effectué; Blomp reste le choix du propriétaire |
+| 071–074 | Inventaire UI et UX | PARTIEL | PR #332 inventorie occurrences handlers, formulaires, appels réseau et scénarios; aucun clic E2E complet |
+| 075–080 | iPhone SE / iPhone 13 / Telegram | EN ATTENTE APPAREILS | Aucune validation physique prouvée dans ce lot |
+| 081 | Build et Quality checks | RÉUSSI | PR #362 commit `d8e74743a5dc97edce403ad53cf3c99d8d293bd0`, run `47610431935`, job `145958658480` SUCCESS |
+| 082 | Type-check Deno / Edge Functions | RÉUSSI | Même job : étape “Type-check OWNER Edge Functions” SUCCESS |
+| 085 | Secret scan | RÉUSSI | Run `47610435109` SUCCESS |
+| 087–090 | Publication / release | BLOQUÉE par gate | Pages Publish SKIPPED; aucun déploiement, merge ou publication effectués |
+| 095 | Séparation des appareils | PARTIEL | Journaux PR distincts iphone-se / iphone-13; pas de synchronisation native ChatGPT entre fils démontrée |
+| 100 | Clôture finale | NON ATTEINT | Plusieurs validations physiques, staging, Blomp et OWNER restent bloquées |
+
+## 2. Runs CI retenus
+
+### PR #342 — P0 runtime
+- HEAD avec plan P0 : `fe3cdd87b443c557ef9622f91c9fb0527df486fa`.
+- Quality run `47610403596` : SUCCESS.
+- Replay local run `47610407628`, job `145958535854` : SUCCESS; les étapes replay, assertions, historique et arrêt de la stack sont terminées.
+- Secret scan / publication sur ce HEAD : vérifier les runs dédiés avant toute nouvelle affirmation; ne pas assimiler le run d'un ancien HEAD à celui-ci.
+- Production non modifiée.
+
+### PR #362 — documentation centrale / prévol iPhone 13
+- HEAD prévol : `d8e74743a5dc97edce403ad53cf3c99d8d293bd0`.
+- Quality run `47610431935`, job `145958658480` : SUCCESS.
+- Deno type-check, tests AAL2/Telegram, memory policy, callback safeguards, build, OWNER dashboard et UX smoke : SUCCESS selon les étapes du job.
+- Secret scan run `47610435109` : SUCCESS.
+- Pages build/verification run `47610435204`, job `145958626635` : SUCCESS; publish job `145958724556` : SKIPPED.
+- Aucun test physique iPhone 13 n'est prouvé.
+
+## 3. Dépendances et déduplication des PR ouvertes
+
+- **#342** : runtime P0 Contremaître/scheduler; ne pas activer sans staging et OWNER.
+- **#346** : rapprochement des migrations; dépend de l'obtention des sources SQL distantes exactes et de l'analyse des migrations locales non appariées.
+- **#332** : inventaire interactions; base d'audit statique, pas E2E.
+- **#353 → #354** : mocks Blomp GET/restore puis leases/tombstones; #354 est empilée sur #353 et ne doit pas être fusionnée séparément. Test multi-transaction réel encore requis.
+- **#358 → #359** : idempotence serveur des retraits/achats puis garde UI in-flight; #359 dépend de #358. #355 est une mitigation UI antérieure, pas un substitut à l'idempotence serveur.
+- **#360** : registre priorisé des 100 tâches.
+- **#362** : mandat de commande, plan complémentaire des 100 étapes et prévol iPhone 13.
+- Branches historiques IA (#73, #104, #108, #126, #171, #203, #224) sont en retard selon leurs notes de reprise; ne pas fusionner directement. Rebase et tests dédiés nécessaires.
+
+## 4. Prochain ordre d'exécution sans gate OWNER
+
+1. Vérifier tous les runs sur les HEAD courants des PR #342 et #362; ne pas réutiliser les résultats de commits parents.
+2. Relever les sources de migration et le diff de schéma pour #346, lecture seule.
+3. Auditer les tests de contention multi-transaction de #354 et préparer un test local jetable, sans réseau Blomp.
+4. Rejouer la CI de #358 puis vérifier la dépendance de #359; ne pas traiter #355 comme équivalent.
+5. Compléter la matrice des interactions de #332 par IDs de test uniques et preuves attendues.
+6. Préparer une route de preview strictement mock-only après démonstration que tous les accès Supabase sont neutralisés; à défaut, ne pas annoncer un mock isolé fonctionnel.
+7. Continuer les contrôles Blomp strictement mock/read-only.
+8. Garder les validations physiques, staging payant, opérations Blomp, merge, production et publication en attente de leurs gates explicites.
+
+## 5. Journal d'exécution et sécurité
+
+- `iphone-se` et `iphone-13` conservent leurs propres event IDs, appareils, commandes et preuves.
+- Les commentaires GitHub des PR #342 et #362 sont les journaux append-only actuels; le journal persistant runtime n'est pas encore implémenté.
+- Aucun secret n'est affiché.
+- Aucun compte/projet Supabase n'a été créé.
+- Aucune migration distante, activation, merge, déploiement, écriture/transfert Blomp, dépense ou opération financière réelle n'a été exécutée.
+- Toute opération protégée reste `EN_ATTENTE_OWNER`.
