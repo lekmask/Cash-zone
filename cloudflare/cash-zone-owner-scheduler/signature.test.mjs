@@ -28,6 +28,10 @@ test("rejects stale timestamps and malformed request IDs", async () => {
   assert.equal(await verifySchedulerPayload({ secret, timestamp: stale, requestId, body, signature: staleSignature }), false);
   const signature = await signSchedulerPayload(secret, timestamp, requestId, body);
   assert.equal(await verifySchedulerPayload({ secret, timestamp, requestId: "bad", body, signature }), false);
+  assert.equal(await verifySchedulerPayload({ secret, timestamp, requestId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", body, signature }), false);
+  const future = String(Date.now() + 6 * 60 * 1000);
+  const futureSignature = await signSchedulerPayload(secret, future, requestId, body);
+  assert.equal(await verifySchedulerPayload({ secret, timestamp: future, requestId, body, signature: futureSignature }), false);
 });
 
 test("rejects short secrets and oversized payloads", async () => {
