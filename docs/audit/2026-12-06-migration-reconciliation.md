@@ -121,3 +121,31 @@ Sources officielles consultées :
 - https://offerwall.gg/developers/quickstart
 
 Cette réserve ne change pas le résultat du rejeu SQL : elle concerne la sécurité de l'activation réelle du canal Offerwall.
+
+
+## Addendum — récupération des trois sources et tests financiers isolés
+
+### Provenance des trois migrations retrouvées
+
+Les trois fichiers SQL ont été retrouvés dans la branche GitHub `security/freeze-orchestration-structure-20261206`. La comparaison GitHub indique que cette branche est en avance de 14 commits sur `main`, sans retard par rapport à `main`. La PR #331, toujours en brouillon, contient ces trois fichiers, un rapport d'audit et `scripts/verify-orchestration-structure-lock.sql` (contrôle SQL exécuté dans une transaction annulée).
+
+Fichiers récupérés à l'identique depuis cette branche :
+- `20261205234948_freeze_ai_orchestration_structure.sql` — verrouillage des tables canoniques et révocation des RPC de mutation.
+- `20261205235728_freeze_owner_specialist_roster.sql` — verrouillage du registre des spécialistes et révocation de l'ancien inspecteur.
+- `20261206000122_owner_architecture_inspector_readonly.sql` — inspecteur de métadonnées qui ajoute uniquement un snapshot d'audit.
+
+Le rapport et le corps de la PR #331 déclarent que ces migrations ont été appliquées et vérifiées en production à la demande explicite de l'OWNER. Cette déclaration est une pièce de provenance GitHub, pas une vérification indépendante de la base distante dans la présente étape : aucun accès à la production n'a été effectué. Les versions et noms correspondent aux trois entrées du snapshot d'historique, mais aucun checksum SQL distant n'est disponible. La correspondance exacte octet pour octet reste donc non certifiée.
+
+Le snapshot `remote-history.json` référence maintenant les trois fichiers locaux au lieu de les marquer `source_missing`. Le dépôt de cette branche comporte 73 fichiers SQL, dont 11 migrations toujours en attente de revue/rejeu ; les trois sources récupérées sont des migrations distantes déjà référencées dans l'historique, pas trois nouvelles migrations à appliquer à la production.
+
+### Tests pgTAP ajoutés
+
+- `supabase/tests/offerwall_gg_rewards.sql` : tests d'intégration SQL sur utilisateurs synthétiques et wallets jetables — crédit, doublon, reversal partiel, dette, récupération, annulation d'une récupération, surplus, identité, montant et contrôle du rôle serveur.
+- `supabase/tests/ayet_chargeback_edge_cases.sql` : cas négatifs AYET — montant/signe, type de callback, source, chargeback sans conversion initiale, incohérence de source et refus d'appel hors `service_role`.
+- Le fichier existant `supabase/tests/ayet_chargeback_idempotency.sql` conserve les scénarios conversion/chargeback à identifiant partagé, doublons, dette et récupération progressive.
+
+Les fixtures sont synthétiques, créées puis supprimées par les tests. Les tests ne sont pas encore déclarés réussis : ils doivent passer par le workflow GitHub sur la stack Supabase locale jetable. Les cas de concurrence multi-session et les tests de callbacks HTTP/HMAC bout-en-bout restent à compléter ; pgTAP couvre ici le contrat SQL/RPC, pas le transport Edge Function.
+
+### Limites de cette étape
+
+Aucune connexion ni requête vers le projet Supabase de production, aucun changement de données réelles, aucun déploiement, aucun merge et aucune création de branche Supabase payante. La PR #337 reste en brouillon ; cette préparation est isolée sur une nouvelle branche de test.
