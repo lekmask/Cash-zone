@@ -6,6 +6,7 @@ import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 import { eligibleSpecialists } from "../_shared/owner-specialist-roster.js";
 
 type Json = Record<string, unknown>;
+const MISSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type AgentResult = { role: string; task: string; text: string; ok: boolean };
 
 class Semaphore {
@@ -301,14 +302,17 @@ Deno.serve(async request => {
   let triggerSource = "owner_action";
   let conversationId = "";
   let requestId = "";
+  let missionId = diagnosticRequestId;
   let conversationContext = "";
   try {
     const body = await request.json();
     rawPrompt = body?.message;
+    if (typeof body?.mission_id === "string" && MISSION_ID_PATTERN.test(body.mission_id)) missionId = body.mission_id;
     if (body?.trigger_source === "queue_worker") triggerSource = "queue_worker";
     if (triggerSource === "owner_action") {
       conversationId = typeof body?.conversation_id === "string" ? body.conversation_id : "";
       requestId = typeof body?.request_id === "string" ? body.request_id : "";
+      if (MISSION_ID_PATTERN.test(requestId)) missionId = requestId;
     }
   } catch { return json(400, { error: "Requête JSON invalide." }); }
   if (typeof rawPrompt !== "string" || rawPrompt.trim().length < 2 || rawPrompt.length > 5000) {
@@ -400,7 +404,7 @@ Deno.serve(async request => {
         .some(keyword => normalizedPrompt.includes(keyword))
     );
     const selectedPrimary = [...mandatoryRoster, ...topicRoster].slice(0, 3);
-    const assistantParents = [...topicRoster, ...mandatoryRoster].slice(0, 3);
+    const assistantParents = selectedPrimary;
     const pairedAssistants = assistantParents
       .map(parent => eligibleRoster.find(specialist => specialist.assistant_of === parent.slug))
       .filter((specialist): specialist is DynamicSpecialist => Boolean(specialist));
@@ -410,8 +414,8 @@ Deno.serve(async request => {
     );
     const assistantReports = [...new Map(
       [...pairedAssistants, ...topicAssistants].map(specialist => [specialist.slug, specialist])
-    ).values()].slice(0, 1);
-    const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 4);
+    ).values()].slice(0, 3);
+    const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 6);
 
     const teamBrief = teams.map(team =>
       `## ${team.role}\n${team.tasks.map(([role, task]) => `- ${role}: ${task}`).join("\n")}`
@@ -427,18 +431,32 @@ Deno.serve(async request => {
       await requireAgentPermission(adminClient, canonicalOwnerId, specialist.slug, "models.select");
       permittedSpecialists.push(specialist);
     }
-    const specialistText = permittedSpecialists.length
+    const permittedPrimary = permittedSpecialists.filter(item => !item.assistant_of);
+    const permittedAssistants = permittedSpecialists.filter(item => Boolean(item.assistant_of));
+    const specialistText = permittedPrimary.length
       ? await askModel(
           apiKey, model,
-          `${FOREMAN_RULES} Tu es un collège d'experts métiers CASH ZONE. Analyse ensemble les domaines listés en un seul appel. Chaque rôle reste consultatif et en lecture seule. Ne prétends pas avoir exécuté des actions.`,
-          `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nExperts métiers à couvrir :\n${permittedSpecialists.map(item => `- ${item.name} (${item.slug}, équipe ${item.team_key}) : ${item.instructions}`).join("\n")}\n\nFournis une section distincte par expert, avec preuves, incertitudes et recommandations.`,
+          `${FOREMAN_RULES} Tu es un collège de spécialistes métiers CASH ZONE. Analyse uniquement les domaines principaux listés, en un seul passage. Chaque rôle reste consultatif et en lecture seule.`,
+          `MISSION_ID: ${missionId}\\nDemande OWNER :\\n${prompt.trim()}\\n\\nInspection architecture/base de données :\\n${architectureReport}\\n\\nExperts métiers principaux :\\n${permittedPrimary.map(item => `- ${item.name} (${item.slug}, équipe ${item.team_key}) : ${item.instructions}`).join("\\n")}\\n\\nFournis une section distincte par expert, avec preuves, incertitudes et recommandations.`,
           1000, controller.signal, requestSemaphore, authToken
         )
-      : "Aucun spécialiste métier supplémentaire n'est activé ou autorisé.";
+      : "Aucun spécialiste métier principal n'est activé ou autorisé.";
+
+    const assistantReviewReports = await Promise.all(permittedAssistants.map(async assistant => {
+      const parent = permittedPrimary.find(item => item.slug === assistant.assistant_of);
+      const review = await askModel(
+        apiKey, model,
+        `${FOREMAN_RULES} Tu es l’adjoint IA personnel ${assistant.slug}. Périmètre exact : ${assistant.instructions} Tu effectues un second avis indépendant. Tu n'exécutes aucune action.`,
+        `MISSION_ID: ${missionId}\\nDemande OWNER :\\n${prompt.trim()}\\n\\nInspecteur :\\n${architectureReport}\\n\\nRapport principal à contre-vérifier (${parent?.slug || "parent non sélectionné"}) :\\n${specialistText}\\n\\nRecherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
+        520, controller.signal, requestSemaphore, authToken
+      );
+      return { role: assistant.name, task: assistant.instructions, text: review, ok: true, mission_id: missionId, assistant_of: assistant.assistant_of };
+    }));
     const teamReports = [{ role: "Responsables consolidés", report: teamReport, agents: [{ role: "Analyse multi-équipe consolidée", ok: true }] }];
-    const specialistReports = permittedSpecialists.length
-      ? [{ role: "Spécialistes métiers consolidés", task: "Analyse groupée des domaines autorisés", text: specialistText, ok: true }]
-      : [];
+    const specialistReports = [
+      ...(permittedPrimary.length ? [{ role: "Spécialistes métiers consolidés", task: "Analyse groupée des domaines principaux autorisés", text: specialistText, ok: true, mission_id: missionId }] : []),
+      ...assistantReviewReports
+    ];
     const teamContext = teamReports.map(team =>
       `## ${team.role}\n${team.report}`
     ).join("\n\n");
@@ -447,7 +465,7 @@ Deno.serve(async request => {
     ).join("\n\n");
     const finalText = await askModel(
       apiKey, model, FOREMAN_RULES,
-      `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapport consolidé des équipes :\n${teamContext}\n\nRapport consolidé des métiers :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
+      `MISSION_ID: ${missionId}\nDemande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapport consolidé des équipes :\n${teamContext}\n\nRapport consolidé des métiers :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
       1000, controller.signal, requestSemaphore, authToken
     );
     if (triggerSource === "owner_action") {
@@ -468,6 +486,7 @@ Deno.serve(async request => {
       + specialistReports.filter(agent => agent.ok).length;
     return json(200, {
       text: finalText,
+      mission_id: missionId,
       conversation_id: triggerSource === "owner_action" ? conversationId : null,
       request_id: triggerSource === "owner_action" ? requestId : null,
       mode: "server_inspected_dynamic_specialist_hierarchy",
