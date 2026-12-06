@@ -156,7 +156,7 @@ Deno.serve(async request => {
       p_approver_device_id: deviceId, p_command_id: commandId, p_decision: decision
     });
     if (error) {
-      if (error.code === "42501") return json(403, { error: "Approbation indépendante requise depuis l'autre membre et l'autre appareil." }, cors);
+      if (error.code === "42501") return json(403, { error: "Approbation indépendante requise depuis l'autre appareil enrôlé." }, cors);
       if (error.code === "40001") return json(409, { error: "Ordre déjà traité ou hors étape pilotage." }, cors);
       if (error.code === "P0002") return json(404, { error: "Ordre introuvable." }, cors);
       console.error("OWNER pilotage decision failed", error.code || "unknown");
