@@ -1,4 +1,4 @@
-import { PutObjectCommand, S3Client } from "npm:@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "npm:@aws-sdk/client-s3";
 import {
   BLOMP_S3_ENDPOINT,
   BLOMP_S3_REGION,
@@ -154,4 +154,25 @@ export async function decryptBlompPayload(
   } catch {
     throw new Error("BLOMP_OBJECT_AUTH_FAILED");
   }
+}
+
+
+export async function getBlompEncryptedObject(
+  account: Pick<ResolvedBlompAccount, "bucket" | "client">,
+  objectKey: string,
+  sendCommand: (command: GetObjectCommand) => Promise<unknown> = command => account.client.send(command)
+): Promise<Uint8Array> {
+  if (!objectKey || objectKey.length > 1024) throw new Error("BLOMP_OBJECT_KEY_INVALID");
+  const response = await sendCommand(new GetObjectCommand({
+    Bucket: account.bucket,
+    Key: objectKey
+  })) as { Body?: { transformToByteArray?: () => Promise<Uint8Array> } };
+  if (typeof response?.Body?.transformToByteArray !== "function") {
+    throw new Error("BLOMP_OBJECT_BODY_MISSING");
+  }
+  const bytes = await response.Body.transformToByteArray();
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) {
+    throw new Error("BLOMP_OBJECT_EMPTY");
+  }
+  return bytes;
 }
