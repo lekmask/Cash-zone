@@ -194,3 +194,22 @@ Les essais iPhone ne sont pas exécutés par ce plan. Le registre de preuve doit
 - Si une console échoue, l'autre ne peut pas compenser.
 - Validation physique seulement après approbation OWNER et dégel/exception documentée #268.
 - Aucun test de retrait, portefeuille, paiement, modification de rôle ou autre opération réelle dans ce protocole.
+
+
+## Addendum de tests — GitHub Copilot Evals et revue supply-chain
+
+### Copilot Evals (public preview, annoncé 17 novembre 2026)
+- Ne pas activer ni connecter un nouveau compte pendant le gel.
+- Préparer un jeu d'évaluation synthétique avec 20 à 50 cas de tâches CASH ZONE fictives : compréhension du besoin, choix de l'outil, refus d'une permission, détection d'une injection, exactitude du rapport et preuve de test.
+- Comparer harnesses à modèle, prompt, outils, budget et versions fixes; consigner réussite, coût, latence, appels d'outils, refus et régressions.
+- Aucune sortie d'évaluation ne constitue une approbation de merge.
+
+### Copilot code review — dépendances et licences (release 3 décembre)
+- Après autorisation, examiner une PR documentaire ou un dépôt miroir; produire une liste de vulnérabilités, notices/licences et faux positifs.
+- Ne pas appliquer automatiquement de mise à jour, ne pas modifier les manifests et ne pas fusionner de PR.
+- Critère : findings vérifiables avec identifiant de dépendance, version, advisory, licence, chemin et preuve; validation humaine requise.
+
+### Identité GitHub server-to-server (GA 4 décembre)
+- Documenter le futur modèle d'intégration : app dédiée, permissions minimales, tokens à durée limitée, rotation, audit et révocation.
+- Aucun jeton ni app n'est créé ou inspecté par le protocole actuel.
+- L'intégration doit passer par le gateway sécurisé et ne jamais permettre aux deux consoles mobiles d'appeler directement les APIs privilégiées.
