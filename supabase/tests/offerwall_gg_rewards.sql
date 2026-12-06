@@ -68,6 +68,11 @@ select extensions.ok(
   'a valid conversion updates the FREE wallet once'
 );
 select extensions.ok(
+  (select offer_name='Test offer' and currency_name='Points'
+   from public.offerwall_gg_reward_events where transaction_id='ow-test-tx-0001' and event_status='credited'),
+  'the conversion event retains bounded partner metadata'
+);
+select extensions.ok(
   (public.apply_offerwall_gg_reward((select ref from public.offerwall_gg_user_refs where user_id=(select id from offerwall_test_users where label='user-a')),
     'ow-test-tx-0001','credited',10,'offer-1','Test offer','goal-1','Points')->>'duplicate')::boolean,
   'a repeated conversion callback is marked duplicate'
