@@ -169,8 +169,14 @@ select extensions.ok(
   and not has_function_privilege('authenticated','public.owner_device_revoke_device(uuid,uuid,uuid,uuid)','EXECUTE')
   and position('DEVICE_REVOKED' in pg_get_functiondef(
     'public.owner_device_revoke_device(uuid,uuid,uuid,uuid)'::regprocedure
+  )) > 0
+  and position('REQUESTING_DEVICE_REVOKED' in pg_get_functiondef(
+    'public.owner_device_revoke_device(uuid,uuid,uuid,uuid)'::regprocedure
+  )) > 0
+  and position('COMMAND_CANCELLED' in pg_get_functiondef(
+    'public.owner_device_revoke_device(uuid,uuid,uuid,uuid)'::regprocedure
   )) > 0,
-  'device revocation is service-role-only and journalled atomically'
+  'device revocation is journalled and cancels its pending orders atomically'
 );
 
 select extensions.ok(
