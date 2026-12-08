@@ -208,3 +208,16 @@ Grants de `webhook-guardian` : `audit.read`, `tools.catalog.read`, `tools.invoke
 Les 618 grants observés sont classés : 203 low / sans approbation et 415 medium / sans approbation. Aucun grant high ou critical n'a été observé dans cette agrégation.
 
 **Risque opérationnel à traiter :** `automation` est marqué PLANNED mais activé et dispose de `workflow.run` ainsi que `memory.write.own`. Même si aucun runtime actif n'a été démontré, cette combinaison doit être explicitement revue par OWNER avant qu'un worker ou scheduler puisse consommer ce registre. Ne pas modifier le statut ou les grants dans cette passe, car le registre et le catalogue sont verrouillés et toute modification requiert une migration revue et approuvée.
+
+
+## 13. Advisors performance/health (8 décembre)
+
+CASH ZONE :
+- 13 clés étrangères sans index couvrant ;
+- 50 tables sans clé primaire signalées, toutes issues du schéma de sauvegarde `cashzone_backup_20261204_01` dans les exemples vérifiés ;
+- 20 index signalés inutilisés ;
+- 17 groupes de politiques permissives multiples ;
+- aucun finding Health Advisor à cette date.
+
+Les 50 tables de backup ne doivent pas recevoir de clés primaires ou être modifiées automatiquement : elles peuvent constituer une sauvegarde historique. Les index inutilisés ne doivent pas être supprimés sans période d'observation et plan de retour arrière. Les 17 groupes de politiques nécessitent une analyse de l'union réelle des prédicats avant toute modification.
+
