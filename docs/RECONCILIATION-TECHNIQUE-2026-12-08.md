@@ -118,3 +118,56 @@ P2 — recette, revue humaine, puis décision de publication.
 ## 9. Preuves à conserver
 
 À chaque nouvelle passe, enregistrer : date UTC, projet, branche/commit, versions de migration, nom de fonction, grants, résultat de tests, liens de PR et approbation OWNER associée. Ne jamais enregistrer de secret, jeton, clé privée ou contenu personnel.
+
+
+## 10. Comparaison exacte des versions locales/distantes (8 décembre)
+
+Comparaison effectuée par préfixe de version (14 chiffres), pas seulement par comptage :
+- 70 fichiers SQL locaux ;
+- 62 versions dans l'historique Supabase ;
+- 20 fichiers locaux dont la version n'existe pas dans l'historique distant ;
+- 12 versions distantes sans fichier local portant exactement le même préfixe.
+
+### Fichiers locaux absents de l'historique distant par version
+```
+20261203080000_owner_research_worker.sql
+20261203120000_offerwall_gg_rewards.sql
+20261204170000_owner_rpc_require_aal2.sql
+20261204193000_owner_agent_scheduler_run_ledger.sql
+20261205010000_secure_wheel_randomness.sql
+20261205020000_blomp_multi_account_manager.sql
+20261205030000_user_assistant_quota.sql
+20261205030100_prediction_runs_history.sql
+20261205090000_022_complete_user_profiles.sql
+20261205170000_owner_architecture_live_config.sql
+20261205170100_assistant_cloud_history.sql
+20261205180000_assistant_foreman_chat.sql
+20261205190000_enable_rls_scoped_realtime_sync.sql
+20261205200000_align_owner_task_categories.sql
+20261205210000_harden_owner_agent_lease_nulls.sql
+20261205240000_owner_agent_orchestration_runtime.sql
+20261205250000_owner_task_transitions.sql
+20261205270000_guard_missing_poker_wallet.sql
+20261205280000_reconcile_agent_manifest_registry.sql
+20261206010000_ayet_chargeback_idempotency.sql
+```
+
+### Versions distantes sans fichier local de même version
+```
+20261205003455 secure_wheel_randomness_20261205
+20261205010637 blomp_multi_account_manager_20261205
+20261205020928 user_assistant_quota_20261205
+20261205020930 prediction_runs_history_20261205
+20261205151628 complete_user_profiles_022
+20261205160854 owner_architecture_live_config
+20261205161642 assistant_cloud_history
+20261205162536 assistant_foreman_chat
+20261205165504 enable_rls_scoped_realtime_sync
+20261205234948 freeze_ai_orchestration_structure
+20261205235728 freeze_owner_specialist_roster
+20261206000122 owner_architecture_inspector_readonly
+```
+
+Plusieurs noms suggèrent des correspondances fonctionnelles (par exemple secure_wheel_randomness, assistant_cloud_history et assistant_foreman_chat), mais elles ne sont PAS validées sans comparaison du SQL exact. Les deux migrations de gel et la migration inspector_readonly n'ont pas de fichier local identifié par version. Les migrations locales non présentes sur le distant ne doivent pas être appliquées automatiquement : certaines peuvent être déjà appliquées sous un autre numéro, d'autres peuvent être réellement en attente ou incompatibles.
+
+**Prochaine action technique :** comparer le contenu de chaque fichier local à la migration distante correspondante à partir d'une source restaurable (backup/staging) et produire une table de correspondance version/nom/hash. L'historique Supabase ne fournit pas à lui seul le contenu SQL appliqué. Tant que cette preuve n'existe pas, aucune migration de production.
