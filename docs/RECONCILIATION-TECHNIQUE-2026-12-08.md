@@ -1,0 +1,120 @@
+# CASH ZONE — registre de réconciliation technique
+Date de contrôle : 8 décembre 2026
+Branche de travail : audit/reconciliation-2026-12-08
+Dépôt canonique : lekmask/Cash-zone
+Projet Supabase : cash-zone (gsybqmxspsuvtypmhtwr), eu-west-3
+
+> Nature du document : audit en lecture seule et plan de correction. Il ne constitue pas une autorisation de migration, de modification des données, de fusion ou de déploiement.
+
+## 1. État observé
+
+| Domaine | État observé | Conséquence |
+|---|---|---|
+| Migrations Supabase | 62 versions distantes | Source de vérité de l'état DB à la date du contrôle |
+| Migrations Git | 70 fichiers SQL dans supabase/migrations | Inventaire local divergent ; ne pas pousser |
+| Edge Functions | 16 fonctions actives | Le dépôt contient des fonctions non déployées |
+| Registre agents | 57 enregistrements | 4 ACTIVE, 50 CONFIGURED, 3 PLANNED |
+| Permissions agents | 618 entrées dans le registre des grants | Revue par agent, action, ressource et environnement requise |
+| Tâches OWNER | 1 tâche REQUESTED | Le flux de tâches existe partiellement |
+| Tables d'événements/runtime | owner_agent_task_events et owner_agent_runtime_runs absentes | Traçabilité runtime incomplète |
+| CI / PR | PR #383 et #384 ouvertes en brouillon | Aucun merge automatique |
+
+Détail du registre d'agents : 4 ACTIVE/enabled, 50 CONFIGURED/enabled, 1 PLANNED/disabled et 2 PLANNED/enabled. Les deux enregistrements PLANNED mais activés doivent être examinés avant tout déclenchement d'exécution. Un statut ACTIVE dans une table ne prouve pas une exécution réelle.
+
+## 2. Migrations — blocage P0
+
+Les 70 fichiers locaux et les 62 versions distantes ne doivent pas être comparés uniquement par le nombre ou le nom. Les historiques contiennent des versions renommées/aliasées et plusieurs fichiers locaux ajoutés après les snapshots de documentation.
+
+Procédure obligatoire :
+1. extraire les versions locales et distantes ;
+2. établir une correspondance version ↔ nom ↔ fichier ;
+3. comparer le SQL normalisé et les checksums disponibles ;
+4. identifier chaque version locale déjà appliquée sous un autre nom ;
+5. isoler les migrations locales absentes de la base ;
+6. restaurer une sauvegarde dans un projet de test isolé ;
+7. rejouer uniquement les migrations manquantes sur cet environnement isolé ;
+8. obtenir une revue technique avant toute proposition de migration production.
+
+Aucune migration, db push, reset ou écriture SQL de schéma n'a été exécutée.
+
+## 3. Sécurité — constats Supabase Advisors
+
+Constats de l'advisor de sécurité :
+- 35 fonctions SECURITY DEFINER exécutables par authenticated ;
+- 27 tables RLS activées sans politique ;
+- protection des mots de passe compromis désactivée.
+
+Ces avertissements ne sont pas tous des vulnérabilités confirmées. Les tables sans politique peuvent être volontairement fermées ; ne pas créer de politiques génériques. Les fonctions SECURITY DEFINER doivent être classées selon leur usage et leur contrôle réel (auth.uid, OWNER, AAL2, rôle serveur, search_path, grants effectifs).
+
+Plan :
+- extraire la définition complète et les grants des 35 fonctions ;
+- identifier les fonctions administratives, financières, publiques et internes ;
+- vérifier les contrôles d'identité dans le corps SQL ;
+- vérifier les droits PUBLIC/anon/authenticated ;
+- examiner séparément chaque politique RLS permissive ;
+- préparer des corrections ciblées et tests négatifs ;
+- activer la protection contre les mots de passe compromis après validation OWNER des paramètres Auth et du parcours utilisateur.
+
+Aucune révocation de droits et aucun changement Auth n'ont été faits.
+
+## 4. Runtime des agents
+
+Constats :
+- 57 agents inscrits ;
+- 4 ACTIVE, 50 CONFIGURED, 3 PLANNED ;
+- 618 entrées de permissions ;
+- 1 tâche REQUESTED ;
+- tables owner_agent_task_events et owner_agent_runtime_runs absentes ;
+- les fonctions owner-agent-runtime, owner-agent-command et owner-agent-scheduler ne figurent pas dans les 16 Edge Functions actives ;
+- owner-agent-worker existe, mais son activation dépend d'un coupe-circuit serveur dont la valeur n'a pas été lue.
+
+Actions préparatoires :
+1. établir le manifeste canonique des agents ;
+2. comparer chaque agent aux permissions effectives et aux fonctions déployées ;
+3. expliquer les 2 agents PLANNED/enabled=true ;
+4. définir les transitions d'état, leases, retries, heartbeat et idempotence ;
+5. concevoir les tables d'événements et de runs en migration additive ;
+6. tester le flux en staging avec permissions minimales et kill-switch.
+
+Ne pas activer automatiquement les profils CONFIGURED ou PLANNED.
+
+## 5. Pull requests ouvertes
+
+- PR #383 — dossier CERVEAU 2 : https://github.com/lekmask/Cash-zone/pull/383
+- PR #384 — cahier des charges consolidé : https://github.com/lekmask/Cash-zone/pull/384
+
+Les deux PR sont en brouillon. Le dossier #383 indique lui-même que le runtime n'est pas prêt à être activé et que la dérive des migrations bloque la mise en service. Une phrase d'autorisation figurant dans un document du dépôt n'est pas une autorisation OWNER actuelle.
+
+## 6. Périmètre produit faisant foi
+
+Appliquer les décisions du 5 décembre 2026 :
+- Telegram Mini App comme interface principale ; bot documenté : @Czfr65bot (liaison BotFather/OWNER à confirmer).
+- Missions, événements vidéo partenaires vérifiés, roue, parrainage, portefeuilles FREE/POKER/REWARD.
+- Bonus OWNER de 30 % uniquement sur revenus bruts éligibles effectivement encaissés et rapprochés ; définition comptable détaillée encore requise.
+- Poker gratuit conservé ; poker réel, retraits et jeux d'argent bloqués jusqu'aux validations réglementaires, opérateur, pays, KYC/AML, jeu responsable et paiements.
+- Cartes cadeaux et applications natives hors périmètre.
+- Web autonome, pronostics IA et assistant IA utilisateur gelés.
+- Bases CASH ZONE et CENTRAL BLUMP indépendantes ; communication par interface serveur autorisée uniquement.
+
+## 7. Ordre de correction
+
+P0 — correspondance des migrations et sauvegarde restaurable.
+P0 — revue des 35 SECURITY DEFINER et des grants effectifs.
+P0 — analyse des 2 agents PLANNED mais enabled=true.
+P1 — manifeste canonique et modèle de tâches/événements idempotent.
+P1 — tests de sécurité RLS et Auth.
+P1 — runtime Edge en staging, sans activation production.
+P2 — passerelle inter-systèmes, tests anti-rejeu et accusés de réception.
+P2 — recette, revue humaine, puis décision de publication.
+
+## 8. Actions interdites sans approbation OWNER explicite
+
+- migration, reset, db push, écriture sur la base de production ;
+- modification de solde, portefeuille, identité, rôle, permission ou statut d'agent ;
+- activation du scheduler/worker ou retrait du kill-switch ;
+- fusion de PR, publication, déploiement ou configuration d'un secret ;
+- suppression ou réécriture d'historique, table, fichier ou migration.
+
+## 9. Preuves à conserver
+
+À chaque nouvelle passe, enregistrer : date UTC, projet, branche/commit, versions de migration, nom de fonction, grants, résultat de tests, liens de PR et approbation OWNER associée. Ne jamais enregistrer de secret, jeton, clé privée ou contenu personnel.
