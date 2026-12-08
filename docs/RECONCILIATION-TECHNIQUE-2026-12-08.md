@@ -171,3 +171,26 @@ Comparaison effectuée par préfixe de version (14 chiffres), pas seulement par 
 Plusieurs noms suggèrent des correspondances fonctionnelles (par exemple secure_wheel_randomness, assistant_cloud_history et assistant_foreman_chat), mais elles ne sont PAS validées sans comparaison du SQL exact. Les deux migrations de gel et la migration inspector_readonly n'ont pas de fichier local identifié par version. Les migrations locales non présentes sur le distant ne doivent pas être appliquées automatiquement : certaines peuvent être déjà appliquées sous un autre numéro, d'autres peuvent être réellement en attente ou incompatibles.
 
 **Prochaine action technique :** comparer le contenu de chaque fichier local à la migration distante correspondante à partir d'une source restaurable (backup/staging) et produire une table de correspondance version/nom/hash. L'historique Supabase ne fournit pas à lui seul le contenu SQL appliqué. Tant que cette preuve n'existe pas, aucune migration de production.
+
+
+## 11. Revue ciblée des alertes SECURITY DEFINER et RLS
+
+Requête directe sur les privilèges effectifs et les définitions de fonctions :
+- 35 fonctions SECURITY DEFINER exécutables par authenticated ;
+- 0 de ces 35 fonctions exécutables par anon ;
+- les 35 ont un search_path défini ;
+- 15 contiennent un contrôle is_owner(), 4 un contrôle is_owner_aal2() direct et 31 utilisent auth.uid() directement.
+
+La fonction public.is_owner() vérifie l'identité via auth.uid(), l'appartenance OWNER et le claim AAL2. public.is_privileged() délègue à public.is_owner(). Ainsi, les fonctions OWNER qui appellent ces helpers héritent de ce contrôle, même si le texte is_owner_aal2() n'apparaît pas directement dans chaque fonction.
+
+Échantillon des chemins métier contrôlés :
+- portefeuilles/conversion FREE→POKER : auth.uid() et wallets filtrés sur l'utilisateur courant ; facteur de conversion codé à 2 ;
+- retrait : auth.uid(), juridiction, état de conformité, vérifications d'âge/KYC si requises, solde REWARD ;
+- roue : auth.uid(), configuration, limites quotidiennes et attribution serveur ;
+- mission : auth.uid(), mission active et statut de soumission ;
+- messagerie : expéditeur courant et destinataire identifié par handle ; lecture marquée uniquement par le destinataire ;
+- juridiction : public.set_user_jurisdiction() appelle is_privileged(), qui appelle is_owner() et donc AAL2.
+
+Sur les 27 tables publiques RLS sans politique signalées par l'advisor, la vérification des grants effectifs donne : 0 grant anon, 0 grant authenticated et 141 grants service_role cumulés. Elles ne sont donc pas exposées aux rôles clients via les privilèges SQL observés. L'absence de politiques paraît cohérente avec une fermeture volontaire, mais doit rester documentée et testée.
+
+Conclusion limitée : aucun accès anon n'a été observé pour les 35 fonctions ou les 27 tables examinées. Cela ne remplace pas des tests négatifs sur les 35 corps de fonctions, les chemins d'erreur, les rôles applicatifs, les appels RPC et les politiques permissives multiples. Ne pas révoquer massivement EXECUTE et ne pas créer de politiques RLS par défaut.
