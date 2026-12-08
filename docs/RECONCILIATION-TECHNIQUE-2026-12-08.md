@@ -194,3 +194,17 @@ La fonction public.is_owner() vérifie l'identité via auth.uid(), l'appartenanc
 Sur les 27 tables publiques RLS sans politique signalées par l'advisor, la vérification des grants effectifs donne : 0 grant anon, 0 grant authenticated et 141 grants service_role cumulés. Elles ne sont donc pas exposées aux rôles clients via les privilèges SQL observés. L'absence de politiques paraît cohérente avec une fermeture volontaire, mais doit rester documentée et testée.
 
 Conclusion limitée : aucun accès anon n'a été observé pour les 35 fonctions ou les 27 tables examinées. Cela ne remplace pas des tests négatifs sur les 35 corps de fonctions, les chemins d'erreur, les rôles applicatifs, les appels RPC et les politiques permissives multiples. Ne pas révoquer massivement EXECUTE et ne pas créer de politiques RLS par défaut.
+
+
+## 12. Vérification des agents PLANNED activés et de leurs grants
+
+Deux lignes ont `runtime_status=PLANNED` et `enabled=true` :
+- `automation` — Chef d'orchestre des tâches, profil `workflow_orchestrator` ;
+- `webhook-guardian` — Gardien des webhooks partenaires, profil `webhook_validation_readonly`.
+
+Grants de `automation` : `audit.read`, `memory.read.own`, `memory.write.own`, `tools.catalog.read`, `tools.invoke.read`, `workflow.run`. Le catalogue classe `workflow.run` comme risque medium et n'exige pas actuellement une approbation OWNER.
+Grants de `webhook-guardian` : `audit.read`, `tools.catalog.read`, `tools.invoke.read`.
+
+Les 618 grants observés sont classés : 203 low / sans approbation et 415 medium / sans approbation. Aucun grant high ou critical n'a été observé dans cette agrégation.
+
+**Risque opérationnel à traiter :** `automation` est marqué PLANNED mais activé et dispose de `workflow.run` ainsi que `memory.write.own`. Même si aucun runtime actif n'a été démontré, cette combinaison doit être explicitement revue par OWNER avant qu'un worker ou scheduler puisse consommer ce registre. Ne pas modifier le statut ou les grants dans cette passe, car le registre et le catalogue sont verrouillés et toute modification requiert une migration revue et approuvée.
