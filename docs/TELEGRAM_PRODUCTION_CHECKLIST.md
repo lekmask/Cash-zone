@@ -13,9 +13,11 @@ Ce document décrit le déploiement contrôlé de la PR #23. Il ne lance aucun d
 
 Les deux bots doivent ouvrir la même application et rattacher un même identifiant Telegram à un seul compte CASH ZONE. Ne pas créer de portefeuille ou de compte distinct selon le bot.
 
-**État technique :** le routage multi-bot est préparé sur `integration/cash-zone-finalisation` avec une allowlist de `botId`, un token serveur propre à chaque bot et une validation HMAC indépendante. La branche n'est pas fusionnée ni déployée ; le support multi-bot n'est donc pas opérationnel en production. L'URL startapp et le nom du bot ne suffisent pas à identifier cryptographiquement le bot émetteur.
+**État technique sur la branche :** le routage multi-bot est implémenté sur `integration/cash-zone-finalisation` avec une allowlist de `botId`, un token serveur propre à chaque bot, une validation HMAC indépendante et un refus des bots inconnus. Le tableau OWNER comporte deux actions distinctes de liaison, une par bot ; le backend exige une session OWNER AAL2 et refuse qu'un Telegram déjà associé à un autre OWNER soit réattribué. La branche n'est pas fusionnée ni déployée : ces fonctions ne sont donc pas opérationnelles en production.
 
-Avant de déclarer les deux bots opérationnels, prévoir un routage serveur explicite (bot ID/alias autorisé → secret serveur dédié), une validation HMAC avec le token correspondant, un refus des bots inconnus, et une gestion de transition sans création de doublons. Les tokens restent exclusivement dans les secrets serveur. Aucun secret n'a été lu, copié, créé ou modifié pour cette décision.
+**Configuration BotFather indispensable avant les tests :** configurer l'URL de Mini App de @Agent_cashbot sur `https://lekmask.github.io/Cash-zone/?botId=agent_cashbot` et celle de @Czfr65bot sur `https://lekmask.github.io/Cash-zone/?botId=czfr65bot` (ou les URL équivalentes du domaine effectivement publié). Le frontend transmet ce `botId` à `telegram-auth`, puis le serveur vérifie la signature avec le token correspondant. Un mauvais identifiant doit échouer à la validation HMAC. Ne pas considérer le nom du bot ou `start_param` comme une preuve d'identité.
+
+Les tokens restent exclusivement dans les secrets serveur. Aucun secret n'a été lu, copié, créé ou modifié par les commits de cette branche.
 
 ## État connu avant release
 
