@@ -28,7 +28,9 @@ Ces statuts ne sont pas `ACTIVE`. Un champ enabled=true ne prouve pas qu'un work
 
 ## Migrations préparées — pas appliquées en production
 
-La branche contient deux migrations additives postérieures à l'historique distant :
+La branche contient maintenant les trois fichiers sources récupérés correspondant aux versions déjà présentes dans l'historique distant (`20261205234948`, `20261205235728`, `20261206000122`). Les trois fichiers ont été comparés octet pour octet aux fichiers de `main` : identiques. Le fichier `remote-history.json` a été réaligné sur les 62 versions distantes. La branche contient désormais 75 fichiers SQL : 62 sources correspondant à l'historique distant et 13 migrations locales encore en attente. Cette mise à jour est documentaire/source uniquement ; aucune migration n'a été exécutée en production.
+
+La branche contient aussi deux migrations additives postérieures à l'historique distant :
 - `20261209060000_owner_runtime_remote_reconciliation.sql` : colonnes de métadonnées, journaux privés, RLS/grants minimaux et RPC serveur pour soumission/transition avec contrôle d'appartenance OWNER.
 - `20261209070000_owner_claim_active_agent_gate.sql` : claim transactionnel fail-closed exigeant Automation et agent assigné explicitement `ACTIVE`, permissions cataloguées, sérialisation par OWNER, maximum de deux claims actifs, respect des verrous de ressources et dépendances.
 
@@ -38,8 +40,9 @@ Les migrations n'ont pas été appliquées à Supabase production. Les migration
 
 - Quality workflow #5290 (`48230430454`) : SUCCESS.
 - Rejeu Supabase local jetable #47 (`48230430648`) : SUCCESS, migrations rejouées, 22 assertions pgTAP OWNER AAL2 réussies, nettoyage effectué.
-- Ces preuves concernent le code de branche et un environnement temporaire. Elles ne prouvent ni application des migrations distantes, ni déploiement, ni activation, ni tests sur appareils.
-- Après actualisation documentaire, deux nouveaux workflows ont démarré sur le commit `50f714c525755f9a83e074be48cebbbe7fd859af` : qualité run `48238822602` et rejeu SQL run `48238822539`. Leur dernier état observé au moment de ce relevé était `pending`; ne pas les déclarer réussis avant résultat final.
+- Sur le commit documentaire `40404c5abc3494f4a2ae2805375db64e295e535f`, qualité run `48238909219` et rejeu SQL `48238909253` : SUCCESS ; toutes les migrations ont été rejouées dans la base locale jetable, les assertions pgTAP ont réussi et le nettoyage a terminé.
+- Après restauration des trois sources de migration et réalignement de l'historique, nouveaux workflows sur `a54812f1c76a3af20e09b54b89b9c556410b909f` : qualité `48239334973` et SQL `48239335081`. Au dernier contrôle, les deux étaient encore en cours ; ne pas anticiper leur résultat.
+- Ces preuves concernent uniquement la branche et un environnement temporaire. Elles ne prouvent ni application des migrations distantes, ni déploiement, ni activation, ni tests sur appareils.
 
 ## Git — intégration toujours interdite automatiquement
 
@@ -47,7 +50,7 @@ Branche : `integration/cash-zone-finalisation`.
 
 Dernière comparaison live avec `main` :
 - statut : `diverged`
-- avance : 85 commits
+- avance : 90 commits
 - retard : 37 commits
 - tête de `main` : `03f06322b3e2a4c1dc3d09e9865936a956f1e0c7`
 - merge-base : `d272145dfb9609664d6c36158114d34105fdc888`
@@ -75,7 +78,9 @@ Aucun Worker, Cron, secret, fournisseur, abonnement, quota payant ou service n'a
 Le contrôle complet sécurité/performance/santé est revenu `complete`. Les avertissements observés :
 - protection contre les mots de passe compromis désactivée : 1 finding ;
 - 35 fonctions `SECURITY DEFINER` exécutables par `authenticated` ;
-- 17 tables avec plusieurs politiques permissives `SELECT`.
+- l'avertissement linter `multiple_permissive_policies` affiche `affected_count=17`. Une requête de catalogue directe sur les politiques `public` regroupe actuellement quatre tables avec deux politiques permissives `SELECT` chacune : `poker_tables`, `transactions`, `wallets`, `withdrawals`. L'écart entre le compteur linter (17) et le regroupement SQL (4 tables) reste à réconcilier ; ne pas traduire 17 en « 17 tables » sans preuve.
+
+Revue initiale des 35 fonctions : les définitions observées contiennent toutes un garde d'authentification identifiable (`is_owner`, `is_privileged`, `is_owner_aal2` ou contrôle de `auth.uid()`). Les fonctions Owner à impact élevé examinées (`owner_adjust_wallet`, `owner_review_withdrawal`, `owner_set_user_role`, `owner_set_user_suspended`, `configure_wheel`, `owner_save_mission`, `owner_save_gift_card`, `set_user_jurisdiction`) contrôlent le rôle Owner/privileged et valident les paramètres ; les opérations utilisateur (`request_withdrawal`, `convert_free_to_poker`, `purchase_gift_card`, `spin_wheel`) sont limitées à `auth.uid()` et à leurs propres données. Il s'agit d'une première revue de garde, pas d'un audit exhaustif de chaque chemin métier ni d'un test d'abus. Les 35 fonctions restent à documenter individuellement avant toute modification des ACL.
 
 Aucune finding critique n'était présente dans le résultat consulté. Ces avertissements demandent une revue fonction par fonction/table par table ; ils ne justifient pas une révocation globale ni une modification RLS aveugle.
 
@@ -90,8 +95,8 @@ Aucun de ces changements de branche n'est déployé en production.
 
 ## Ordre restant — portes obligatoires
 
-1. Obtenir les résultats finaux des workflows qualité et rejeu SQL déclenchés par le dernier commit documentaire.
-2. Examiner les 37 commits en retard et les 85 commits en avance sans merge/rebase ; établir une matrice de conflits et dépendances.
+1. Obtenir les résultats finaux des workflows qualité et rejeu SQL déclenchés par le commit de réconciliation migration `a54812f1c76a3af20e09b54b89b9c556410b909f`.
+2. Examiner les 37 commits en retard et les 90 commits en avance sans merge/rebase ; établir une matrice de conflits et dépendances, en intégrant séparément les corrections P0 livrées sur `main` (PR #388) et en vérifiant leurs équivalents sur la branche.
 3. Revoir les deux migrations contre le schéma distant, RPC, RLS, grants et dépendances ; conserver un rejeu local propre.
 4. Préparer les Edge Functions approuvées, leurs dépendances et hashes ; ne pas déployer sans autorisation distincte.
 5. Préparer les Workers Cloudflare et vérifier présence/longueur des secrets sans afficher les valeurs ; garder Cron désactivé.
