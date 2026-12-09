@@ -180,8 +180,8 @@ async function runTeam(
 }
 
 type DynamicSpecialist = {
-  slug: string; name: string; team_key: string; instructions: string;
-  keywords?: string[]; version: number; assistant_of?: string | null; supervisor_key?: string | null;
+  slug: string; name?: string; team_key?: string; instructions?: string;
+  keywords?: string[]; version?: number; assistant_of?: string | null; supervisor_key?: string | null;
   registered?: boolean; enabled?: boolean; runtime_status?: string | null; hierarchy_match?: boolean;
 };
 
@@ -206,17 +206,17 @@ const mandatorySpecialists = new Set([
 
 async function runDynamicSpecialist(
   admin: { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }> },
-  ownerId: string, apiKey: string, model: string, specialist: DynamicSpecialist,
+  ownerId: string, apiKey: string | undefined, model: string, specialist: DynamicSpecialist,
   request: string, architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore, authToken: string,
   delegatedContext = ""
 ): Promise<AgentResult> {
-  const role = specialist.name;
-  const task = specialist.instructions;
+  const role = specialist.name || specialist.slug;
+  const task = specialist.instructions || "Analyse le périmètre métier déclaré, sans exécuter d'action.";
   try {
     await requireAgentPermission(admin, ownerId, specialist.slug, "models.select");
     const text = await askModel(
       apiKey, model,
-      `${FOREMAN_RULES} Tu es l'agent métier ${specialist.slug}, équipe ${specialist.team_key}. Périmètre : ${task} Tu es consultatif et en lecture seule. Ne prétends pas avoir accès à des systèmes ou exécuté des actions.`,
+      `${FOREMAN_RULES} Tu es l'agent métier ${specialist.slug}, équipe ${specialist.team_key || "non définie"}. Périmètre : ${task} Tu es consultatif et en lecture seule. Ne prétends pas avoir accès à des systèmes ou exécuté des actions.`,
       `Demande OWNER :\n${request}\n\nRapport complet de l'inspecteur :\n${architectureReport}\n\nRapports reçus du parent ou des équipes :\n${delegatedContext || "Aucun rapport délégué."}\n\nExamine ton domaine et renvoie preuves, risques, conflits et recommandations. Ne prétends pas avoir vérifié un élément absent des preuves.`,
       420, signal, requestSemaphore, authToken
     );
@@ -428,8 +428,8 @@ Deno.serve(async request => {
       return {
         ...result,
         slug: specialist.slug,
-        name: specialist.name,
-        team_key: specialist.team_key,
+        name: specialist.name || specialist.slug,
+        team_key: specialist.team_key || "unassigned",
         assistant_of: specialist.assistant_of || null,
         supervisor_key: specialist.supervisor_key || null,
         execution_mode: "separate_model_call"
@@ -448,9 +448,10 @@ Deno.serve(async request => {
         return parent
           ? executeSpecialist(specialist, parentContext)
           : Promise.resolve({
-              role: specialist.name, task: specialist.instructions,
+              role: specialist.name || specialist.slug,
+              task: specialist.instructions || "Analyse consultative non exécutée.",
               text: "Parent direct non sélectionné.", ok: false,
-              slug: specialist.slug, name: specialist.name, team_key: specialist.team_key,
+              slug: specialist.slug, name: specialist.name || specialist.slug, team_key: specialist.team_key || "unassigned",
               assistant_of: specialist.assistant_of || null,
               supervisor_key: specialist.supervisor_key || null,
               execution_mode: "not_executed_parent_missing"
