@@ -169,3 +169,16 @@ assert.ok(ownerStudioLayout.includes('return OWNER_SECTIONS.has(requested) ? req
 assert.ok(ownerStudioLayout.includes('className="om-rightbar"'), "OWNER Studio must provide a right-side dashboard navigation bar");
 assert.ok(ownerCss.includes('grid-template-columns:232px minmax(0,1fr) 238px'), "OWNER Studio must use left and right desktop navigation rails");
 assert.ok(ownerCss.includes('.om-rightbar nav{display:flex;overflow-x:auto'), "Right navigation must remain usable on mobile");
+
+const environmentPanel = await readFile(new URL("../src/EnvironmentAwarenessPanel.jsx", import.meta.url), "utf8");
+const pairedDevicePanel = await readFile(new URL("../src/OwnerDeviceGatewayPanel.jsx", import.meta.url), "utf8");
+const pairedDeviceGateway = await readFile(new URL("../supabase/functions/owner-device-command/index.ts", import.meta.url), "utf8");
+const pairedDeviceMigration = await readFile(new URL("../supabase/migrations/20261206020000_owner_device_gateway_v2.sql", import.meta.url), "utf8");
+assert.ok(ownerStudio.includes('section === "Environnement"') && ownerStudio.includes("<EnvironmentAwarenessPanel supabase={supabase} session={session} />"), "OWNER must expose the environment awareness panel with the authenticated session");
+assert.ok(ownerStudio.includes('["Environnement", Activity]'), "Environment awareness must be a dedicated OWNER navigation destination");
+assert.ok(environmentPanel.includes("OwnerDeviceGatewayPanel") && environmentPanel.includes("UNKNOWN"), "Environment awareness must use the single paired-device gateway and keep unverified services UNKNOWN");
+assert.ok(pairedDevicePanel.includes('functions.invoke("owner-device-command"'), "Device enrollment, commands and approvals must use the canonical server gateway");
+assert.ok(pairedDevicePanel.includes('invokeSigned("approve"') && pairedDevicePanel.includes('invokeSigned("submit"'), "The paired-device UI must require a distinct signed approval");
+assert.ok(pairedDeviceGateway.includes("owner_device_pilotage_decision") && pairedDeviceGateway.includes("owner_device_submit_command"), "The server gateway must enforce command submission and independent pilotage decisions");
+assert.ok(pairedDeviceMigration.includes("PILOTAGE_REVIEW") && pairedDeviceMigration.includes("owner_device_commands"), "The database must persist the central command and pilotage review ledger");
+assert.ok(environmentPanel.includes("Secure Enclave"), "The UI must not claim physical-device hardware attestation");

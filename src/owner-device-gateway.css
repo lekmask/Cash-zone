@@ -1,0 +1,12 @@
+.om-device-gateway { display: grid; gap: 16px; }
+.om-device-gateway .om-panel { min-width: 0; }
+.om-device-state, .om-device-success { display: flex; align-items: center; gap: 8px; color: #16865d; font-weight: 650; }
+.om-device-event { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--om-border, rgba(128,128,128,.2)); }
+.om-device-event:last-child { border-bottom: 0; }
+.om-device-event small { color: var(--om-muted, #8b93a1); text-align: right; }
+.om-device-gateway textarea { width: 100%; min-height: 110px; resize: vertical; }
+.om-device-gateway .om-task-actions button { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 680px) {
+  .om-device-event { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .om-device-event small { text-align: left; }
+}
