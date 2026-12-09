@@ -196,8 +196,10 @@ select extensions.ok(
   has_function_privilege('service_role', 'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)', 'EXECUTE')
   and has_function_privilege('service_role', 'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)', 'EXECUTE'),
-  'OWNER task command RPCs are executable only by service_role'
+  and not has_function_privilege('anon', 'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)', 'EXECUTE')
+  and position('public.owner_account_members' in pg_get_functiondef('public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure)) > 0
+  and position('public.owner_account_members' in pg_get_functiondef('public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)'::regprocedure)) > 0,
+  'OWNER task command RPCs are service-role-only and verify actor workspace membership'
 );
 
 select extensions.ok(
