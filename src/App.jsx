@@ -256,10 +256,16 @@ const getLaunchReferralCode = () => {
   return telegramReferral?.[1] || null;
 };
 
+const getTelegramBotId = () => {
+  const requestedBotId = new URLSearchParams(window.location.search).get("botId");
+  return requestedBotId === "agent_cashbot" ? "agent_cashbot" : "czfr65bot";
+};
+
 const getReferralUrl = referralCode => {
   const telegram = window.Telegram?.WebApp;
   if (telegram?.initData && telegram?.initDataUnsafe?.user?.id) {
-    return `https://t.me/Czfr65bot?startapp=ref_${encodeURIComponent(referralCode)}`;
+    const botUsername = getTelegramBotId() === "agent_cashbot" ? "Agent_cashbot" : "Czfr65bot";
+    return `https://t.me/${botUsername}?startapp=ref_${encodeURIComponent(referralCode)}`;
   }
 
   const referralUrl = new URL(window.location.href);
@@ -1280,7 +1286,7 @@ export default function App() {
         if (telegramInitData) {
           const { data: telegramAuth, error: telegramAuthError } = await supabase.functions.invoke(
             "telegram-auth",
-            { body: { initData: telegramInitData } }
+            { body: { initData: telegramInitData, botId: getTelegramBotId() } }
           );
           if (telegramAuthError) throw telegramAuthError;
           if (!telegramAuth?.token_hash || !telegramAuth?.email) {
