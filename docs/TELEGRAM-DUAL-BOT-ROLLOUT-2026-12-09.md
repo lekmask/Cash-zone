@@ -3,10 +3,11 @@
 Date : 9 décembre 2026  
 Statut : code préparé sur branche isolée ; non déployé ; secrets non modifiés.
 
-## Décision de rôle
+## Répartition proposée — validation OWNER encore requise
 
-- `@Agent_cashbot` : bot principal pour les nouveaux accès Mini App.
-- `@Czfr65bot` : bot de compatibilité et de continuité pour les utilisateurs et liens existants.
+- Proposition de routage : `@Agent_cashbot` comme bot principal pour les nouveaux accès Mini App.
+- Proposition de continuité : `@Czfr65bot` comme bot de compatibilité pour les utilisateurs et liens existants.
+- Le besoin d'utiliser les deux bots est confirmé ; l'attribution principale/compatibilité doit encore être confirmée explicitement par OWNER avant toute configuration BotFather ou activation.
 - Les deux bots ouvrent la même application, réutilisent la même identité CASH ZONE et le même portefeuille utilisateur.
 - Aucun portefeuille, compte ou profil distinct ne doit être créé par bot.
 
@@ -34,6 +35,10 @@ Le code ne lit jamais les tokens depuis le navigateur, les paramètres d'URL ou 
 
 Le bot principal ne retombe jamais sur le token historique : si `TELEGRAM_BOT_TOKEN_AGENT_CASHBOT` manque, l'authentification du bot principal répond avec une erreur de configuration (503). Pour `czfr65bot`, le token dédié est prioritaire ; le token historique est conservé comme fallback de transition.
 
+## Écart d'intégration OWNER à résoudre
+
+Une recherche du code frontend dans `src/App.jsx` et `src/OwnerStudio.jsx` n'a pas trouvé d'appel à `link-owner-telegram`. L'Edge Function est préparée et contrôlée côté serveur, mais son parcours depuis l'interface OWNER n'est pas démontré. Avant activation, identifier le composant de liaison prévu, ajouter l'appel frontend avec session OWNER et AAL2, puis tester le refus d'un utilisateur non-OWNER. Ne pas considérer la liaison OWNER comme terminée sur la seule base du déploiement de la fonction.
+
 ## Tests automatisés ajoutés
 
 - Routage historique vers `czfr65bot`.
@@ -46,13 +51,15 @@ Le bot principal ne retombe jamais sur le token historique : si `TELEGRAM_BOT_TO
 
 ## Contrôles de recette avant toute activation
 
-1. Vérifier les deux tokens directement dans BotFather et les secrets Supabase, sans les afficher.
-2. Configurer l'URL Mini App de chaque bot dans BotFather ; seul le bot principal reçoit le paramètre `botId=agent_cashbot`.
-3. Déployer les fonctions `telegram-auth` et `link-owner-telegram` uniquement après fusion OWNER explicite et vérification CI.
-4. Tester avec deux comptes de test Telegram et vérifier qu'un même compte Telegram retrouve toujours le même `user_id` et les mêmes portefeuilles.
-5. Tester des `initData` valides, expirées, falsifiées et signées par le mauvais bot ; les trois derniers cas doivent être refusés.
-6. Tester le parrainage, le retour arrière, iOS et Android.
-7. Vérifier les journaux sans y exposer token, initData complète, email, session ou données personnelles.
+1. Confirmer avec OWNER l'attribution principale/compatibilité des deux bots.
+2. Vérifier les deux tokens directement dans BotFather et les secrets Supabase, sans les afficher.
+3. Configurer l'URL Mini App de chaque bot dans BotFather ; seul le bot principal reçoit le paramètre `botId=agent_cashbot`.
+4. Intégrer et tester le parcours frontend de liaison OWNER ou documenter explicitement pourquoi il n'est pas nécessaire.
+5. Déployer les fonctions `telegram-auth` et `link-owner-telegram` uniquement après fusion OWNER explicite et vérification CI.
+6. Tester avec deux comptes de test Telegram et vérifier qu'un même compte Telegram retrouve toujours le même `user_id` et les mêmes portefeuilles.
+7. Tester des `initData` valides, expirées, falsifiées et signées par le mauvais bot ; les trois derniers cas doivent être refusés.
+8. Tester le parrainage, le retour arrière, iOS et Android.
+9. Vérifier les journaux sans y exposer token, initData complète, email, session ou données personnelles.
 
 ## Garde-fous
 
