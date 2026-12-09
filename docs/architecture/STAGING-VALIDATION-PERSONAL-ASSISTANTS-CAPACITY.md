@@ -86,3 +86,48 @@ Le contrôle `supabase:migrations:verify` confirme la correspondance version/nom
 ## Blocage actuel
 
 Le job CI `Supabase local migration test` est en cours sur le SHA courant de la PR #381 ; aucun résultat vert ne doit être annoncé avant sa conclusion. Aucun projet staging CASH ZONE n'apparaît dans la liste des projets Supabase connectés. La validation staging ne peut donc pas commencer sans créer/sélectionner cet environnement. Aucune action sur le projet `cash-zone` de production n'est autorisée par ce plan.
+
+
+## Audit Supabase complémentaire — 9 décembre 2026 (lecture seule)
+
+### Résultat du rejeu local sur le SHA de la PR
+
+Le workflow `Supabase local migration test` a terminé avec succès sur le SHA `3fe1e3013c0c35710bc7cfb0c6741e828a2ab576` :
+- replay de toutes les migrations : SUCCESS ;
+- assertions SQL et schéma : SUCCESS ;
+- 15 fichiers pgTAP, 155 tests : PASS ;
+- historique local des migrations : SUCCESS ;
+- arrêt du stack jetable : SUCCESS.
+
+Cette preuve porte sur une base Supabase locale jetable. Elle ne prouve ni compatibilité avec les données de production, ni réussite d'une restauration, ni déploiement.
+
+### Triage des avertissements de sécurité CASH ZONE
+
+Requêtes SQL de lecture seule sur le projet `gsybqmxspsuvtypmhtwr` :
+- aucun avis de sécurité de sévérité CRITICAL retourné ;
+- 35 fonctions `SECURITY DEFINER` du schéma `public` sont exécutables par `authenticated`, mais aucune par `anon` ;
+- les RPC OWNER examinées (`owner_adjust_wallet`, `owner_delete_mission`, `owner_delete_gift_card`, `configure_wheel`, `owner_list_users`, `owner_review_withdrawal`, etc.) s'appuient sur `is_owner()`, qui vérifie le rôle OWNER et le claim AAL2 ;
+- les RPC utilisateur examinées lient les opérations à `auth.uid()` et/ou aux données propres au compte ;
+- `set_user_jurisdiction` passe par `is_privileged()`, qui délègue à `is_owner()` ;
+- les 27 tables `public` RLS sans policy recensées ne donnent aucun droit SELECT direct à `anon` ou `authenticated` ; elles restent fermées à ces rôles. Ne pas ajouter de policy générique pour faire disparaître l'avertissement ;
+- plusieurs tables ont plusieurs policies permissives ; PostgreSQL combine les policies permissives par OR. Elles nécessitent une revue table par table, pas une suppression automatique ;
+- la protection Supabase contre les mots de passe compromis est signalée comme désactivée. Le connecteur ne permet pas de modifier ce réglage ; l'OWNER doit vérifier la disponibilité dans les paramètres Auth et le plan du projet.
+
+Ce triage réduit les faux positifs évidents mais ne remplace pas une revue manuelle complète des 35 fonctions et de toutes les policies. Ne pas révoquer globalement `EXECUTE` sur les RPC sans analyse des appels de l'application : cela pourrait casser les parcours existants.
+
+### Sauvegardes : blocage toujours ouvert
+
+Les trois workflows de sauvegarde (artefact GitHub chiffré, Blomp S3, Cloudflare R2) sont conçus en opt-in. Les variables d'activation sont désactivées par défaut. L'inventaire disponible ne confirme aucun artefact `cash-zone-postgres` ni objet Blomp vérifié, et aucun test de restauration complet n'a été prouvé.
+
+Ne pas activer un workflow tant que l'URI PostgreSQL dédiée, le destinataire public age et la destination chiffrée ne sont pas configurés par l'OWNER. La clé privée age doit rester hors ligne. Une sauvegarde Postgres seule ne couvre pas les objets Supabase Storage, secrets Edge Functions, bot Telegram, SMTP ni paramètres partenaires.
+
+### État staging actualisé
+
+- CI du dernier SHA de la PR #381 : verte, y compris les 155 tests pgTAP.
+- Projet Supabase staging CASH ZONE : non identifié parmi les projets connectés.
+- Aucune migration appliquée à distance.
+- Aucune Edge Function déployée.
+- Aucun rôle ou agent activé.
+- Aucun test iPhone/Telegram final effectué.
+
+La prochaine étape technique est de disposer d'un environnement staging dédié et d'une sauvegarde restaurable, puis d'exécuter les contrôles runtime listés ci-dessus. La production reste inchangée.
