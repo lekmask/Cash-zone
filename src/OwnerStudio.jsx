@@ -282,14 +282,12 @@ export default function OwnerStudio() {
         return;
       }
       const currentSession = authData.session;
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("role,display_name")
-        .eq("id", currentSession.user.id)
-        .maybeSingle();
+      const { data, error } = await supabase.functions.invoke("ai-permission-control", {
+        body: { action: "identity" }
+      });
       if (!alive) return;
-      if (error) {
-        setAuthError(error.message);
+      if (error || data?.ok !== true) {
+        setAuthError(data?.error || error?.message || "Vérification OWNER indisponible.");
         setAuthState("error");
       } else if (data?.role === "OWNER") {
         await prepareOwnerSession(currentSession, data);
@@ -307,175 +305,33 @@ export default function OwnerStudio() {
 
   useEffect(() => {
     let alive = true;
-    let channel = null;
     setChat([]);
     setChatConversationId(null);
     if (authState !== "owner" || !session?.user?.id || !supabase) return undefined;
 
-    const loadChat = async conversationId => {
-      const { data, error } = await supabase
-        .from("assistant_messages")
-        .select("id, request_id, role, content, created_at")
-        .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: true })
-        .limit(100);
-      if (error) throw error;
-      if (alive) setChat((data || []).map(row => ({
-        id: row.id, request_id: row.request_id, role: row.role,
-        text: row.content, created_at: row.created_at
-      })));
-    };
-
     const initializeChat = async () => {
       setChatLoading(true);
+      setChatError("");
       try {
-        const { data: conversationId, error } = await supabase.rpc(
-          "get_or_create_assistant_conversation",
-          { p_scope: "foreman" }
-        );
+        const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+          body: { action: "chat_initialize" }
+        });
         if (error) throw error;
-        if (!conversationId || !alive) return;
-        setChatConversationId(conversationId);
-        await loadChat(conversationId);
+        if (!data?.ok || typeof data.conversation_id !== "string" || !Array.isArray(data.items)) {
+          throw new Error(data?.error || "Initialisation du canal du Contremaître invalide.");
+        }
         if (!alive) return;
-        channel = supabase
-          .channel(`owner-foreman-chat-${conversationId}`)
-          .on("postgres_changes", {
-            event: "INSERT", schema: "public", table: "assistant_messages",
-            filter: `conversation_id=eq.${conversationId}`
-          }, payload => {
-            const row = payload.new;
-            if (!row?.id) return;
-            setChat(current => current.some(item => item.id === row.id) ? current : [
-              ...current,
-              { id: row.id, request_id: row.request_id, role: row.role, text: row.content, created_at: row.created_at }
-            ]);
-          })
-          .subscribe(status => {
-            if (status === "SUBSCRIBED") loadChat(conversationId).catch(error => {
-              if (alive) setChatError(error?.message || "Historique du contremaître indisponible.");
-            });
-          });
+        setChatConversationId(data.conversation_id);
+        setChat(data.items);
       } catch (error) {
-        if (alive) setChatError(error?.message || "Impossible de charger la discussion du contremaître.");
+        if (alive) setChatError(error?.message || "Impossible de charger la discussion du Contremaître.");
       } finally {
         if (alive) setChatLoading(false);
       }
     };
     initializeChat();
-    return () => {
-      alive = false;
-      if (channel) supabase.removeChannel(channel);
-    };
+    return () => { alive = false; };
   }, [authState, session?.user?.id]);
-
-  useEffect(() => {
-    if (authState === "owner") loadTasks();
-  }, [authState, loadTasks]);
-
-  const counts = useMemo(() => ({
-    total: tasks.length,
-    requested: tasks.filter(task => task.status === "REQUESTED").length,
-    processing: tasks.filter(task => task.status === "PROCESSING").length,
-    completed: tasks.filter(task => task.status === "COMPLETED").length,
-    failed: tasks.filter(task => task.status === "FAILED").length
-  }), [tasks]);
-
-  const visibleTasks = useMemo(() => tasks.filter(task => filter === "ALL" || task.status === filter), [tasks, filter]);
-
-  const runArchitectureInspection = async triggerSource => {
-    if (!supabase || inspectionBusy) return null;
-    setInspectionBusy(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("owner-architecture-inspector", {
-        body: { trigger_source: triggerSource || "manual" }
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      setSpecialistRoster(Array.isArray(data.specialists) ? data.specialists : []);
-      setLastInspection({
-        snapshotId: data.snapshot_id,
-        fingerprint: data.schema_fingerprint,
-        specialists: data.specialist_count,
-        at: new Date().toISOString(),
-        report: data.report
-      });
-      return data;
-    } catch (error) {
-      setTaskError(error?.message || "L’inspecteur d’architecture est indisponible.");
-      return null;
-    } finally {
-      setInspectionBusy(false);
-    }
-  };
-
-  const createTask = async event => {
-    event.preventDefault();
-    if (!supabase || !session?.user?.id || creatingTask) return;
-    const title = taskTitle.trim();
-    const prompt = taskPrompt.trim();
-    if (title.length < 3 || prompt.length < 5) {
-      setTaskError("Ajoute un titre (3 caractères minimum) et une consigne (5 caractères minimum).");
-      return;
-    }
-    setCreatingTask(true);
-    setTaskError("");
-    try {
-      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
-        body: {
-          action: "submit",
-          request_id: window.crypto.randomUUID(),
-          title,
-          prompt,
-          category: taskCategory,
-          agent_key: "owner-control-agent",
-          source_device: "unknown"
-        }
-      });
-      if (error) throw error;
-      if (!data?.accepted) throw new Error(data?.error || "La passerelle n'a pas accepté l'ordre.");
-      setTaskTitle("");
-      setTaskPrompt("");
-      setNotice("Ordre transmis au Contremaître et inscrit dans le journal sécurisé.");
-      await loadTasks();
-    } catch (error) {
-      setTaskError(error?.message || "La tâche n’a pas pu être enregistrée.");
-    } finally {
-      setCreatingTask(false);
-    }
-  };
-
-  const updateTask = async (task, nextStatus) => {
-    if (!supabase || !session?.user?.id || taskAction) return;
-    const allowed = (task.status === "REQUESTED" && nextStatus === "CANCELLED")
-      || (task.status === "FAILED" && nextStatus === "REQUESTED");
-    if (!allowed) return;
-    setTaskAction(task.id);
-    setTaskError("");
-    try {
-      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
-        body: {
-          action: "transition",
-          task_id: task.id,
-          expected_status: task.status,
-          next_status: nextStatus,
-          source_device: "unknown"
-        }
-      });
-      if (error) throw error;
-      if (!data?.ok) throw new Error(data?.error || "La transition n'a pas été acceptée.");
-      setNotice(nextStatus === "CANCELLED"
-        ? "Tâche annulée et événement enregistré dans le journal sécurisé."
-        : "Tâche remise en attente et événement enregistré dans le journal sécurisé.");
-      await loadTasks();
-    } catch (error) {
-      setTaskError(error?.message || "Impossible de modifier cette tâche.");
-    } finally {
-      setTaskAction("");
-    }
-  };
-
-
 
   const sendToAgent = async (event, suggestedText = null) => {
     event?.preventDefault?.();
@@ -509,20 +365,16 @@ export default function OwnerStudio() {
         throw new Error(detail);
       }
       if (data?.error) throw new Error(data.error);
-      const { data: rows, error: historyError } = await supabase
-        .from("assistant_messages")
-        .select("id, request_id, role, content, created_at")
-        .eq("conversation_id", chatConversationId)
-        .order("created_at", { ascending: true })
-        .limit(100);
+      const { data: history, error: historyError } = await supabase.functions.invoke("owner-agent-command", {
+        body: { action: "chat_history", conversation_id: chatConversationId }
+      });
       if (historyError) throw historyError;
-      setChat((rows || []).map(row => ({
-        id: row.id,
-        request_id: row.request_id,
-        role: row.role,
-        text: row.content,
-        created_at: row.created_at,
-        ...(row.role === "assistant" && row.request_id === requestId ? { hierarchy: data?.hierarchy } : {})
+      if (!history?.ok || !Array.isArray(history.items)) {
+        throw new Error(history?.error || "Historique du Contremaître invalide.");
+      }
+      setChat(history.items.map(item => ({
+        ...item,
+        ...(item.role === "assistant" && item.request_id === requestId ? { hierarchy: data?.hierarchy } : {})
       })));
     } catch (error) {
       setChat(previous);
@@ -545,12 +397,11 @@ export default function OwnerStudio() {
       });
       if (signInError) throw signInError;
       if (!authData?.session?.user) throw new Error("La session OWNER n’a pas été créée.");
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("role,display_name")
-        .eq("id", authData.session.user.id)
-        .maybeSingle();
+      const { data, error } = await supabase.functions.invoke("ai-permission-control", {
+        body: { action: "identity" }
+      });
       if (error) throw error;
+      if (data?.ok !== true) throw new Error(data?.error || "Vérification OWNER indisponible.");
       if (data?.role !== "OWNER") {
         await supabase.auth.signOut();
         throw new Error("Ce compte n’a pas le rôle OWNER. Aucun accès de gestion n’a été accordé.");
