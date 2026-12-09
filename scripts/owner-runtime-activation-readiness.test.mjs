@@ -56,6 +56,9 @@ test("OWNER runtime activation remains fail-closed until signed runtime gates pa
   assert.match(reconciliation, /grant select, insert, update on table public\.owner_agent_scheduler_runs to service_role/i);
   assert.match(reconciliation, /create or replace function public\.owner_agent_owner_submit_task/);
   assert.match(reconciliation, /create or replace function public\.owner_agent_owner_transition_task/);
+  assert.equal((reconciliation.match(/OWNER actor is not a member of this workspace/g) || []).length, 2);
+  assert.equal((reconciliation.match(/from public\.owner_account_members m/g) || []).length, 2);
+  assert.equal((reconciliation.match(/p\.role = 'OWNER'/g) || []).length, 2);
   assert.match(reconciliation, /revoke all on function public\.owner_agent_owner_submit_task[\s\S]*from public, anon, authenticated/i);
   assert.match(reconciliation, /grant execute on function public\.owner_agent_owner_submit_task[\s\S]*to service_role/i);
   assert.match(reconciliation, /revoke all on function public\.owner_agent_owner_transition_task[\s\S]*from public, anon, authenticated/i);
