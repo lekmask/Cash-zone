@@ -159,9 +159,9 @@ Revue ciblée en lecture seule :
 
 ### GitHub — état PR et contrôles
 
-- PR #390 revérifiée : ouverte, brouillon, non fusionnée; branche `audit/safe-corrections-and-sensitive-drafts-2026-12-09`; dernier commit observé après ajout de la proposition AAL2 : `da5d799de37f12d2df2405aa28412b59bd2d5cf2`.
+- PR #390 revérifiée : ouverte, brouillon, non fusionnée; branche `audit/safe-corrections-and-sensitive-drafts-2026-12-09`; commit intermédiaire après ajout de la proposition AAL2 : `da5d799de37f12d2df2405aa28412b59bd2d5cf2`; dernier commit documentaire de cette passe : `acac233d27c721a62b7723aea1a1e82c56bb617f`.
 - Pour le commit précédent `15a861302eb6701915faf0d55a73d1f6a84c0213`, les quatre workflows sont désormais terminés : Secret scan = success; Quality checks = success; Deploy Cash Zone to GitHub Pages = success; PR Review Agent = skipped. Le workflow Pages a terminé avec succès, mais la publication du site était explicitement ignorée dans le détail d'exécution consulté précédemment.
-- Pour le nouveau commit `da5d799...`, aucun workflow PR n'était encore retourné au moment du contrôle. Ne pas étendre le statut CI du commit précédent au nouveau commit.
+- Pour les commits `da5d799...` puis `acac233...`, aucun workflow PR n'était encore retourné au moment du contrôle. Ne pas étendre le statut CI du commit précédent au nouveau commit.
 - PR #390 contient maintenant deux documents; elle reste en brouillon. Ne pas fusionner automatiquement.
 
 ### Vercel — source Git
