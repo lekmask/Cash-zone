@@ -68,11 +68,13 @@ alter table public.memory_storage_accounts
         and endpoint ~ '^sftp://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'
         and bucket is null
         and region is null
+        and port is not null
         and port between 1 and 65535
         and remote_root is not null
         and remote_root like '/%'
         and remote_root !~ '//'
         and remote_root !~ '(^|/)\\.\\.?(/|$)'
+        and host_key_fingerprint is not null
         and host_key_fingerprint ~ '^SHA256:[A-Za-z0-9+/]{43}$'
       )
       or
@@ -82,6 +84,7 @@ alter table public.memory_storage_accounts
         and endpoint ~ '^ftps://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'
         and bucket is null
         and region is null
+        and port is not null
         and port in (21, 990)
         and remote_root is not null
         and remote_root like '/%'
