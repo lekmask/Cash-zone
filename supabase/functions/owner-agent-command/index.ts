@@ -310,9 +310,8 @@ Deno.serve(async request => {
     const taskId = typeof body.task_id === "string" ? body.task_id : "";
     const expectedStatus = typeof body.expected_status === "string" ? body.expected_status : "";
     const nextStatus = typeof body.next_status === "string" ? body.next_status : "";
-    // Client-declared device label is audit metadata only, never authentication or authorization.
-    const device = typeof body.source_device === "string" && SOURCE_DEVICES.has(body.source_device)
-      ? body.source_device : "unknown";
+    // A client cannot prove device identity; record unknown until server-side attestation exists.
+    const device = "unknown";
     if (!UUID.test(taskId)
       || !((expectedStatus === "REQUESTED" && nextStatus === "CANCELLED")
         || (expectedStatus === "FAILED" && nextStatus === "REQUESTED"))) {
