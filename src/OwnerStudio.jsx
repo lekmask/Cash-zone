@@ -811,9 +811,9 @@ export default function OwnerStudio() {
       </div>}
 
       {section === "Assistant OWNER" && <div className="om-page">
-        <div className="om-section-intro"><div><span className="om-eyebrow">AI COMMAND DESK</span><h2>Parler au contremaître</h2><p>Une demande est distribuée aux cinq responsables et aux dix sous-agents, puis consolidée par le contremaître si la fonction serveur est activée.</p></div></div>
+        <div className="om-section-intro"><div><span className="om-eyebrow">AI COMMAND DESK</span><h2>Parler au contremaître</h2><p>Une demande est analysée par les cinq responsables de domaine, puis par les spécialistes admissibles et leurs adjoints sélectionnés. Le Contremaître adjoint consolide leurs rapports avant la synthèse finale.</p></div></div>
         <section className="om-panel om-chat">
-          <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · consultation parallèle</small></div><span className="om-pill pending">Lecture seule</span></div>
+          <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 responsables · spécialistes sélectionnés · appels séquencés</small></div><span className="om-pill pending">Lecture seule</span></div>
           <div className="om-chat-body">{chatLoading&&<p className="om-muted">Chargement de la discussion synchronisée…</p>}
             {chat.length===0&&!chatLoading&&<div className="om-chat-empty"><Sparkles size={25}/><b>Quelle mission doit-on organiser ?</b><p>Demande un audit, une correction proposée, un plan de test ou une revue d'architecture.</p>
               <div className="om-chat-quick-actions">
@@ -832,7 +832,7 @@ export default function OwnerStudio() {
                 <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")}>Autre solution</button>
               </div>}
             </article>)}
-            {chatBusy&&<p className="om-muted">Les équipes analysent à tour de rôle, puis l’adjoint et le Contremaître consolident les rapports…</p>}
+            {chatBusy&&<p className="om-muted">Les responsables et spécialistes effectuent leurs analyses consultatives séquencées ; l’adjoint puis le Contremaître consolident les rapports…</p>}
           </div>
           {chatError&&<p className="om-error" role="alert">{chatError}</p>}
           <form className="om-chat-form" onSubmit={sendToAgent}><textarea value={chatPrompt} onChange={event=>setChatPrompt(event.target.value)} maxLength={5000} rows={3} placeholder="Décris le travail à répartir…" disabled={chatBusy||chatLoading||!chatConversationId}/><button type="submit" disabled={chatBusy||chatLoading||!chatConversationId||!chatPrompt.trim()}><Send size={17}/></button></form>
