@@ -14,7 +14,7 @@ import {
   filterExecutionPermissions
 } from "./owner-specialist-runtime.js";
 
-const SNAPSHOT_VERSION = 1;
+const SNAPSHOT_VERSION = 2;
 const ACTIVE = new Set(["CLAIMED", "RUNNING"]);
 const TERMINAL = new Set(["SUCCEEDED", "FAILED", "CANCELLED", "EXPIRED"]);
 const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
@@ -24,14 +24,14 @@ const text = (value, field) => {
 };
 
 function emptyState() {
-  return { schemaVersion: SNAPSHOT_VERSION, revision: 0, executions: [], contexts: [], events: [] };
+  return { schemaVersion: SNAPSHOT_VERSION, revision: 0, executions: [], contexts: [], events: [], queue: [] };
 }
 
 function validateSnapshot(snapshot) {
   if (!snapshot || snapshot.schemaVersion !== SNAPSHOT_VERSION ||
       !Number.isSafeInteger(snapshot.revision) || snapshot.revision < 0 ||
       !Array.isArray(snapshot.executions) || !Array.isArray(snapshot.contexts) ||
-      !Array.isArray(snapshot.events)) {
+      !Array.isArray(snapshot.events) || !Array.isArray(snapshot.queue)) {
     throw new TypeError("Invalid local runtime snapshot");
   }
   const ids = new Set();
@@ -49,6 +49,20 @@ function validateSnapshot(snapshot) {
     contexts.add(context.executionId);
   }
   if (contexts.size !== ids.size) throw new TypeError("Missing execution context");
+  const queued = new Set();
+  for (const entry of snapshot.queue) {
+    const execution = snapshot.executions.find(item => item.executionId === entry.executionId);
+    if (!execution || execution.status !== "REQUESTED" || queued.has(entry.executionId) ||
+        !Number.isFinite(entry.enqueuedAt) || !Number.isFinite(entry.priority)) {
+      throw new TypeError("Invalid local queue entry");
+    }
+    queued.add(entry.executionId);
+  }
+  for (const execution of snapshot.executions) {
+    if ((execution.status === "REQUESTED") !== queued.has(execution.executionId)) {
+      throw new TypeError("Queue and requested execution state diverged");
+    }
+  }
   const byId = new Map(snapshot.executions.map(item => [item.executionId, item]));
   for (const execution of snapshot.executions) {
     if (!execution.parentExecutionId) continue;
@@ -85,6 +99,12 @@ export class LocalDurableRuntimeStore {
 
   constructor(snapshot = null) {
     this.#state = snapshot ? clone(snapshot) : emptyState();
+    if (this.#state.schemaVersion === 1 && !this.#state.queue) {
+      this.#state.schemaVersion = SNAPSHOT_VERSION;
+      this.#state.queue = this.#state.executions
+        .filter(item => item.status === "REQUESTED")
+        .map(item => ({ executionId: item.executionId, enqueuedAt: item.createdAt, priority: 0 }));
+    }
     validateSnapshot(this.#state);
     this.#idempotency = new Map(this.#state.executions.map(item => [
       `${item.ownerId}:${item.idempotencyKey}`, item.executionId
@@ -116,6 +136,97 @@ export class LocalDurableRuntimeStore {
 
   listChildren(parentExecutionId) {
     return clone(this.#state.executions.filter(item => item.parentExecutionId === parentExecutionId));
+  }
+
+  listQueue() {
+    return clone([...this.#state.queue].sort((a, b) =>
+      b.priority - a.priority || a.enqueuedAt - b.enqueuedAt ||
+      a.executionId.localeCompare(b.executionId)
+    ));
+  }
+
+  claimNext({ workerId, now, leaseMs }, expectedRevision = this.revision) {
+    return this.#commit(expectedRevision, state => {
+      const ordered = [...state.queue].sort((a, b) =>
+        b.priority - a.priority || a.enqueuedAt - b.enqueuedAt ||
+        a.executionId.localeCompare(b.executionId)
+      );
+      const next = ordered[0];
+      if (!next) return { ok: false, reason: "QUEUE_EMPTY" };
+      const index = state.executions.findIndex(item => item.executionId === next.executionId);
+      if (index < 0) return { ok: false, reason: "EXECUTION_NOT_FOUND" };
+      const claimed = claimExecution(state.executions[index], { workerId, now, leaseMs });
+      if (!claimed.ok) return claimed;
+      state.executions[index] = claimed.execution;
+      state.queue = state.queue.filter(item => item.executionId !== next.executionId);
+      state.events.push({ type: "EXECUTION_CLAIMED", executionId: next.executionId, workerId, attempt: claimed.execution.attempt, at: now, source: "LOCAL_QUEUE" });
+      return { ok: true, execution: clone(claimed.execution) };
+    });
+  }
+
+  cancelExecution(executionId, { ownerId, now, reason = "OWNER_CANCELLED" }, expectedRevision = this.revision) {
+    if (!Number.isFinite(now) || now < 0) throw new TypeError("now must be a non-negative finite timestamp");
+    text(ownerId, "ownerId");
+    text(reason, "reason");
+    return this.#commit(expectedRevision, state => {
+      const root = state.executions.find(item => item.executionId === executionId);
+      if (!root) return { ok: false, reason: "EXECUTION_NOT_FOUND" };
+      if (root.ownerId !== ownerId) return { ok: false, reason: "OWNER_MISMATCH" };
+      const descendants = new Set([executionId]);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const item of state.executions) {
+          if (item.parentExecutionId && descendants.has(item.parentExecutionId) && !descendants.has(item.executionId)) {
+            descendants.add(item.executionId);
+            changed = true;
+          }
+        }
+      }
+      const cancelled = [];
+      for (let index = 0; index < state.executions.length; index += 1) {
+        const item = state.executions[index];
+        if (!descendants.has(item.executionId) || TERMINAL.has(item.status)) continue;
+        state.executions[index] = Object.freeze({ ...item, status: "CANCELLED", finishedAt: now,
+          leaseOwner: null, leaseExpiresAt: null, outputRef: null, errorCode: reason });
+        state.events.push({ type: "EXECUTION_CANCELLED", executionId: item.executionId, reason, at: now });
+        cancelled.push(item.executionId);
+      }
+      state.queue = state.queue.filter(entry => !descendants.has(entry.executionId));
+      return { ok: true, cancelled };
+    });
+  }
+
+  buildHierarchyReport(rootExecutionId) {
+    const byParent = new Map();
+    for (const execution of this.#state.executions) {
+      const key = execution.parentExecutionId ?? null;
+      if (!byParent.has(key)) byParent.set(key, []);
+      byParent.get(key).push(execution);
+    }
+    const visited = new Set();
+    const statuses = ["REQUESTED", "CLAIMED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED", "EXPIRED"];
+    const build = execution => {
+      if (visited.has(execution.executionId)) throw new TypeError("Cycle detected in execution hierarchy");
+      visited.add(execution.executionId);
+      const children = (byParent.get(execution.executionId) ?? [])
+        .sort((a, b) => a.createdAt - b.createdAt || a.executionId.localeCompare(b.executionId))
+        .map(build);
+      const descendantCounts = Object.fromEntries(statuses.map(status => [
+        status, children.reduce((sum, child) => sum + (child.status === status ? 1 : 0) + child.descendantCounts[status], 0)
+      ]));
+      return { executionId: execution.executionId, taskId: execution.taskId, agentKey: execution.agentKey,
+        status: execution.status, attempt: execution.attempt, outputRef: execution.outputRef,
+        errorCode: execution.errorCode, checkpointId: this.readCheckpoint(execution.executionId)?.checkpointId ?? null,
+        childCount: children.length, descendantCounts, children };
+    };
+    const root = this.getExecution(rootExecutionId);
+    if (!root) return null;
+    const tree = build(root);
+    return { missionId: root.missionId, ownerId: root.ownerId, rootExecutionId,
+      generatedAtRevision: this.revision, tree,
+      totals: Object.fromEntries(statuses.map(status => [status,
+        (tree.status === status ? 1 : 0) + tree.descendantCounts[status]])) };
   }
 
   createExecution(input, expectedRevision = this.revision) {
@@ -159,6 +270,7 @@ export class LocalDurableRuntimeStore {
       }
       state.executions.push(execution);
       state.contexts.push({ executionId: execution.executionId, privateMemory: {}, sharedInputs: {}, checkpoint: null });
+      state.queue.push({ executionId: execution.executionId, enqueuedAt: execution.createdAt, priority: Number.isFinite(input.priority) ? input.priority : 0 });
       state.events.push({ type: "EXECUTION_REQUESTED", executionId: execution.executionId, at: execution.createdAt });
       return { ok: true, duplicate: false, execution: clone(execution) };
     });
@@ -172,6 +284,7 @@ export class LocalDurableRuntimeStore {
       const claimed = claimExecution(state.executions[index], options);
       if (!claimed.ok) return claimed;
       state.executions[index] = claimed.execution;
+      state.queue = state.queue.filter(item => item.executionId !== executionId);
       state.events.push({ type: "EXECUTION_CLAIMED", executionId, workerId: options.workerId, attempt: claimed.execution.attempt, at: options.now });
       return { ok: true, execution: clone(claimed.execution) };
     });
@@ -320,6 +433,9 @@ export class LocalDurableRuntimeStore {
           ...execution, status: "REQUESTED", leaseOwner: null, leaseExpiresAt: null,
           startedAt: null, finishedAt: null, outputRef: null, errorCode: null
         });
+        if (!state.queue.some(entry => entry.executionId === execution.executionId)) {
+          state.queue.push({ executionId: execution.executionId, enqueuedAt: now, priority: 0 });
+        }
         state.events.push({
           type: "EXECUTION_RECOVERED", executionId: execution.executionId,
           checkpointId: context?.checkpoint?.checkpointId ?? null, at: now
@@ -331,4 +447,39 @@ export class LocalDurableRuntimeStore {
   }
 
   eventLog() { return clone(this.#state.events); }
+}
+
+
+/** Local-only deterministic worker harness; not a process or security sandbox. */
+export class LocalWorkerSimulator {
+  constructor({ workerId, leaseMs = 30000 }) {
+    this.workerId = text(workerId, "workerId");
+    if (!Number.isFinite(leaseMs) || leaseMs <= 0) throw new RangeError("leaseMs must be positive");
+    this.leaseMs = leaseMs;
+  }
+
+  async runOnce(store, { now, handler = async execution => ({ outputRef: "local://" + execution.executionId + "/result" }) } = {}) {
+    const claimed = store.claimNext({ workerId: this.workerId, now, leaseMs: this.leaseMs });
+    if (!claimed.ok) return claimed;
+    const started = store.start(claimed.execution.executionId, { workerId: this.workerId, now });
+    if (!started.ok) return started;
+    try {
+      const result = await handler(Object.freeze(clone(started.execution)));
+      if (!result || typeof result.outputRef !== "string" || !result.outputRef.trim()) {
+        const failed = store.transition(started.execution.executionId, {
+          to: "FAILED", workerId: this.workerId, now, errorCode: "INVALID_WORKER_RESULT"
+        });
+        return { ok: false, reason: "INVALID_WORKER_RESULT", transition: failed };
+      }
+      const completed = store.transition(started.execution.executionId, {
+        to: "SUCCEEDED", workerId: this.workerId, now, outputRef: result.outputRef
+      });
+      return { ...completed, workerId: this.workerId };
+    } catch (error) {
+      const failed = store.transition(started.execution.executionId, {
+        to: "FAILED", workerId: this.workerId, now, errorCode: error?.code || "WORKER_HANDLER_FAILED"
+      });
+      return { ok: false, reason: "WORKER_HANDLER_FAILED", workerId: this.workerId, transition: failed };
+    }
+  }
 }
