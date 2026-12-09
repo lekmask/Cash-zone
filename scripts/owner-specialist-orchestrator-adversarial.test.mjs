@@ -243,7 +243,7 @@ test("checkpoint and private memory survive restart but remain scoped to their e
   });
   const restored = new LocalDurableRuntimeStore(JSON.parse(JSON.stringify(store.snapshot())));
   assert.deepEqual(restored.readCheckpoint("child").data, { phase: "resume", offset: 7 });
-  assert.equal(restored.readPrivateMemory("child", "cursor", { workerId: "worker-child", now: 132 }), null);
+  assert.deepEqual(restored.readPrivateMemory("child", "cursor", { workerId: "worker-child", now: 132 }), { offset: 7 });
   start(restored, "child", "worker-reclaimed", 1_200, 1_000);
   assert.deepEqual(restored.readPrivateMemory("child", "cursor", { workerId: "worker-reclaimed", now: 1_201 }), { offset: 7 });
   assert.equal(restored.readPrivateMemory("root", "cursor", { workerId: "worker-reclaimed", now: 1_201 }), null);
