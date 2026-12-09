@@ -86,6 +86,9 @@ function validateSnapshot(snapshot) {
     if (!parent || parent.executionId === execution.executionId ||
         parent.ownerId !== execution.ownerId || parent.missionId !== execution.missionId ||
         parent.agentKey !== execution.parentAgentKey) throw new TypeError("Invalid parent-child relationship");
+    if (TERMINAL.has(parent.status) && !TERMINAL.has(execution.status)) {
+      throw new TypeError("Terminal parent cannot have non-terminal child execution");
+    }
   }
   for (const execution of snapshot.executions) {
     let cursor = execution;
@@ -197,8 +200,7 @@ export class LocalDurableRuntimeStore {
       if (!cleaned.ok) return cleaned;
       return { ok: false, reason: "DEADLINE_EXPIRED", expired: expiredQueued, revision: cleaned.revision };
     }
-    return this.#commit(expectedRevision, state => {
-      const ordered = [...state.queue].sort((a, b) =>
+    return this.#commit(expectedRevision, state => {      const ordered = [...state.queue].sort((a, b) =>
         b.priority - a.priority || a.enqueuedAt - b.enqueuedAt ||
         a.executionId.localeCompare(b.executionId)
       );
@@ -397,8 +399,7 @@ export class LocalDurableRuntimeStore {
   }
 
   readCheckpoint(executionId) {
-    const context = this.#state.contexts.find(item => item.executionId === executionId);
-    return context?.checkpoint ? clone(context.checkpoint) : null;
+    const context = this.#state.contexts.find(item => item.executionId === executionId);    return context?.checkpoint ? clone(context.checkpoint) : null;
   }
 
   writePrivateMemory(executionId, { workerId, now, key, value }, expectedRevision = this.revision) {
