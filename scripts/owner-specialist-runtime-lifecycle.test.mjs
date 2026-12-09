@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createExecutionEnvelope,
   claimExecution,
+  renewExecutionLease,
   transitionExecution,
   retryExecution,
   leaseIsExpired,
@@ -51,6 +52,19 @@ test("expired lease permits deterministic reclaim but never beyond the deadline"
   assert.equal(second.leaseOwner, "worker-b");
   assert.equal(second.attempt, 2);
   assert.equal(second.leaseExpiresAt, 1_200);
+});
+
+test("lease renewal is owner-bound, active-only and capped by the deadline", () => {
+  const claimed = claimExecution(create({ deadlineAt: 900 }), { workerId: "worker-a", now: 200, leaseMs: 200 }).execution;
+  const renewed = renewExecutionLease(claimed, { workerId: "worker-a", now: 300, leaseMs: 1_000 });
+  assert.equal(renewed.ok, true);
+  assert.equal(renewed.execution.leaseExpiresAt, 900);
+  assert.deepEqual(renewExecutionLease(claimed, { workerId: "worker-b", now: 300, leaseMs: 100 }), {
+    ok: false, reason: "LEASE_OWNER_MISMATCH"
+  });
+  assert.deepEqual(renewExecutionLease(claimed, { workerId: "worker-a", now: 400, leaseMs: 100 }), {
+    ok: false, reason: "LEASE_EXPIRED"
+  });
 });
 
 test("lifecycle requires a persisted output reference before success", () => {
