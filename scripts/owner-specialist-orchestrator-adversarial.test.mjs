@@ -245,6 +245,23 @@ test("three-level parent-child cancellation revokes every descendant lease", () 
   }
 });
 
+test("parent cannot mutate shared inputs after its child has reached a terminal state", () => {
+  const store = makeRunningParent();
+  store.createExecution(child());
+  start(store, "child", "worker-child", 120, 1_000);
+  const failed = store.transition("child", {
+    to: "FAILED", workerId: "worker-child", now: 130, errorCode: "CHILD_FAILED"
+  });
+  assert.equal(failed.ok, true);
+  const before = store.snapshot().contexts.find(context => context.executionId === "child").sharedInputs;
+  const shared = store.shareExplicitInput("root", "child", {
+    workerId: "worker-root", now: 140, key: "late-parent-instruction", value: { shouldNotApply: true }
+  });
+  assert.deepEqual(shared, { ok: false, reason: "CHILD_TERMINAL" });
+  const after = store.snapshot().contexts.find(context => context.executionId === "child").sharedInputs;
+  assert.deepEqual(after, before);
+});
+
 test("checkpoint and private memory survive restart but remain scoped to their execution", () => {
   const store = makeRunningParent();
   store.createExecution(child());
