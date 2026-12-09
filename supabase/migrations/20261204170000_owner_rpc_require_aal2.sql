@@ -103,7 +103,7 @@ declare
   v_commission numeric(20,6);
   v_wallet public.wallets%rowtype;
 begin
-  if auth.role() is distinct from 'service_role' then
+  if coalesce(auth.jwt() ->> 'role', '') is distinct from 'service_role' then
     raise exception 'Service role required' using errcode = '42501';
   end if;
   if p_gross < 0 or p_rate < 0 or p_rate > 100 then
