@@ -5,7 +5,6 @@ import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 
 type Json = Record<string, unknown>;
 const CATEGORIES = new Set(["CONTENU", "APPARENCE", "ERREUR", "FONCTIONNALITE", "GENERAL"]);
-const SOURCE_DEVICES = new Set(["iphone-se", "iphone-13", "unknown"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const publishableKey = () => {
@@ -120,9 +119,8 @@ Deno.serve(async request => {
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const category = typeof body.category === "string" ? body.category.toUpperCase() : "";
-    // Client-declared device label is audit metadata only, never authentication or authorization.
-    const device = typeof body.source_device === "string" && SOURCE_DEVICES.has(body.source_device)
-      ? body.source_device : "unknown";
+    // A client cannot prove device identity; record unknown until server-side attestation exists.
+    const device = "unknown";
     const agentKey = typeof body.agent_key === "string" ? body.agent_key : "owner-control-agent";
     if (!UUID.test(requestId) || title.length < 2 || title.length > 160
       || prompt.length < 5 || prompt.length > 5000 || !CATEGORIES.has(category)
