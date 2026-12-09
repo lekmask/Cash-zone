@@ -522,3 +522,6 @@ Aucune migration, donnée, balance, permission, secret, configuration Auth, fonc
 - Configuration France revérifiée : real_money_poker_enabled=false, legal_review_required=true, age_verification_required=true, kyc_required=true, devise EUR.
 
 Conclusion : plusieurs règles métier sont codées, mais les tables de revenus/bonus/parrainage et les récompenses de roue sont vides. Cela ne démontre ni génération réelle de revenus, ni versement de bonus, ni fonctionnement complet de la roue. Aucune balance ni donnée n'a été modifiée.
+### 16.7 Liaison OWNER Telegram — état de la donnée
+
+Comptage complémentaire : owner_telegram_links contient 1 enregistrement et owner_account_members contient 2 enregistrements. Les identifiants Telegram et UUID ne sont pas copiés dans ce registre. La présence d'un enregistrement de liaison ne prouve pas que le parcours d'ajout/modification fonctionne dans l'interface ; l'appel frontend à link-owner-telegram n'a pas été trouvé dans les composants examinés. Vérifier le propriétaire et le parcours de liaison en environnement de test sans exposer les identifiants.
