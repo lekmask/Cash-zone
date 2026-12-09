@@ -82,6 +82,27 @@ export function claimExecution(execution, { workerId, now, leaseMs }) {
   };
 }
 
+export function renewExecutionLease(execution, { workerId, now, leaseMs }) {
+  requireText(workerId, "workerId");
+  requireTime(now, "now");
+  if (!Number.isFinite(leaseMs) || leaseMs <= 0) throw new RangeError("leaseMs must be positive");
+  if (!execution || !["CLAIMED", "RUNNING"].includes(execution.status)) {
+    return { ok: false, reason: "NOT_ACTIVE" };
+  }
+  if (execution.leaseOwner !== workerId) return { ok: false, reason: "LEASE_OWNER_MISMATCH" };
+  if (execution.leaseExpiresAt == null || execution.leaseExpiresAt <= now) {
+    return { ok: false, reason: "LEASE_EXPIRED" };
+  }
+  if (now >= execution.deadlineAt) return { ok: false, reason: "DEADLINE_EXPIRED" };
+  return {
+    ok: true,
+    execution: Object.freeze({
+      ...execution,
+      leaseExpiresAt: Math.min(now + leaseMs, execution.deadlineAt)
+    })
+  };
+}
+
 const NEXT = Object.freeze({
   CLAIMED: new Set(["RUNNING", "FAILED", "CANCELLED", "EXPIRED"]),
   RUNNING: new Set(["SUCCEEDED", "FAILED", "CANCELLED", "EXPIRED"])
