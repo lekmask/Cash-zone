@@ -345,3 +345,14 @@ Une exécution déclenchée sur la branche PR #12 a retourné `NOTESTS` car cett
 La CI générale CASH ZONE sur le commit du registre `42df1863c30b99acab3537c4f22bad474b255309` est SUCCESS : Quality checks, Secret scan et build/artifact GitHub Pages. L'étape de publication GitHub Pages a été SKIPPED : aucun déploiement n'a été réalisé. L'agent de revue PR est également SKIPPED.
 
 Portée et limites : les 14 tests SQL vérifient des claims JWT synthétiques, ACL, rôles, accès aux conversations et idempotence. Ils ne valident pas encore l'authentification HTTP réelle des Edge Functions, l'enrôlement TOTP dans un navigateur, ni les scénarios réels d'invitation OWNER. Aucun projet hébergé, aucune base distante, aucun compte ni secret réel n'a été utilisé.
+
+
+## Clôture de la passe CI — 9 décembre 2026
+
+Contrôles revérifiés après la séparation du workflow pgTAP :
+- CENTRAL-BLUMP PR #12 : CI générale SUCCESS sur le nouveau head `70509aae9b43af55ff94a086f4751d656028d532`.
+- CENTRAL-BLUMP PR #22 : CI générale SUCCESS sur le head `3975ce54b40ba78d2cbb8b39559a967e64acc144`.
+- CENTRAL-BLUMP PR #23 : CI générale SUCCESS et test Supabase local SUCCESS (14/14).
+- CASH ZONE PR #390 : sur le commit `998728c5dc9883f66faf9d1d3dd6ff49a7ab1c34`, Quality checks SUCCESS, Secret scan SUCCESS, build GitHub Pages SUCCESS; l'étape Publish GitHub Pages est SKIPPED, donc aucun site n'a été publié. PR Review Agent SKIPPED.
+
+Les quatre PR restent ouvertes, brouillon et non fusionnées. Les points non réalisables sans accès/autorisation sensible restent : test TOTP manuel avec compte synthétique dans un navigateur, recette HTTP réelle des Edge Functions, revue finale humaine des changements et décision explicite de sortie du mode brouillon. Aucun changement de production ou financier.
