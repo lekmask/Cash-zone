@@ -3227,7 +3227,7 @@ export default function App() {
 
         <article className="owner-panel owner-mail-control">
           <div className="owner-panel-heading">
-            <div><span className="owner-panel-index">00.2</span><h2>CASH ZONE MAIL</h2></div>
+            <div><span className="owner-panel-index">00.3</span><h2>CASH ZONE MAIL</h2></div>
             <span className="status">MODULE INTÉGRÉ</span>
           </div>
           <p className="owner-panel-description">Pilotage de la messagerie depuis l’espace OWNER. Ouvre ta propre boîte, contrôle les modes disponibles et conserve une séparation stricte entre administration et contenu privé des membres.</p>
