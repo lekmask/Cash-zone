@@ -43,6 +43,8 @@ function childInput(overrides = {}) {
 
 test("parent-child coordination requires a running, same-owner and same-mission parent", () => {
   const store = new LocalDurableRuntimeStore();
+  assert.deepEqual(store.createExecution(childInput()), { ok: false, reason: "PARENT_NOT_FOUND" });
+  store.createExecution(rootInput());
   assert.deepEqual(store.createExecution(childInput()), { ok: false, reason: "PARENT_NOT_RUNNING" });
   runningParent(store);
   assert.equal(store.createExecution(childInput()).ok, true);
