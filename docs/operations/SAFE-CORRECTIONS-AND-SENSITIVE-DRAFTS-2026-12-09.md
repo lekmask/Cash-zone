@@ -359,3 +359,49 @@ Les quatre PR restent ouvertes, brouillon et non fusionnées. Les points non ré
 
 
 Le commit de registre `f8e52905a2d04c2a1878e09fae05907df839d61b` a également passé le build GitHub Pages : SUCCESS; la publication reste SKIPPED. Aucun déploiement n'a eu lieu.
+
+
+
+## Clôture de la passe — résultat final vérifié, 9 décembre 2026
+
+### CENTRAL-BLUMP — validation SQL locale
+
+Workflow GitHub Actions : https://github.com/lekmask/CENTRAL-BLUMP/actions/runs/48249859848
+
+Le job `local-postgres` est `success`. Les logs confirment :
+- Supabase CLI 3.4.0 installé et vérifié.
+- Stack Supabase éphémère démarrée.
+- `supabase db reset` a ciblé explicitement `127.0.0.1:54322`.
+- Les six migrations du dépôt de test ont été rejouées, y compris `20261205220000_require_aal2_blump_assistant_rpcs.sql`.
+- pgTAP : `Files=1, Tests=14`, `All tests successful`, `Result: PASS`.
+- La stack locale a été arrêtée proprement.
+
+La migration candidate a donc été exercée en base PostgreSQL isolée avec 14 assertions réussies. Ce n'est pas une validation complète du parcours MFA : les tests SQL simulent des claims JWT et ne couvrent pas les appels HTTP Edge Functions, le flux Auth/TOTP réel, ni l'acceptation d'invitation OWNER via navigateur.
+
+### CASH ZONE — CI et preview
+
+Sur le commit courant `e21c9ae20a42b30b8b5bc0027e86425c3de4c937` :
+- Quality checks : SUCCESS.
+- Secret scan : SUCCESS.
+- Build GitHub Pages : SUCCESS.
+- Publication GitHub Pages : le workflow de build est vert; aucune mise en production GitHub Pages n'est revendiquée.
+- PR Review Agent : SKIPPED.
+
+Le bot Cloudflare signale un déploiement de preview de PR du Worker `cash-zone` pour ce commit : https://d96802d7-cash-zone.krs93bangbang.workers.dev . C'est une preview, pas une publication de production. Le rendu HTTP n'a pas été vérifié avec succès par l'outil de consultation disponible; l'URL ne doit donc pas être considérée comme validée fonctionnellement.
+
+### État des PR
+
+- CENTRAL-BLUMP #12 : ouverte, brouillon, non fusionnée.
+- CENTRAL-BLUMP #22 : ouverte, brouillon, non fusionnée.
+- CENTRAL-BLUMP #23 : ouverte, brouillon, non fusionnée.
+- CASH ZONE #390 : ouverte, brouillon, non fusionnée.
+
+### Actions qui restent réellement manuelles ou sensibles
+
+1. Revue indépendante et approbation OWNER des quatre PR avant toute sortie du brouillon ou fusion.
+2. Recette TOTP réelle avec compte synthétique dans un navigateur, puis tests HTTP des Edge Functions sur un environnement jetable.
+3. Reconnexion du dépôt GitHub dans le projet Vercel existant depuis son tableau de bord; le connecteur Vercel ne propose pas de mutation pour reconnecter ce projet existant non lié. Ne pas créer un projet en double.
+4. Vérification humaine de la preview Cloudflare et validation de la cible d'hébergement attendue.
+5. Pour CASH ZONE, validation séparée de la conformité, des partenaires de poker, paiements et retraits avant toute fonctionnalité en argent réel.
+
+Aucun projet Supabase hébergé n'a été créé. Aucun `supabase link`, `--remote`, migration distante, déploiement de production, fusion, modification de comptes/roles/ACL, secret, invitation, facteur MFA ou solde financier n'a été effectué.
