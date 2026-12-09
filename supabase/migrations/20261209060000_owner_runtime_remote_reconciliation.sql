@@ -123,6 +123,16 @@ begin
   if p_owner_id is null or p_actor_user_id is null or p_task_id is null then
     raise exception 'Task transition identifiers are required' using errcode = '22023';
   end if;
+  if not exists (
+    select 1
+    from public.owner_account_members m
+    join public.profiles p on p.id = m.member_user_id
+    where m.owner_id = p_owner_id
+      and m.member_user_id = p_actor_user_id
+      and p.role = 'OWNER'
+  ) then
+    raise exception 'OWNER actor is not a member of this workspace' using errcode = '42501';
+  end if;
   if p_source_device is null or p_source_device not in ('iphone-se', 'iphone-13', 'unknown') then
     raise exception 'Invalid source device' using errcode = '22023';
   end if;
@@ -192,6 +202,16 @@ begin
   end if;
   if p_owner_id is null or p_actor_user_id is null or p_request_id is null then
     raise exception 'Task submission identifiers are required' using errcode = '22023';
+  end if;
+  if not exists (
+    select 1
+    from public.owner_account_members m
+    join public.profiles p on p.id = m.member_user_id
+    where m.owner_id = p_owner_id
+      and m.member_user_id = p_actor_user_id
+      and p.role = 'OWNER'
+  ) then
+    raise exception 'OWNER actor is not a member of this workspace' using errcode = '42501';
   end if;
   if length(btrim(coalesce(p_title,''))) not between 2 and 160
      or length(btrim(coalesce(p_prompt,''))) not between 5 and 5000
