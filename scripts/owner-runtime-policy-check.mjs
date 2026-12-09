@@ -34,6 +34,8 @@ assert.match(command, /if \(taskId\)/);
 assert.match(command, /\.eq\("task_id", taskId\)/);
 assert.match(command, /p_request_id: message\.id/);
 assert.match(command, /status: "DELIVERED"/);
+assert.match(command, /task_id: taskId,[\\s\\S]*?status: "DELIVERED"/, "bridge must atomically attach the resolved task");
+assert.match(command, /message\\.task_id\\s*\\?\\s*updateQuery\\.eq\\("task_id", taskId\\)\\s*:\\s*updateQuery\\.is\\("task_id", null\\)/, "bridge must guard linked and unlinked messages separately");
 assert.match(command, /\.select\("id,agent_id"\)\.eq\("id", taskId\)\.eq\("owner_id", ownerId\)/);
 assert.match(command, /linkedTask\.agent_id !== "owner-control-agent"/);
 assert.match(command, /\.eq\("task_id", taskId\)/);
