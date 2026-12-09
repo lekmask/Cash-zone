@@ -107,3 +107,31 @@ Non réalisé :
 - aucun test physique sur les téléphones.
 
 **Statut final : PRÉPARATION SÛRE EN COURS — BLOQUÉ POUR ACTIVATION/PRODUCTION.**
+
+
+## 7. Résultats SQL de sécurité — instantané distant du 2026-12-10
+
+Contrôles SQL en lecture seule sur le schéma `public` :
+- 55 fonctions `SECURITY DEFINER` ;
+- 0 de ces fonctions exécutables par `anon` ;
+- 35 exécutables par `authenticated` ;
+- 61 tables avec RLS activé ;
+- 27 tables RLS sans policy, mais **0** de ces 27 tables ne possède de grant direct SELECT/INSERT/UPDATE/DELETE à `anon` ou `authenticated` dans le contrôle effectué ;
+- 21 tables ont plusieurs policies permissives. Cela mérite une revue des prédicats, car les policies permissives sont combinées en OR ; ce seul décompte ne prouve pas une exposition.
+
+Risque prioritaire confirmé : plusieurs RPC administratives OWNER en production utilisent encore `public.is_owner()` au lieu de `public.is_owner_aal2()`, tout en restant exécutables par `authenticated`. Les fonctions vérifiées comprennent notamment `owner_adjust_wallet`, `configure_wheel`, `owner_list_users`, `owner_list_withdrawals`, `owner_review_withdrawal`, `owner_set_user_role` et `owner_set_user_suspended`. Elles vérifient le rôle OWNER, mais l'instantané de leurs définitions ne montre pas de contrôle AAL2 interne. C'est précisément le durcissement prévu par `20261204170000_owner_rpc_require_aal2.sql`, migration absente de l'historique distant observé. **Ne pas appliquer cette migration sans revue finale et autorisation production distincte.**
+
+Autres points à traiter séparément :
+- `simulate_poker_deposit` est exécutable par `authenticated` et crédite un portefeuille POKER avec le type de transaction `SIMULATED_DEPOSIT`. Il est explicitement simulé, mais doit rester visiblement hors des flux de dépôt réel et ne jamais être présenté comme un paiement.
+- `convert_free_to_poker`, `purchase_gift_card`, `request_withdrawal` et `spin_wheel` sont des opérations utilisateur à effets financiers internes ; elles doivent conserver les contrôles d'identité, de propriété, de juridiction, d'idempotence et de montants déjà présents, et recevoir des tests de régression dédiés.
+- `record_referral_commission` n'est pas exécutable par `authenticated` ni `anon` dans l'instantané, mais sa définition distante consultée utilise encore `is_privileged()`. Le correctif de la migration AAL2 en attente remplace cette logique par une restriction explicite au rôle serveur ; vérifier ce point lors de la réconciliation.
+- Les helpers de messagerie et d'assistant examinés incluent des contrôles d'identité/propriété ; leur exécution par `authenticated` n'est pas à elle seule une preuve de vulnérabilité.
+
+Plan de correction sur la branche :
+1. conserver la migration AAL2 déjà préparée et ses tests positifs/négatifs ;
+2. ajouter des tests d'invocation non-OWNER, OWNER sans AAL2 et OWNER avec AAL2 pour chaque RPC privilégiée ;
+3. comparer les définitions de toutes les fonctions et leurs grants avant/après migration sur une base jetable ;
+4. examiner les 21 groupes de policies permissives avec leurs prédicats complets et les rôles visés ;
+5. conserver les 27 tables sans policy fermées par grants, sauf besoin applicatif documenté et tests RLS ciblés.
+
+Aucune de ces permissions, fonctions, policies ou données n'a été modifiée en production pendant cet audit.
