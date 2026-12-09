@@ -354,3 +354,40 @@ P2 : arbitrer le périmètre produit divergent, retrouver le projet RSI et véri
 P3 : tests isolés, tests négatifs, recette OWNER et approbation avant toute fusion/publication.
 
 Aucune migration, écriture SQL, modification de grants, statut d'agent, solde, identité, secret, configuration Auth, worker, scheduler, fusion ou déploiement n'a été exécuté. Cette section est documentaire seulement.
+
+
+## 17. Exécution de la commande multi-actions — contrôle consolidé du 9 décembre 2026
+
+### Infrastructure et migrations
+- Supabase `cash-zone` : `ACTIVE_HEALTHY`, région `eu-west-3`, PostgreSQL 17 ; 62 migrations distantes.
+- 16 Edge Functions présentes et `ACTIVE`. La présence d'une fonction `owner-agent-worker` ne prouve pas qu'un worker est en exécution continue.
+- Inventaire SQL relu : 61 tables du schéma `public`, toutes avec RLS activée.
+- Registre des agents relu : 57 entrées ; répartition précédemment vérifiée : 4 ACTIVE/enabled, 50 CONFIGURED/enabled, 1 PLANNED/disabled et 2 PLANNED/enabled. Les deux états PLANNED mais activés restent une anomalie à examiner, sans modification.
+- 1 tâche dans `public.owner_agent_tasks` (état détaillé à vérifier avant toute action).
+
+### Sécurité
+- Supabase Advisor : 27 constats INFO `rls_enabled_no_policy` sur tables publiques ; RLS est activée, mais aucune politique n'est définie pour ces tables. Vérifier si leur accès direct est voulu ; ne pas créer de politiques génériques.
+- Supabase Advisor : 35 fonctions `SECURITY DEFINER` signalées comme exécutables par `authenticated`. Revue des définitions SQL, grants, `search_path`, contrôle d'identité/OWNER/AAL2 et tests négatifs requise. Aucune révocation appliquée.
+- Health Advisor : aucun constat retourné.
+
+### GitHub et CI
+- PR #385 : ouverte, brouillon, non fusionnée, 1 fichier modifié ; tête relue : `d001251c17e52dd3c6295b624046b912cc995fc9`.
+- Secret scan #542 : succès.
+- Quality checks #5022 : succès.
+- Workflow nommé `Deploy Cash Zone to GitHub Pages` #1613 : build et contrôles réussis, artefact préparé ; étape `Publish to GitHub Pages` explicitement `skipped`. Donc aucune publication Pages n'a été réalisée par ce run.
+- Le README `main` indique l'accès Telegram Mini App `@Czfr65bot` et reporte le site autonome ; cette source diffère des anciennes notes de projet mentionnant `@Agent_cashbot`. Identité du bot à faire confirmer par OWNER avant toute modification.
+
+### Hébergement
+- Projet Vercel `cash-zone` identifié.
+- Déploiement production le plus récent consulté : état `ERROR`, code `git_info_fail`, commit source `57b621b470c776ba66cacc00302eefe2ea4d4242`. Les événements de build consultables étaient vides ; cause profonde non établie.
+- Des déploiements antérieurs sont `READY`. Aucun rollback, relance, promotion ou déploiement n'a été exécuté.
+
+### État et prochaines actions
+- CZ-01 reste ouvert : 70 fichiers SQL locaux contre 62 migrations distantes selon le registre ; comparaison exacte des contenus, versions, alias et checksums non terminée.
+- Examiner les deux entrées `PLANNED/enabled=true` et confirmer la valeur réelle du coupe-circuit avant toute activation du runtime.
+- Revoir les 35 fonctions SECURITY DEFINER et les 27 tables sans politiques ; classer fonctions financières/OWNER, appels utilisateurs et appels internes.
+- Vérifier les sauvegardes hors site et effectuer uniquement un test de restauration dans un projet isolé.
+- Vérifier la Mini App Telegram, les validations serveur de signature et le bot officiel ; ne pas supposer que le nom de bot des anciennes notes est encore celui du dépôt.
+- RSI et le cahier des charges complet restent des travaux de réconciliation documentaire ; aucune preuve suffisante ici pour les déclarer implémentés.
+
+Aucune migration, écriture métier, modification de solde, permission, identité, secret, statut d'agent, configuration Auth, worker, scheduler, publication, fusion ou déploiement n'a été exécuté pendant cette passe. Document de suivi uniquement.
