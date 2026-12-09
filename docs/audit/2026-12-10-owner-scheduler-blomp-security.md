@@ -155,3 +155,10 @@ Supabase — comptages sans contenu utilisateur :
 Les Edge Functions `blomp-account-manager` v2, `memory-cloud` v2 et `ai-memory` v3 figurent dans l'inventaire actif. Leur présence ne signifie pas qu'un compte Blomp est configuré, que le protocole demandé est pris en charge ou qu'un aller-retour a été testé. Aucun compte, route, objet ou souvenir n'est actuellement indexé dans ces tables.
 
 **Conclusion mémoire :** le code serveur Blomp/S3 existe et des fonctions associées sont déployées, mais l'instance n'est pas configurée et aucune mémoire distante n'est stockée selon les tables contrôlées. La synchronisation iPhone SE / iPhone 13 n'est donc pas opérationnelle ou validée à ce stade.
+
+
+## 9. Ajustement complémentaire de la migration AAL2
+
+La migration de durcissement `20261204170000_owner_rpc_require_aal2.sql` utilisait `auth.role()` pour distinguer l'appel serveur de `record_referral_commission`. La branche remplace ce contrôle par la lecture du claim de rôle du JWT via `auth.jwt() ->> 'role'`, et le test pgTAP vérifie désormais ce claim ainsi que l'absence d'EXECUTE pour `anon` et `authenticated`.
+
+Cette correction est uniquement dans le SQL et le test versionnés sur la branche. Elle n'a pas été appliquée à la base distante. Le replay complet et pgTAP du dernier commit restent à exécuter dans CI avant de considérer cette correction validée.
