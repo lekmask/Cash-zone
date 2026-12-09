@@ -391,3 +391,20 @@ Aucune migration, écriture SQL, modification de grants, statut d'agent, solde, 
 - RSI et le cahier des charges complet restent des travaux de réconciliation documentaire ; aucune preuve suffisante ici pour les déclarer implémentés.
 
 Aucune migration, écriture métier, modification de solde, permission, identité, secret, statut d'agent, configuration Auth, worker, scheduler, publication, fusion ou déploiement n'a été exécuté pendant cette passe. Document de suivi uniquement.
+
+
+## 18. Actualisation globale — 9 décembre 2026, 01:36 CET
+
+Recontrôle direct des sources connectées. Projet Supabase `cash-zone` : `ACTIVE_HEALTHY`, PostgreSQL 17, région `eu-west-3`. Historique distant : 62 migrations. Le relevé antérieur identifie 70 fichiers SQL locaux ; comparaison par contenu et checksums non achevée. 16 fonctions Edge ACTIVE au relevé précédent ; présence déployée ne prouve pas l'exécution permanente d'un worker.
+
+Registre agents : 57 entrées, 4 ACTIVE/enabled, 50 CONFIGURED/enabled, 1 PLANNED/disabled, 2 PLANNED/enabled. Les deux dernières restent des anomalies de configuration à examiner, sans changement. Supabase Advisor relu : 27 INFO `rls_enabled_no_policy`, 35 WARN `authenticated_security_definer_function_executable`. Health Advisor : aucun finding. Les 35 fonctions et les tables sans politique doivent être revues individuellement ; aucune révocation ni politique ajoutée.
+
+PR #385 : toujours OPEN, DRAFT, non fusionnée, 1 fichier modifié ; tête actuelle relue avant cette actualisation : `5c079387bc10bae496e62e607106f87fbe8a2365`. Le SHA de tête peut évoluer après ce commit documentaire ; relire la PR pour le SHA courant.
+
+CI connu : secret scan et quality checks précédemment réussis ; workflow GitHub Pages a préparé un artefact mais l'étape Publish était SKIPPED. Ne pas considérer cela comme une publication réussie. Vercel : projet `cash-zone` identifié. Dernier déploiement production consulté : `ERROR`, code `git_info_fail`, source commit `57b621b470c776ba66cacc00302eefe2ea4d4242`. Des déploiements antérieurs sont READY. Cause racine non établie, aucun rollback/relance/publication.
+
+Discordance Telegram à arbitrer par OWNER : le README main mentionne `@Czfr65bot`, les notes de projet antérieures `@Agent_cashbot`. Ne modifier aucun bot ni secret avant confirmation.
+
+CZ-01 reste OUVERT. Vérifier les deux agents PLANNED/enabled, les 35 fonctions privilégiées, les 27 tables RLS sans politique, la restauration de sauvegarde en environnement isolé, l'authentification Telegram et les validations serveur. RSI et la conformité produit restent non vérifiés dans cette passe.
+
+Aucune migration, écriture métier, modification de solde, permission, identité, secret, statut d'agent, worker, scheduler, publication, fusion ou déploiement effectué. Cette actualisation porte uniquement sur le registre documentaire.
