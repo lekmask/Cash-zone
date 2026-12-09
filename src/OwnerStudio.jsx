@@ -112,6 +112,11 @@ export default function OwnerStudio() {
   const [tasks, setTasks] = useState([]);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [taskError, setTaskError] = useState("");
+  const [bridgeCandidates, setBridgeCandidates] = useState([]);
+  const [bridgePreviewLoading, setBridgePreviewLoading] = useState(false);
+  const [bridgeBusy, setBridgeBusy] = useState(false);
+  const [bridgeError, setBridgeError] = useState("");
+  const [bridgeNotice, setBridgeNotice] = useState("");
   const [taskTitle, setTaskTitle] = useState("");
   const [taskPrompt, setTaskPrompt] = useState("");
   const [taskCategory, setTaskCategory] = useState("GENERAL");
@@ -158,6 +163,58 @@ export default function OwnerStudio() {
       setTasksLoading(false);
     }
   }, [session?.access_token]);
+
+  const previewLegacyMessages = async () => {
+    if (!supabase || !session?.access_token || bridgePreviewLoading || bridgeBusy) return;
+    setBridgePreviewLoading(true);
+    setBridgeError("");
+    setBridgeNotice("");
+    try {
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: { action: "preview_bridge_messages" }
+      });
+      if (error) throw error;
+      if (!data?.ok || !Array.isArray(data.candidates)) {
+        throw new Error(data?.error || "Prévisualisation des anciens messages indisponible.");
+      }
+      setBridgeCandidates(data.candidates);
+      setBridgeNotice(data.candidate_count
+        ? `${data.candidate_count} message(s) peuvent être réconciliés. Rien n'a encore été modifié.`
+        : "Aucun ancien message réconciliable n'est actuellement en attente.");
+    } catch (error) {
+      setBridgeError(error?.message || "Impossible de prévisualiser les anciens messages.");
+    } finally {
+      setBridgePreviewLoading(false);
+    }
+  };
+
+  const bridgeLegacyMessages = async () => {
+    if (!supabase || !session?.access_token || bridgeBusy || bridgeCandidates.length === 0) return;
+    const messageIds = bridgeCandidates.map(candidate => candidate.id);
+    const approved = window.confirm(
+      `Confirmer la réconciliation de ${messageIds.length} ancien(s) message(s) sélectionné(s) ? Leur statut passera à DELIVERED. Les tâches resteront en attente tant que le runtime n'est pas activé. Aucun agent ne sera lancé.`
+    );
+    if (!approved) return;
+    setBridgeBusy(true);
+    setBridgeError("");
+    setBridgeNotice("");
+    try {
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: { action: "bridge_messages", message_ids: messageIds }
+      });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || "La réconciliation n'a pas été confirmée.");
+      setBridgeCandidates([]);
+      setBridgeNotice(
+        `${Number(data.bridged_count) || 0} message(s) réconcilié(s), ${Number(data.failed_count) || 0} échec(s). Aucune tâche n'a été exécutée.`
+      );
+      await loadTasks();
+    } catch (error) {
+      setBridgeError(error?.message || "Impossible de réconcilier les anciens messages.");
+    } finally {
+      setBridgeBusy(false);
+    }
+  };
 
   const resolveCanonicalOwner = async () => {
     const { data, error } = await supabase.functions.invoke("owner-agent-command", {
@@ -762,7 +819,10 @@ export default function OwnerStudio() {
 
       {section === "Tâches" && <div className="om-page">
         {lastInspection && <div className="om-inspection-status">Dernière inspection : {new Date(lastInspection.at).toLocaleString("fr-FR")} · {lastInspection.specialists} métiers actifs · empreinte {lastInspection.fingerprint?.slice(0,12)}</div>}
-          <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" disabled title="Activation du runtime et validation OWNER requises">Traitement en attente d’activation <ArrowRight size={15}/></button></div></div>
+          <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={previewLegacyMessages} disabled={bridgePreviewLoading || bridgeBusy}>{bridgePreviewLoading?"Analyse…":"Prévisualiser anciens messages"}</button><button className="om-button secondary" onClick={bridgeLegacyMessages} disabled={bridgeBusy || bridgeCandidates.length===0}>{bridgeBusy?"Réconciliation…":`Réconcilier ${bridgeCandidates.length} message(s)`}</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" disabled title="Activation du runtime et validation OWNER requises">Traitement en attente d’activation <ArrowRight size={15}/></button></div></div>
+        {bridgeNotice&&<div className="om-note" role="status">{bridgeNotice}</div>}
+        {bridgeError&&<p className="om-error" role="alert">{bridgeError}</p>}
+        {bridgeCandidates.length>0&&<section className="om-panel"><header><div><small>PRÉVISUALISATION SANS ÉCRITURE</small><h3>{bridgeCandidates.length} message(s) en attente</h3></div><span className="om-team-count">À confirmer</span></header><p className="om-muted">La réconciliation sélectionnée marquera uniquement ces messages comme DELIVERED. Les tâches associées ne seront pas exécutées.</p><div className="om-specialist-list">{bridgeCandidates.map(candidate=><div className="om-specialist-row" key={candidate.id}><span className="om-agent-dot"/><span><b>{candidate.message_type}</b><small>{candidate.already_linked?"Déjà lié à une tâche":"Tâche à rattacher"} · {candidate.task_id?candidate.task_id.slice(0,8):"Nouveau rattachement"}</small></span><code>{candidate.id.slice(0,8)}</code></div>)}</div></section>}
         <div className="om-task-layout">
           <form className="om-panel om-task-form" onSubmit={createTask}>
             <header><div><small>NOUVELLE MISSION</small><h3>Donner une tâche au contremaître</h3></div><Plus size={18}/></header>
