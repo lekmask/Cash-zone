@@ -6,6 +6,7 @@ import {
   PutObjectCommand
 } from "npm:@aws-sdk/client-s3";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { sha256Hex, verifySha256 } from "../_shared/blomp-integrity.js";
 import { decryptBlompPayload, encryptBlompPayload, resolveBlompStorageAccount } from "../_shared/blomp-storage-runtime.ts";
 import {
   BLOMP_NAMESPACES,
@@ -196,6 +197,7 @@ Deno.serve(async request => {
         if (action === "verify-roundtrip") {
           const key = `owner/${ownerId}/health-checks/${crypto.randomUUID()}.txt`;
           const expected = new TextEncoder().encode(`CASH ZONE Blomp encrypted round-trip verification ${crypto.randomUUID()}`);
+          const expectedChecksum = await sha256Hex(expected);
           let uploaded = false;
           try {
             const encrypted = await encryptBlompPayload(storageAccount, expected, key);
@@ -210,8 +212,8 @@ Deno.serve(async request => {
             const stored = await downloaded.Body?.transformToByteArray();
             if (!stored) throw new Error("BLOMP_ROUNDTRIP_READ_FAILED");
             const decrypted = await decryptBlompPayload(storageAccount, new Uint8Array(stored), key);
-            if (new TextDecoder().decode(decrypted) !== new TextDecoder().decode(expected)) {
-              throw new Error("BLOMP_ROUNDTRIP_CHECK_MISMATCH");
+            if (!(await verifySha256(decrypted, expectedChecksum))) {
+              throw new Error("BLOMP_ROUNDTRIP_SHA256_MISMATCH");
             }
           } finally {
             if (uploaded) await storageAccount.client.send(new DeleteObjectCommand({
