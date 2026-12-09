@@ -56,7 +56,7 @@ Dernière comparaison observée avant la mise à jour documentaire : 55 commits 
 Inventaire actif observé :
 - `owner-agent-worker` v7.
 - `owner-control-agent` v26.
-- 17 fonctions Edge actives dans l'inventaire au moment du relevé.
+- 16 fonctions Edge actives dans l'inventaire au moment du relevé.
 
 Absentes de l'inventaire distant :
 - `owner-agent-command`
