@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { hasRecentAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 
@@ -72,7 +72,7 @@ Deno.serve(async request => {
     .select("role").eq("id", auth.user.id).maybeSingle();
   if (profileError) return json(503, { error: "Impossible de vérifier les droits OWNER." });
   if (profile?.role !== "OWNER") return json(403, { error: "Accès réservé au compte OWNER." });
-  if (!hasAal2(token)) return json(403, {
+  if (!hasRecentAal2(token)) return json(403, {
     code: "OWNER_MFA_REQUIRED",
     error: "Authentification multifacteur AAL2 requise pour cette opération OWNER."
   });
@@ -201,6 +201,23 @@ Deno.serve(async request => {
     }
   } catch {
     console.warn("AI memory context request failed; worker continues without recalled memories.");
+  }
+
+  // Renew immediately before the bounded long-running agent request. The request
+  // timeout (112s) plus bounded memory write (12s) remains below the 180s lease.
+  const { data: heartbeat, error: heartbeatError } = await adminClient.rpc("owner_agent_heartbeat_task", {
+    p_owner_id: canonicalOwnerId,
+    p_task_id: task.id,
+    p_worker_id: workerId,
+    p_lease_seconds: 180
+  });
+  if (heartbeatError || heartbeat !== true) {
+    console.warn("Owner worker lease renewal failed; refusing agent execution.");
+    return json(409, {
+      code: "OWNER_TASK_LEASE_LOST",
+      error: "Le bail de la tâche n’a pas pu être renouvelé. Aucun appel agent n’a été lancé.",
+      task_id: task.id
+    });
   }
 
   const controller = new AbortController();
