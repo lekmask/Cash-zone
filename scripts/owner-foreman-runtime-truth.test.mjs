@@ -9,7 +9,12 @@ test("Contremaître reports consultative model analyses separately from autonomo
     read("../supabase/functions/owner-control-agent/index.ts"),
     read("../src/OwnerStudio.jsx")
   ]);
-  assert.match(foreman, /execution_mode: "single_model_serial_consultative"/);
+  assert.match(foreman, /execution_mode: "independent_consultative_model_calls"/);
+  assert.match(foreman, /selectedHierarchy\.primary\.map\(specialist => executeSpecialist/);
+  assert.match(foreman, /selectedHierarchy\.assistants\.map\(specialist =>/);
+  assert.match(foreman, /selectedHierarchy\.deputy/);
+  assert.match(foreman, /execution_mode: "separate_model_call"/);
+  assert.doesNotMatch(foreman, /Tu es un collège d'experts métiers CASH ZONE/);
   assert.match(foreman, /const teamReports = await Promise\.all\(teams\.map/);
   assert.match(foreman, /Tu es \$\{team\.role\}, responsable spécialisé CASH ZONE/);
   assert.match(foreman, /execution_mode: "separate_model_call"/);
@@ -18,8 +23,11 @@ test("Contremaître reports consultative model analyses separately from autonomo
   assert.match(foreman, /completedSubagents: 0/);
   assert.match(foreman, /totalSubagents: 0/);
   assert.match(foreman, /completedConsultativeAnalyses/);
-  assert.match(foreman, /specialistProfilesAnalysed: permittedSpecialists\.map/);
-  assert.match(ownerStudio, /analyses consultatives consolidées · 0 runtime autonome/);
+  assert.match(foreman, /specialistProfilesAnalysed: specialistReports\.map/);
+  assert.match(foreman, /assistantLinks: specialistReports\.filter/);
+  assert.match(ownerStudio, /appels consultatifs indépendants · 0 runtime autonome avec outils/);
+  assert.match(ownerStudio, /Adjoint principal/);
+  assert.match(ownerStudio, /Liens adjoint métier/);
 });
 
 test("Blomp status distinguishes native S3/Swift from an unconfigured FTP/SFTP gateway", async () => {

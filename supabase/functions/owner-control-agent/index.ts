@@ -3,7 +3,7 @@ import { generateFreeAI } from "../_shared/ai-provider.js";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
-import { eligibleSpecialists } from "../_shared/owner-specialist-roster.js";
+import { eligibleSpecialists, selectSpecialistHierarchy } from "../_shared/owner-specialist-roster.js";
 
 type Json = Record<string, unknown>;
 type AgentResult = { role: string; task: string; text: string; ok: boolean };
@@ -181,7 +181,7 @@ async function runTeam(
 
 type DynamicSpecialist = {
   slug: string; name: string; team_key: string; instructions: string;
-  keywords?: string[]; version: number; assistant_of?: string | null;
+  keywords?: string[]; version: number; assistant_of?: string | null; supervisor_key?: string | null;
   registered?: boolean; enabled?: boolean; runtime_status?: string | null; hierarchy_match?: boolean;
 };
 
@@ -207,7 +207,8 @@ const mandatorySpecialists = new Set([
 async function runDynamicSpecialist(
   admin: { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }> },
   ownerId: string, apiKey: string, model: string, specialist: DynamicSpecialist,
-  request: string, architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore, authToken: string
+  request: string, architectureReport: string, signal: AbortSignal, requestSemaphore: Semaphore, authToken: string,
+  delegatedContext = ""
 ): Promise<AgentResult> {
   const role = specialist.name;
   const task = specialist.instructions;
@@ -216,7 +217,7 @@ async function runDynamicSpecialist(
     const text = await askModel(
       apiKey, model,
       `${FOREMAN_RULES} Tu es l'agent métier ${specialist.slug}, équipe ${specialist.team_key}. Périmètre : ${task} Tu es consultatif et en lecture seule. Ne prétends pas avoir accès à des systèmes ou exécuté des actions.`,
-      `Demande OWNER :\n${request}\n\nRapport complet de l'inspecteur :\n${architectureReport}\n\nExamine ton domaine et renvoie preuves, risques, conflits et recommandations.`,
+      `Demande OWNER :\n${request}\n\nRapport complet de l'inspecteur :\n${architectureReport}\n\nRapports reçus du parent ou des équipes :\n${delegatedContext || "Aucun rapport délégué."}\n\nExamine ton domaine et renvoie preuves, risques, conflits et recommandations. Ne prétends pas avoir vérifié un élément absent des preuves.`,
       420, signal, requestSemaphore, authToken
     );
     return { role, task, text, ok: true };
@@ -389,32 +390,18 @@ Deno.serve(async request => {
     const concurrencyLimit = 1;
     const requestSemaphore = new Semaphore(concurrencyLimit);
 
-    // Les rôles principaux sont sélectionnés d'abord. Jusqu'à deux adjoints
-    // apportent un second avis indépendant, sans doubler tous les appels de modèle.
-    const normalizedPrompt = prompt.trim().toLocaleLowerCase("fr");
-    const primaryRoster = eligibleRoster.filter(specialist => !specialist.assistant_of);
-    const mandatoryRoster = primaryRoster.filter(specialist => mandatorySpecialists.has(specialist.slug));
-    const topicRoster = primaryRoster.filter(specialist =>
-      !mandatorySpecialists.has(specialist.slug)
-      && (specialist.keywords?.length ? specialist.keywords : (specialistKeywords[specialist.slug] || []))
-        .some(keyword => normalizedPrompt.includes(keyword))
-    );
-    const selectedPrimary = [...mandatoryRoster, ...topicRoster].slice(0, 3);
-    const assistantParents = [...topicRoster, ...mandatoryRoster].slice(0, 3);
-    const pairedAssistants = assistantParents
-      .map(parent => eligibleRoster.find(specialist => specialist.assistant_of === parent.slug))
-      .filter((specialist): specialist is DynamicSpecialist => Boolean(specialist));
-    const topicAssistants = eligibleRoster.filter(specialist =>
-      Boolean(specialist.assistant_of)
-      && (specialist.keywords || []).some(keyword => normalizedPrompt.includes(keyword))
-    );
-    const assistantReports = [...new Map(
-      [...pairedAssistants, ...topicAssistants].map(specialist => [specialist.slug, specialist])
-    ).values()].slice(0, 1);
-    const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 4);
+    // Sélection pure et bornée : l'adjoint principal est distinct des adjoints
+    // métiers. Un adjoint métier n'est jamais exécuté sans son parent sélectionné.
+    const selectedHierarchy = selectSpecialistHierarchy(eligibleRoster, prompt, {
+      deputySlug: "deputy-foreman",
+      mandatorySlugs: [...mandatorySpecialists],
+      keywordMap: specialistKeywords,
+      maxPrimary: 3,
+      maxAssistants: 2
+    });
 
-    // Each team lead receives its own model call. The shared semaphore serializes
-    // calls in zero-cost mode; these are consultative prompts, not autonomous runtimes.
+    // Chaque responsable de domaine reçoit son propre appel. Le sémaphore partagé
+    // sérialise les appels pour préserver les quotas gratuits.
     const teamReports = await Promise.all(teams.map(async team => {
       try {
         const report = await askModel(
@@ -432,31 +419,63 @@ Deno.serve(async request => {
         };
       }
     }));
-    const permittedSpecialists: DynamicSpecialist[] = [];
-    for (const specialist of selectedSpecialists) {
-      await requireAgentPermission(adminClient, canonicalOwnerId, specialist.slug, "models.select");
-      permittedSpecialists.push(specialist);
-    }
-    const specialistText = permittedSpecialists.length
-      ? await askModel(
-          apiKey, model,
-          `${FOREMAN_RULES} Tu es un collège d'experts métiers CASH ZONE. Analyse ensemble les domaines listés en un seul appel. Chaque rôle reste consultatif et en lecture seule. Ne prétends pas avoir exécuté des actions.`,
-          `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nExperts métiers à couvrir :\n${permittedSpecialists.map(item => `- ${item.name} (${item.slug}, équipe ${item.team_key}) : ${item.instructions}`).join("\n")}\n\nFournis une section distincte par expert, avec preuves, incertitudes et recommandations.`,
-          1000, controller.signal, requestSemaphore, authToken
-        )
-      : "Aucun spécialiste métier supplémentaire n'est activé ou autorisé.";
-    const specialistReports = permittedSpecialists.length
-      ? [{ role: "Spécialistes métiers consolidés", task: "Analyse groupée des domaines autorisés", text: specialistText, ok: true }]
-      : [];
+
+    const executeSpecialist = async (specialist: DynamicSpecialist, delegatedContext = "") => {
+      const result = await runDynamicSpecialist(
+        adminClient, canonicalOwnerId, apiKey, model, specialist, prompt,
+        architectureReport, controller.signal, requestSemaphore, authToken, delegatedContext
+      );
+      return {
+        ...result,
+        slug: specialist.slug,
+        name: specialist.name,
+        team_key: specialist.team_key,
+        assistant_of: specialist.assistant_of || null,
+        supervisor_key: specialist.supervisor_key || null,
+        execution_mode: "separate_model_call"
+      };
+    };
+
+    const primarySpecialistReports = await Promise.all(
+      selectedHierarchy.primary.map(specialist => executeSpecialist(specialist))
+    );
+    const assistantSpecialistReports = await Promise.all(
+      selectedHierarchy.assistants.map(specialist => {
+        const parent = primarySpecialistReports.find(report => report.slug === specialist.assistant_of);
+        const parentContext = parent
+          ? `Parent direct : ${parent.name} (${parent.slug})\nÉtat du parent : ${parent.ok ? "rapport reçu" : "échec"}\nRapport du parent :\n${parent.text}`
+          : "Parent direct non sélectionné ; adjoint non exécuté.";
+        return parent
+          ? executeSpecialist(specialist, parentContext)
+          : Promise.resolve({
+              role: specialist.name, task: specialist.instructions,
+              text: "Parent direct non sélectionné.", ok: false,
+              slug: specialist.slug, name: specialist.name, team_key: specialist.team_key,
+              assistant_of: specialist.assistant_of || null,
+              supervisor_key: specialist.supervisor_key || null,
+              execution_mode: "not_executed_parent_missing"
+            });
+      })
+    );
+    const specialistReports = [...primarySpecialistReports, ...assistantSpecialistReports];
     const teamContext = teamReports.map(team =>
       `## ${team.role}\n${team.report}`
     ).join("\n\n");
     const specialistContext = specialistReports.map(agent =>
-      `## Métier ${agent.role} — rapport\n${agent.text}`
+      `## Métier ${agent.name} (${agent.slug}) — ${agent.ok ? "rapport reçu" : "échec"}\n${agent.text}`
     ).join("\n\n");
+    const deputyContext = [
+      "RAPPORTS DES RESPONSABLES DE DOMAINE :",
+      teamContext,
+      "RAPPORTS DES SPÉCIALISTES ET DE LEURS ADJOINTS :",
+      specialistContext
+    ].join("\n\n");
+    const deputyReport = selectedHierarchy.deputy
+      ? await executeSpecialist(selectedHierarchy.deputy, deputyContext)
+      : null;
     const finalText = await askModel(
       apiKey, model, FOREMAN_RULES,
-      `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapport consolidé des équipes :\n${teamContext}\n\nRapport consolidé des métiers :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
+      `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapport consolidé des équipes :\n${teamContext}\n\nRapports indépendants des spécialistes :\n${specialistContext}\n\nRapport du Contremaître adjoint :\n${deputyReport ? deputyReport.text : "Aucun adjoint principal autorisé ou disponible."}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
       1000, controller.signal, requestSemaphore, authToken
     );
     if (triggerSource === "owner_action") {
@@ -473,9 +492,10 @@ Deno.serve(async request => {
     }
 
     const completedTeamLeads = teamReports.filter(team => team.agents.every(agent => agent.ok)).length;
-    const completedConsultativeAnalyses = completedTeamLeads
-      + specialistReports.filter(agent => agent.ok).length;
-    const totalConsultativeAnalyses = teams.length + (specialistReports.length > 0 ? 1 : 0);
+    const completedSpecialists = specialistReports.filter(agent => agent.ok).length;
+    const deputyCompleted = deputyReport?.ok === true ? 1 : 0;
+    const completedConsultativeAnalyses = completedTeamLeads + completedSpecialists + deputyCompleted;
+    const totalConsultativeAnalyses = teams.length + specialistReports.length + (selectedHierarchy.deputy ? 1 : 0);
     return json(200, {
       text: finalText,
       conversation_id: triggerSource === "owner_action" ? conversationId : null,
@@ -489,22 +509,46 @@ Deno.serve(async request => {
       },
       hierarchy: {
         foreman: "OWNER Foreman",
-        execution_mode: "single_model_serial_consultative",
+        execution_mode: "independent_consultative_model_calls",
         teamLeads: teamReports.map(team => ({
           role: team.role,
           execution_mode: "separate_model_call",
           ok: team.agents.every(agent => agent.ok)
         })),
-        métierAgents: [],
+        deputy: deputyReport ? {
+          slug: deputyReport.slug,
+          name: deputyReport.name,
+          supervisor_key: deputyReport.supervisor_key,
+          execution_mode: deputyReport.execution_mode,
+          ok: deputyReport.ok
+        } : null,
+        specialists: specialistReports.map(specialist => ({
+          slug: specialist.slug,
+          name: specialist.name,
+          team_key: specialist.team_key,
+          assistant_of: specialist.assistant_of,
+          supervisor_key: specialist.supervisor_key,
+          execution_mode: specialist.execution_mode,
+          ok: specialist.ok
+        })),
+        assistantLinks: specialistReports.filter(specialist => specialist.assistant_of).map(specialist => ({
+          assistant_slug: specialist.slug,
+          parent_slug: specialist.assistant_of,
+          supervisor_key: specialist.supervisor_key,
+          ok: specialist.ok
+        })),
         teamAnalyses: teamReports.map(team => ({
           role: team.role,
           execution_mode: "separate_model_call",
           ok: team.agents.every(agent => agent.ok)
         })),
-        specialistProfilesAnalysed: permittedSpecialists.map(specialist => ({
+        specialistProfilesAnalysed: specialistReports.map(specialist => ({
           slug: specialist.slug,
           name: specialist.name,
-          execution_mode: "shared_model_prompt"
+          assistant_of: specialist.assistant_of,
+          supervisor_key: specialist.supervisor_key,
+          execution_mode: specialist.execution_mode,
+          ok: specialist.ok
         })),
         completedSubagents: 0,
         totalSubagents: 0,

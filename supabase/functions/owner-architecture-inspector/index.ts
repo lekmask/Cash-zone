@@ -9,7 +9,7 @@ type Json = Record<string, unknown>;
 const manifest = specialistManifest as {
   version: number;
   specialists: Array<{
-    slug: string; name: string; team: string; instructions: string; source_ref: string; keywords: string[]; assistant_of?: string | null;
+    slug: string; name: string; team: string; instructions: string; source_ref: string; keywords: string[]; assistant_of?: string | null; supervisor_key?: string | null;
   }>;
 };
 
@@ -297,7 +297,7 @@ Deno.serve(async request => {
       configured_specialist_count: enrichedRoster.length,
       eligible_specialist_count: eligibleRoster.length,
       unregistered_specialist_count: enrichedRoster.filter(item => !item.registered).length,
-      specialists: enrichedRoster.map(({ slug, name, team_key, version, assistant_of, registered, enabled, runtime_status, hierarchy_match }) => ({ slug, name, team_key, version, assistant_of, registered, enabled, runtime_status, hierarchy_match })),
+      specialists: enrichedRoster.map(({ slug, name, team_key, version, assistant_of, supervisor_key, registered, enabled, runtime_status, hierarchy_match }) => ({ slug, name, team_key, version, assistant_of, supervisor_key, registered, enabled, runtime_status, hierarchy_match })),
       report
     });
   } catch (error) {

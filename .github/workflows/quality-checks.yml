@@ -36,6 +36,8 @@ jobs:
         run: npm run test:owner-specialist-roster
       - name: Verify truthful Contremaître runtime reporting and Blomp protocol boundaries
         run: npm run test:owner-foreman-truth
+      - name: Test isolated specialist and deputy selection without external services
+        run: npm run test:owner-specialist-runtime
       - name: Verify prediction-agent bounded request and cache policy
         run: npm run test:prediction-agent-policy
       - name: Test OWNER worker permission gate before inspector

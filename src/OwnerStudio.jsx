@@ -822,14 +822,17 @@ export default function OwnerStudio() {
                 <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")} disabled={!chatConversationId||chatBusy}>Autre solution</button>
               </div>
             </div>}
-            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.execution_mode==="single_model_serial_consultative"?`${item.hierarchy.completedConsultativeAnalyses}/${item.hierarchy.totalConsultativeAnalyses} analyses consultatives consolidées · 0 runtime autonome`:`${item.hierarchy.completedSubagents}/${item.hierarchy.totalSubagents} sous-agents ont répondu`}</small>}
+            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.execution_mode==="independent_consultative_model_calls"?`${item.hierarchy.completedConsultativeAnalyses}/${item.hierarchy.totalConsultativeAnalyses} appels consultatifs indépendants · 0 runtime autonome avec outils`:`${item.hierarchy.completedSubagents}/${item.hierarchy.totalSubagents} sous-agents ont répondu`}</small>}
+              {item.hierarchy?.deputy&&<small>Adjoint principal : {item.hierarchy.deputy.name} · {item.hierarchy.deputy.ok?"rapport reçu":"indisponible"}</small>}
+              {item.hierarchy?.specialists?.length>0&&<small>Spécialistes : {item.hierarchy.specialists.map(s=>s.name+(s.ok?" ✓":" — indisponible")).join(" · ")}</small>}
+              {item.hierarchy?.assistantLinks?.length>0&&<small>Liens adjoint métier : {item.hierarchy.assistantLinks.map(a=>a.assistant_slug+" → "+a.parent_slug).join(" · ")}</small>}
               {item.role==="assistant"&&index===chat.length-1&&!chatBusy&&<div className="om-chat-quick-actions">
                 <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")}>Continuer</button>
                 <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")}>Appliquer la solution</button>
                 <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")}>Autre solution</button>
               </div>}
             </article>)}
-            {chatBusy&&<p className="om-muted">Les équipes analysent en parallèle et consolident leurs rapports…</p>}
+            {chatBusy&&<p className="om-muted">Les équipes analysent à tour de rôle, puis l’adjoint et le Contremaître consolident les rapports…</p>}
           </div>
           {chatError&&<p className="om-error" role="alert">{chatError}</p>}
           <form className="om-chat-form" onSubmit={sendToAgent}><textarea value={chatPrompt} onChange={event=>setChatPrompt(event.target.value)} maxLength={5000} rows={3} placeholder="Décris le travail à répartir…" disabled={chatBusy||chatLoading||!chatConversationId}/><button type="submit" disabled={chatBusy||chatLoading||!chatConversationId||!chatPrompt.trim()}><Send size={17}/></button></form>

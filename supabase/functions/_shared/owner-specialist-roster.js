@@ -2,6 +2,7 @@
  * @typedef {Object} SpecialistManifestEntry
  * @property {string} slug
  * @property {string|null} [assistant_of]
+ * @property {string|null} [supervisor_key]
  *
  * @typedef {Object} SpecialistRegistryRole
  * @property {string} agent_key
@@ -20,6 +21,7 @@
  * @property {boolean} [enabled]
  * @property {string|null} [runtime_status]
  * @property {string|null} [assistant_of]
+ * @property {string|null} [supervisor_key]
  * @property {string|null} [registry_assistant_of]
  * @property {boolean} [hierarchy_match]
  */
@@ -44,6 +46,7 @@ export function enrichSpecialistRoster(roster, agentRoles, manifestSpecialists) 
       enabled: role?.enabled === true,
       runtime_status: role?.runtime_status ?? null,
       assistant_of: manifestParent,
+      supervisor_key: manifestEntry?.supervisor_key ?? null,
       registry_assistant_of: role ? registryParent : null,
       hierarchy_match: Boolean(role) && registryParent === manifestParent
     };
@@ -62,4 +65,37 @@ export function eligibleSpecialists(roster) {
     && specialist.runtime_status !== "DISABLED"
     && specialist.hierarchy_match === true
   );
+}
+
+
+/**
+ * Select a bounded, permission-eligible consultative hierarchy.
+ * The deputy reports to the foreman; métier assistants run only with a selected parent.
+ */
+export function selectSpecialistHierarchy(roster, prompt, options = {}) {
+  const eligible = eligibleSpecialists(roster);
+  const deputySlug = options.deputySlug || "deputy-foreman";
+  const maxPrimary = Math.max(0, Number(options.maxPrimary ?? 3));
+  const maxAssistants = Math.max(0, Number(options.maxAssistants ?? 2));
+  const mandatory = new Set(options.mandatorySlugs || []);
+  const keywordMap = options.keywordMap || {};
+  const normalizedPrompt = String(prompt || "").trim().toLocaleLowerCase("fr");
+  const deputy = eligible.find(item => item.slug === deputySlug) || null;
+  const primaryCandidates = eligible.filter(item => !item.assistant_of && item.slug !== deputySlug);
+  const mandatoryCandidates = primaryCandidates.filter(item => mandatory.has(item.slug));
+  const topicalCandidates = primaryCandidates.filter(item => {
+    if (mandatory.has(item.slug)) return false;
+    const keywords = Array.isArray(item.keywords) && item.keywords.length
+      ? item.keywords
+      : (keywordMap[item.slug] || []);
+    return keywords.some(keyword => normalizedPrompt.includes(String(keyword).toLocaleLowerCase("fr")));
+  });
+  const primary = [...new Map([...mandatoryCandidates, ...topicalCandidates]
+    .map(item => [item.slug, item])).values()].slice(0, maxPrimary);
+  const assistants = [];
+  for (const parent of primary) {
+    const child = eligible.find(item => item.assistant_of === parent.slug);
+    if (child && assistants.length < maxAssistants) assistants.push(child);
+  }
+  return { deputy, primary, assistants };
 }

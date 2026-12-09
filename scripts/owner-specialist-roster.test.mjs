@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { enrichSpecialistRoster, eligibleSpecialists } from "../supabase/functions/_shared/owner-specialist-roster.js";
+import { enrichSpecialistRoster, eligibleSpecialists, selectSpecialistHierarchy } from "../supabase/functions/_shared/owner-specialist-roster.js";
 
 test("unregistered manifest roles remain ineligible and retain assistant parent metadata", () => {
   const manifest = [
@@ -10,7 +10,7 @@ test("unregistered manifest roles remain ineligible and retain assistant parent 
     { slug: "blomp-memory-manager", assistant_of: null },
     { slug: "assistant-blomp-memory-manager", assistant_of: "blomp-memory-manager" },
     { slug: "execution-integration-main", assistant_of: null },
-    { slug: "assistant-supabase-integration", assistant_of: "execution-integration-main" }
+    { slug: "assistant-supabase-integration", assistant_of: "execution-integration-main", supervisor_key: "deputy-foreman" }
   ];
   const roster = manifest.map(item => ({ slug: item.slug, name: item.slug }));
   const enriched = enrichSpecialistRoster(roster, [], manifest);
@@ -19,6 +19,7 @@ test("unregistered manifest roles remain ineligible and retain assistant parent 
   assert.equal(enriched.find(x => x.slug === "assistant-system-cartographer").assistant_of, "system-cartographer");
   assert.equal(enriched.find(x => x.slug === "assistant-blomp-memory-manager").assistant_of, "blomp-memory-manager");
   assert.equal(enriched.find(x => x.slug === "assistant-supabase-integration").assistant_of, "execution-integration-main");
+  assert.equal(enriched.find(x => x.slug === "assistant-supabase-integration").supervisor_key, "deputy-foreman");
 });
 
 test("registered enabled specialists are eligible; disabled or hierarchy-drifted profiles are not", () => {
@@ -114,4 +115,69 @@ test("OWNER Edge handlers emit sanitized structured diagnostics for uncaught fai
     assert.match(source, /code: "OWNER_EDGE_UNHANDLED"/, name);
     assert.doesNotMatch(source, /error\.message\s*\}\s*\)\s*;?\s*\/\/.*log/i, name);
   }
+});
+
+
+test("supervisor_key is preserved separately from assistant_of", () => {
+  const manifest = [
+    { slug: "deputy-foreman", supervisor_key: "owner-control-agent" },
+    { slug: "database-architecture", supervisor_key: "deputy-foreman" },
+    { slug: "assistant-database-architecture", supervisor_key: "deputy-foreman", assistant_of: "database-architecture" }
+  ];
+  const roster = manifest.map(item => ({ slug: item.slug }));
+  const roles = [
+    { agent_key: "deputy-foreman", assistant_of: null, enabled: true, runtime_status: "CONFIGURED" },
+    { agent_key: "database-architecture", assistant_of: null, enabled: true, runtime_status: "CONFIGURED" },
+    { agent_key: "assistant-database-architecture", assistant_of: "database-architecture", enabled: true, runtime_status: "CONFIGURED" }
+  ];
+  const enriched = enrichSpecialistRoster(roster, roles, manifest);
+  assert.equal(enriched.find(x => x.slug === "deputy-foreman").supervisor_key, "owner-control-agent");
+  assert.equal(enriched.find(x => x.slug === "database-architecture").supervisor_key, "deputy-foreman");
+  assert.equal(enriched.find(x => x.slug === "assistant-database-architecture").assistant_of, "database-architecture");
+  assert.equal(enriched.find(x => x.slug === "assistant-database-architecture").supervisor_key, "deputy-foreman");
+});
+
+test("specialist hierarchy selects only eligible direct reports and pairs assistants with selected parents", () => {
+  const manifest = [
+    { slug: "deputy-foreman", supervisor_key: "owner-control-agent" },
+    { slug: "database-architecture", supervisor_key: "deputy-foreman", keywords: ["database", "migration"] },
+    { slug: "assistant-database-architecture", supervisor_key: "deputy-foreman", assistant_of: "database-architecture", keywords: ["database"] },
+    { slug: "security-rls", supervisor_key: "deputy-foreman", keywords: ["security"] },
+    { slug: "assistant-security-rls", supervisor_key: "deputy-foreman", assistant_of: "security-rls", keywords: ["security"] },
+    { slug: "orphan-assistant", supervisor_key: "deputy-foreman", assistant_of: "not-selected", keywords: ["database"] }
+  ];
+  const roster = manifest.map(item => ({ slug: item.slug, name: item.slug, keywords: item.keywords || [] }));
+  const roles = manifest.filter(item => item.slug !== "orphan-assistant").map(item => ({
+    agent_key: item.slug, assistant_of: item.assistant_of || null, enabled: true, runtime_status: "CONFIGURED"
+  }));
+  const enriched = enrichSpecialistRoster(roster, roles, manifest);
+  const selected = selectSpecialistHierarchy(enriched, "database migration", {
+    deputySlug: "deputy-foreman", mandatorySlugs: ["database-architecture"],
+    maxPrimary: 3, maxAssistants: 2
+  });
+  assert.equal(selected.deputy.slug, "deputy-foreman");
+  assert.deepEqual(selected.primary.map(item => item.slug), ["database-architecture"]);
+  assert.deepEqual(selected.assistants.map(item => item.slug), ["assistant-database-architecture"]);
+  assert.equal(selected.assistants.every(item => selected.primary.some(parent => parent.slug === item.assistant_of)), true);
+  assert.equal(selected.assistants.some(item => item.slug === "orphan-assistant"), false);
+});
+
+test("specialist hierarchy enforces its per-request execution limits", () => {
+  const manifest = [
+    { slug: "deputy-foreman" },
+    { slug: "database-architecture", keywords: ["database"] },
+    { slug: "security-rls", keywords: ["database"] },
+    { slug: "queue-orchestration", keywords: ["database"] },
+    { slug: "assistant-database-architecture", assistant_of: "database-architecture" },
+    { slug: "assistant-security-rls", assistant_of: "security-rls" },
+    { slug: "assistant-queue-orchestration", assistant_of: "queue-orchestration" }
+  ];
+  const roster = manifest.map(item => ({ slug: item.slug, keywords: item.keywords || [] }));
+  const roles = manifest.map(item => ({ agent_key: item.slug, assistant_of: item.assistant_of || null, enabled: true, runtime_status: "CONFIGURED" }));
+  const enriched = enrichSpecialistRoster(roster, roles, manifest);
+  const selected = selectSpecialistHierarchy(enriched, "database", {
+    deputySlug: "deputy-foreman", maxPrimary: 2, maxAssistants: 1
+  });
+  assert.equal(selected.primary.length, 2);
+  assert.equal(selected.assistants.length, 1);
 });
