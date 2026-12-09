@@ -22,6 +22,8 @@ assert.doesNotMatch(owner, /supabase\.(?:from|rpc|channel)\(/, "OWNER Studio mus
 assert.match(owner, /action: "identity"/, "OWNER identity must be resolved through the server gateway");
 assert.match(owner, /action: "chat_initialize"/, "Foreman chat initialization must use the server gateway");
 assert.match(owner, /action: "chat_history"/, "Foreman chat history must use the server gateway");
+assert.match(owner, /const refreshChat = async/ , "Shared foreman chat must support an explicit server-backed refresh");
+assert.match(owner, /onClick=\{refreshChat\}/, "The chat refresh control must invoke the server-backed history action");
 assert.doesNotMatch(ai, /supabase\.from\(/, "AI Command Center must not read or write runtime settings directly from the phone");
 assert.match(ai, /action: "runtime_settings_get"/, "Runtime settings must be read through the permission Edge Function");
 assert.match(ai, /action: "runtime_settings_save"/, "Runtime settings must be saved through the permission Edge Function");
