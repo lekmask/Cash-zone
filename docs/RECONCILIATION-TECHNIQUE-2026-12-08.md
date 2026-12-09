@@ -465,3 +465,49 @@ Complément final : les 11 fichiers locaux hors manifeste ont ensuite été comp
 - La fonction `request_withdrawal` inspectée débite exclusivement le portefeuille `REWARD`, pas `POKER`. Elle exige un pays renseigné, une juridiction configurée, l'absence de blocage juridique et les vérifications d'âge/KYC lorsqu'elles sont requises.
 - Dans ces deux fonctions, aucun passage direct du dépôt POKER simulé vers un retrait REWARD n'est présent. Cela réduit le risque de retrait direct par ce RPC, mais ne prouve pas l'absence de tout autre chemin de conversion ou paiement. Les autres RPC, callbacks partenaires et traitements de paiement doivent rester dans la revue avant toute activation financière.
 - `owner_review_withdrawal` exige `is_owner()` (OWNER + AAL2) ; un rejet recrédite le portefeuille `REWARD` et journalise l'opération. Aucun retrait, remboursement ou mouvement de portefeuille n'a été exécuté pendant l'audit.
+
+## 16. Actualisation de contrôle — 9 décembre 2026, 02:50 UTC
+
+Contrôle complémentaire en lecture seule sur le dépôt, Supabase et les intégrations. Les valeurs ci-dessous remplacent les estimations historiques lorsqu'elles sont plus récentes.
+
+### 16.1 État Supabase relu en direct
+
+- Projet cash-zone : ACTIVE_HEALTHY, PostgreSQL 17.12, région eu-west-3.
+- Historique distant : 62 migrations.
+- Edge Functions : 16 actives lors de l'inventaire.
+- Registre : 57 agents ; 4 ACTIVE/enabled, 50 CONFIGURED/enabled, 1 PLANNED/disabled, 2 PLANNED/enabled.
+- Liens agent/assistant : 27.
+- Tâches OWNER : 1 REQUESTED ; messages OWNER : 2 QUEUED ; spécialistes OWNER : 0.
+- Données métier : 2 profils, 3 wallets, 5 transactions, 1 compte Telegram ; missions, complétions, publicités, vues publicitaires, roues, parrainages, retraits, commandes cadeaux, parties poker et prédictions : 0 ligne.
+- Les données existantes sont conservées ; les compteurs ne prouvent pas une activité utilisateur en production.
+
+### 16.2 Advisors et privilèges revérifiés
+
+CASH ZONE :
+- Sécurité : 35 fonctions SECURITY DEFINER exécutables par authenticated, 27 tables RLS sans policy, 17 groupes de policies permissives multiples, protection contre les mots de passe compromis désactivée.
+- Performance : 13 clés étrangères sans index couvrant, 20 index signalés inutilisés, 50 tables sans PK signalées.
+- La vérification SQL précise que les 50 tables sans PK sont toutes dans le schéma historique cashzone_backup_20261204_01, et non dans le schéma métier courant.
+- Pour les 27 tables publiques RLS sans policy, les privilèges SELECT observés sont 0 pour anon, 0 pour authenticated et 27 pour service_role. Cela soutient une fermeture volontaire côté client ; ne pas créer de policies génériques.
+- Aucune conclusion de vulnérabilité ne doit être tirée du seul nombre d'alertes. Revue des 35 fonctions, des grants et tests négatifs toujours requis.
+
+### 16.3 Deux bots Telegram — vérification du code
+
+PR #387 : https://github.com/lekmask/Cash-zone/pull/387
+- Head : 77416d6b6b3271ca223d190dbe788ff57d678bf5.
+- CI qualité et scan secrets réussis ; le build/contrôle Pages est réussi, la publication est ignorée sur la PR.
+- Le code de src/App.jsx transmet botId à telegram-auth. Sans paramètre, getTelegramBotId() retourne czfr65bot ; @Agent_cashbot nécessite ?botId=agent_cashbot.
+- La recherche du parcours d'interface n'a pas trouvé d'appel à link-owner-telegram dans src/App.jsx ou src/OwnerStudio.jsx. L'endpoint est préparé, mais la liaison OWNER depuis l'interface n'est pas encore démontrée ; ajouter une recette et un point d'intégration explicite avant mise en production.
+- Le rôle principal/compatibilité est une convention de code proposée. La confirmation explicite du mapping par OWNER reste à obtenir avant activation.
+- PR #386 documente le mapping proposé, mais un texte de PR ne remplace pas une validation directe du propriétaire.
+
+### 16.4 État des PR et du périmètre
+
+Inventaire GitHub : 60 PR ouvertes CASH ZONE, toutes en brouillon au moment du contrôle. Exemples des chantiers majeurs : #387/#386 Telegram double bot, #385 réconciliation, #384 spécification produit, #383 préparation CERVEAU 2, #381 assistants personnels/capacité en observation, #380 hiérarchie du Contremaître, #379 durcissement AAL2, #377 performance mobile, #375 environnement partagé, #374 registre fournisseurs, #370 audit Supabase, #358 idempotence paiements/retraits et #356 tests de base RLS.
+- Le nombre élevé de PR ouvertes exige une revue de dépendances et de doublons avant toute fusion ; ne pas fusionner en lot.
+- Les PR sont des propositions de branche et non des fonctions déployées.
+
+### 16.5 Garde-fous métier
+
+La configuration France continue d'exiger une revue juridique, l'âge et le KYC ; le poker réel reste désactivé. Les fonctions de simulation ne constituent pas un paiement réel. Les retraits et jeux d'argent restent bloqués tant que partenaire autorisé, conformité, contrôles géographiques, KYC/AML, jeu responsable et paiements ne sont pas validés.
+
+Aucune migration, donnée, balance, permission, secret, configuration Auth, fonction Edge ou déploiement n'a été modifié pendant ce contrôle.
