@@ -126,3 +126,35 @@ Le schéma Supabase actuellement consulté confirme que la généralisation exig
 Conséquence de conception : ne pas faire un simple ajout de valeurs au CHECK sans traiter les champs obligatoires spécifiques à S3. La migration devra être additive et introduire des champs protocolaires optionnels (par exemple `protocol`, `remote_root`, `host_key_fingerprint`, `port`, `capabilities`) tout en gardant `bucket`/endpoint/région compatibles pour les comptes Blomp existants. Les champs SFTP/FTPS ne doivent pas contenir de secrets. Le contrôle de clé d'hôte doit être stocké comme empreinte vérifiée, et les secrets de connexion uniquement dans le coffre.
 
 Aucune modification de schéma n'a été exécutée à distance. Cette inspection SQL confirme les contraintes mais ne remplace pas un test de migration sur une base jetable ni une revue de tous les RPC et consommateurs.
+
+
+## Préparation d'implémentation — 10 décembre 2026
+
+### Fichiers préparés sur la branche
+
+- Migration additive : `supabase/migrations/20261210010000_memory_cloud_multi_protocol_metadata.sql`.
+- Tests SQL pgTAP : `supabase/tests/memory_cloud_multi_protocol_metadata.sql`.
+- Contrat TypeScript : `supabase/functions/_shared/storage-adapter.ts`.
+- Tests du contrat avec faux transport : `supabase/functions/_shared/storage-adapter.test.ts`.
+
+La migration étend les fournisseurs déclarés à `blomp_s3`, `sftp` et `ftps`, ajoute le protocole, le port, la racine distante, l'empreinte de clé d'hôte et les capacités JSON. Les contraintes imposent la cohérence fournisseur/protocole, le maintien strict de l'endpoint et de la région Blomp, une empreinte SHA-256 pour SFTP, des ports FTPS explicites et une racine distante limitée à des segments sûrs. Les contraintes de fournisseur des objets et de l'audit sont étendues de façon cohérente. RLS et les privilèges serveur sont réaffirmés ; aucune colonne de secret en clair n'est ajoutée.
+
+### Limites runtime évaluées
+
+La documentation Supabase indique que les Edge Functions tournent sur un runtime compatible Deno. La documentation Supabase/Deno décrit les connexions TCP et TLS sortantes comme disponibles dans cet environnement. Cela rend techniquement envisageable un client SSH/SFTP et un client FTPS dans une Edge Function, mais ne prouve pas qu'une bibliothèque SSH/FTP donnée est compatible avec le runtime Supabase. Il faudra un test local et une revue de la validation de clé d'hôte SSH et du certificat TLS avant de créer un adaptateur concret.
+
+Références runtime consultées :
+- https://supabase.com/docs/guides/functions
+- https://supabase.com/docs/guides/database/connecting-to-postgres/serverless-drivers
+- https://docs.deno.com/api/deno/network/
+
+### État exact après préparation
+
+- Préparé sur la branche : migration SQL, tests pgTAP, interface d'adaptateur et tests de contrat faux transport.
+- Non exécuté : migration SQL, pgTAP, tests Deno, compilation/type-check, CI.
+- Non implémenté : transport SFTP réel, transport FTPS réel, UI OWNER multi-fournisseurs, coffre et parcours de test dédiés à ces fournisseurs.
+- Non connecté : aucun fournisseur FTP/SFTP gratuit ou personnel.
+- Inchangé : Blomp S3 demeure le seul adaptateur utilisé par les Edge Functions actuelles.
+- Non autorisé et non réalisé : migration Supabase distante, déploiement, activation, merge, changement de `main`, écriture mémoire ou démarrage d'agent.
+
+Le CLI Supabase n'était pas disponible dans cette session ; le fichier de migration a été ajouté avec un nom horodaté conventionnel via l'API GitHub, et non généré par `supabase migration new`. Avant toute fusion, il faut exécuter la commande de génération/conformité locale prévue par le workflow du dépôt, puis tester la migration sur une base locale jetable Postgres 15 ou 17. Aucun test local n'a été simulé ni déclaré réussi.
