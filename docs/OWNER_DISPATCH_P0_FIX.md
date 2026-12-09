@@ -1,0 +1,38 @@
+# Correctif P0 — passerelle OWNER et dispatch
+
+Date : 2026-12-09  
+Branche de travail : `integration/p0-owner-dispatch-2026-12-09`  
+Périmètre : code, tests et documentation uniquement.
+
+## Défauts corrigés dans cette branche
+
+1. **Messages OWNER en attente** : le pont sélectionne désormais les messages `TASK` et les messages `MESSAGE` uniquement lorsqu'ils sont déjà liés à une tâche par un UUID. Les messages conversationnels `MESSAGE` non liés ne sont pas convertis en tâches.
+2. **Réconciliation sans doublon** : un message déjà lié réutilise la tâche existante. Le pont vérifie que cette tâche appartient au même OWNER et cible `owner-control-agent` avant de marquer le message `DELIVERED`.
+3. **Provenance des appareils** : les identifiants iPhone fournis par le client restent non fiables et sont forcés à `unknown` tant qu'un enrôlement serveur vérifiable n'existe pas.
+4. **MFA de dispatch** : le chemin de commande et le worker exigent AAL2 ainsi qu'une preuve MFA TOTP/OTP horodatée de moins de cinq minutes. Le contrôle AAL2 historique reste inchangé pour les autres flux OWNER.
+5. **Bail du worker** : avant l'appel long à l'agent, le worker renouvelle le bail de 180 secondes. Si le renouvellement échoue, il refuse l'appel agent et renvoie un conflit récupérable. Le délai de l'appel agent (112 s) et l'écriture mémoire bornée (12 s) restent sous le bail renouvelé.
+
+## Tests ajoutés ou renforcés
+
+- Tests unitaires du parseur MFA : AAL2, AAL1, revendication absente, AMR absent/mal formé, preuve expirée, timestamp futur, refresh seul et JWT mal formé.
+- Contrôle statique de la passerelle : types de messages autorisés, rejet des `MESSAGE` non liés, validation du propriétaire et de l'agent de la tâche liée.
+- Contrôle statique du worker : renouvellement du bail avant l'appel à `owner-control-agent`.
+- Les workflows GitHub doivent confirmer le type-check Deno, les tests MFA, le contrôle d'orchestration et les contrôles qualité globaux après ce commit.
+
+## État production — prérequis non exécutés
+
+L'audit du projet Supabase connecté a constaté que les deux messages historiques sont encore `QUEUED` et pointent vers une même tâche `REQUESTED`. Le code ci-dessus permet de réconcilier ce cas sans créer une deuxième tâche.
+
+Les RPC et tables de journal requis par le flux complet ne sont pas tous présents dans l'historique de migrations du projet connecté. Le worker reste également bloqué tant que les agents Automation et Contremaître ne sont pas explicitement `ACTIVE` et autorisés. Ce correctif ne change aucun de ces états.
+
+## Limites de cette livraison
+
+- Aucun appel de la passerelle ou du worker de production n'a été exécuté.
+- Aucune ligne Supabase n'a été modifiée.
+- Aucune migration n'a été appliquée ou ajoutée dans cette livraison.
+- Aucun secret n'a été lu ou modifié.
+- Aucun worker n'a été activé ou déployé.
+- Aucun merge, changement de `main`, publication ou déploiement n'a été effectué.
+- Aucun test physique iPhone SE / iPhone 13 n'est revendiqué.
+
+La livraison est considérée validée uniquement après réussite des workflows déclenchés sur cette branche. La mise en service reste soumise à une autorisation OWNER séparée.

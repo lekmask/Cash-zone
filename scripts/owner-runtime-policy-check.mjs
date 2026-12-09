@@ -13,7 +13,7 @@ const [command, runtime, taskWorker, gateway, migration, config, worker, ownerSt
   readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8")
 ]);
 
-assert.match(command, /hasAal2\(token\)/);
+assert.match(command, /hasRecentAal2\(token\)/);
 assert.match(command, /resolveOwnerAccountId/);
 assert.match(command, /owner_agent_tasks/);
 assert.match(command, /owner_agent_task_events/);
@@ -23,9 +23,15 @@ assert.match(command, /owner-control-agent/);
 assert.match(command, /owner_agent_owner_transition_task/);
 assert.match(command, /owner_agent_owner_submit_task/);
 assert.match(command, /body\?\.action === "bridge_messages"/);
-assert.match(command, /\.eq\("message_type", "TASK"\)/);
+assert.match(command, /\.in\("message_type", \["TASK", "MESSAGE"\]\)/);
+assert.match(command, /message\.message_type === "TASK"/);
+assert.match(command, /message\.message_type === "MESSAGE"/);
+assert.match(command, /UUID\.test\(message\.task_id\)/);
+assert.match(command, /linkedTask\.agent_id !== "owner-control-agent"/);
 assert.match(command, /\.eq\("status", "QUEUED"\)/);
-assert.match(command, /\.is\("task_id", null\)/);
+assert.match(command, /\.select\("id,body,metadata,task_id"\)/);
+assert.match(command, /if \(taskId\)/);
+assert.match(command, /\.eq\("task_id", taskId\)/);
 assert.match(command, /p_request_id: message\.id/);
 assert.match(command, /status: "DELIVERED"/);
 assert.ok(command.indexOf('admin.rpc("owner_agent_owner_submit_task"') < command.indexOf('status: "DELIVERED"'));
@@ -47,6 +53,8 @@ assert.match(taskWorker, /agent_key", "owner-control-agent"/);
 assert.match(taskWorker, /automationAgent\.runtime_status !== "ACTIVE"/);
 assert.match(taskWorker, /foremanAgent\.runtime_status !== "ACTIVE"/);
 assert.match(taskWorker, /requireAgentPermission\(adminClient, canonicalOwnerId, "owner-control-agent", "models.select"\)/);
+assert.match(taskWorker, /requireAgentPermission\(adminClient, canonicalOwnerId, "automation", "workflow.run"\)/);
+assert.ok(taskWorker.indexOf('"automation", "workflow.run"') < taskWorker.indexOf('adminClient.rpc("owner_agent_claim_task"'));
 assert.doesNotMatch(runtime, /method:\s*["'](?:PUT|PATCH|DELETE)["']/);
 assert.match(gateway, /\/owner\/commands/);
 assert.match(gateway, /OWNER_RUNTIME_SHARED_SECRET/);
@@ -69,12 +77,16 @@ assert.match(transitions, /TASK_CANCELLED/);
 assert.match(transitions, /TASK_REQUEUED/);
 
 // Phones are remote command clients only; runtime execution must not depend on either device.
-assert.match(command, /const DEVICES = new Set\(\["iphone-se", "iphone-13", "unknown"\]\)/);
-assert.match(command, /source_device: device/);
+assert.match(command, /const device = "unknown"/);
+assert.match(command, /p_source_device: "unknown"/);
+assert.doesNotMatch(command, /DEVICES\.has\(body\.source_device\)/);
 assert.doesNotMatch(runtime, /iphone-se|iphone-13/, "runtime must not route work based on phone model");
 assert.match(runtime, /source_device: task\.source_device \|\| "unknown"/, "runtime may retain the source-device label as audit metadata only");
 assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|source_device.{0,100}(?:===|!==|\.eq\()/, "source-device metadata must not control runtime authorization or routing");
 assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);
+assert.match(taskWorker, /hasRecentAal2\(token\)/);
+assert.match(taskWorker, /owner_agent_heartbeat_task/);
+assert.ok(taskWorker.indexOf('adminClient.rpc("owner_agent_heartbeat_task"') < taskWorker.indexOf('functions/v1/owner-control-agent'));
 assert.match(taskWorker, /Deno\.serve\(async request/);
 assert.doesNotMatch(worker, /iphone-se|iphone-13/);
 
