@@ -1,5 +1,7 @@
 import {
   BLOMP_NAMESPACES,
+  BLOMP_NATIVE_PROTOCOLS,
+  BLOMP_OPTIONAL_TRANSFER_GATEWAY,
   isBlompNamespace,
   isValidBlompBucket,
   isValidBlompCredentials,
@@ -31,4 +33,10 @@ Deno.test("Only the six declared logical namespaces are accepted", () => {
   if (BLOMP_NAMESPACES.length !== 6) throw new Error("Unexpected namespace count");
   for (const namespace of BLOMP_NAMESPACES) if (!isBlompNamespace(namespace)) throw new Error("Known namespace rejected");
   if (isBlompNamespace("UNRESTRICTED")) throw new Error("Unknown namespace accepted");
+});
+
+Deno.test("Blomp native protocols are distinct from an optional FTP/SFTP gateway", () => {
+  if (BLOMP_NATIVE_PROTOCOLS.join(",") !== "S3,OpenStack Swift") throw new Error("Unexpected native Blomp protocols");
+  if (BLOMP_OPTIONAL_TRANSFER_GATEWAY.provider !== "SFTPGo") throw new Error("Unexpected gateway provider");
+  if (BLOMP_OPTIONAL_TRANSFER_GATEWAY.protocols.join(",") !== "FTP,SFTP") throw new Error("Unexpected gateway protocols");
 });

@@ -25,6 +25,7 @@
     "test:backup-policy": "node scripts/backup-policy-check.mjs",
     "test:owner-task-categories": "node --test scripts/owner-task-category-compatibility.test.mjs",
     "test:owner-specialist-roster": "node --test scripts/owner-specialist-roster.test.mjs",
+    "test:owner-foreman-truth": "node --test scripts/owner-foreman-runtime-truth.test.mjs",
     "test:owner-worker-order": "node --test scripts/owner-worker-permission-order.test.mjs",
     "test:owner-runtime": "node scripts/owner-runtime-policy-check.mjs",
     "test:owner-gateway": "node --test cloudflare/cash-zone-owner-gateway/signature.test.mjs",

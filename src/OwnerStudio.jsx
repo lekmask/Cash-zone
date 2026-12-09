@@ -822,7 +822,7 @@ export default function OwnerStudio() {
                 <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")} disabled={!chatConversationId||chatBusy}>Autre solution</button>
               </div>
             </div>}
-            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}
+            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.execution_mode==="single_model_serial_consultative"?`${item.hierarchy.completedConsultativeAnalyses}/${item.hierarchy.totalConsultativeAnalyses} analyses consultatives consolidées · 0 runtime autonome`:`${item.hierarchy.completedSubagents}/${item.hierarchy.totalSubagents} sous-agents ont répondu`}</small>}
               {item.role==="assistant"&&index===chat.length-1&&!chatBusy&&<div className="om-chat-quick-actions">
                 <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")}>Continuer</button>
                 <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")}>Appliquer la solution</button>

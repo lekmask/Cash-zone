@@ -11,7 +11,11 @@ import {
   isValidMemoryObjectKey,
   MEMORY_CLOUD_MAX_UPLOAD_BYTES
 } from "../_shared/memory-cloud-security.ts";
-import { isBlompNamespace } from "../_shared/blomp-account-security.ts";
+import {
+  BLOMP_NATIVE_PROTOCOLS,
+  BLOMP_OPTIONAL_TRANSFER_GATEWAY,
+  isBlompNamespace
+} from "../_shared/blomp-account-security.ts";
 
 const env = (name: string) => Deno.env.get(name) || "";
 const additionalOrigins = env("MEMORY_CLOUD_ALLOWED_ORIGINS")
@@ -98,7 +102,18 @@ Deno.serve(async request => {
       ]);
       if (accountsError || routesError || settingsError) return json({ error: "État du stockage indisponible." }, 503);
       return json({
-        blomp: { configured: (accountsCount || 0) > 0, endpoint: "https://storage.blomp.com", region: "us-east-1" },
+        blomp: {
+          configured: (accountsCount || 0) > 0,
+          endpoint: "https://storage.blomp.com",
+          region: "us-east-1",
+          native_protocols: BLOMP_NATIVE_PROTOCOLS,
+          transfer_gateway: {
+            provider: BLOMP_OPTIONAL_TRANSFER_GATEWAY.provider,
+            protocols: BLOMP_OPTIONAL_TRANSFER_GATEWAY.protocols,
+            status: "NOT_CONFIGURED",
+            deployment_required: true
+          }
+        },
         supabase: { configured: true },
         accounts_count: accountsCount || 0,
         routes_count: routesCount || 0,

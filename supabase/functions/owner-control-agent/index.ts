@@ -463,9 +463,10 @@ Deno.serve(async request => {
       }
     }
 
-    const successfulAgents = teamReports.reduce((count, team) =>
+    const completedConsultativeAnalyses = teamReports.reduce((count, team) =>
       count + team.agents.filter(agent => agent.ok).length, 0)
       + specialistReports.filter(agent => agent.ok).length;
+    const totalConsultativeAnalyses = 1 + (specialistReports.length > 0 ? 1 : 0);
     return json(200, {
       text: finalText,
       conversation_id: triggerSource === "owner_action" ? conversationId : null,
@@ -479,13 +480,23 @@ Deno.serve(async request => {
       },
       hierarchy: {
         foreman: "OWNER Foreman",
-        teamLeads: teamReports.map(team => ({
+        execution_mode: "single_model_serial_consultative",
+        teamLeads: [],
+        métierAgents: [],
+        teamAnalyses: teamReports.map(team => ({
           role: team.role,
-          subagents: team.agents.map(agent => ({ role: agent.role, ok: agent.ok }))
+          execution_mode: "shared_model_prompt",
+          ok: team.agents.every(agent => agent.ok)
         })),
-        métierAgents: specialistReports.map(agent => ({ role: agent.role, ok: agent.ok })),
-        completedSubagents: successfulAgents,
-        totalSubagents: 2 + specialistReports.length
+        specialistProfilesAnalysed: permittedSpecialists.map(specialist => ({
+          slug: specialist.slug,
+          name: specialist.name,
+          execution_mode: "shared_model_prompt"
+        })),
+        completedSubagents: 0,
+        totalSubagents: 0,
+        completedConsultativeAnalyses,
+        totalConsultativeAnalyses
       },
       createdAt: new Date().toISOString()
     });

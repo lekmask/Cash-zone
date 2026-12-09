@@ -1,3 +1,9 @@
+export const BLOMP_NATIVE_PROTOCOLS = ["S3", "OpenStack Swift"] as const;
+export const BLOMP_OPTIONAL_TRANSFER_GATEWAY = {
+  provider: "SFTPGo",
+  protocols: ["FTP", "SFTP"]
+} as const;
+
 export const BLOMP_S3_ENDPOINT = "https://storage.blomp.com";
 export const BLOMP_S3_REGION = "us-east-1";
 export const BLOMP_NAMESPACES = [
