@@ -3161,7 +3161,13 @@ export default function App() {
         if (!data?.linked) throw new Error("L’association Telegram n’a pas été confirmée par le serveur.");
         setOwnerTelegramLinkMessage(`@${botId === "agent_cashbot" ? "Agent_cashbot" : "Czfr65bot"} associé au compte OWNER existant. Aucun rôle ni portefeuille n’a été modifié.`);
       } catch (error) {
-        const message = error?.context?.body?.error || error?.message;
+        let message = error?.message;
+        if (typeof error?.context?.clone === "function") {
+          try {
+            const responseBody = await error.context.clone().json();
+            if (typeof responseBody?.error === "string") message = responseBody.error;
+          } catch { /* Utiliser le message générique si la réponse n'est pas du JSON. */ }
+        }
         setOwnerTelegramLinkMessage(
           typeof message === "string" && message.length < 240
             ? message
