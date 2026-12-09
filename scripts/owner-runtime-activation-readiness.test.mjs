@@ -49,7 +49,10 @@ test("OWNER runtime activation remains fail-closed until signed runtime gates pa
   assert.match(reconciliation, /create table if not exists public\.owner_agent_task_events/);
   assert.match(reconciliation, /create table if not exists public\.owner_agent_runtime_runs/);
   assert.match(reconciliation, /create table if not exists public\.owner_agent_scheduler_runs/);
-  assert.match(reconciliation, /revoke all on table public\.owner_agent_scheduler_runs from public, anon, authenticated/i);
+
+  assert.match(reconciliation, /revoke all on table public\.owner_agent_task_events from public, anon, authenticated, service_role/i);
+  assert.match(reconciliation, /revoke all on table public\.owner_agent_runtime_runs from public, anon, authenticated, service_role/i);
+  assert.match(reconciliation, /revoke all on table public\.owner_agent_scheduler_runs from public, anon, authenticated, service_role/i);
   assert.match(reconciliation, /grant select, insert, update on table public\.owner_agent_scheduler_runs to service_role/i);
   assert.match(reconciliation, /create or replace function public\.owner_agent_owner_submit_task/);
   assert.match(reconciliation, /create or replace function public\.owner_agent_owner_transition_task/);
