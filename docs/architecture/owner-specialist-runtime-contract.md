@@ -9,6 +9,12 @@ Le Contremaître appelle séparément le modèle pour chaque responsable de doma
 
 Cela ne constitue PAS encore un runtime autonome indépendant par agent : les appels partagent le même processus Edge Function, le même prompt OWNER, le même instantané d'architecture, la même configuration modèle et le même sémaphore. Il n'existe pas de boucle de vie persistante par spécialiste, de lease propre, de checkpoint, de reprise indépendante, ni de mémoire d'exécution isolée persistante. Le registre et la sélection d'agents ne prouvent pas qu'un worker dédié existe.
 
+## Prototype local livré sur la branche
+
+Le module `supabase/functions/_shared/owner-specialist-runtime.js` fournit désormais des primitives pures et déterministes pour construire une enveloppe d'exécution, réclamer un lease simulé, appliquer les transitions d'état, borner les retries et filtrer les permissions locales en refusant par défaut les droits non explicitement autorisés. Le test `scripts/owner-specialist-runtime-lifecycle.test.mjs` couvre ces règles sans réseau ni client externe.
+
+Limite importante : ce prototype ne fournit ni claim atomique entre plusieurs workers, ni stockage durable, ni queue, ni isolation de processus, ni authentification/autorisation de production. Il sert de noyau testable pour la future intégration ; il ne rend aucun agent autonome ou actif. Le statut global reste `SPECIFIED_NOT_IMPLEMENTED`.
+
 ## Contrat cible avant tout runtime réel
 
 Chaque exécution devra recevoir un `execution_id` unique et un `task_id` stable, avec les champs suivants :
