@@ -42,6 +42,8 @@ jobs:
         run: npm run test:owner-specialist-lifecycle
       - name: Test local parent-child orchestration, snapshot recovery and memory isolation
         run: npm run test:owner-specialist-orchestrator
+      - name: Run adversarial OWNER orchestration races, recovery, cancellation and snapshot tests
+        run: npm run test:owner-specialist-orchestrator-adversarial
       - name: Verify prediction-agent bounded request and cache policy
         run: npm run test:prediction-agent-policy
       - name: Test OWNER worker permission gate before inspector
