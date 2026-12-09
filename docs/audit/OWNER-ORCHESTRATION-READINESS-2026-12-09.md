@@ -75,7 +75,7 @@ Production `ai-permission-control` v6 ne possède pas encore les nouvelles actio
 
 ## Cloudflare et dépense
 
-Dernier inventaire connu : seuls `cash-zone` et `spring-forest-a369` sont présents ; les Workers dédiés `cash-zone-owner-scheduler` et `cash-zone-owner-gateway` sont absents. Le Worker `cash-zone` existant n'a pas de Cron schedules ni de secret bindings. Les valeurs de secrets n'ont pas été lues. La disponibilité zéro dépense du fournisseur IA n'est pas confirmée.
+Inventaire recontrôlé en direct : seuls `cash-zone` et `spring-forest-a369` sont présents ; les Workers dédiés `cash-zone-owner-scheduler` et `cash-zone-owner-gateway` sont absents. Les deux scripts ont une liste de schedules vide et aucune liaison de ressource/secret. Aucune valeur de secret n'a été lue. La disponibilité zéro dépense du fournisseur IA n'est pas confirmée.
 
 Aucun Worker, Cron, secret, fournisseur, abonnement, quota payant ou service n'a été modifié/acheté. Aucun paid fallback, essai ou crédit payant.
 
@@ -87,6 +87,12 @@ Le contrôle complet sécurité/performance/santé est revenu `complete`. Les av
 - l'avertissement linter `multiple_permissive_policies` affiche `affected_count=17`. Une requête de catalogue directe sur les politiques `public` regroupe actuellement quatre tables avec deux politiques permissives `SELECT` chacune : `poker_tables`, `transactions`, `wallets`, `withdrawals`. L'écart entre le compteur linter (17) et le regroupement SQL (4 tables) reste à réconcilier ; ne pas traduire 17 en « 17 tables » sans preuve.
 
 Revue initiale des 35 fonctions : les définitions observées contiennent toutes un garde d'authentification identifiable (`is_owner`, `is_privileged`, `is_owner_aal2` ou contrôle de `auth.uid()`). Les fonctions Owner à impact élevé examinées (`owner_adjust_wallet`, `owner_review_withdrawal`, `owner_set_user_role`, `owner_set_user_suspended`, `configure_wheel`, `owner_save_mission`, `owner_save_gift_card`, `set_user_jurisdiction`) contrôlent le rôle Owner/privileged et valident les paramètres ; les opérations utilisateur (`request_withdrawal`, `convert_free_to_poker`, `purchase_gift_card`, `spin_wheel`) sont limitées à `auth.uid()` et à leurs propres données. Il s'agit d'une première revue de garde, pas d'un audit exhaustif de chaque chemin métier ni d'un test d'abus. Les 35 fonctions restent à documenter individuellement avant toute modification des ACL.
+
+Revue catalogue SQL complémentaire des 35 fonctions : 0 fonction avec `EXECUTE` pour `anon`, 35 `search_path` fixés, 0 fonction sans motif de garde d'accès identifiable ; 20 définitions contiennent un contrôle Owner/privileged/AAL2 et 31 un contrôle `auth.uid()` (catégories qui se chevauchent). 27 fonctions contiennent des opérations DML. Il s'agit d'une revue statique des définitions et des ACL, pas d'une preuve exhaustive de tous les chemins d'exécution ou d'un test d'abus.
+
+Les quatre groupes de politiques `SELECT` multiples observés ont des prédicats distincts : `poker_tables` (tables FREE actives / tables REAL privilégiées), `transactions` (propriétaire / privilégié), `wallets` (propriétaire / privilégié), `withdrawals` (propriétaire / utilisateur). Aucun chevauchement permissif n'a été démontré par ces prédicats. Le compteur linter `affected_count=17` reste à réconcilier avec le regroupement catalogue (quatre tables) ; aucun changement RLS n'est justifié à ce stade.
+
+La protection des mots de passe compromis reste désactivée (un finding de configuration). Aucun réglage Auth n'a été modifié.
 
 Aucune finding critique n'était présente dans le résultat consulté. Ces avertissements demandent une revue fonction par fonction/table par table ; ils ne justifient pas une révocation globale ni une modification RLS aveugle.
 
