@@ -447,3 +447,10 @@ Aucune migration, écriture métier, modification de solde, permission, identit�
 - Ces tests CI ne prouvent pas la conformité réelle du poker ni la réussite de transactions financières.
 
 Aucune migration, donnée métier, solde, permission, identité, secret, statut d'agent, worker, déploiement, publication, domaine, alias ou fusion n'a été modifié pendant cet audit.
+
+
+## 20. Complément de comparaison SQL — 9 décembre 2026
+
+- Comparaison du contenu SQL distant `supabase_migrations.schema_migrations.statements` avec les 59 fichiers locaux associés par `remote-history.json` : **59/59 correspondances confirmées après normalisation** (commentaires et espaces ignorés, séparateurs dollar-quote canonisés). Pour `20261202003642_add_ayet_rewards_integration.sql`, le corps distant utilise `$$` et le fichier local `$function$`; les corps deviennent identiques après canonicalisation de ce délimiteur. Il s'agit d'une comparaison de contenu normalisé, pas d'un checksum cryptographique.
+- Les 3 migrations distantes ajoutées après le snapshot restent non cartographiées par le manifeste. La recherche de correspondance normalisée parmi les 11 fichiers locaux hors manifeste n'a trouvé aucun match. Les 11 fichiers locaux restent donc non appliqués/non cartographiés selon l'historique actuellement disponible, à vérifier individuellement avant toute décision.
+- Conclusion CZ-01 : la base des 59 migrations historiques du manifeste est maintenant réconciliée en contenu normalisé ; l'ensemble des 62 versions distantes et des 70 sources locales n'est pas encore entièrement réconcilié. Ne pas appliquer, rejouer, marquer comme appliqué ou supprimer ces fichiers.
