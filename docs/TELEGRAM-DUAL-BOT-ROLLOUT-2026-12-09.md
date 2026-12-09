@@ -18,7 +18,7 @@ La Mini App envoie un identifiant public de bot (`botId`) dans la requête d'aut
 - URL Mini App de `@Czfr65bot` : conserver l'URL historique sans paramètre ; le client utilise `czfr65bot` par défaut.
 - Les liens de parrainage Telegram sont générés vers le bot qui a ouvert la Mini App.
 
-Le paramètre `botId` n'est pas un secret ni une preuve d'identité. Le serveur n'accepte qu'une liste fixe d'identifiants et vérifie toujours la signature HMAC de `initData` avec le token propre au bot sélectionné. Un identifiant inconnu est refusé.
+Le paramètre `botId` n'est pas un secret ni une preuve d'identité. Le serveur n'accepte qu'une liste fixe d'identifiants et vérifie toujours la signature HMAC de `initData` avec le token propre au bot sélectionné. Les fonctions `telegram-auth` et `link-owner-telegram` utilisent le même résolveur de token ; la liaison OWNER conserve ses contrôles de session vérifiée, rôle OWNER et AAL2. Un identifiant inconnu est refusé.
 
 ## Secrets serveur requis (à configurer plus tard)
 
@@ -42,13 +42,13 @@ Le bot principal ne retombe jamais sur le token historique : si `TELEGRAM_BOT_TO
 - Refus des identifiants de bot inconnus ou de type invalide.
 - Réponse de configuration manquante si aucun token n'est disponible.
 - Exécution du test de routage dans le workflow GitHub Actions de qualité.
-- Type-check de la fonction d'authentification et de son import.
+- Type-check des fonctions d'authentification et de liaison OWNER avec le résolveur partagé.
 
 ## Contrôles de recette avant toute activation
 
 1. Vérifier les deux tokens directement dans BotFather et les secrets Supabase, sans les afficher.
 2. Configurer l'URL Mini App de chaque bot dans BotFather ; seul le bot principal reçoit le paramètre `botId=agent_cashbot`.
-3. Déployer la fonction uniquement après fusion OWNER explicite et vérification CI.
+3. Déployer les fonctions `telegram-auth` et `link-owner-telegram` uniquement après fusion OWNER explicite et vérification CI.
 4. Tester avec deux comptes de test Telegram et vérifier qu'un même compte Telegram retrouve toujours le même `user_id` et les mêmes portefeuilles.
 5. Tester des `initData` valides, expirées, falsifiées et signées par le mauvais bot ; les trois derniers cas doivent être refusés.
 6. Tester le parrainage, le retour arrière, iOS et Android.
