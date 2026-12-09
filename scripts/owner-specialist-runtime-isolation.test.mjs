@@ -69,6 +69,16 @@ test("foreman source executes each specialist separately and routes assistant ou
   assert.doesNotMatch(source, /Tu es un collège d'experts métiers CASH ZONE/);
 });
 
+test("independent specialist runtimes remain explicitly unimplemented until lifecycle and isolation contracts exist", async () => {
+  const doc = await readFile(new URL("../docs/architecture/owner-specialist-runtime-contract.md", import.meta.url), "utf8");
+  assert.match(doc, /ne constitue PAS encore un runtime autonome indépendant/i);
+  assert.match(doc, /lease/i);
+  assert.match(doc, /idempot/i);
+  assert.match(doc, /permissions sont recalculées côté serveur/i);
+  assert.match(doc, /SPECIFIED_NOT_IMPLEMENTED/);
+  assert.match(doc, /Aucune migration, écriture Supabase\/Blomp, activation d'agent, dépense ou déploiement/i);
+});
+
 test("SFTPGo zero-cost plan keeps production namespaces inaccessible until a free host and encryption bridge are proven", async () => {
   const doc = await readFile(new URL("../docs/architecture/sftpgo-blomp-zero-cost.md", import.meta.url), "utf8");
   assert.match(doc, /hôte gratuit permanent.*n'est validé/i);
