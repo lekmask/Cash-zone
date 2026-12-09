@@ -32,6 +32,6 @@ test("Blomp status distinguishes native S3/Swift from an unconfigured FTP/SFTP g
   assert.match(memoryCloud, /status: "NOT_CONFIGURED"/);
   assert.match(memoryCloud, /deployment_required: true/);
   assert.match(architecture, /passerelle distincte telle que SFTPGo/);
-  assert.match(decision, /aucun FTP\/SFTP natif/i);
+  assert.match(decision, /serveur FTP\/SFTP natif/i);
   assert.match(decision, /aucune dépense/i);
 });
