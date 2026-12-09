@@ -23,16 +23,18 @@ begin
       and tablename = 'owner_agent_task_events'
       and policyname = 'owner_agent_task_events_owner_read'
   ) then
-    create policy owner_agent_task_events_owner_read
-      on public.owner_agent_task_events
-      for select to authenticated
-      using (
-        owner_id = auth.uid()
-        and exists (
-          select 1 from public.profiles p
-          where p.id = auth.uid() and p.role = 'OWNER'
+    execute $policy$
+      create policy owner_agent_task_events_owner_read
+        on public.owner_agent_task_events
+        for select to authenticated
+        using (
+          owner_id = auth.uid()
+          and exists (
+            select 1 from public.profiles p
+            where p.id = auth.uid() and p.role = 'OWNER'
+          )
         )
-      );
+    $policy$;
   end if;
 
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')

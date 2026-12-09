@@ -747,7 +747,7 @@ export default function OwnerStudio() {
           </header>
           <div className="om-collective-metrics">
             <article><small>ÉVÉNEMENTS</small><b>{collectiveEvents.length}</b></article>
-            <article><small>CONTRIBUTIONS AGENTS</small><b>{collectiveEvents.filter(event => event.event_type === "AGENT_CONTRIBUTION").length}</b></article>
+            <article><small>CONTRIBUTIONS RÉCENTES</small><b>{collectiveEvents.filter(event => event.event_type === "AGENT_CONTRIBUTION").length}</b></article>
             <article><small>TÂCHES EN COURS</small><b>{counts.processing}</b></article>
             <article><small>TÂCHES TERMINÉES</small><b>{counts.completed}</b></article>
           </div>

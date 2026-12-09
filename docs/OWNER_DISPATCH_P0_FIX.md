@@ -49,5 +49,5 @@ La livraison est considérée validée uniquement après réussite des workflows
 
 ## Statut de la prévisualisation Cloudflare
 
-Le build Cloudflare lié à la branche a été identifié : trigger `e890f5c5-5a38-4a5e-8974-1ef75beffdba`, limité à cette branche, avec la commande `npx wrangler preview`. La tentative de mise à jour API pour exclure temporairement la branche a renvoyé HTTP 400 `Invalid request body`. Le trigger n'a donc pas été désactivé ; aucune nouvelle modification Cloudflare n'est revendiquée. Le build observé est terminé et n'a pas créé de nouvelle version dans l'historique des déploiements du Worker.
+Le déclencheur Cloudflare de prévisualisation a été temporairement neutralisé pour cette branche. Le trigger `e890f5c5-5a38-4a5e-8974-1ef75beffdba` n'inclut plus que le motif sentinelle `__cash_zone_preview_paused__`, et sa commande de déploiement est remplacée par une commande `echo` sans publication. Le build de production et les autres branches ne sont pas modifiés. Pour réactiver ultérieurement, il faudra rétablir explicitement l'inclusion de `integration/p0-owner-dispatch-2026-12-09` et la commande de prévisualisation, avec une nouvelle autorisation OWNER.
 
