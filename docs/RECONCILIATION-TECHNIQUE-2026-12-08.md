@@ -292,3 +292,17 @@ P2 : arbitrage documenté du périmètre produit et du bot Telegram ; tests Mini
 P3 : recette OWNER, revue de PR, approbation explicite puis seulement proposition de publication.
 
 Aucun changement de base, permission, solde, identité, statut d'agent, secret, fonction déployée, worker, scheduler, fusion ou déploiement n'a été effectué pendant cette actualisation. Seul ce registre documentaire sur la branche d'audit est mis à jour.
+
+
+## 15. Contrôle de cohérence complémentaire — 9 décembre 2026 (relecture)
+
+Relecture directe du dépôt, de la pull request documentaire et de l'historique Supabase le 9 décembre 2026.
+
+- Projet : lekmask/Cash-zone
+- Migrations distantes : 62 (liste relue directement dans Supabase)
+- PR documentaire : #385, état `open`, `draft=true`, `merged=false`, cible `main`.
+- Branche d'audit : `audit/reconciliation-2026-12-08`
+- SHA de tête de PR relu : `870ec7130968b2fac2b5e9af0ff4dbe7eda3f7dc`
+- Écart corrigé : la section précédente du registre mentionnait le SHA de tête f14d31a339b5842e874f9b7f4610e153da2e089a, alors que la lecture directe actuelle de la PR retourne 870ec7130968b2fac2b5e9af0ff4dbe7eda3f7dc. Le SHA actuel de la PR fait foi.
+
+Cette relecture confirme que le dossier reste une proposition documentaire en attente de revue OWNER. Aucun merge, déploiement, changement SQL, changement de permission, modification de solde, activation d'agent, démarrage de worker ou changement de secret n'a été exécuté. Les constats de sécurité et les écarts techniques déjà listés restent ouverts jusqu'à preuve de correction et tests dédiés.
