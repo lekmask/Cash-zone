@@ -1,6 +1,6 @@
 # CASH ZONE — Readiness du Contremaître et de l'orchestration
 
-Relevé effectué le 9 décembre 2026. GitHub et Supabase ont été inspectés en lecture seule. Ce document ne constitue ni une activation, ni un test fonctionnel de production.
+Relevé effectué le 9 décembre 2026, puis actualisé après vérification de GitHub Actions et du contenu exact des fonctions. GitHub et Supabase ont été inspectés en lecture seule. Ce document ne constitue ni une activation, ni un test fonctionnel de production.
 
 ## Résumé
 
@@ -32,9 +32,13 @@ Inventaire Supabase des Edge Functions actives :
 
 Les sources `owner-agent-runtime` et `owner-agent-scheduler` existent dans la branche d'intégration et sont typées/testées par CI. Leur présence dans GitHub ne prouve pas qu'elles sont déployées.
 
-L'historique de migrations Supabase observé se termine à `20261206000122_owner_architecture_inspector_readonly`. Les tables `owner_agent_scheduler_runs`, `owner_agent_runtime_runs` et `owner_agent_task_events` ne sont pas présentes dans le schéma public observé. Il faut donc traiter le registre de scheduler et le journal d'événements comme des dépendances de schéma non livrées. Le fichier local `20261204193000_owner_agent_scheduler_run_ledger.sql` ne doit pas être poussé avant revue et test isolé.
+L'historique de migrations Supabase observé se termine à `20261206000122_owner_architecture_inspector_readonly`. Les tables `owner_agent_scheduler_runs`, `owner_agent_runtime_runs` et `owner_agent_task_events` ne sont pas présentes dans le schéma public observé. Il faut donc traiter le registre de scheduler et le journal d'événements comme des dépendances de schéma non livrées. Le fichier `20261204193000_owner_agent_scheduler_run_ledger.sql` présent dans la branche est **antérieur** à la dernière migration distante (`20261206000122`). Il ne faut pas le pousser tel quel : son horodatage le place avant des migrations déjà appliquées et risque de provoquer une divergence d'historique. Il ne crée que `owner_agent_scheduler_runs`, alors que le runtime référence aussi `owner_agent_task_events`. La correction doit être générée avec `supabase migration new` avec un horodatage postérieur à l'état distant, après conception et test isolé de l'ensemble des tables, index, contraintes, RLS, grants et RPC nécessaires. Ne pas simplement renommer ce fichier ni le déployer.
 
 La liste des fonctions actives confirme que le worker est déployé en v7. Le source de la branche ne constitue pas une preuve du code exact actuellement servi par Supabase ; la récupération du source déployé par l'API d'administration n'a pas été obtenue dans ce relevé.
+
+## Vérification GitHub Actions et branche
+
+La branche `integration/cash-zone-finalisation` est 21 commits en avance et 0 en retard sur `main`. Le commit `a3db1eab631db421cbba5a6a594fbdbcdea2e726` a une exécution GitHub Actions `CASH ZONE - Quality checks` terminée avec le résultat `success` (run 48223675029). Cette réussite valide les contrôles de code définis dans le workflow, pas les déploiements Supabase, les migrations de production, les secrets, ni une exécution réelle des agents.
 
 ## Traces d'exécution
 
@@ -56,7 +60,7 @@ Ne pas révoquer en bloc les droits des fonctions SECURITY DEFINER. Chaque fonct
 ## Plan de résolution, ordre obligatoire
 
 1. **Récupérer et comparer le code exact déployé** du worker v7 et du Contremaître v26 avec les sources Git. Confirmer les variables d'activation sans lire ni afficher les valeurs de secrets.
-2. **Revoir la migration scheduler locale** et ses dépendances. Vérifier les tables, index, contraintes, RLS, politiques, grants, RPC et rollback sur une base de test isolée. Zéro migration de production sans autorisation séparée.
+2. **Remplacer le plan de migration scheduler local obsolète** : son horodatage est antérieur à la tête des migrations distantes et il ne couvre pas `owner_agent_task_events`. Générer une nouvelle migration avec `supabase migration new`, après définition complète du schéma, puis vérifier tables, index, contraintes, RLS, politiques, grants, RPC et rollback sur une base de test isolée. Zéro migration de production sans autorisation séparée.
 3. **Décider explicitement du modèle d'orchestration** : worker manuel AAL2 seulement ou scheduler/runtime autonome. Ne pas mélanger les deux parcours ni démarrer de cron implicitement.
 4. **Préparer le canal de messages** dans une branche dédiée au code : lecture filtrée par `owner_id`, abonnements Realtime limités, accusés de réception, gestion d'erreur, anti-double traitement et tests RLS.
 5. **Préparer une recette non destructive** : utilisateur USER refusé, OWNER AAL1 refusé, OWNER AAL2 autorisé en environnement isolé, mission synthétique, réservation atomique, bail expiré, reprise et journalisation.
