@@ -172,3 +172,15 @@ Le contexte Git Vercel actuellement retourné ne liste aucun projet lié dans l'
 ### CI — état de validation
 
 La proposition AAL2 CENTRAL BLOMP a été ajoutée dans `docs/operations/CENTRAL-BLOMP-AAL2-PATCH-PROPOSAL-2026-12-09.md`. Aucun workflow n'était encore associé à son commit au dernier contrôle. Les documents ne sont donc pas déclarés validés par CI sur ce commit.
+
+
+
+## Réconciliation AAL2 avec le dépôt CENTRAL-BLUMP — 9 décembre 2026
+
+Une recherche des PR GitHub a retrouvé un correctif technique déjà existant : [CENTRAL-BLUMP PR #12](https://github.com/lekmask/CENTRAL-BLUMP/pull/12), branche `fix/central-assistant-aal2-rpc-guard-2026-12-05`, commit `7c36c24c3837b0710724ba7f393808a41236ba90`. Il couvre le contrôle AAL2 de `central-assistant`, des trois RPC de conversation et de `claim-owner-invite`. La CI de ce commit est terminée avec succès : tests Node, type-check Deno et build web.
+
+La revue a confirmé les gardes prévues et l'absence de fils de revue GitHub au moment du contrôle. La CI n'inclut toutefois pas un replay PostgreSQL réel ni une recette MFA TOTP complète : ces tests restent obligatoires sur environnement isolé.
+
+Une PR dépendante existe aussi : [CENTRAL-BLUMP PR #22](https://github.com/lekmask/CENTRAL-BLUMP/pull/22), parcours d'enrôlement/challenge TOTP côté interface. Sa CI est également réussie sur le commit consulté, mais la recette manuelle TOTP et la réclamation d'invitation restent à effectuer. Sa description interdit explicitement de la fusionner/activer avant validation et intégration de la PR #12.
+
+**Décision de coordination :** ne pas créer un deuxième patch AAL2 ni une PR concurrente. Le document de proposition de ce registre a été réécrit pour référencer les PR #12 et #22, leurs dépendances et les tests restants. Les deux PR CENTRAL-BLUMP sont toujours en brouillon et non fusionnées au dernier contrôle.
