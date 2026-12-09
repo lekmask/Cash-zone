@@ -4,7 +4,7 @@
 -- Real browser MFA enrollment and authenticated-session acceptance remain separate.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(18);
+select extensions.plan(22);
 
 -- Runtime JWT-claim fixtures are created only in the disposable local test database.
 -- The auth.users trigger creates the matching profile and wallets.
@@ -214,6 +214,38 @@ select extensions.ok(
       and c.relrowsecurity
   ),
   'all OWNER runtime ledgers have row-level security enabled'
+);
+
+
+select extensions.ok(
+  position('automation.runtime_status = ''ACTIVE''' in
+    pg_get_functiondef('public.owner_agent_claim_task(uuid,text,integer)'::regprocedure)) > 0,
+  'task claims require the global automation agent to be explicitly ACTIVE'
+);
+
+select extensions.ok(
+  position('target_agent.runtime_status = ''ACTIVE''' in
+    pg_get_functiondef('public.owner_agent_claim_task(uuid,text,integer)'::regprocedure)) > 0,
+  'task claims require the assigned agent to be explicitly ACTIVE before its attempt is incremented'
+);
+
+select extensions.ok(
+  position('ai_agent_permission_grants' in
+    pg_get_functiondef('public.owner_agent_claim_task(uuid,text,integer)'::regprocedure)) > 0
+  and position('workflow.run' in
+    pg_get_functiondef('public.owner_agent_claim_task(uuid,text,integer)'::regprocedure)) > 0
+  and position('tools.invoke.read' in
+    pg_get_functiondef('public.owner_agent_claim_task(uuid,text,integer)'::regprocedure)) > 0
+  and position('models.select' in
+    pg_get_functiondef('public.owner_agent_claim_task(uuid,text,integer)'::regprocedure)) > 0,
+  'task claims require active catalogued permissions for the orchestrator and assigned agent'
+);
+
+select extensions.ok(
+  has_function_privilege('service_role', 'public.owner_agent_claim_task(uuid,text,integer)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.owner_agent_claim_task(uuid,text,integer)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.owner_agent_claim_task(uuid,text,integer)', 'EXECUTE'),
+  'the gated task claim RPC remains service-role-only'
 );
 
 delete from auth.users
