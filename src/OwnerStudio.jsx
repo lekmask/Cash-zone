@@ -3,9 +3,10 @@ import {
   Activity, ArrowRight, Bot, Cable, CheckCircle2, ChevronRight, CircleAlert, Grid2X2,
   Cloud, Code2, Crown, Database, GitBranch, GitPullRequest, LayoutDashboard,
   LockKeyhole, LogOut, MessageSquare, Plus, RefreshCw, Send, ShieldCheck,
-  Search, Sparkles, Terminal, Workflow, X
+  Search, Smartphone, Sparkles, Terminal, Workflow, X
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import OwnerDeviceGatewayPanel from "./OwnerDeviceGatewayPanel.jsx";
 import "./owner-studio.css";
 import "./cash-zone-experience-refresh.css";
 
@@ -24,10 +25,11 @@ const NAV = [
   ["Tâches", Workflow],
   ["Services", Cloud],
   ["Sécurité", ShieldCheck],
+  ["Appareils", Smartphone],
   ["Assistant OWNER", MessageSquare]
 ];
 
-const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
+const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Appareils", "Assistant OWNER"]);
 const OWNER_DASHBOARDS = [
   { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
   { id: "manager", label: "Manager avancé", description: "Vue générale du poste de pilotage et des équipes", section: "Vue générale", icon: Crown },
@@ -36,6 +38,7 @@ const OWNER_DASHBOARDS = [
   { id: "tasks", label: "File de tâches OWNER", description: "Créer, suivre et contrôler les missions", section: "Tâches", icon: Workflow },
   { id: "services", label: "Services & environnements", description: "GitHub, Supabase, Cloudflare et hébergement", section: "Services", icon: Cloud },
   { id: "manager-security", label: "Sécurité du Manager", description: "MFA, accès et garde-fous", section: "Sécurité", icon: ShieldCheck },
+  { id: "owner-devices", label: "Appareils OWNER", description: "Enrôlement, ordres signés et validation indépendante", section: "Appareils", icon: Smartphone },
   { id: "foreman-chat", label: "Assistant OWNER", description: "Interroger le contremaître", section: "Assistant OWNER", icon: MessageSquare },
   { id: "ai-overview", label: "Vue générale IA", description: "Vue générale de l'écosystème IA", page: "Vue générale IA", tab: "overview", icon: Sparkles },
   { id: "ai-live", label: "Diagnostic live", description: "État vérifié des services et de la mémoire", page: "Diagnostic live", tab: "operations", icon: Activity },
@@ -81,6 +84,7 @@ const TEAMS = [
 
 const STATUS_LABELS = {
   REQUESTED: "En attente",
+  PILOTAGE_REVIEW: "Revue pilotage",
   PROCESSING: "En cours",
   COMPLETED: "Terminée",
   CANCELLED: "Annulée",
@@ -760,20 +764,22 @@ export default function OwnerStudio() {
         <div className="om-note"><LockKeyhole size={16}/> Les ressources visibles dans ce centre sont limitées aux données renvoyées par le backend. Les clés API restent côté serveur ; les changements de permissions, migrations, paiements et déploiements nécessitent une validation OWNER explicite.</div>
       </div>}
 
+      {section === "Appareils" && <div className="om-page">
+        <div className="om-section-intro"><div><span className="om-eyebrow"><Smartphone size={13}/> OWNER DEVICE GATEWAY</span><h2>Passerelle sécurisée des deux iPhone</h2><p>Centre OWNER central → Centre de commande → Centre de pilotage. Les agents ne reçoivent une tâche qu'après validation indépendante.</p></div></div>
+        <OwnerDeviceGatewayPanel supabase={supabase} session={session}/>
+      </div>}
+
       {section === "Tâches" && <div className="om-page">
         {lastInspection && <div className="om-inspection-status">Dernière inspection : {new Date(lastInspection.at).toLocaleString("fr-FR")} · {lastInspection.specialists} métiers actifs · empreinte {lastInspection.fingerprint?.slice(0,12)}</div>}
           <div className="om-section-intro"><div><span className="om-eyebrow">TASK CONTROL</span><h2>File de tâches OWNER</h2><p>Crée des missions traçables, consulte leurs états et lance le traitement consultatif par les équipes IA.</p></div><div className="om-task-toolbar"><button className="om-button secondary" onClick={loadTasks}><RefreshCw size={15}/> Actualiser</button><button className="om-button secondary" onClick={() => runArchitectureInspection("manual")} disabled={inspectionBusy}>{inspectionBusy?"Inspection…":"Inspecter toute la base"}</button><button className="om-button" disabled title="Activation du runtime et validation OWNER requises">Traitement en attente d’activation <ArrowRight size={15}/></button></div></div>
         <div className="om-task-layout">
-          <form className="om-panel om-task-form" onSubmit={createTask}>
-            <header><div><small>NOUVELLE MISSION</small><h3>Donner une tâche au contremaître</h3></div><Plus size={18}/></header>
-            <label>Titre<input value={taskTitle} onChange={event=>setTaskTitle(event.target.value)} maxLength={120} placeholder="Ex. Stabiliser les intégrations" required/></label>
-            <label>Catégorie<select value={taskCategory} onChange={event=>setTaskCategory(event.target.value)}>{CATEGORIES.map(category=><option key={category} value={category}>{category}</option>)}</select></label>
-            <label>Consigne détaillée<textarea value={taskPrompt} onChange={event=>setTaskPrompt(event.target.value)} maxLength={5000} rows={5} placeholder="Décris le résultat attendu, les limites et les critères de réussite…" required/></label>
-            <button className="om-button" type="submit" disabled={creatingTask}>{creatingTask?"Enregistrement…": "Ajouter à la file"} <ArrowRight size={15}/></button>
-            <small className="om-form-help">La tâche est enregistrée et auditée. Son exécution reste bloquée jusqu’à l’activation contrôlée du runtime par l’OWNER.</small>
-          </form>
-          <section className="om-panel om-queue"><header><div><small>TRAVAIL ENREGISTRÉ</small><h3>Historique des tâches</h3></div><span>{counts.total} total</span></header>
-            <div className="om-filter">{[["ALL","Toutes"],["REQUESTED","En attente"],["PROCESSING","En cours"],["COMPLETED","Terminées"],["FAILED","Échecs"],["CANCELLED","Annulées"]].map(([value,label])=><button key={value} className={filter===value?"selected":""} onClick={()=>setFilter(value)}>{label}</button>)}</div>
+          <section className="om-panel om-task-form">
+            <header><div><small>PASSERELLE SÉCURISÉE</small><h3>Création des missions</h3></div><LockKeyhole size={18}/></header>
+            <p className="om-muted">Les nouveaux ordres doivent être transmis depuis la rubrique Appareils. Chaque demande reçoit une signature appareil, une clé d'idempotence et une validation indépendante du Centre de pilotage avant d'entrer dans la file des workers.</p>
+            <button className="om-button" type="button" onClick={() => setSection("Appareils")}>Ouvrir la passerelle appareils <ArrowRight size={15}/></button>
+            <small className="om-form-help">L'ancien formulaire direct est retiré pour éviter de contourner l'étape de pilotage.</small>
+          </section>          <section className="om-panel om-queue"><header><div><small>TRAVAIL ENREGISTRÉ</small><h3>Historique des tâches</h3></div><span>{counts.total} total</span></header>
+            <div className="om-filter">{[["ALL","Toutes"],["PILOTAGE_REVIEW","Revue pilotage"],["REQUESTED","En attente"],["PROCESSING","En cours"],["COMPLETED","Terminées"],["FAILED","Échecs"],["CANCELLED","Annulées"]].map(([value,label])=><button key={value} className={filter===value?"selected":""} onClick={()=>setFilter(value)}>{label}</button>)}</div>
             {tasksLoading&&<p className="om-muted">Chargement de la file…</p>}
             {taskError&&<p className="om-error" role="alert">{taskError}</p>}
             {!tasksLoading&&visibleTasks.map(task=><article className="om-task" key={task.id}>

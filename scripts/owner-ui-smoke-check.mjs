@@ -22,6 +22,9 @@ assert.doesNotMatch(owner, /<b>Lek<\/b>|<b>Jenny Wap<\/b>/, "OWNER identity must
 assert.match(ownerCss, /\.om-mobile-section-picker[\s\S]*@media \(max-width: 760px\)/, "OWNER Studio must have touch-first mobile styles");
 assert.match(ownerCss, /\.om-rightbar \{ display:none !important; \}/, "Duplicate dashboard sidebar must not consume the mobile viewport");
 assert.match(app, /<AICommandCenter[^>]*initialTab=\{initialTab\}/, "App routes must pass the selected OWNER tab");
+assert.match(app, /functions\.invoke\(\s*["']owner-control-agent["']/, "OWNER consultations must continue through the authenticated server function");
+assert.doesNotMatch(app, /\.from\(["']owner_agent_tasks["']\)\s*\.insert/, "App UI must not write OWNER tasks directly from the browser");
+assert.match(app, /Pour créer une tâche partagée[\s\S]*Centre de pilotage/, "The UI must direct task creation through the paired-device approval workflow");
 assert.match(main, /routeParams\.get\("owner"\) === "1"/, "The OWNER Studio route must remain available");
 
 assert.match(ai, /import OwnerGovernorDashboard from "\.\/OwnerGovernorDashboard\.jsx"/, "AI console must mount the OWNER governor dashboard");
