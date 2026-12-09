@@ -28,7 +28,7 @@ begin
         on public.owner_agent_task_events
         for select to authenticated
         using (
-          owner_id = auth.uid()
+          owner_id = public.current_owner_account_id()
           and exists (
             select 1 from public.profiles p
             where p.id = auth.uid() and p.role = 'OWNER'

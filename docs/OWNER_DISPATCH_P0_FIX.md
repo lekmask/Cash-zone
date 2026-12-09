@@ -49,5 +49,10 @@ La livraison est considérée validée uniquement après réussite des workflows
 
 ## Statut de la prévisualisation Cloudflare
 
-Le déclencheur Cloudflare de prévisualisation a été temporairement neutralisé pour cette branche. Le trigger `e890f5c5-5a38-4a5e-8974-1ef75beffdba` n'inclut plus que le motif sentinelle `__cash_zone_preview_paused__`, et sa commande de déploiement est remplacée par une commande `echo` sans publication. Le build de production et les autres branches ne sont pas modifiés. Pour réactiver ultérieurement, il faudra rétablir explicitement l'inclusion de `integration/p0-owner-dispatch-2026-12-09` et la commande de prévisualisation, avec une nouvelle autorisation OWNER.
+Le trigger Cloudflare identifié `e890f5c5-5a38-4a5e-8974-1ef75beffdba` a été configuré avec le motif sentinelle `__cash_zone_preview_paused__` et une commande `echo` sans publication. Toutefois, le push du commit de test a encore généré un build snapshot distinct (`bd8bac7c-c8ea-436d-b150-edd6f65ee252`) portant l'ancienne commande `npx wrangler preview`. Ce build a été annulé avant déploiement. La configuration du trigger identifié est bien en pause, mais la neutralisation de tous les événements de build n'est pas considérée vérifiée tant qu'un prochain push ne confirme pas l'absence de build résiduel. Aucun nouveau déploiement Worker n'apparaît dans l'historique consulté. Le build de production et les autres branches n'ont pas été modifiés.
 
+
+
+## Vérifications CI
+
+Le workflow qualité GitHub `5155` sur le commit `5eb28be288028cfbe23613b47a8dbbc48a66db70` est terminé avec succès : contrôles de politique OWNER, tests, type-check Deno, tests MFA, validation du manifeste, audit des dépendances, build Vite et contrôles UI. Cette réussite valide le code et les contrôles exécutés en CI ; elle ne valide ni l'application de la migration en production, ni le round-trip Blomp, ni le fonctionnement physique sur les deux iPhone.
