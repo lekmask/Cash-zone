@@ -24,7 +24,7 @@ jobs:
       - name: Replay every migration against the disposable local database
         run: npx --yes supabase@3.5.0 db reset --local --no-seed
       - name: Run OWNER AAL2 pgTAP regression tests
-        run: npx --yes supabase@3.5.0 test db tests/owner_rpc_aal2.sql --local
+        run: npx --yes supabase@3.5.0 test db supabase/tests/owner_rpc_aal2.sql --local
       - name: Stop and remove disposable local Supabase data
         if: always()
         run: npx --yes supabase@3.5.0 stop --no-backup
