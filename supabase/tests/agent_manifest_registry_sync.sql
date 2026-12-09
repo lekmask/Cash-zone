@@ -46,8 +46,8 @@ select extensions.ok(
 select extensions.ok(
   not has_function_privilege('anon','public.owner_reconcile_manifest_roles(uuid)','EXECUTE')
   and not has_function_privilege('authenticated','public.owner_reconcile_manifest_roles(uuid)','EXECUTE')
-  and has_function_privilege('service_role','public.owner_reconcile_manifest_roles(uuid)','EXECUTE'),
-  'only service_role may execute manifest reconciliation'
+  and not has_function_privilege('service_role','public.owner_reconcile_manifest_roles(uuid)','EXECUTE'),
+  'manifest reconciliation is migration-owner-only; runtime API roles cannot rewrite the frozen registry'
 );
 
 select extensions.ok(

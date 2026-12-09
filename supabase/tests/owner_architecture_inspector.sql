@@ -24,11 +24,11 @@ select extensions.ok(
 
 select extensions.ok(
   has_table_privilege('service_role','public.owner_agent_specialists','SELECT')
-  and has_table_privilege('service_role','public.owner_agent_specialists','INSERT')
-  and has_table_privilege('service_role','public.owner_agent_specialists','UPDATE')
   and has_table_privilege('service_role','public.owner_architecture_snapshots','SELECT')
-  and has_table_privilege('service_role','public.owner_architecture_snapshots','INSERT'),
-  'service_role has required inspector table privileges'
+  and not has_table_privilege('service_role','public.owner_architecture_snapshots','INSERT')
+  and not has_table_privilege('service_role','public.owner_architecture_snapshots','UPDATE')
+  and not has_table_privilege('service_role','public.owner_architecture_snapshots','DELETE'),
+  'inspector tables remain private and snapshots are append-only through the SECURITY DEFINER RPC'
 );
 
 select extensions.ok(
