@@ -1,9 +1,8 @@
 name: Google Cloud read-only audit
 
 on:
+  # Manual-only: no unattended daily audit.
   workflow_dispatch:
-  schedule:
-    - cron: "23 6 * * *"
 
 permissions:
   contents: read
