@@ -16,6 +16,12 @@ Statut : décision technique provisoire, passerelle non déployée
 
 L'exigence OWNER « accéder aux fichiers via FTP/SFTP » peut être couverte par un serveur SFTPGo Open Source relié au backend S3 Blomp. Blomp ne fournit pas lui-même le serveur FTP/SFTP : SFTPGo doit tourner sur un hôte persistant, avec stockage local temporaire/persistant, accès réseau TCP et gestion de secrets. Aucun hôte gratuit permanent répondant à ces contraintes n'a été validé. Les quotas gratuits de stockage Blomp ne financent pas l'hébergement du serveur.
 
+### Vérification documentaire complémentaire
+
+La page officielle Blomp consultée le 9 décembre 2026 affiche 40 Go gratuits au départ (jusqu'à 400 Go via parrainage) et répertorie SFTPGo dans ses applications « Server / Web » avec stockage S3. Cela confirme que SFTPGo est un logiciel de passerelle compatible avec le stockage Blomp ; cela ne signifie pas que Blomp héberge ou fournit un serveur SFTP prêt à l'emploi. Les quotas de stockage gratuits restent distincts de l'hébergement du processus SFTPGo. La documentation SFTPGo décrit l'endpoint S3 personnalisé, le bucket préexistant, les identifiants et le préfixe par utilisateur. Sources : https://www.blomp.com/ ; https://docs.sftpgo.com/Enterprise/s3/ ; https://docs.sftpgo.com/Enterprise/s3-compatible-services/.
+
+La voie retenue pour le futur prototype reste l'API S3 Blomp sur HTTPS (`https://storage.blomp.com`). Ne pas basculer vers un endpoint Swift alternatif sans validation de son transport TLS et de son authentification : aucune configuration Swift de production n'est approuvée.
+
 ## Garde-fous retenus
 
 1. Ne pas remplacer silencieusement le choix OWNER par un autre fournisseur.
