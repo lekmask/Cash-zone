@@ -197,8 +197,7 @@ export class LocalDurableRuntimeStore {
         state.queue = state.queue.filter(entry => !expiredQueued.includes(entry.executionId));
         return { ok: true, expired: expiredQueued };
       });
-      if (!cleaned.ok) return cleaned;
-      return { ok: false, reason: "DEADLINE_EXPIRED", expired: expiredQueued, revision: cleaned.revision };
+      if (!cleaned.ok) return cleaned;      return { ok: false, reason: "DEADLINE_EXPIRED", expired: expiredQueued, revision: cleaned.revision };
     }
     return this.#commit(expectedRevision, state => {      const ordered = [...state.queue].sort((a, b) =>
         b.priority - a.priority || a.enqueuedAt - b.enqueuedAt ||
@@ -397,7 +396,6 @@ export class LocalDurableRuntimeStore {
       return { ok: true, checkpoint: clone(context.checkpoint) };
     });
   }
-
   readCheckpoint(executionId) {
     const context = this.#state.contexts.find(item => item.executionId === executionId);    return context?.checkpoint ? clone(context.checkpoint) : null;
   }
@@ -524,7 +522,8 @@ export class LocalWorkerSimulator {
     const permissions = store.permissions(started.execution.executionId, {
       workerId: this.workerId, now, granted, agentEnabled, ownerAal2
     });
-    if (!Array.isArray(requiredPermissions) || !requiredPermissions.every(permission => permissions.includes(permission))) {
+    if (!Array.isArray(requiredPermissions) || requiredPermissions.length === 0 ||
+        !requiredPermissions.every(permission => typeof permission === "string" && permissions.includes(permission))) {
       const denied = store.transition(started.execution.executionId, {
         to: "FAILED", workerId: this.workerId, now, errorCode: "PERMISSION_DENIED"
       });
