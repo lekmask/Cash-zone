@@ -5,9 +5,10 @@ import { readFile } from "node:fs/promises";
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
 test("OWNER runtime activation remains fail-closed until signed runtime gates pass", async () => {
-  const [runtime, command, config, migration, transitions, reconciliation, gateway] = await Promise.all([
+  const [runtime, command, scheduler, config, migration, transitions, reconciliation, gateway] = await Promise.all([
     read("../supabase/functions/owner-agent-runtime/index.ts"),
     read("../supabase/functions/owner-agent-command/index.ts"),
+    read("../supabase/functions/owner-agent-scheduler/index.ts"),
     read("../supabase/config.jsonc"),
     read("../supabase/migrations/20261205240000_owner_agent_orchestration_runtime.sql"),
     read("../supabase/migrations/20261205250000_owner_task_transitions.sql"),
@@ -30,6 +31,18 @@ test("OWNER runtime activation remains fail-closed until signed runtime gates pa
   assert.ok(runtime.indexOf('admin.rpc("owner_agent_heartbeat_task"') <
     runtime.indexOf("const result = foremanMode"));
   assert.match(runtime, /retry_scheduled/);
+  const schedulerSignature = scheduler.indexOf("verifySchedulerPayload");
+  const schedulerActiveGate = scheduler.indexOf('runtime_status !== "ACTIVE"');
+  const schedulerLedger = scheduler.indexOf('admin.from("owner_agent_scheduler_runs").insert');
+  const schedulerClaim = scheduler.indexOf('admin.rpc("owner_agent_claim_task"');
+  assert.ok(schedulerSignature >= 0 && schedulerActiveGate > schedulerSignature
+    && schedulerActiveGate < schedulerLedger && schedulerLedger < schedulerClaim,
+    "signed scheduler requests must verify both agent registry statuses before ledger writes or task claims");
+  assert.match(scheduler, /agent_key", "automation"/);
+  assert.match(scheduler, /agent_key", "owner-control-agent"/);
+  assert.match(scheduler, /SCHEDULER_AUTOMATION_NOT_ACTIVE/);
+  assert.match(scheduler, /SCHEDULER_FOREMAN_NOT_ACTIVE/);
+
 
   assert.match(command, /hasRecentAal2\(token\)/);
   assert.match(command, /resolveOwnerAccountId/);
