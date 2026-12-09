@@ -135,3 +135,23 @@ Plan de correction sur la branche :
 5. conserver les 27 tables sans policy fermées par grants, sauf besoin applicatif documenté et tests RLS ciblés.
 
 Aucune de ces permissions, fonctions, policies ou données n'a été modifiée en production pendant cet audit.
+
+
+## 8. Vérification des ressources distantes et du Memory Cloud
+
+Cloudflare — inventaire consulté en lecture seule :
+- seuls les Workers `cash-zone` et `spring-forest-a369` sont présents ;
+- les scripts dédiés `cash-zone-owner-scheduler` et `cash-zone-owner-gateway` ne sont pas déployés ;
+- les schedules Cron des deux Workers existants sont vides ;
+- aucun secret ni aucune valeur de binding n'a été lu.
+
+Supabase — comptages sans contenu utilisateur :
+- `memory_storage_accounts` : 0 ;
+- `memory_storage_routes` : 0 ;
+- `memory_storage_objects` : 0 ;
+- `ai_memory_records` : 0 ;
+- `memory_storage_settings` : 0.
+
+Les Edge Functions `blomp-account-manager` v2, `memory-cloud` v2 et `ai-memory` v3 figurent dans l'inventaire actif. Leur présence ne signifie pas qu'un compte Blomp est configuré, que le protocole demandé est pris en charge ou qu'un aller-retour a été testé. Aucun compte, route, objet ou souvenir n'est actuellement indexé dans ces tables.
+
+**Conclusion mémoire :** le code serveur Blomp/S3 existe et des fonctions associées sont déployées, mais l'instance n'est pas configurée et aucune mémoire distante n'est stockée selon les tables contrôlées. La synchronisation iPhone SE / iPhone 13 n'est donc pas opérationnelle ou validée à ce stade.
