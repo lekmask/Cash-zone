@@ -333,6 +333,26 @@ export default function OwnerStudio() {
     return () => { alive = false; };
   }, [authState, session?.user?.id]);
 
+  const refreshChat = async () => {
+    if (!supabase || !session?.access_token || !chatConversationId || chatLoading || chatBusy) return;
+    setChatLoading(true);
+    setChatError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: { action: "chat_history", conversation_id: chatConversationId }
+      });
+      if (error) throw error;
+      if (!data?.ok || !Array.isArray(data.items)) {
+        throw new Error(data?.error || "Historique du Contremaître invalide.");
+      }
+      setChat(data.items);
+    } catch (error) {
+      setChatError(error?.message || "Actualisation du chat impossible.");
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
   const sendToAgent = async (event, suggestedText = null) => {
     event?.preventDefault?.();
     const message = String(suggestedText ?? chatPrompt).trim();
@@ -664,7 +684,7 @@ export default function OwnerStudio() {
       {section === "Assistant OWNER" && <div className="om-page">
         <div className="om-section-intro"><div><span className="om-eyebrow">AI COMMAND DESK</span><h2>Parler au contremaître</h2><p>Une demande est distribuée aux cinq responsables et aux dix sous-agents, puis consolidée par le contremaître si la fonction serveur est activée.</p></div></div>
         <section className="om-panel om-chat">
-          <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · consultation parallèle</small></div><span className="om-pill pending">Lecture seule</span></div>
+          <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · consultation parallèle</small></div><span className="om-pill pending">Lecture seule</span><button type="button" className="om-button secondary" onClick={refreshChat} disabled={chatLoading||chatBusy||!chatConversationId}><RefreshCw size={14}/>{chatLoading?"Actualisation…":"Actualiser"}</button></div>
           <div className="om-chat-body">{chatLoading&&<p className="om-muted">Chargement de la discussion synchronisée…</p>}
             {chat.length===0&&!chatLoading&&<div className="om-chat-empty"><Sparkles size={25}/><b>Quelle mission doit-on organiser ?</b><p>Demande un audit, une correction proposée, un plan de test ou une revue d'architecture.</p>
               <div className="om-chat-quick-actions">
