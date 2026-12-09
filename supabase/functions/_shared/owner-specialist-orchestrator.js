@@ -124,9 +124,7 @@ export class LocalDurableRuntimeStore {
     const parentExecutionId = input.parentExecutionId == null ? null : text(input.parentExecutionId, "parentExecutionId");
     if (parentExecutionId) {
       const parent = this.getExecution(parentExecutionId);
-      if (!parent || !ACTIVE.has(parent.status) || parent.status !== "RUNNING") {
-        return { ok: false, reason: "PARENT_NOT_RUNNING" };
-      }
+      if (!parent) return { ok: false, reason: "PARENT_NOT_FOUND" };
       if (parent.ownerId !== envelope.ownerId || parent.missionId !== envelope.missionId ||
           parent.agentKey !== envelope.parentAgentKey || parent.executionId === envelope.executionId) {
         return { ok: false, reason: "PARENT_SCOPE_MISMATCH" };
@@ -147,6 +145,11 @@ export class LocalDurableRuntimeStore {
       return sameIntent
         ? { ok: true, duplicate: true, execution: existing, revision: this.revision }
         : { ok: false, reason: "IDEMPOTENCY_CONFLICT" };
+    }
+
+    if (parentExecutionId) {
+      const parent = this.getExecution(parentExecutionId);
+      if (!parent || parent.status !== "RUNNING") return { ok: false, reason: "PARENT_NOT_RUNNING" };
     }
 
     const execution = Object.freeze({ ...envelope, parentExecutionId });
