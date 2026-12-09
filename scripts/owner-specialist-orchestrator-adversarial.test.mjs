@@ -209,6 +209,21 @@ test("corrupted snapshots reject hierarchy cycles and broken parent links", () =
   assert.throws(() => new LocalDurableRuntimeStore(broken), /Invalid parent-child relationship/);
 });
 
+test("corrupted snapshots reject terminal parents with active children", () => {
+  const store = makeRunningParent();
+  store.createExecution(child());
+  const inconsistent = store.snapshot();
+  const parent = inconsistent.executions.find(item => item.executionId === "root");
+  parent.status = "SUCCEEDED";
+  parent.leaseOwner = null;
+  parent.leaseExpiresAt = null;
+  parent.outputRef = "local://invalid-parent-result";
+  assert.throws(
+    () => new LocalDurableRuntimeStore(inconsistent),
+    /Terminal parent cannot have non-terminal child execution/
+  );
+});
+
 test("three-level parent-child cancellation revokes every descendant lease", () => {
   const store = makeRunningParent();
   store.createExecution(child());
