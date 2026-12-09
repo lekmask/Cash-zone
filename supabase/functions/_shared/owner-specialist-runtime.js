@@ -135,6 +135,28 @@ export function transitionExecution(execution, { to, now, workerId, outputRef = 
   };
 }
 
+export function expireExecution(execution, now) {
+  requireTime(now, "now");
+  if (!execution || !["CLAIMED", "RUNNING"].includes(execution.status)) {
+    return { ok: false, reason: "NOT_ACTIVE" };
+  }
+  const deadlineReached = now >= execution.deadlineAt;
+  const leaseExpired = leaseIsExpired(execution, now);
+  if (!deadlineReached && !leaseExpired) return { ok: false, reason: "NOT_EXPIRED" };
+  return {
+    ok: true,
+    execution: Object.freeze({
+      ...execution,
+      status: "EXPIRED",
+      errorCode: deadlineReached ? "DEADLINE_EXPIRED" : "LEASE_EXPIRED",
+      finishedAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      outputRef: null
+    })
+  };
+}
+
 export function retryExecution(execution, { now, maxAttempts }) {
   requireTime(now, "now");
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new RangeError("maxAttempts must be >= 1");
