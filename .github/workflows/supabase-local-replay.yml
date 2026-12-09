@@ -1,0 +1,30 @@
+name: CASH ZONE - Disposable Supabase SQL replay
+on:
+  push:
+    branches: ["integration/cash-zone-finalisation"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cash-zone-supabase-replay-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  local-migrations-and-pgtap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Verify pinned Supabase CLI
+        run: npx --yes supabase@3.5.0 --version
+      - name: Start disposable local Supabase stack
+        run: npx --yes supabase@3.5.0 start
+      - name: Replay every migration against the disposable local database
+        run: npx --yes supabase@3.5.0 db reset --local --no-seed
+      - name: Run OWNER AAL2 pgTAP regression tests
+        run: npx --yes supabase@3.5.0 test db tests/owner_rpc_aal2.sql --local
+      - name: Stop and remove disposable local Supabase data
+        if: always()
+        run: npx --yes supabase@3.5.0 stop --no-backup
