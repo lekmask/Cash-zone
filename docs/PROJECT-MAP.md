@@ -116,6 +116,8 @@ Consulter le [registre détaillé des partenaires et prestataires](./integration
 
 ## 5. Espace OWNER et agents
 
+- Relevé du 9 décembre 2026 : voir [Readiness du Contremaître et de l'orchestration](./audit/OWNER-ORCHESTRATION-READINESS-2026-12-09.md). La mission P0 est toujours bloquée par les statuts `PLANNED` / `CONFIGURED`, le worker est déployé en v7 et les fonctions runtime/scheduler ainsi que leurs tables de registre ne sont pas présentes dans l'inventaire Supabase. Aucun agent n'a été activé.
+
 - Le registre serveur contient 56 rôles, 618 attributions de permissions et 27 liens principal/adjoint.
 - Le registre des spécialistes actifs `owner_agent_specialists` contient zéro entrée.
 - Le Contremaître `owner-control-agent` est actif. Le worker `owner-agent-worker` est déployé, mais son rôle d'automatisation reste bloqué tant que le rôle correspondant n'est pas activé selon les contrôles OWNER.
