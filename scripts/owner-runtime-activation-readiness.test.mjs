@@ -35,6 +35,12 @@ test("OWNER runtime activation remains fail-closed until signed runtime gates pa
   assert.match(command, /resolveOwnerAccountId/);
   assert.match(command, /owner_agent_owner_submit_task/);
   assert.match(command, /owner_agent_task_events/);
+  assert.match(command, /body\?\.action === "preview_bridge_messages"/);
+  assert.match(command, /body\?\.action === "bridge_messages"/);
+  assert.match(command, /Array\.isArray\(selectedIds\)/);
+  assert.match(command, /queueQuery\.in\("id", selectedIds\)/);
+  assert.match(command, /bridgeableMessages\.length !== selectedIds\.length/);
+  assert.match(command, /Aucun message n'a été réconcilié/);
   assert.match(config, /"owner-agent-command":\s*\{\s*"verify_jwt": true\s*\}/);
   assert.match(config, /"owner-agent-runtime":\s*\{\s*"verify_jwt": false\s*\}/);
 
