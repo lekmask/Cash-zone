@@ -306,3 +306,12 @@ Relecture directe du dépôt, de la pull request documentaire et de l'historique
 - Écart corrigé : la section précédente du registre mentionnait le SHA de tête f14d31a339b5842e874f9b7f4610e153da2e089a, alors que la lecture directe actuelle de la PR retourne 870ec7130968b2fac2b5e9af0ff4dbe7eda3f7dc. Le SHA actuel de la PR fait foi.
 
 Cette relecture confirme que le dossier reste une proposition documentaire en attente de revue OWNER. Aucun merge, déploiement, changement SQL, changement de permission, modification de solde, activation d'agent, démarrage de worker ou changement de secret n'a été exécuté. Les constats de sécurité et les écarts techniques déjà listés restent ouverts jusqu'à preuve de correction et tests dédiés.
+
+
+## 16. Recontrôle horodaté — 9 décembre 2026, 01:21 CET
+
+Relecture en direct de GitHub et Supabase : PR #385 `open`, `draft=true`, `merged=false`, base `main`, branche `audit/reconciliation-2026-12-08`, head `7e162b591100c35961c4d8d592d108f1446936fa`. Historique Supabase : 62 migrations, liste des versions relue. Requête SQL sur `public.ai_agent_registry` : ACTIVE/enabled 4, CONFIGURED/enabled 50, PLANNED/disabled 1, PLANNED/enabled 2 (57 lignes au total).
+
+L'écart `PLANNED/enabled=true` demeure présent ; aucune activation/désactivation n'a été effectuée. La cartographie antérieure de 70 fichiers locaux contre 62 versions distantes reste un constat de registre et doit être prouvée par comparaison SQL complète ; elle ne justifie aucune application automatique. Les risques de sécurité précédemment documentés restent à vérifier par tests ciblés.
+
+Aucune migration, écriture SQL, modification de grants, statut d'agent, solde, identité, secret, worker, scheduler ou déploiement n'a été exécuté pendant ce contrôle. Mise à jour documentaire seulement.
