@@ -104,6 +104,30 @@ Deno.serve(async request => {
     }, denied ? "SCHEDULER_PERMISSION_DENIED" : "SCHEDULER_PERMISSION_CHECK_FAILED");
   }
 
+  // Permissions do not activate an agent. Require both registry entries to be explicitly ACTIVE
+  // before writing a scheduler ledger, inspecting the queue, or claiming any task.
+  const [automationResult, foremanResult] = await Promise.all([
+    admin.from("ai_agent_registry").select("enabled,runtime_status")
+      .eq("owner_id", ownerId).eq("agent_key", "automation").maybeSingle(),
+    admin.from("ai_agent_registry").select("enabled,runtime_status")
+      .eq("owner_id", ownerId).eq("agent_key", "owner-control-agent").maybeSingle()
+  ]);
+  if (automationResult.error || foremanResult.error || !automationResult.data || !foremanResult.data) {
+    return json(503, {
+      error: "Le registre Automation/Contremaître est indisponible. Aucune tâche n'a été réservée."
+    }, "SCHEDULER_AGENT_REGISTRY_UNAVAILABLE");
+  }
+  if (!automationResult.data.enabled || automationResult.data.runtime_status !== "ACTIVE") {
+    return json(423, {
+      error: "Agent Automatisation non activé dans le registre. La file reste inchangée."
+    }, "SCHEDULER_AUTOMATION_NOT_ACTIVE");
+  }
+  if (!foremanResult.data.enabled || foremanResult.data.runtime_status !== "ACTIVE") {
+    return json(423, {
+      error: "Contremaître non activé dans le registre. La file reste inchangée."
+    }, "SCHEDULER_FOREMAN_NOT_ACTIVE");
+  }
+
   // Persist the signed invocation ID before any AI call. The primary key prevents replay.
   // Persist the signed invocation ID before claiming work. The primary key prevents replay.
   const { error: replayError } = await admin.from("owner_agent_scheduler_runs").insert({
