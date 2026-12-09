@@ -31,7 +31,7 @@ Ce document est un contrôle de release. La PR de préparation multi-bot #387 es
 
 1. Relire la PR #387, vérifier tous les checks GitHub du commit courant et obtenir l'approbation OWNER.
 2. Fusionner uniquement après cette approbation explicite.
-3. Déployer l'Edge Function `telegram-auth` depuis `main`, avec `verify_jwt=false` (la fonction vérifie elle-même la signature Telegram et doit accepter l'appel initial sans session).
+3. Déployer les Edge Functions `telegram-auth` et `link-owner-telegram` depuis `main`, avec `verify_jwt=false` uniquement parce qu'elles valident elles-mêmes les preuves d'identité : HMAC Telegram pour l'authentification ; session Supabase vérifiée + rôle OWNER + AAL2 + HMAC Telegram pour la liaison OWNER.
 4. Publier le frontend depuis `main` sur l'hébergement HTTPS retenu.
 5. Contrôler immédiatement les smoke tests ci-dessous. En cas d'échec, arrêter les tests et revenir à la version précédente.
 
