@@ -201,6 +201,7 @@ export class LocalDurableRuntimeStore {
   }
 
   checkpoint(executionId, { workerId, now, checkpointId, data }, expectedRevision = this.revision) {
+    if (!Number.isFinite(now) || now < 0) throw new TypeError("now must be a non-negative finite timestamp");
     text(checkpointId, "checkpointId");
     assertJsonSafe(data);
     return this.#commit(expectedRevision, state => {
@@ -222,6 +223,7 @@ export class LocalDurableRuntimeStore {
   }
 
   writePrivateMemory(executionId, { workerId, now, key, value }, expectedRevision = this.revision) {
+    if (!Number.isFinite(now) || now < 0) throw new TypeError("now must be a non-negative finite timestamp");
     text(key, "key");
     assertJsonSafe(value);
     return this.#commit(expectedRevision, state => {
@@ -235,14 +237,16 @@ export class LocalDurableRuntimeStore {
     });
   }
 
-  readPrivateMemory(executionId, key, { workerId } = {}) {
+  readPrivateMemory(executionId, key, { workerId, now } = {}) {
     const execution = this.#state.executions.find(item => item.executionId === executionId);
-    if (!execution || execution.status !== "RUNNING" || execution.leaseOwner !== workerId) return null;
+    if (!execution || execution.status !== "RUNNING" || execution.leaseOwner !== workerId ||
+        !Number.isFinite(now) || execution.leaseExpiresAt == null || execution.leaseExpiresAt <= now || execution.deadlineAt <= now) return null;
     const context = this.#state.contexts.find(item => item.executionId === executionId);
     return context && Object.hasOwn(context.privateMemory, key) ? clone(context.privateMemory[key]) : null;
   }
 
   shareExplicitInput(parentExecutionId, childExecutionId, { workerId, now, key, value }, expectedRevision = this.revision) {
+    if (!Number.isFinite(now) || now < 0) throw new TypeError("now must be a non-negative finite timestamp");
     text(key, "key");
     assertJsonSafe(value);
     return this.#commit(expectedRevision, state => {
@@ -258,16 +262,18 @@ export class LocalDurableRuntimeStore {
     });
   }
 
-  readSharedInputs(executionId, { workerId } = {}) {
+  readSharedInputs(executionId, { workerId, now } = {}) {
     const execution = this.#state.executions.find(item => item.executionId === executionId);
-    if (!execution || execution.status !== "RUNNING" || execution.leaseOwner !== workerId) return null;
+    if (!execution || execution.status !== "RUNNING" || execution.leaseOwner !== workerId ||
+        !Number.isFinite(now) || execution.leaseExpiresAt == null || execution.leaseExpiresAt <= now || execution.deadlineAt <= now) return null;
     const context = this.#state.contexts.find(item => item.executionId === executionId);
     return context ? clone(context.sharedInputs) : null;
   }
 
-  permissions(executionId, { workerId, granted, agentEnabled, ownerAal2 }) {
+  permissions(executionId, { workerId, now, granted, agentEnabled, ownerAal2 }) {
     const execution = this.getExecution(executionId);
-    if (!execution || !ACTIVE.has(execution.status) || execution.leaseOwner !== workerId) return [];
+    if (!execution || !ACTIVE.has(execution.status) || execution.leaseOwner !== workerId ||
+        !Number.isFinite(now) || execution.leaseExpiresAt == null || execution.leaseExpiresAt <= now || execution.deadlineAt <= now) return [];
     return filterExecutionPermissions({ granted, agentEnabled, ownerAal2 });
   }
 
