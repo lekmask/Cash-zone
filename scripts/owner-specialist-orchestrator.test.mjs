@@ -72,11 +72,12 @@ test("idempotency index survives snapshot export and restore", () => {
   const store = new LocalDurableRuntimeStore();
   const first = store.createExecution(rootInput());
   const restored = new LocalDurableRuntimeStore(JSON.parse(JSON.stringify(store.snapshot())));
-  const duplicate = restored.createExecution(rootInput({ executionId: "different-id", taskId: "different-task" }));
+  const duplicate = restored.createExecution(rootInput({ executionId: "different-id" }));
   assert.equal(duplicate.ok, true);
   assert.equal(duplicate.duplicate, true);
   assert.equal(duplicate.execution.executionId, first.execution.executionId);
   assert.equal(restored.snapshot().executions.length, 1);
+  assert.deepEqual(restored.createExecution(rootInput({ taskId: "changed-intent" })), { ok: false, reason: "IDEMPOTENCY_CONFLICT" });
 });
 
 test("each child has a separate private memory namespace and receives only explicit parent inputs", () => {
@@ -95,15 +96,15 @@ test("each child has a separate private memory namespace and receives only expli
   assert.deepEqual(store.readPrivateMemory("parent-exec", "notes", { workerId: "worker-parent", now: 170 }), { plan: "private parent note" });
   assert.deepEqual(store.readPrivateMemory("child-exec", "notes", { workerId: "worker-child", now: 170 }), { plan: "child-only note" });
   assert.equal(store.readPrivateMemory("parent-exec", "notes", { workerId: "worker-child" }), null);
-  assert.deepEqual(store.readSharedInputs("child-exec", { workerId: "worker-child" }), {});
+  assert.deepEqual(store.readSharedInputs("child-exec", { workerId: "worker-child", now: 170 }), {});
 
   assert.equal(store.shareExplicitInput("parent-exec", "child-exec", {
     workerId: "worker-parent", now: 170, key: "approved-task-brief", value: { scope: "read-only", task: "inspect schema" }
   }).ok, true);
-  assert.deepEqual(store.readSharedInputs("child-exec"), {
+  assert.deepEqual(store.readSharedInputs("child-exec", { workerId: "worker-child", now: 170 }), {
     "approved-task-brief": { scope: "read-only", task: "inspect schema" }
   });
-  assert.equal(store.readSharedInputs("parent-exec", { workerId: "worker-parent" }).hasOwnProperty("approved-task-brief"), false);
+  assert.equal(store.readSharedInputs("parent-exec", { workerId: "worker-parent", now: 170 }).hasOwnProperty("approved-task-brief"), false);
 });
 
 test("private context rejects stale workers and sensitive credential-shaped fields", () => {
@@ -165,10 +166,10 @@ test("permissions are lease-bound, AAL2-gated and allowlisted on every request",
   const store = runningParent();
   const grants = ["project.read", "github.read", "deploy.production", "billing.spend"];
   assert.deepEqual(store.permissions("parent-exec", {
-    workerId: "intruder", granted: grants, agentEnabled: true, ownerAal2: true
+    workerId: "intruder", now: 160, granted: grants, agentEnabled: true, ownerAal2: true
   }), []);
   assert.deepEqual(store.permissions("parent-exec", {
-    workerId: "worker-parent", granted: grants, agentEnabled: true, ownerAal2: false
+    workerId: "worker-parent", now: 160, granted: grants, agentEnabled: true, ownerAal2: false
   }), []);
   assert.deepEqual(store.permissions("parent-exec", {
     workerId: "worker-parent", granted: grants, agentEnabled: true, ownerAal2: true
@@ -180,7 +181,7 @@ test("snapshot validation rejects orphaned contexts and duplicate execution iden
   store.createExecution(rootInput());
   const orphan = store.snapshot();
   orphan.contexts.push({ executionId: "missing", privateMemory: {}, sharedInputs: {}, checkpoint: null });
-  assert.throws(() => new LocalDurableRuntimeStore(orphan), /Orphan execution context/);
+  assert.throws(() => new LocalDurableRuntimeStore(orphan), /Orphan or duplicate execution context/);
   const duplicate = store.snapshot();
   duplicate.executions.push({ ...duplicate.executions[0] });
   assert.throws(() => new LocalDurableRuntimeStore(duplicate), /Duplicate or missing executionId/);
