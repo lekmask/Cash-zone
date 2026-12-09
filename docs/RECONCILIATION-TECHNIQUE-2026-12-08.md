@@ -408,3 +408,42 @@ Discordance Telegram à arbitrer par OWNER : le README main mentionne `@Czfr65bo
 CZ-01 reste OUVERT. Vérifier les deux agents PLANNED/enabled, les 35 fonctions privilégiées, les 27 tables RLS sans politique, la restauration de sauvegarde en environnement isolé, l'authentification Telegram et les validations serveur. RSI et la conformité produit restent non vérifiés dans cette passe.
 
 Aucune migration, écriture métier, modification de solde, permission, identité, secret, statut d'agent, worker, scheduler, publication, fusion ou déploiement effectué. Cette actualisation porte uniquement sur le registre documentaire.
+
+
+## 19. Audit approfondi — 9 décembre 2026, 01:36–02:10 CET
+
+### CZ-01 — réconciliation des migrations
+- Supabase distant : 62 versions. Le dossier `supabase/migrations` sur `main` contient 70 fichiers SQL.
+- Le manifeste `supabase/migrations/remote-history.json` a été capturé le 5 décembre 2026 : il ne contient que 59 versions et s'arrête à `20261205165504`. Il est obsolète de trois versions.
+- Les 59 entrées du manifeste trouvent chacune un fichier local attendu selon la règle version/nom ou l'alias explicite du manifeste. Cela confirme le mapping de noms, pas l'identité des corps SQL.
+- Les 11 fichiers locaux hors manifeste sont : `20261203080000_owner_research_worker.sql`, `20261203120000_offerwall_gg_rewards.sql`, `20261204170000_owner_rpc_require_aal2.sql`, `20261204193000_owner_agent_scheduler_run_ledger.sql`, `20261205200000_align_owner_task_categories.sql`, `20261205210000_harden_owner_agent_lease_nulls.sql`, `20261205240000_owner_agent_orchestration_runtime.sql`, `20261205250000_owner_task_transitions.sql`, `20261205270000_guard_missing_poker_wallet.sql`, `20261205280000_reconcile_agent_manifest_registry.sql`, `20261206010000_ayet_chargeback_idempotency.sql`.
+- Les trois versions distantes absentes du manifeste sont `20261205234948 freeze_ai_orchestration_structure`, `20261205235728 freeze_owner_specialist_roster`, `20261206000122 owner_architecture_inspector_readonly`. Une comparaison SQL normalisée ciblée avec les 11 fichiers locaux hors manifeste n'a trouvé aucune correspondance exacte. Il reste à vérifier si une source équivalente existe parmi les 59 fichiers déjà mappés.
+- Le script `verify-migration-history.mjs` contrôle les noms et le mapping, mais précise qu'il ne certifie pas les checksums SQL. CZ-01 reste OUVERT : actualiser le manifeste, comparer les 62 corps SQL avec les sources locales et isoler les 11 versions locales non réconciliées avant toute proposition. Ne pas pousser ces migrations.
+
+### SEC-01 — fonctions SECURITY DEFINER et permissions
+- Inventaire SQL : 55 fonctions `SECURITY DEFINER` dans `public`, dont 35 exécutables par `authenticated`, 0 par `anon`. Les 55 ont un `search_path` explicitement défini.
+- Le helper `is_owner()` vérifie le rôle OWNER et le claim JWT `aal2`. `is_privileged()` délègue à `is_owner()`. Les fonctions sensibles OWNER inspectées (ajustement de portefeuille, gestion de rôles, revue des retraits, missions et catalogue) s'appuient sur ce contrôle.
+- Les 27 tables signalées `rls_enabled_no_policy` ont été contrôlées : aucun droit direct SELECT/INSERT/UPDATE n'est accordé à `anon` ou `authenticated` sur ces tables sans policy. Ces alertes INFO ne prouvent donc pas une exposition directe.
+- Point de vigilance majeur : `simulate_poker_deposit` est exécutable par un utilisateur authentifié et crédite son portefeuille POKER de montants de démonstration (100, 500 ou 1 000), avec métadonnées `simulation=true` et `payment_processed=false`. Ce mécanisme doit rester strictement démonstratif et ne jamais être assimilé à un dépôt réel, à un revenu ni à un solde retirable.
+- `join_poker_table` vérifie les paramètres de conformité de juridiction, d'autorisation, d'âge et de KYC. Cela ne prouve pas l'existence d'un partenaire agréé, d'un contrôle KYC indépendant ni d'une autorisation légale de jeu en argent réel. Poker réel reste bloqué jusqu'à validation réglementaire et partenaire.
+- Aucune révocation de grant, modification de fonction, de policy ou de solde n'a été effectuée. Revue des tests négatifs et du parcours KYC/AML encore requise.
+
+### AG-01 / RT-01 — agents, tâches et worker
+- Registre : 57 agents ; 4 ACTIVE/enabled, 50 CONFIGURED/enabled, 2 PLANNED/enabled (`automation`, `webhook-guardian`), 1 PLANNED/disabled (`cash-zone-progress-worker`). Les deux entrées PLANNED mais enabled=true sont des incohérences de statut/configuration à faire arbitrer par OWNER ; aucune activation n'a été tentée.
+- `owner_agent_tasks` contient une tâche `REQUESTED` : audit des éléments cliquables, affectée à `owner-control-agent`, priorité 1000, tentative 0/3, sans verrou ni date de démarrage. Elle n'est pas en cours d'exécution.
+- `owner-agent-worker` est une Edge Function ACTIVE ; cela ne prouve pas un scheduler actif ni un worker en fonctionnement continu. Ne pas déclencher ni activer sans validation.
+
+### VERCEL-01 — diagnostic sans déploiement
+- Déploiement CASH de production `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP` : `ERROR / git_info_fail`, source `main`, commit `57b621b470c776ba66cacc00302eefe2ea4d4242`.
+- Le commit existe bien dans GitHub. Les événements de build retournés sont vides.
+- Le contexte Git Vercel du compte retourne `linkedProjects: []`. C'est un indice de liaison Git/projet absente ou non remontée, pas une preuve suffisante de cause racine. Le projet Vercel indique `live=false`.
+- Aucun redéploiement, changement de liaison, variable, alias ou domaine effectué.
+
+### TEST-01 / CI — preuves non destructives
+- PR #385, tête `eebe3e650852f9a6396b4c91f4735011257eab21`, toujours OPEN/DRAFT/non fusionnée.
+- Quality checks run `48197595522` : success ; build, smoke checks, garde-fous wallet, sécurité des adapters IA, validation de baseline migration, type-check Edge Functions et vérifications UX terminés avec succès.
+- Secret scan run `48197595526` : success.
+- GitHub Pages run `48197595547` : build et artefact préparé avec succès, mais étape `Publish to GitHub Pages` SKIPPED. Il n'y a donc pas de preuve de publication.
+- Ces tests CI ne prouvent pas la conformité réelle du poker ni la réussite de transactions financières.
+
+Aucune migration, donnée métier, solde, permission, identité, secret, statut d'agent, worker, déploiement, publication, domaine, alias ou fusion n'a été modifié pendant cet audit.
