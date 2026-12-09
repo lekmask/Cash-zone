@@ -181,16 +181,22 @@ Deno.serve(async request => {
         taskId = task.id;
       }
 
-      const { data: updated, error: updateError } = await admin.from("owner_agent_messages")
+      // Atomically attach a newly-created task to an unlinked legacy TASK message.
+      // Keep the original task_id predicate as an optimistic concurrency guard.
+      let updateQuery = admin.from("owner_agent_messages")
         .update({
+          task_id: taskId,
           status: "DELIVERED",
           processed_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
         .eq("id", message.id)
         .eq("owner_id", ownerId)
-        .eq("status", "QUEUED")
-        .eq("task_id", taskId)
+        .eq("status", "QUEUED");
+      updateQuery = message.task_id
+        ? updateQuery.eq("task_id", taskId)
+        : updateQuery.is("task_id", null);
+      const { data: updated, error: updateError } = await updateQuery
         .select("id")
         .maybeSingle();
       if (updateError) {
