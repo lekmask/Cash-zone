@@ -189,7 +189,7 @@ test("corrupted snapshots reject duplicate queue entries, invalid states, secret
 
   const leakedSecret = store.snapshot();
   leakedSecret.contexts[0].privateMemory = { api_key: "must-not-load" };
-  assert.throws(() => new LocalDurableRuntimeStore(leakedSecret), /Sensitive or unsafe fields/);
+  assert.throws(() => new LocalDurableRuntimeStore(leakedSecret), /Sensitive fields or unsafe fields/);
 
   const malformed = store.snapshot();
   malformed.contexts[0].sharedInputs = [];
