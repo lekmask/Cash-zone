@@ -123,8 +123,6 @@ function assertJsonSafe(value, depth = 0) {
   }
 }
 
-}
-
 export class LocalDurableRuntimeStore {
   #state;
   #idempotency;
