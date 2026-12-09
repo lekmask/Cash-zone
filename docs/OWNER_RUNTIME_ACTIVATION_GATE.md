@@ -15,7 +15,7 @@ The Supabase project is healthy, but the OWNER dispatch path is **not ready to e
 - Cloudflare's Worker script inventory returned only `cash-zone` and `spring-forest-a369`. The dedicated `cash-zone-owner-scheduler` and `cash-zone-owner-gateway` scripts are absent. The existing `cash-zone` script has no Cron schedules and no secret bindings. The Wrangler files in GitHub are source configuration, not proof of deployment.
 - No production provider configuration or secret values were read. Zero-spend readiness is therefore not confirmed.
 
-No production data, migration, secret, registry status, function deployment, Cloudflare Worker or Cron trigger was changed.
+No production data, migration, secret, registry status, function deployment, or Cloudflare Worker was changed. No Cron trigger was changed either.
 
 ## Verified branch preparation
 
