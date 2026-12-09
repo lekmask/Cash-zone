@@ -53,7 +53,7 @@ Avant de déclarer les deux bots opérationnels, prévoir un routage serveur exp
 - Première connexion : la requête `telegram-auth` reçoit un `initData` valide, crée une session Supabase, puis le profil et les trois portefeuilles sont présents.
 - Relancer la Mini App : la session existante est réutilisée sans créer un second compte.
 - Bouton Retour : ferme d'abord le formulaire de connexion, puis revient à l'accueil depuis une page secondaire.
-- Lien de parrainage : ouvrir un lien `https://t.me/Agent_cashbot?startapp=ref_CODE et https://t.me/Czfr65bot?startapp=ref_CODE` avec un code de test valide et vérifier uniquement sur un compte de test que `profiles.referred_by` est renseigné.
+- Lien de parrainage : ouvrir séparément `https://t.me/Agent_cashbot?startapp=ref_CODE` puis `https://t.me/Czfr65bot?startapp=ref_CODE` avec des codes de test valides ; vérifier uniquement sur des comptes de test que `profiles.referred_by` est renseigné et qu'aucun doublon de compte n'est créé.
 - Sécurité : un `initData` falsifié ou expiré doit être refusé (401) ; une requête sans configuration serveur doit échouer sans exposer de secret.
 - Vérifier les logs Edge Function sans afficher de token, d'initData complet, de données personnelles ou de session.
 
