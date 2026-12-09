@@ -307,3 +307,24 @@ Action restante : reconnecter le dépôt depuis les réglages Git du projet Verc
 5. Reconnecter le projet Vercel au dépôt GitHub et seulement ensuite préparer un déploiement distinct, avec approbation.
 
 Aucun changement de production, migration, fusion, activation d'argent réel, transfert de solde, secret ou permission n'a été effectué.
+
+
+
+## Solution Supabase locale engagée — 9 décembre 2026
+
+Pour éviter la création d'un projet hébergé potentiellement facturable, un environnement de test local/éphémère a été préparé dans CENTRAL-BLUMP.
+
+- PR #23 brouillon : https://github.com/lekmask/CENTRAL-BLUMP/pull/23
+- Branche : `test/central-blump-local-supabase-2026-12-09`
+- Base de la PR : branche prérequise de la PR #12, afin d'éviter de dupliquer ses commits.
+- Migration AAL2 candidate copiée dans `supabase/migrations/20261205220000_require_aal2_blump_assistant_rpcs.sql` sur la branche de test uniquement.
+- Test pgTAP : `supabase/tests/database/aal2_assistant_rpc.test.sql` — 14 assertions sur AAL1, AAL2, membership OWNER, ACL anon, propriété de conversation et idempotence.
+- Guide iPhone/Codespaces : `docs/20261209_local_supabase_test_setup.md`.
+- Workflow éphémère : `.github/workflows/supabase-local-tests.yml`, Supabase CLI 3.4.0, stack locale Docker, reset local et pgTAP.
+- Le workflow local a démarré : installation du CLI et initialisation locale réussies; étape `supabase start` encore `in_progress` au dernier contrôle. Le replay migrations et pgTAP n'ont donc pas encore de résultat confirmé.
+- CI générale de la PR #23 : SUCCESS.
+- La PR #23 reste en brouillon et non fusionnée.
+
+La branche prérequise PR #12 a reçu le workflow local pour que la PR #23 puisse déclencher le contrôle. Son head est désormais `8a85865921e0c0080f46304233ba78963eaa3c75`; PR #12 reste en brouillon et non fusionnée.
+
+Aucun `supabase link`, aucun `--remote`, aucune connexion aux projets hébergés, aucune création de projet Supabase payant, aucune migration distante ni donnée de production n'ont été utilisés. Les tests simulent les claims JWT au niveau SQL; ils ne remplacent pas encore une session Auth/TOTP réelle ni la recette HTTP des Edge Functions.
