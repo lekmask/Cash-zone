@@ -38,24 +38,30 @@ Les migrations n'ont pas été appliquées à Supabase production. Les migration
 
 ## Preuves CI récentes sur la branche
 
-- Quality workflow #5290 (`48230430454`) : SUCCESS.
-- Rejeu Supabase local jetable #47 (`48230430648`) : SUCCESS, migrations rejouées, 22 assertions pgTAP OWNER AAL2 réussies, nettoyage effectué.
-- Sur le commit documentaire `40404c5abc3494f4a2ae2805375db64e295e535f`, qualité run `48238909219` et rejeu SQL `48238909253` : SUCCESS ; toutes les migrations ont été rejouées dans la base locale jetable, les assertions pgTAP ont réussi et le nettoyage a terminé.
-- Après restauration des trois sources de migration et réalignement de l'historique, nouveaux workflows sur `a54812f1c76a3af20e09b54b89b9c556410b909f` : qualité `48239334973` et SQL `48239335081`. Au dernier contrôle, les deux étaient encore en cours ; ne pas anticiper leur résultat.
-- Ces preuves concernent uniquement la branche et un environnement temporaire. Elles ne prouvent ni application des migrations distantes, ni déploiement, ni activation, ni tests sur appareils.
+Tête testée : `584f1fbbd81aafee9d88c98b54221da2d0f83e74`.
 
+- Qualité run `48240277212` : **SUCCESS**.
+- Rejeu Supabase local jetable run #73 (`48240276988`) : **SUCCESS**. Démarrage du stack temporaire, rejeu complet des migrations, exécution de toutes les suites SQL et nettoyage : chaque étape a réussi.
+- La suite exécutée comprend 18 fichiers pgTAP. Leurs déclarations `plan()` totalisent 210 assertions prévues ; le job termine par `All tests successful` et `Result: PASS`.
+- Le workflow a vérifié `npm ci`, les noms de migrations par rapport à l'historique distant et la version épinglée de Supabase CLI, puis a rejoué toutes les migrations et exécuté `supabase test db --local`.
+- Ces preuves concernent uniquement la branche et un environnement temporaire. Elles ne prouvent ni application des migrations distantes, ni déploiement, ni activation, ni tests sur appareils.
 ## Git — intégration toujours interdite automatiquement
 
 Branche : `integration/cash-zone-finalisation`.
 
 Dernière comparaison live avec `main` :
 - statut : `diverged`
-- avance : 90 commits
+- avance : 107 commits
 - retard : 37 commits
+- tête de `integration/cash-zone-finalisation` : `584f1fbbd81aafee9d88c98b54221da2d0f83e74`
 - tête de `main` : `03f06322b3e2a4c1dc3d09e9865936a956f1e0c7`
 - merge-base : `d272145dfb9609664d6c36158114d34105fdc888`
 
-Aucun merge, rebase, force-push ou changement de `main`. Une revue de conflit et de sémantique fichier par fichier est nécessaire avant une éventuelle intégration.
+La comparaison des 37 commits entrants depuis le merge-base identifie principalement la réconciliation de migrations (#337) et la correction P0 dispatch/runtime (#388). Les 23 chemins modifiés par ces commits ont été comparés entre `main` et la branche : 14 sont identiques, six sont des variantes propres à la branche, et trois sont des documents absents de la branche.
+
+Les variantes ont été examinées : la passerelle de branche conserve les gardes P0 tout en ajoutant une prévisualisation explicite et une sélection bornée des messages ; le runtime conserve le renouvellement de bail, les reprises contrôlées et le fail-safe des journaux après clôture ; les contrôles OWNER/UI et les tests de sécurité sont plus complets ; les fichiers de migration récupérés et tests AYET/Offerwall correspondent aux versions de `main`. Le test P0 de branche distingue aussi la RPC comptable réservée au backend des RPC OWNER AAL2. Les documents absents sont couverts par les audits de branche existants. Aucun cherry-pick global n'est justifié.
+
+Le statut reste `diverged` (107 en avance / 37 en retard). Aucun merge, rebase, force-push ou changement de `main` n'est effectué. La résolution de cette divergence requiert une décision d'intégration distincte ; elle n'est pas nécessaire pour poursuivre la validation isolée.
 
 ## Frontend et sécurité d'accès
 
@@ -95,8 +101,8 @@ Aucun de ces changements de branche n'est déployé en production.
 
 ## Ordre restant — portes obligatoires
 
-1. Obtenir les résultats finaux des workflows qualité et rejeu SQL déclenchés par le commit de réconciliation migration `a54812f1c76a3af20e09b54b89b9c556410b909f`.
-2. Examiner les 37 commits en retard et les 90 commits en avance sans merge/rebase ; établir une matrice de conflits et dépendances, en intégrant séparément les corrections P0 livrées sur `main` (PR #388) et en vérifiant leurs équivalents sur la branche.
+1. CI et rejeu SQL sur la tête `584f1fbbd81aafee9d88c98b54221da2d0f83e74` : terminés avec succès (18 fichiers, 210 assertions planifiées).
+2. Revue comparative des changements entrants P0 et migration : terminée pour les 23 chemins du compare ; les différences de branche sont conservées car elles portent des protections ou fonctions supplémentaires. La divergence Git 107/37 reste volontairement non résolue sans approbation d'intégration.
 3. Revoir les deux migrations contre le schéma distant, RPC, RLS, grants et dépendances ; conserver un rejeu local propre.
 4. Préparer les Edge Functions approuvées, leurs dépendances et hashes ; ne pas déployer sans autorisation distincte.
 5. Préparer les Workers Cloudflare et vérifier présence/longueur des secrets sans afficher les valeurs ; garder Cron désactivé.
