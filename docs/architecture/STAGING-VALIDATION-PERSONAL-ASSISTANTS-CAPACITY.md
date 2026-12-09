@@ -1,6 +1,6 @@
 # CASH ZONE — Plan de validation staging (adjoints IA et capacité)
 
-Date : 6 décembre 2026  
+Date : 9 décembre 2026  
 PR : #381  
 Branche : `feat/personal-agent-runtime-capacity-observer`
 
@@ -14,7 +14,7 @@ Ce plan est préparatoire. Aucune migration n'a été appliquée, aucune fonctio
 
 - Projet CASH ZONE : `gsybqmxspsuvtypmhtwr`, région `eu-west-3`, statut `ACTIVE_HEALTHY`.
 - Historique distant : 59 migrations.
-- Dépôt local : 71 fichiers SQL, dont 12 migrations en attente selon le contrôle CI.
+- Dépôt local : 71 fichiers SQL au relevé initial ; le contrôle CI du 9 décembre inclut désormais la migration additionnelle `20261206110000_owner_agent_claim_active_permission_guard.sql`. Le nombre exact de migrations en attente doit être confirmé par le job `Supabase local migration test` sur le SHA de la PR.
 - `owner_agent_task_events` et `owner_agent_runtime_runs` ne sont pas présents dans le schéma distant observé.
 - La migration locale `20261205240000_owner_agent_orchestration_runtime.sql` crée ces deux tables. Elle est en attente côté distant et constitue un prérequis à la nouvelle migration.
 - `owner_agent_specialists` existe mais contient actuellement 0 ligne.
@@ -24,7 +24,7 @@ Ce plan est préparatoire. Aucune migration n'a été appliquée, aucune fonctio
 
 ## Migrations locales en attente recensées par CI
 
-À la date de cet audit, les 12 migrations locales en attente sont :
+La liste précédente comportait 12 migrations. La PR #381 ajoute une 13e migration locale au lot de staging ; le contrôle CI du SHA courant doit confirmer le nombre exact avant toute application :
 
 1. `20261203080000_owner_research_worker.sql`
 2. `20261203120000_offerwall_gg_rewards.sql`
@@ -38,8 +38,9 @@ Ce plan est préparatoire. Aucune migration n'a été appliquée, aucune fonctio
 10. `20261205280000_reconcile_agent_manifest_registry.sql`
 11. `20261206010000_ayet_chargeback_idempotency.sql`
 12. `20261206100000_agent_personal_runtime_capacity_observer.sql`
+13. `20261206110000_owner_agent_claim_active_permission_guard.sql`
 
-Ne pas pousser uniquement la migration #12 : elle dépend des tables créées par #7. Ne pas appliquer aveuglément les 12 migrations : faire une revue de compatibilité de chacune, puis tester l'ensemble ordonné dans une base de staging neuve ou restaurée.
+Ne pas pousser uniquement la migration #12 : elle dépend des tables créées par #7. La migration #13 remplace la fonction de réservation et dépend du schéma des agents, permissions et baux déjà créé par les migrations antérieures. Ne pas appliquer aveuglément les 13 migrations : faire une revue de compatibilité de chacune, puis tester l'ensemble ordonné dans une base de staging neuve ou restaurée.
 
 Le contrôle `supabase:migrations:verify` confirme la correspondance version/nom, mais ne certifie pas les checksums du SQL distant.
 
@@ -84,4 +85,4 @@ Le contrôle `supabase:migrations:verify` confirme la correspondance version/nom
 
 ## Blocage actuel
 
-Aucun projet staging CASH ZONE n'apparaît dans la liste des projets Supabase connectés. La validation staging ne peut donc pas commencer sans créer/sélectionner cet environnement. Aucune action sur le projet `cash-zone` de production n'est autorisée par ce plan.
+Le job CI `Supabase local migration test` est en cours sur le SHA courant de la PR #381 ; aucun résultat vert ne doit être annoncé avant sa conclusion. Aucun projet staging CASH ZONE n'apparaît dans la liste des projets Supabase connectés. La validation staging ne peut donc pas commencer sans créer/sélectionner cet environnement. Aucune action sur le projet `cash-zone` de production n'est autorisée par ce plan.
