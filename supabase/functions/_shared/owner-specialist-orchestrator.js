@@ -36,22 +36,38 @@ function validateSnapshot(snapshot) {
   }
   const ids = new Set();
   const idempotency = new Set();
+  const validStatuses = new Set(["REQUESTED", "CLAIMED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED", "EXPIRED"]);
   for (const execution of snapshot.executions) {
-    if (!execution?.executionId || ids.has(execution.executionId)) throw new TypeError("Duplicate or missing executionId");
+    if (!execution || typeof execution.executionId !== "string" || !execution.executionId.trim() ||
+        ids.has(execution.executionId)) throw new TypeError("Duplicate or missing executionId");
+    for (const field of ["taskId", "missionId", "ownerId", "agentKey", "idempotencyKey"]) {
+      if (typeof execution[field] !== "string" || !execution[field].trim()) throw new TypeError("Invalid execution field: " + field);
+    }
+    if (!validStatuses.has(execution.status) || !Number.isSafeInteger(execution.attempt) || execution.attempt < 0 ||
+        !Number.isFinite(execution.createdAt) || !Number.isFinite(execution.deadlineAt) ||
+        execution.deadlineAt <= execution.createdAt) throw new TypeError("Invalid execution lifecycle data");
+    assertJsonSafe(execution);
     ids.add(execution.executionId);
-    const key = `${execution.ownerId}:${execution.idempotencyKey}`;
+    const key = execution.ownerId + ":" + execution.idempotencyKey;
     if (idempotency.has(key)) throw new TypeError("Duplicate idempotency key in snapshot");
     idempotency.add(key);
   }
   const contexts = new Set();
   for (const context of snapshot.contexts) {
-    if (!ids.has(context.executionId) || contexts.has(context.executionId)) throw new TypeError("Orphan or duplicate execution context");
+    if (!context || !ids.has(context.executionId) || contexts.has(context.executionId) ||
+        !context.privateMemory || typeof context.privateMemory !== "object" || Array.isArray(context.privateMemory) ||
+        !context.sharedInputs || typeof context.sharedInputs !== "object" || Array.isArray(context.sharedInputs) ||
+        !(context.checkpoint === null || (context.checkpoint && typeof context.checkpoint === "object" && !Array.isArray(context.checkpoint)))) {
+      throw new TypeError("Orphan, duplicate or malformed execution context");
+    }
+    assertJsonSafe(context);
     contexts.add(context.executionId);
   }
   if (contexts.size !== ids.size) throw new TypeError("Missing execution context");
+  const byId = new Map(snapshot.executions.map(item => [item.executionId, item]));
   const queued = new Set();
   for (const entry of snapshot.queue) {
-    const execution = snapshot.executions.find(item => item.executionId === entry.executionId);
+    const execution = byId.get(entry?.executionId);
     if (!execution || execution.status !== "REQUESTED" || queued.has(entry.executionId) ||
         !Number.isFinite(entry.enqueuedAt) || !Number.isFinite(entry.priority)) {
       throw new TypeError("Invalid local queue entry");
@@ -62,15 +78,25 @@ function validateSnapshot(snapshot) {
     if ((execution.status === "REQUESTED") !== queued.has(execution.executionId)) {
       throw new TypeError("Queue and requested execution state diverged");
     }
-  }
-  const byId = new Map(snapshot.executions.map(item => [item.executionId, item]));
-  for (const execution of snapshot.executions) {
-    if (!execution.parentExecutionId) continue;
+    if (!execution.parentExecutionId) {
+      if (execution.parentAgentKey != null) throw new TypeError("Root execution cannot name a parent agent");
+      continue;
+    }
     const parent = byId.get(execution.parentExecutionId);
     if (!parent || parent.executionId === execution.executionId ||
         parent.ownerId !== execution.ownerId || parent.missionId !== execution.missionId ||
         parent.agentKey !== execution.parentAgentKey) throw new TypeError("Invalid parent-child relationship");
   }
+  for (const execution of snapshot.executions) {
+    let cursor = execution;
+    const path = new Set();
+    while (cursor?.parentExecutionId) {
+      if (path.has(cursor.executionId)) throw new TypeError("Cycle detected in execution hierarchy");
+      path.add(cursor.executionId);
+      cursor = byId.get(cursor.parentExecutionId);
+    }
+  }
+  assertJsonSafe(snapshot.events);
 }
 
 function assertJsonSafe(value, depth = 0) {
@@ -82,15 +108,21 @@ function assertJsonSafe(value, depth = 0) {
     value.forEach(item => assertJsonSafe(item, depth + 1));
     return;
   }
-  if (typeof value !== "object") throw new TypeError("Payload must be JSON data");
+  if (typeof value !== "object" ||
+      (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)) {
+    throw new TypeError("Payload must contain plain JSON objects only");
+  }
   const entries = Object.entries(value);
   if (entries.length > 100) throw new RangeError("Payload object exceeds limit");
   for (const [key, item] of entries) {
-    if (/secret|password|credential|api[_-]?key|access[_-]?token|refresh[_-]?token/i.test(key)) {
-      throw new TypeError("Sensitive fields cannot enter runtime context");
+    if (/secret|password|credential|api[_-]?key|access[_-]?token|refresh[_-]?token/i.test(key) ||
+        ["__proto__", "prototype", "constructor"].includes(key)) {
+      throw new TypeError("Sensitive or unsafe fields cannot enter runtime context");
     }
     assertJsonSafe(item, depth + 1);
   }
+}
+
 }
 
 export class LocalDurableRuntimeStore {
@@ -146,6 +178,27 @@ export class LocalDurableRuntimeStore {
   }
 
   claimNext({ workerId, now, leaseMs }, expectedRevision = this.revision) {
+    const expiredQueued = this.#state.queue
+      .filter(entry => {
+        const execution = this.#state.executions.find(item => item.executionId === entry.executionId);
+        return execution && now >= execution.deadlineAt;
+      })
+      .map(entry => entry.executionId);
+    if (expiredQueued.length) {
+      const cleaned = this.#commit(expectedRevision, state => {
+        for (const executionId of expiredQueued) {
+          const index = state.executions.findIndex(item => item.executionId === executionId);
+          if (index < 0 || state.executions[index].status !== "REQUESTED") continue;
+          state.executions[index] = Object.freeze({ ...state.executions[index], status: "EXPIRED",
+            finishedAt: now, errorCode: "DEADLINE_EXPIRED", leaseOwner: null, leaseExpiresAt: null, outputRef: null });
+          state.events.push({ type: "EXECUTION_EXPIRED", executionId, at: now, source: "QUEUE_DEADLINE" });
+        }
+        state.queue = state.queue.filter(entry => !expiredQueued.includes(entry.executionId));
+        return { ok: true, expired: expiredQueued };
+      });
+      if (!cleaned.ok) return cleaned;
+      return { ok: false, reason: "DEADLINE_EXPIRED", expired: expiredQueued, revision: cleaned.revision };
+    }
     return this.#commit(expectedRevision, state => {
       const ordered = [...state.queue].sort((a, b) =>
         b.priority - a.priority || a.enqueuedAt - b.enqueuedAt ||
@@ -163,6 +216,7 @@ export class LocalDurableRuntimeStore {
       return { ok: true, execution: clone(claimed.execution) };
     });
   }
+
 
   cancelExecution(executionId, { ownerId, ownerAal2 = false, now, reason = "OWNER_CANCELLED" }, expectedRevision = this.revision) {
     if (!Number.isFinite(now) || now < 0) throw new TypeError("now must be a non-negative finite timestamp");
@@ -460,8 +514,8 @@ export class LocalWorkerSimulator {
   }
 
   async runOnce(store, {
-    now, granted = [], agentEnabled = false, ownerAal2 = false,
-    requiredPermissions = ["task.read"],
+    now, clock = () => now, granted = [], agentEnabled = false, ownerAal2 = false,
+    requiredPermissions = ["task.read"], maxAttempts = 3,
     handler = async execution => ({ outputRef: "local://" + execution.executionId + "/result" })
   } = {}) {
     const claimed = store.claimNext({ workerId: this.workerId, now, leaseMs: this.leaseMs });
@@ -477,23 +531,36 @@ export class LocalWorkerSimulator {
       });
       return { ok: false, reason: "PERMISSION_DENIED", transition: denied };
     }
+    const finalize = (to, finishedAt, extra = {}) => store.transition(started.execution.executionId, {
+      to, workerId: this.workerId, now: finishedAt, ...extra
+    });
+    const staleOutcome = (transition, finishedAt) => {
+      if (transition.ok) return null;
+      const current = store.getExecution(started.execution.executionId);
+      if (current?.status === "CANCELLED") return { ok: false, reason: "WORKER_CANCELLED", workerId: this.workerId, transition };
+      if (current && ACTIVE.has(current.status) &&
+          (transition.reason === "LEASE_EXPIRED" || transition.reason === "DEADLINE_EXPIRED")) {
+        const recovery = store.recoverInterrupted({ now: finishedAt, maxAttempts });
+        return { ok: false, reason: "WORKER_LEASE_LOST", workerId: this.workerId, transition, recovery };
+      }
+      return { ok: false, reason: "WORKER_FINALIZATION_REJECTED", workerId: this.workerId, transition };
+    };
     try {
       const result = await handler(Object.freeze(clone(started.execution)));
+      const finishedAt = clock();
+      if (!Number.isFinite(finishedAt) || finishedAt < now) return { ok: false, reason: "INVALID_WORKER_CLOCK", workerId: this.workerId };
       if (!result || typeof result.outputRef !== "string" || !result.outputRef.trim()) {
-        const failed = store.transition(started.execution.executionId, {
-          to: "FAILED", workerId: this.workerId, now, errorCode: "INVALID_WORKER_RESULT"
-        });
-        return { ok: false, reason: "INVALID_WORKER_RESULT", transition: failed };
+        const failed = finalize("FAILED", finishedAt, { errorCode: "INVALID_WORKER_RESULT" });
+        return staleOutcome(failed, finishedAt) ?? { ok: false, reason: "INVALID_WORKER_RESULT", transition: failed };
       }
-      const completed = store.transition(started.execution.executionId, {
-        to: "SUCCEEDED", workerId: this.workerId, now, outputRef: result.outputRef
-      });
-      return { ...completed, workerId: this.workerId };
+      const completed = finalize("SUCCEEDED", finishedAt, { outputRef: result.outputRef });
+      return staleOutcome(completed, finishedAt) ?? { ...completed, workerId: this.workerId };
     } catch (error) {
-      const failed = store.transition(started.execution.executionId, {
-        to: "FAILED", workerId: this.workerId, now, errorCode: error?.code || "WORKER_HANDLER_FAILED"
-      });
-      return { ok: false, reason: "WORKER_HANDLER_FAILED", workerId: this.workerId, transition: failed };
+      const finishedAt = clock();
+      if (!Number.isFinite(finishedAt) || finishedAt < now) return { ok: false, reason: "INVALID_WORKER_CLOCK", workerId: this.workerId };
+      const failed = finalize("FAILED", finishedAt, { errorCode: error?.code || "WORKER_HANDLER_FAILED" });
+      return staleOutcome(failed, finishedAt) ?? { ok: false, reason: "WORKER_HANDLER_FAILED", workerId: this.workerId, transition: failed };
     }
+  }
   }
 }
