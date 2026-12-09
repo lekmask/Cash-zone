@@ -58,7 +58,7 @@ function validateSnapshot(snapshot) {
         !context.privateMemory || typeof context.privateMemory !== "object" || Array.isArray(context.privateMemory) ||
         !context.sharedInputs || typeof context.sharedInputs !== "object" || Array.isArray(context.sharedInputs) ||
         !(context.checkpoint === null || (context.checkpoint && typeof context.checkpoint === "object" && !Array.isArray(context.checkpoint)))) {
-      throw new TypeError("Orphan, duplicate or malformed execution context");
+      throw new TypeError("Orphan or duplicate execution context; malformed execution context");
     }
     assertJsonSafe(context);
     contexts.add(context.executionId);
@@ -117,7 +117,7 @@ function assertJsonSafe(value, depth = 0) {
   for (const [key, item] of entries) {
     if (/secret|password|credential|api[_-]?key|access[_-]?token|refresh[_-]?token/i.test(key) ||
         ["__proto__", "prototype", "constructor"].includes(key)) {
-      throw new TypeError("Sensitive or unsafe fields cannot enter runtime context");
+      throw new TypeError("Sensitive fields or unsafe fields cannot enter runtime context");
     }
     assertJsonSafe(item, depth + 1);
   }
