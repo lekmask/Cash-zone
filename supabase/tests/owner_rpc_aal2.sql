@@ -46,7 +46,8 @@ select extensions.ok(
   has_function_privilege('service_role', 'public.record_referral_commission(uuid,uuid,numeric,numeric,text)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'public.record_referral_commission(uuid,uuid,numeric,numeric,text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.record_referral_commission(uuid,uuid,numeric,numeric,text)', 'EXECUTE')
-  and position('auth.role()' in pg_get_functiondef('public.record_referral_commission(uuid,uuid,numeric,numeric,text)'::regprocedure)) > 0
+  and position('auth.jwt()' in pg_get_functiondef('public.record_referral_commission(uuid,uuid,numeric,numeric,text)'::regprocedure)) > 0
+  and position("'role'" in pg_get_functiondef('public.record_referral_commission(uuid,uuid,numeric,numeric,text)'::regprocedure)) > 0
   and position('public.is_owner_aal2()' in pg_get_functiondef('public.record_referral_commission(uuid,uuid,numeric,numeric,text)'::regprocedure)) = 0,
   'referral commission stays backend-only and uses a service-role guard, not user AAL2'
 );
