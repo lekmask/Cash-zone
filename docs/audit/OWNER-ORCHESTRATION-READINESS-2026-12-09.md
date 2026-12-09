@@ -48,7 +48,7 @@ La branche reste divergente de `main`. Aucun merge ni rebase automatique n'est a
 - Quality run #5283 (`48230125918`) : succès sur le commit `9d6a9fc0a5ab9a5c11542807cab8d88f40a3776d`. Les tests de politique OWNER, le type-check Deno, les contrôles AAL2/Telegram, les permissions mémoire, les garde-fous partenaires, l'audit de dépendances, le build, la navigation OWNER, l'UX/accessibilité et les assets générés ont réussi.
 - Les runs #5271/#5276/#5282 ont détecté des assertions statiques obsolètes dans les tests de préparation ; elles ont été corrigées et le run #5283 est vert.
 - Le rejeu SQL run #10 (`48226844085`) a réussi toutes les migrations, les 18 assertions pgTAP et le nettoyage sur le commit `6e016a9a990a641ab599c3fa5734b0ee852e6ae2`. La migration et le fichier pgTAP sont inchangés depuis.
-- Le rejeu SQL run #40 (`48230125927`) est encore en attente au moment de ce relevé. Ne pas le déclarer terminé avant preuve.
+- Un rejeu SQL ultérieur est encore en attente au moment de ce relevé. Ne pas déclarer la dernière relance terminée avant preuve. Le plan de canary isolé et de recette des deux iPhone est documenté dans `docs/OWNER_FOREMAN_CANARY_TEST_PLAN.md`.
 
 ## Supabase Edge Functions — état distant
 
