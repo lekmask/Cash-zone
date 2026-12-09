@@ -4,7 +4,7 @@
 -- Real browser MFA enrollment and authenticated-session acceptance remain separate.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(14);
+select extensions.plan(18);
 
 -- Runtime JWT-claim fixtures are created only in the disposable local test database.
 -- The auth.users trigger creates the matching profile and wallets.
@@ -168,6 +168,50 @@ select extensions.is(
   public.is_owner_aal2(),
   false,
   'unauthenticated session is denied by the runtime helper'
+);
+
+select extensions.is(
+  (
+    to_regclass('public.owner_agent_task_events') is not null
+    and to_regclass('public.owner_agent_runtime_runs') is not null
+    and to_regclass('public.owner_agent_scheduler_runs') is not null
+  ),
+  true,
+  'all OWNER runtime and scheduler ledgers exist after migration replay'
+);
+
+select extensions.ok(
+  has_table_privilege('service_role', 'public.owner_agent_task_events', 'SELECT')
+  and has_table_privilege('service_role', 'public.owner_agent_task_events', 'INSERT')
+  and not has_table_privilege('service_role', 'public.owner_agent_task_events', 'UPDATE')
+  and not has_table_privilege('service_role', 'public.owner_agent_task_events', 'DELETE')
+  and has_table_privilege('service_role', 'public.owner_agent_runtime_runs', 'UPDATE')
+  and has_table_privilege('service_role', 'public.owner_agent_scheduler_runs', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.owner_agent_task_events', 'SELECT')
+  and not has_table_privilege('anon', 'public.owner_agent_scheduler_runs', 'SELECT'),
+  'runtime ledgers enforce service-role-only least-privilege grants'
+);
+
+select extensions.ok(
+  has_function_privilege('service_role', 'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.owner_agent_owner_submit_task(uuid,uuid,uuid,text,text,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.owner_agent_owner_transition_task(uuid,uuid,uuid,text,text,text)', 'EXECUTE'),
+  'OWNER task command RPCs are executable only by service_role'
+);
+
+select extensions.ok(
+  (
+    select count(*) = 3
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname = any(array[
+        'owner_agent_task_events', 'owner_agent_runtime_runs', 'owner_agent_scheduler_runs'
+      ])
+      and c.relrowsecurity
+  ),
+  'all OWNER runtime ledgers have row-level security enabled'
 );
 
 delete from auth.users
