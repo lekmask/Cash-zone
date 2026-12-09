@@ -46,7 +46,7 @@ Elles ne sont pas des clés administrateur. Si elles sont externalisées plus ta
 | `OLLAMA_CF_ACCESS_CLIENT_SECRET` | mêmes fonctions | Secret du service token Cloudflare Access |
 | `OWNER_AGENT_ENABLED` | `owner-control-agent` | Valeur texte `true` pour activer l'agent OWNER après vérification |
 | `OWNER_AGENT_ALLOWED_ORIGINS` | `owner-control-agent` | Liste séparée par virgules des origines HTTPS exactes autorisées |
-| `TELEGRAM_BOT_TOKEN` | `telegram-auth` | Jeton privé fourni par BotFather |
+| `TELEGRAM_BOT_TOKEN` | `telegram-auth`, `link-owner-telegram` | Jeton historique BotFather ; fallback temporaire pour `czfr65bot` uniquement |\n| `TELEGRAM_BOT_TOKEN_AGENT_CASHBOT` | `telegram-auth`, `link-owner-telegram` | Jeton privé BotFather du bot principal `@Agent_cashbot` |\n| `TELEGRAM_BOT_TOKEN_CZFR65BOT` | `telegram-auth`, `link-owner-telegram` | Jeton privé BotFather du bot de compatibilité `@Czfr65bot` ; prioritaire sur le jeton historique |
 | `AYET_PUBLISHER_API_KEY` | `ayet-rewards` | Clé éditeur AYET |
 | `OFFERWALL_GG_SECRET_KEY` | `offerwall-gg-rewards` | Secret HMAC Offerwall.GG, serveur uniquement |
 | `AYET_VIDEO_ADSLOT_ID` | `ayet-rewards` | Identifiant d'emplacement vidéo, si utilisé |
@@ -140,3 +140,6 @@ ne les consomme pas : ne pas créer ces secrets sans activer un déploiement Clo
 ### Cloisonnement Blomp (décembre 2026)
 
 Le stockage IA utilise les secrets Edge Functions `AI_BLOMP_ACCESS_KEY_ID`, `AI_BLOMP_SECRET_ACCESS_KEY` et `AI_BLOMP_BUCKET`. Les sauvegardes PostgreSQL utilisent des secrets GitHub Actions distincts `BLOMP_BACKUP_ACCESS_KEY_ID`, `BLOMP_BACKUP_SECRET_ACCESS_KEY` et la variable `BLOMP_BACKUP_BUCKET`. Ne jamais réutiliser les clés entre comptes.
+
+
+Pour le routage à deux bots, les deux fonctions d'authentification utilisent la liste autorisée de `botId` et le jeton serveur correspondant. Aucun de ces trois jetons Telegram ne doit porter le préfixe `VITE_`, apparaître dans le frontend, un dépôt, un journal ou un ticket. La préparation est décrite dans [TELEGRAM-DUAL-BOT-ROLLOUT-2026-12-09.md](./TELEGRAM-DUAL-BOT-ROLLOUT-2026-12-09.md).
