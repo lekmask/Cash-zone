@@ -172,7 +172,7 @@ test("permissions are lease-bound, AAL2-gated and allowlisted on every request",
     workerId: "worker-parent", now: 160, granted: grants, agentEnabled: true, ownerAal2: false
   }), []);
   assert.deepEqual(store.permissions("parent-exec", {
-    workerId: "worker-parent", granted: grants, agentEnabled: true, ownerAal2: true
+    workerId: "worker-parent", now: 160, granted: grants, agentEnabled: true, ownerAal2: true
   }), ["github.read", "project.read"]);
 });
 
