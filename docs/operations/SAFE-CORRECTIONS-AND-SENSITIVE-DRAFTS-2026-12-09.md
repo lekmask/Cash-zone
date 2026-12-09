@@ -452,3 +452,8 @@ Aucun facteur MFA, invitation réelle, rôle, ACL ou donnée de production n'a �
 - Ne pas déclarer les 21 assertions validées avant le résultat final.
 
 Les tests SQL sont uniquement locaux avec identités synthétiques. Le parcours TOTP navigateur réel, les appels HTTP Edge Functions et la liaison Vercel restent des étapes non terminées.
+
+
+## Correction de la suite pgTAP étendue — 9 décembre 2026
+
+La revue statique des 21 assertions supplémentaires de CENTRAL-BLUMP PR #23 a repéré une délimitation dollar-quote incorrecte dans quatre nouveaux cas avant validation. Elle a été corrigée dans le commit `511835d438002efe2afc328faa1a1f847cd94928`. Le résultat 14/14 du jeu initial reste valide. La nouvelle suite de 21 assertions doit encore passer le workflow local; aucun succès n'est revendiqué pour ce nouveau jeu avant résultat CI.
