@@ -45,6 +45,32 @@ Les tests couvrent l'ordre de priorité, la restauration de file, les claims con
 
 **Limites maintenues :** file stockée dans le snapshot local uniquement ; workers dans le même processus ; pas de concurrence inter-processus, d'exécution isolée, de stockage durable transactionnel, de queue réelle ou de service actif. Ces composants restent des simulations de test.
 
+
+## Campagne adversariale locale
+
+Le fichier `scripts/owner-specialist-orchestrator-adversarial.test.mjs` ajoute une campagne dédiée, exécutée par `npm run test:owner-specialist-orchestrator-adversarial` et appelée explicitement dans le workflow de qualité.
+
+La campagne couvre :
+- soumissions simultanées avec la même clé d'idempotence, replays et conflits d'intention ;
+- 12 claims concurrents sur la même révision, puis double lancement worker avec un seul handler ;
+- expiration et reprise d'un lease, refus des écritures et finalisations d'un ancien worker ;
+- worker encore actif au moment d'une expiration de lease, reprise et réinsertion en file ;
+- annulation OWNER pendant un handler asynchrone, avec vérification que son résultat tardif ne ressuscite pas l'exécution ;
+- expiration d'une tâche encore en file sans blocage des tâches suivantes, échéance absolue et absence de réinsertion ;
+- snapshots falsifiés : entrées de file dupliquées, statuts inconnus, contextes malformés, champs de secret et cycles parent-enfant ;
+- annulation sur trois niveaux, révocation des leases, restauration des checkpoints et mémoire isolée ;
+- contournements de permissions, droits dangereux, objets non JSON et clés de pollution de prototype ;
+- garde de source démontrant que le coordinateur n'instancie aucun client externe et n'effectue aucun appel réseau.
+
+Corrections apportées à la suite de ces tests :
+1. validation des champs de cycle de vie, contextes, événements, objets JSON simples, champs sensibles et relations parent-enfant au chargement du snapshot ;
+2. détection explicite des cycles de hiérarchie avant d'accepter un snapshot ;
+3. expiration et retrait des tâches REQUESTED dont la deadline est atteinte, au lieu de laisser une tâche périmée bloquer la file ;
+4. horodatage de finalisation worker contrôlable dans les tests, refus des résultats tardifs et reprise de l'exécution lorsque le lease est perdu ;
+5. détection d'une annulation pendant le handler et interdiction de réactiver l'exécution depuis un résultat tardif.
+
+Les tests de concurrence utilisent des promesses et des barrières asynchrones déterministes. Ils démontrent les garanties du modèle synchrone en processus et les limites de la simulation ; ils ne prouvent pas de verrou distribué, de sandbox de processus, ni de persistance transactionnelle réelle.
+
 ## Contrat cible avant tout runtime réel
 
 Chaque exécution devra recevoir un `execution_id` unique et un `task_id` stable, avec les champs suivants :
