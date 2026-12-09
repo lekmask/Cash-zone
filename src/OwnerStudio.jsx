@@ -333,7 +333,7 @@ export default function OwnerStudio() {
     return () => { alive = false; };
   }, [authState, session?.user?.id]);
 
-  const refreshChat = async () => {
+  const refreshChat = useCallback(async () => {
     if (!supabase || !session?.access_token || !chatConversationId || chatLoading || chatBusy) return;
     setChatLoading(true);
     setChatError("");
@@ -351,7 +351,20 @@ export default function OwnerStudio() {
     } finally {
       setChatLoading(false);
     }
-  };
+  }, [supabase, session?.access_token, chatConversationId, chatLoading, chatBusy]);
+
+  useEffect(() => {
+    if (authState !== "owner" || !chatConversationId) return undefined;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void refreshChat();
+    };
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [authState, chatConversationId, refreshChat]);
 
   const sendToAgent = async (event, suggestedText = null) => {
     event?.preventDefault?.();
