@@ -316,6 +316,70 @@ test("non-JSON objects and prototype-pollution keys are rejected from checkpoint
   }), /unsafe fields/);
 });
 
+test("idempotency index survives snapshot restore and returned snapshots are defensive copies", () => {
+  const store = new LocalDurableRuntimeStore();
+  assert.equal(store.createExecution(root()).ok, true);
+  const externalSnapshot = store.snapshot();
+  const restored = new LocalDurableRuntimeStore(externalSnapshot);
+
+  externalSnapshot.executions[0].taskId = "tampered-after-restore";
+  externalSnapshot.queue.length = 0;
+  assert.equal(restored.getExecution("root").taskId, "root-task");
+  assert.equal(restored.listQueue().length, 1);
+
+  const replay = restored.createExecution(root({ executionId: "new-id-after-restart" }));
+  assert.equal(replay.ok, true);
+  assert.equal(replay.duplicate, true);
+  assert.equal(replay.execution.executionId, "root");
+  assert.equal(restored.snapshot().executions.length, 1);
+
+  const exported = restored.snapshot();
+  exported.executions[0].taskId = "tampered-export";
+  exported.events.length = 0;
+  assert.equal(restored.getExecution("root").taskId, "root-task");
+  assert.ok(restored.eventLog().length > 0);
+});
+
+test("lease expiry is exclusive at the exact boundary for renewals, checkpoints and memory writes", () => {
+  const store = new LocalDurableRuntimeStore();
+  store.createExecution(root());
+  start(store, "root", "boundary-worker", 100, 50);
+
+  assert.equal(store.renewLease("root", {
+    workerId: "boundary-worker", now: 150, leaseMs: 100
+  }).reason, "LEASE_EXPIRED");
+  assert.equal(store.checkpoint("root", {
+    workerId: "boundary-worker", now: 150, checkpointId: "boundary", data: { step: 1 }
+  }).reason, "LEASE_EXPIRED");
+  assert.equal(store.writePrivateMemory("root", {
+    workerId: "boundary-worker", now: 150, key: "boundary", value: "must-not-write"
+  }).reason, "LEASE_EXPIRED");
+  assert.equal(store.readPrivateMemory("root", "boundary", {
+    workerId: "boundary-worker", now: 150
+  }), null);
+
+  const recovered = store.recoverInterrupted({ now: 150, maxAttempts: 3 });
+  assert.deepEqual(recovered.recovered, [{ executionId: "root", action: "REQUEUED", checkpointId: null }]);
+  assert.equal(store.getExecution("root").status, "REQUESTED");
+  assert.deepEqual(store.listQueue().map(item => item.executionId), ["root"]);
+});
+
+test("worker completion exactly at the absolute deadline is rejected and expires the execution", async () => {
+  const store = new LocalDurableRuntimeStore();
+  store.createExecution(root({ deadlineAt: 200 }));
+  const worker = new LocalWorkerSimulator({ workerId: "deadline-boundary-worker", leaseMs: 1_000 });
+  const result = await worker.runOnce(store, {
+    now: 100, clock: () => 200, ...workerAccess,
+    handler: async () => ({ outputRef: "local://must-not-complete" })
+  });
+
+  assert.equal(result.reason, "WORKER_LEASE_LOST");
+  assert.equal(store.getExecution("root").status, "EXPIRED");
+  assert.equal(store.getExecution("root").errorCode, "DEADLINE_EXPIRED");
+  assert.equal(store.getExecution("root").outputRef, null);
+  assert.equal(store.listQueue().length, 0);
+});
+
 test("adversarial source guard proves the coordinator has no external clients or network calls", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../supabase/functions/_shared/owner-specialist-orchestrator.js", import.meta.url), "utf8");
