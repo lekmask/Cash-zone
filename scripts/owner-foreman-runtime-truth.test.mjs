@@ -10,6 +10,9 @@ test("Contremaître reports consultative model analyses separately from autonomo
     read("../src/OwnerStudio.jsx")
   ]);
   assert.match(foreman, /execution_mode: "single_model_serial_consultative"/);
+  assert.match(foreman, /const teamReports = await Promise\.all\(teams\.map/);
+  assert.match(foreman, /Tu es \$\{team\.role\}, responsable spécialisé CASH ZONE/);
+  assert.match(foreman, /execution_mode: "separate_model_call"/);
   assert.match(foreman, /teamLeads: \[\]/);
   assert.match(foreman, /métierAgents: \[\]/);
   assert.match(foreman, /completedSubagents: 0/);
@@ -33,5 +36,5 @@ test("Blomp status distinguishes native S3/Swift from an unconfigured FTP/SFTP g
   assert.match(memoryCloud, /deployment_required: true/);
   assert.match(architecture, /passerelle distincte telle que SFTPGo/);
   assert.match(decision, /serveur FTP\/SFTP natif/i);
-  assert.match(decision, /aucune dépense/i);
+  assert.match(decision, /aucun VPS, abonnement, service payant ou upgrade/i);
 });

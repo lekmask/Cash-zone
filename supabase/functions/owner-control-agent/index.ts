@@ -413,15 +413,25 @@ Deno.serve(async request => {
     ).values()].slice(0, 1);
     const selectedSpecialists = [...selectedPrimary, ...assistantReports].slice(0, 4);
 
-    const teamBrief = teams.map(team =>
-      `## ${team.role}\n${team.tasks.map(([role, task]) => `- ${role}: ${task}`).join("\n")}`
-    ).join("\n\n");
-    const teamReport = await askModel(
-      apiKey, model,
-      `${FOREMAN_RULES} Tu es le responsable de synthèse des équipes CASH ZONE. Analyse en un seul passage tous les périmètres fournis, distingue les faits des hypothèses et n'invente aucune vérification.`,
-      `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nPérimètres des équipes :\n${teamBrief}\n\nProduis une synthèse concise avec preuves, risques et actions sûres.`,
-      1000, controller.signal, requestSemaphore, authToken
-    );
+    // Each team lead receives its own model call. The shared semaphore serializes
+    // calls in zero-cost mode; these are consultative prompts, not autonomous runtimes.
+    const teamReports = await Promise.all(teams.map(async team => {
+      try {
+        const report = await askModel(
+          apiKey, model,
+          `${FOREMAN_RULES} Tu es ${team.role}, responsable spécialisé CASH ZONE. Analyse uniquement ton périmètre, distingue les faits vérifiés des hypothèses et n'invente aucune vérification. Tu es consultatif et en lecture seule.`,
+          `Demande OWNER :\n${prompt.trim()}\n\nInspection architecture/base de données :\n${architectureReport}\n\nMissions de ton équipe :\n${team.tasks.map(([role, task]) => `- ${role}: ${task}`).join("\n")}\n\nRetourne constats, risques, incertitudes, dépendances et actions sûres.`,
+          500, controller.signal, requestSemaphore, authToken
+        );
+        return { role: team.role, report, agents: [{ role: team.role, ok: true }] };
+      } catch (error) {
+        return {
+          role: team.role,
+          report: error instanceof Error ? `Équipe indisponible : ${error.message}` : "Équipe indisponible",
+          agents: [{ role: team.role, ok: false }]
+        };
+      }
+    }));
     const permittedSpecialists: DynamicSpecialist[] = [];
     for (const specialist of selectedSpecialists) {
       await requireAgentPermission(adminClient, canonicalOwnerId, specialist.slug, "models.select");
@@ -435,7 +445,6 @@ Deno.serve(async request => {
           1000, controller.signal, requestSemaphore, authToken
         )
       : "Aucun spécialiste métier supplémentaire n'est activé ou autorisé.";
-    const teamReports = [{ role: "Responsables consolidés", report: teamReport, agents: [{ role: "Analyse multi-équipe consolidée", ok: true }] }];
     const specialistReports = permittedSpecialists.length
       ? [{ role: "Spécialistes métiers consolidés", task: "Analyse groupée des domaines autorisés", text: specialistText, ok: true }]
       : [];
@@ -463,10 +472,10 @@ Deno.serve(async request => {
       }
     }
 
-    const completedConsultativeAnalyses = teamReports.reduce((count, team) =>
-      count + team.agents.filter(agent => agent.ok).length, 0)
+    const completedTeamLeads = teamReports.filter(team => team.agents.every(agent => agent.ok)).length;
+    const completedConsultativeAnalyses = completedTeamLeads
       + specialistReports.filter(agent => agent.ok).length;
-    const totalConsultativeAnalyses = 1 + (specialistReports.length > 0 ? 1 : 0);
+    const totalConsultativeAnalyses = teams.length + (specialistReports.length > 0 ? 1 : 0);
     return json(200, {
       text: finalText,
       conversation_id: triggerSource === "owner_action" ? conversationId : null,
@@ -481,11 +490,15 @@ Deno.serve(async request => {
       hierarchy: {
         foreman: "OWNER Foreman",
         execution_mode: "single_model_serial_consultative",
-        teamLeads: [],
+        teamLeads: teamReports.map(team => ({
+          role: team.role,
+          execution_mode: "separate_model_call",
+          ok: team.agents.every(agent => agent.ok)
+        })),
         métierAgents: [],
         teamAnalyses: teamReports.map(team => ({
           role: team.role,
-          execution_mode: "shared_model_prompt",
+          execution_mode: "separate_model_call",
           ok: team.agents.every(agent => agent.ok)
         })),
         specialistProfilesAnalysed: permittedSpecialists.map(specialist => ({
