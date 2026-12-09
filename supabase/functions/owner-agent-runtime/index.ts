@@ -162,10 +162,11 @@ Deno.serve(async request => {
     return json(503, { error: "Registre d'idempotence indisponible." }, "RUNTIME_LEDGER_UNAVAILABLE");
   }
   const markRun = async (status: string, taskId: string | null = null, errorCode: string | null = null) => {
-    await admin.from("owner_agent_runtime_runs").update({
+    const { error } = await admin.from("owner_agent_runtime_runs").update({
       status, task_id: taskId, error_code: errorCode,
       finished_at: status === "STARTED" ? null : new Date().toISOString()
     }).eq("invocation_id", requestId);
+    return !error;
   };
   let environmentContext: Awaited<ReturnType<typeof fetchOwnerEnvironmentContext>>;
   try {
@@ -288,9 +289,26 @@ Deno.serve(async request => {
       await markRun("FAILED", task.id, "RUNTIME_LEASE_LOST");
       return json(409, { error: "Bail expiré avant l'enregistrement du résultat.", task_id: task.id }, "RUNTIME_LEASE_LOST");
     }
-    await event("TASK_COMPLETED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { mode: result.mode });
-    await event("RESULT_DELIVERED", "WORKER", "owner-agent-runtime", { destination: "shared_owner_command_journal" });
-    await markRun("COMPLETED", task.id);
+    // The task is already durably COMPLETED. Final audit writes are best-effort:
+    // an audit outage must never send a completed task through the FAILED/retry path.
+    try {
+      await event("TASK_COMPLETED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { mode: result.mode });
+      await event("RESULT_DELIVERED", "WORKER", "owner-agent-runtime", { destination: "shared_owner_command_journal" });
+      const runMarked = await markRun("COMPLETED", task.id);
+      if (!runMarked) {
+        return json(200, {
+          ok: true, task_id: task.id, status: "COMPLETED", agent_key: agentKey, mode: result.mode,
+          audit_status: "INCOMPLETE", audit_error: "RUNTIME_LEDGER_FINALIZATION_FAILED"
+        });
+      }
+    } catch (auditError) {
+      const auditCode = auditError instanceof Error ? auditError.message.slice(0, 80) : "RUNTIME_AUDIT_FINALIZATION_FAILED";
+      await markRun("FAILED", task.id, auditCode);
+      return json(200, {
+        ok: true, task_id: task.id, status: "COMPLETED", agent_key: agentKey, mode: result.mode,
+        audit_status: "INCOMPLETE", audit_error: auditCode
+      });
+    }
     return json(200, { ok: true, task_id: task.id, status: "COMPLETED", agent_key: agentKey, mode: result.mode });
   } catch (error) {
     const code = error instanceof Error ? error.message.slice(0, 80) : "RUNTIME_EXECUTION_FAILED";
