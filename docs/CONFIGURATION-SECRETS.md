@@ -65,7 +65,7 @@ Ne pas tenter de remplacer les secrets système réservés. Le code des agents a
 
 ### Correspondance fonctions / configuration
 
-- `telegram-auth` : `TELEGRAM_BOT_TOKEN_AGENT_CASHBOT` et `TELEGRAM_BOT_TOKEN_CZFR65BOT` + variables système Supabase. `TELEGRAM_BOT_TOKEN` reste un fallback de compatibilité temporaire pour `czfr65bot` uniquement. Aucun token n'est une variable `VITE_`. Voir [le plan de déploiement Telegram à deux bots](./TELEGRAM-DUAL-BOT-ROLLOUT-2026-12-09.md).
+- `telegram-auth` et `link-owner-telegram` : `TELEGRAM_BOT_TOKEN_AGENT_CASHBOT` et `TELEGRAM_BOT_TOKEN_CZFR65BOT` + variables système Supabase. `TELEGRAM_BOT_TOKEN` reste un fallback de compatibilité temporaire pour `czfr65bot` uniquement. Aucun token n'est une variable `VITE_`. Voir [le plan de déploiement Telegram à deux bots](./TELEGRAM-DUAL-BOT-ROLLOUT-2026-12-09.md).
 - `ayet-rewards` : `AYET_PUBLISHER_API_KEY`, emplacements AYET si activés + variables système Supabase.
 - `offerwall-gg-rewards` : `OFFERWALL_GG_SECRET_KEY` + variables système Supabase. La clé publique `VITE_OFFERWALL_GG_PUBLIC_KEY` est une variable de build, jamais un secret. Le gestionnaire OWNER sait maintenant administrer ce secret, avec MFA AAL2 récent obligatoire.
 - `private-chat` : `AI_PROVIDER`, `AI_MODEL`, puis les secrets spécifiques au fournisseur sélectionné + URL et clé publique Supabase ; exige OWNER AAL2.
