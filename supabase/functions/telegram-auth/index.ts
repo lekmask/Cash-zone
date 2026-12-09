@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { validateTelegramInitData } from "../_shared/telegram-init-data.ts";
+import { resolveTelegramBotToken } from "../_shared/telegram-bot-config.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
@@ -31,28 +32,42 @@ Deno.serve(async request => {
   }
   if (request.method !== "POST") return jsonResponse(405, { error: "Méthode non autorisée." });
 
-  const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!botToken || !supabaseUrl || !serviceRoleKey) {
+  if (!supabaseUrl || !serviceRoleKey) {
     console.error("Telegram authentication is missing required server configuration.");
     return jsonResponse(503, { error: "La connexion Telegram n’est pas configurée côté serveur." });
   }
 
   let initData: string;
+  let requestedBotId: unknown;
   try {
     const body = await request.json();
     if (typeof body?.initData !== "string") {
       return jsonResponse(400, { error: "Données Telegram manquantes." });
     }
     initData = body.initData;
+    requestedBotId = body.botId;
   } catch {
     return jsonResponse(400, { error: "Requête JSON invalide." });
   }
 
+  const botResolution = resolveTelegramBotToken(requestedBotId, {
+    TELEGRAM_BOT_TOKEN_AGENT_CASHBOT: Deno.env.get("TELEGRAM_BOT_TOKEN_AGENT_CASHBOT"),
+    TELEGRAM_BOT_TOKEN_CZFR65BOT: Deno.env.get("TELEGRAM_BOT_TOKEN_CZFR65BOT"),
+    TELEGRAM_BOT_TOKEN: Deno.env.get("TELEGRAM_BOT_TOKEN")
+  });
+  if (!botResolution.ok) {
+    if (botResolution.reason === "unknown_bot") {
+      return jsonResponse(400, { error: "Bot Telegram non autorisé." });
+    }
+    console.error("Telegram authentication is missing a token for the selected bot.");
+    return jsonResponse(503, { error: "Le bot Telegram sélectionné n’est pas configuré côté serveur." });
+  }
+
   let telegramData;
   try {
-    telegramData = await validateTelegramInitData(initData, botToken);
+    telegramData = await validateTelegramInitData(initData, botResolution.token);
   } catch (error) {
     console.error("Telegram initData validation failed.", error);
     return jsonResponse(500, { error: "La validation Telegram a échoué." });
@@ -170,6 +185,7 @@ Deno.serve(async request => {
   return jsonResponse(200, {
     user_id: userId,
     email,
-    token_hash: linkData.properties.hashed_token
+    token_hash: linkData.properties.hashed_token,
+    bot_id: botResolution.botId
   });
 });
