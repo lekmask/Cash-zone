@@ -43,8 +43,8 @@ Deno.serve(async request => {
   let requestedBotId: unknown;
   try {
     const body = await request.json();
-    if (typeof body?.initData !== "string") {
-      return jsonResponse(400, { error: "Données Telegram manquantes." });
+    if (typeof body?.initData !== "string" || body.initData.length > 8192) {
+      return jsonResponse(400, { error: "Données Telegram manquantes ou invalides." });
     }
     initData = body.initData;
     requestedBotId = body.botId;
