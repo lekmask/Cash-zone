@@ -6,6 +6,7 @@ import {
   renewExecutionLease,
   transitionExecution,
   retryExecution,
+  expireExecution,
   leaseIsExpired,
   filterExecutionPermissions
 } from "../supabase/functions/_shared/owner-specialist-runtime.js";
@@ -80,6 +81,21 @@ test("lifecycle requires a persisted output reference before success", () => {
   assert.deepEqual(transitionExecution(done.execution, { to: "FAILED", now: 301, workerId: "worker-a" }), {
     ok: false, reason: "INVALID_TRANSITION"
   });
+});
+
+test("expired lease and deadline are finalized without requiring the stale worker", () => {
+  const claimed = claimExecution(create(), { workerId: "worker-a", now: 200, leaseMs: 100 }).execution;
+  const leaseExpired = expireExecution(claimed, 300);
+  assert.equal(leaseExpired.ok, true);
+  assert.equal(leaseExpired.execution.status, "EXPIRED");
+  assert.equal(leaseExpired.execution.errorCode, "LEASE_EXPIRED");
+  assert.equal(leaseExpired.execution.leaseOwner, null);
+  assert.deepEqual(expireExecution(claimed, 250), { ok: false, reason: "NOT_EXPIRED" });
+
+  const longLease = claimExecution(create({ deadlineAt: 350 }), { workerId: "worker-b", now: 200, leaseMs: 500 }).execution;
+  const deadlineExpired = expireExecution(longLease, 350);
+  assert.equal(deadlineExpired.execution.errorCode, "DEADLINE_EXPIRED");
+  assert.equal(deadlineExpired.execution.status, "EXPIRED");
 });
 
 test("failure retry is bounded, idempotency key is preserved, and deadline is enforced", () => {
