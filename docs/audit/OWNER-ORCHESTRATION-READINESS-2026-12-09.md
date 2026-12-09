@@ -88,6 +88,23 @@ Le tableau de bord Gouverneur affiche la prévisualisation et demande une confir
 
 Le Gouverneur permet de choisir iPhone SE ou iPhone 13. Le serveur accepte uniquement `iphone-se`, `iphone-13` ou `unknown` comme étiquette déclarative pour le journal. Cette étiquette n'est jamais une preuve d'identité et ne contrôle ni permission, ni routage, ni exécution. L'authentification repose toujours sur la session OWNER AAL2 et les contrôles serveur.
 
+## Accès aux données depuis les iPhone — correction préparée
+
+L'audit du frontend a trouvé des accès directs à des tables et RPC Supabase depuis les consoles OWNER :
+- `OwnerStudio` lisait `profiles` et `assistant_messages`, appelait `get_or_create_assistant_conversation` et utilisait Realtime.
+- `AICommandCenter` lisait et écrivait `owner_agent_runtime_settings`.
+
+Ces accès ont été retirés de la source de branche :
+- identité OWNER via `ai-permission-control` action `identity` ;
+- réglages runtime via `runtime_settings_get` et `runtime_settings_save`, avec AAL2 et AAL2 récent pour l'écriture ;
+- initialisation et historique du chat Contremaître via `owner-agent-command` actions `chat_initialize` et `chat_history` ;
+- soumission du chat via `owner-control-agent`, qui persiste les messages côté serveur ;
+- tâches et journal via `owner-agent-command`.
+
+Vérification statique sur les fichiers actuels : aucun appel `supabase.from(...)`, `supabase.rpc(...)` ou `supabase.channel(...)` ne reste dans `OwnerStudio.jsx`, et aucun `supabase.from(...)` ne reste dans `AICommandCenter.jsx`. L'authentification Supabase et les appels Edge Function restent côté client. Les nouveaux endpoints sont des changements de branche, pas des déploiements.
+
+La fonction `ai-permission-control` actuellement déployée en production est v6 et ne contient pas encore les nouvelles actions `identity` et `runtime_settings_get/save`. `owner-agent-command` n'est pas déployée. Le frontend ne doit donc pas être publié avant le déploiement vérifié de ces endpoints. Ordre de livraison préparé : migration approuvée, Edge Functions, runtime/Workers contrôlés, puis frontend.
+
 ## Contrôles de sécurité Supabase
 
 Dernier contrôle Advisor :
