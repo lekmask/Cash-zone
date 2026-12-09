@@ -92,8 +92,8 @@ test("each child has a separate private memory namespace and receives only expli
   assert.equal(store.writePrivateMemory("child-exec", {
     workerId: "worker-child", now: 160, key: "notes", value: { plan: "child-only note" }
   }).ok, true);
-  assert.deepEqual(store.readPrivateMemory("parent-exec", "notes", { workerId: "worker-parent" }), { plan: "private parent note" });
-  assert.deepEqual(store.readPrivateMemory("child-exec", "notes", { workerId: "worker-child" }), { plan: "child-only note" });
+  assert.deepEqual(store.readPrivateMemory("parent-exec", "notes", { workerId: "worker-parent", now: 170 }), { plan: "private parent note" });
+  assert.deepEqual(store.readPrivateMemory("child-exec", "notes", { workerId: "worker-child", now: 170 }), { plan: "child-only note" });
   assert.equal(store.readPrivateMemory("parent-exec", "notes", { workerId: "worker-child" }), null);
   assert.deepEqual(store.readSharedInputs("child-exec", { workerId: "worker-child" }), {});
 
