@@ -1,0 +1,294 @@
+/**
+ * Local deterministic parent/child coordinator with snapshot/restore.
+ *
+ * The synchronous revision check simulates compare-and-swap in one JS
+ * process. JSON snapshots simulate durable restart/recovery in tests only.
+ * This is NOT a cross-process atomic store, production queue or auth boundary.
+ */
+import {
+  createExecutionEnvelope,
+  claimExecution,
+  renewExecutionLease,
+  transitionExecution,
+  expireExecution,
+  filterExecutionPermissions
+} from "./owner-specialist-runtime.js";
+
+const SNAPSHOT_VERSION = 1;
+const ACTIVE = new Set(["CLAIMED", "RUNNING"]);
+const TERMINAL = new Set(["SUCCEEDED", "FAILED", "CANCELLED", "EXPIRED"]);
+const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
+const text = (value, field) => {
+  if (typeof value !== "string" || !value.trim()) throw new TypeError(`${field} must be non-empty`);
+  return value.trim();
+};
+
+function emptyState() {
+  return { schemaVersion: SNAPSHOT_VERSION, revision: 0, executions: [], contexts: [], events: [] };
+}
+
+function validateSnapshot(snapshot) {
+  if (!snapshot || snapshot.schemaVersion !== SNAPSHOT_VERSION ||
+      !Number.isSafeInteger(snapshot.revision) || snapshot.revision < 0 ||
+      !Array.isArray(snapshot.executions) || !Array.isArray(snapshot.contexts) ||
+      !Array.isArray(snapshot.events)) {
+    throw new TypeError("Invalid local runtime snapshot");
+  }
+  const ids = new Set();
+  const idempotency = new Set();
+  for (const execution of snapshot.executions) {
+    if (!execution?.executionId || ids.has(execution.executionId)) throw new TypeError("Duplicate or missing executionId");
+    ids.add(execution.executionId);
+    const key = `${execution.ownerId}:${execution.idempotencyKey}`;
+    if (idempotency.has(key)) throw new TypeError("Duplicate idempotency key in snapshot");
+    idempotency.add(key);
+  }
+  for (const context of snapshot.contexts) {
+    if (!ids.has(context.executionId)) throw new TypeError("Orphan execution context");
+  }
+}
+
+function assertJsonSafe(value, depth = 0) {
+  if (depth > 12) throw new RangeError("Payload nesting exceeds limit");
+  if (value === null || ["string", "boolean"].includes(typeof value)) return;
+  if (typeof value === "number" && Number.isFinite(value)) return;
+  if (Array.isArray(value)) {
+    if (value.length > 500) throw new RangeError("Payload array exceeds limit");
+    value.forEach(item => assertJsonSafe(item, depth + 1));
+    return;
+  }
+  if (typeof value !== "object") throw new TypeError("Payload must be JSON data");
+  const entries = Object.entries(value);
+  if (entries.length > 100) throw new RangeError("Payload object exceeds limit");
+  for (const [key, item] of entries) {
+    if (/secret|password|credential|api[_-]?key|access[_-]?token|refresh[_-]?token/i.test(key)) {
+      throw new TypeError("Sensitive fields cannot enter runtime context");
+    }
+    assertJsonSafe(item, depth + 1);
+  }
+}
+
+export class LocalDurableRuntimeStore {
+  #state;
+  #idempotency;
+
+  constructor(snapshot = null) {
+    this.#state = snapshot ? clone(snapshot) : emptyState();
+    validateSnapshot(this.#state);
+    this.#idempotency = new Map(this.#state.executions.map(item => [
+      `${item.ownerId}:${item.idempotencyKey}`, item.executionId
+    ]));
+  }
+
+  get revision() { return this.#state.revision; }
+
+  snapshot() { return clone(this.#state); }
+
+  #commit(expectedRevision, mutate) {
+    if (expectedRevision !== this.#state.revision) return { ok: false, reason: "REVISION_CONFLICT", revision: this.#state.revision };
+    const next = clone(this.#state);
+    const result = mutate(next);
+    if (result?.ok === false) return result;
+    next.revision += 1;
+    validateSnapshot(next);
+    this.#state = next;
+    this.#idempotency = new Map(next.executions.map(item => [
+      `${item.ownerId}:${item.idempotencyKey}`, item.executionId
+    ]));
+    return { ...result, revision: next.revision };
+  }
+
+  getExecution(executionId) {
+    const found = this.#state.executions.find(item => item.executionId === executionId);
+    return found ? clone(found) : null;
+  }
+
+  listChildren(parentExecutionId) {
+    return clone(this.#state.executions.filter(item => item.parentExecutionId === parentExecutionId));
+  }
+
+  createExecution(input, expectedRevision = this.revision) {
+    const idempotencyKey = text(input?.idempotencyKey, "idempotencyKey");
+    const lookup = `${text(input.ownerId, "ownerId")}:${idempotencyKey}`;
+    const existingId = this.#idempotency.get(lookup);
+    if (existingId) return { ok: true, duplicate: true, execution: this.getExecution(existingId), revision: this.revision };
+
+    const envelope = createExecutionEnvelope(input);
+    const parentExecutionId = input.parentExecutionId == null ? null : text(input.parentExecutionId, "parentExecutionId");
+    if (parentExecutionId) {
+      const parent = this.getExecution(parentExecutionId);
+      if (!parent || !ACTIVE.has(parent.status) || parent.status !== "RUNNING") {
+        return { ok: false, reason: "PARENT_NOT_RUNNING" };
+      }
+      if (parent.ownerId !== envelope.ownerId || parent.missionId !== envelope.missionId ||
+          parent.agentKey !== envelope.parentAgentKey || parent.executionId === envelope.executionId) {
+        return { ok: false, reason: "PARENT_SCOPE_MISMATCH" };
+      }
+    } else if (envelope.parentAgentKey) {
+      return { ok: false, reason: "PARENT_EXECUTION_REQUIRED" };
+    }
+
+    const execution = Object.freeze({ ...envelope, parentExecutionId });
+    const result = this.#commit(expectedRevision, state => {
+      if (state.executions.some(item => item.executionId === execution.executionId)) {
+        return { ok: false, reason: "EXECUTION_ID_EXISTS" };
+      }
+      state.executions.push(execution);
+      state.contexts.push({ executionId: execution.executionId, privateMemory: {}, sharedInputs: {}, checkpoint: null });
+      state.events.push({ type: "EXECUTION_REQUESTED", executionId: execution.executionId, at: execution.createdAt });
+      return { ok: true, duplicate: false, execution: clone(execution) };
+    });
+    return result;
+  }
+
+  claim(executionId, options, expectedRevision = this.revision) {
+    return this.#commit(expectedRevision, state => {
+      const index = state.executions.findIndex(item => item.executionId === executionId);
+      if (index < 0) return { ok: false, reason: "EXECUTION_NOT_FOUND" };
+      const claimed = claimExecution(state.executions[index], options);
+      if (!claimed.ok) return claimed;
+      state.executions[index] = claimed.execution;
+      state.events.push({ type: "EXECUTION_CLAIMED", executionId, workerId: options.workerId, attempt: claimed.execution.attempt, at: options.now });
+      return { ok: true, execution: clone(claimed.execution) };
+    });
+  }
+
+  start(executionId, options, expectedRevision = this.revision) {
+    return this.#transition(executionId, { ...options, to: "RUNNING" }, expectedRevision);
+  }
+
+  transition(executionId, options, expectedRevision = this.revision) {
+    return this.#transition(executionId, options, expectedRevision);
+  }
+
+  #transition(executionId, options, expectedRevision) {
+    return this.#commit(expectedRevision, state => {
+      const index = state.executions.findIndex(item => item.executionId === executionId);
+      if (index < 0) return { ok: false, reason: "EXECUTION_NOT_FOUND" };
+      const changed = transitionExecution(state.executions[index], options);
+      if (!changed.ok) return changed;
+      state.executions[index] = changed.execution;
+      state.events.push({ type: `EXECUTION_${options.to}`, executionId, workerId: options.workerId, at: options.now });
+      return { ok: true, execution: clone(changed.execution) };
+    });
+  }
+
+  renewLease(executionId, options, expectedRevision = this.revision) {
+    return this.#commit(expectedRevision, state => {
+      const index = state.executions.findIndex(item => item.executionId === executionId);
+      if (index < 0) return { ok: false, reason: "EXECUTION_NOT_FOUND" };
+      const renewed = renewExecutionLease(state.executions[index], options);
+      if (!renewed.ok) return renewed;
+      state.executions[index] = renewed.execution;
+      state.events.push({ type: "LEASE_RENEWED", executionId, workerId: options.workerId, at: options.now });
+      return { ok: true, execution: clone(renewed.execution) };
+    });
+  }
+
+  checkpoint(executionId, { workerId, now, checkpointId, data }, expectedRevision = this.revision) {
+    text(checkpointId, "checkpointId");
+    assertJsonSafe(data);
+    return this.#commit(expectedRevision, state => {
+      const execution = state.executions.find(item => item.executionId === executionId);
+      if (!execution) return { ok: false, reason: "EXECUTION_NOT_FOUND" };
+      if (execution.status !== "RUNNING") return { ok: false, reason: "NOT_RUNNING" };
+      if (execution.leaseOwner !== workerId) return { ok: false, reason: "LEASE_OWNER_MISMATCH" };
+      if (execution.leaseExpiresAt == null || execution.leaseExpiresAt <= now) return { ok: false, reason: "LEASE_EXPIRED" };
+      const context = state.contexts.find(item => item.executionId === executionId);
+      context.checkpoint = { checkpointId, at: now, data: clone(data) };
+      state.events.push({ type: "CHECKPOINT_SAVED", executionId, checkpointId, at: now });
+      return { ok: true, checkpoint: clone(context.checkpoint) };
+    });
+  }
+
+  readCheckpoint(executionId) {
+    const context = this.#state.contexts.find(item => item.executionId === executionId);
+    return context?.checkpoint ? clone(context.checkpoint) : null;
+  }
+
+  writePrivateMemory(executionId, { workerId, now, key, value }, expectedRevision = this.revision) {
+    text(key, "key");
+    assertJsonSafe(value);
+    return this.#commit(expectedRevision, state => {
+      const execution = state.executions.find(item => item.executionId === executionId);
+      if (!execution || execution.status !== "RUNNING") return { ok: false, reason: "NOT_RUNNING" };
+      if (execution.leaseOwner !== workerId) return { ok: false, reason: "LEASE_OWNER_MISMATCH" };
+      if (execution.leaseExpiresAt == null || execution.leaseExpiresAt <= now) return { ok: false, reason: "LEASE_EXPIRED" };
+      const context = state.contexts.find(item => item.executionId === executionId);
+      context.privateMemory[key] = clone(value);
+      return { ok: true };
+    });
+  }
+
+  readPrivateMemory(executionId, key) {
+    const context = this.#state.contexts.find(item => item.executionId === executionId);
+    return context && Object.hasOwn(context.privateMemory, key) ? clone(context.privateMemory[key]) : null;
+  }
+
+  shareExplicitInput(parentExecutionId, childExecutionId, { workerId, now, key, value }, expectedRevision = this.revision) {
+    text(key, "key");
+    assertJsonSafe(value);
+    return this.#commit(expectedRevision, state => {
+      const parent = state.executions.find(item => item.executionId === parentExecutionId);
+      const child = state.executions.find(item => item.executionId === childExecutionId);
+      if (!parent || !child || child.parentExecutionId !== parentExecutionId) return { ok: false, reason: "PARENT_CHILD_MISMATCH" };
+      if (parent.status !== "RUNNING" || parent.leaseOwner !== workerId) return { ok: false, reason: "PARENT_LEASE_OWNER_MISMATCH" };
+      if (parent.leaseExpiresAt == null || parent.leaseExpiresAt <= now) return { ok: false, reason: "LEASE_EXPIRED" };
+      const childContext = state.contexts.find(item => item.executionId === childExecutionId);
+      childContext.sharedInputs[key] = clone(value);
+      state.events.push({ type: "EXPLICIT_INPUT_SHARED", executionId: childExecutionId, parentExecutionId, key, at: now });
+      return { ok: true };
+    });
+  }
+
+  readSharedInputs(executionId) {
+    const context = this.#state.contexts.find(item => item.executionId === executionId);
+    return context ? clone(context.sharedInputs) : null;
+  }
+
+  permissions(executionId, { workerId, granted, agentEnabled, ownerAal2 }) {
+    const execution = this.getExecution(executionId);
+    if (!execution || !ACTIVE.has(execution.status) || execution.leaseOwner !== workerId) return [];
+    return filterExecutionPermissions({ granted, agentEnabled, ownerAal2 });
+  }
+
+  recoverInterrupted({ now, maxAttempts = 3 }, expectedRevision = this.revision) {
+    return this.#commit(expectedRevision, state => {
+      const recovered = [];
+      for (let index = 0; index < state.executions.length; index += 1) {
+        const execution = state.executions[index];
+        if (!ACTIVE.has(execution.status)) continue;
+        if (now < execution.deadlineAt && execution.leaseExpiresAt != null && execution.leaseExpiresAt > now) continue;
+        if (now >= execution.deadlineAt) {
+          const expired = expireExecution(execution, now);
+          if (expired.ok) {
+            state.executions[index] = expired.execution;
+            state.events.push({ type: "EXECUTION_EXPIRED", executionId: execution.executionId, at: now });
+            recovered.push({ executionId: execution.executionId, action: "EXPIRED" });
+          }
+          continue;
+        }
+        const context = state.contexts.find(item => item.executionId === execution.executionId);
+        if (execution.attempt >= maxAttempts) {
+          const expired = expireExecution(execution, now);
+          state.executions[index] = expired.execution;
+          state.events.push({ type: "RETRY_LIMIT_REACHED", executionId: execution.executionId, at: now });
+          recovered.push({ executionId: execution.executionId, action: "RETRY_LIMIT_REACHED" });
+          continue;
+        }
+        state.executions[index] = Object.freeze({
+          ...execution, status: "REQUESTED", leaseOwner: null, leaseExpiresAt: null,
+          startedAt: null, finishedAt: null, outputRef: null, errorCode: null
+        });
+        state.events.push({
+          type: "EXECUTION_RECOVERED", executionId: execution.executionId,
+          checkpointId: context?.checkpoint?.checkpointId ?? null, at: now
+        });
+        recovered.push({ executionId: execution.executionId, action: "REQUEUED", checkpointId: context?.checkpoint?.checkpointId ?? null });
+      }
+      return { ok: true, recovered };
+    });
+  }
+
+  eventLog() { return clone(this.#state.events); }
+}
