@@ -1,0 +1,2519 @@
+{
+  "generated_at": "2026-12-06T05:36:13Z",
+  "source_commit": "febc1d86bfe7947e118b78c544b4cafa33b2fdb2",
+  "workflow_run_id": 47613855068,
+  "job_id": 145969403609,
+  "workflow_url": "https://github.com/lekmask/Cash-zone/actions/runs/47613855068",
+  "method": "Static JSX/TSX source scan; handler expressions are extracted heuristically from JSX attributes. This is an inventory, not runtime proof.",
+  "summary": {
+    "files_scanned": 12,
+    "native_interactive_elements": 358,
+    "event_handlers": 309,
+    "event_counts": {
+      "Click": 192,
+      "Change": 80,
+      "Notice": 6,
+      "Navigate": 1,
+      "Submit": 28,
+      "MouseDown": 2
+    },
+    "action_type_counts": {
+      "function_or_prop_reference": 91,
+      "inline_callback": 218
+    },
+    "empty_handlers": 0,
+    "review_warnings": 0
+  },
+  "handlers": [
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 167,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "save"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 167,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "publishServerPolicy"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 170,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSection(\"org\")"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 171,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSection(\"permissions\")"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 172,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSection(\"links\")"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 173,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSection(\"inventory\")"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 178,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSelectedNode(id)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 179,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSelectedNode(id)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 181,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSelectedNode(id)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 183,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSelectedNode(\"system-cartographer\")"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 184,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSelectedNode(\"blomp-memory-manager\")"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 185,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSelectedNode(\"execution-integration-main\")"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 185,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSelectedNode(\"assistant-supabase-integration\")"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 187,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>{setSelectedAgent(agent.agent_key);setSection(\"permissions\");}"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 191,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>refreshServerPolicy(true)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 191,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "publishServerPolicy"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 192,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setSelectedAgent(e.target.value)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 196,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>{setGrants(v=>({...v,[selectedAgent]:[]}));setMessage(\"Tous les droits locaux de cet agent ont été retirés. Publie ensuite pour appliquer le changement.\");}"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 198,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setPermissionSearch(e.target.value)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 199,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setCriticalOnly(e.target.checked)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 200,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setPermissionPreset(e.target.value)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 200,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>applyPreset(permissionPreset)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 202,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>toggleGrant(id,e.target.checked)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 206,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setFrom(e.target.value)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 206,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setTo(e.target.value)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 206,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setLinkLabel(e.target.value)"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 206,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "addLink"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 206,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "checks"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 207,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setLinks(v=>v.filter(x=>x.id!==link.id))"
+    },
+    {
+      "file": "src/AIArchitecture.jsx",
+      "line": 209,
+      "event": "Notice",
+      "action_type": "function_or_prop_reference",
+      "action": "onNotice"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 414,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "exportConfig"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 414,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "save"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 426,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setTab(id)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 431,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event=>setTab(event.target.value)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 441,
+      "event": "Navigate",
+      "action_type": "function_or_prop_reference",
+      "action": "setTab"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 443,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setTab(\"bots\")"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 472,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setServerRegistryMessage(\"Actualisation du registre…\"); setServerRegistryRefresh(value => value + 1); }"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 480,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "syncAgentRegistry"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 481,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "runCartographerInspection"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 482,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setTab(\"architecture\")"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 483,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setTab(\"bots\")"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 486,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setTab(\"bots\")"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 487,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>{setSelectedBot(bot.id);setTab(\"bots\")}"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 492,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setShowCreate(v=>!v)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 493,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setNewBotName(e.target.value)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 493,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "addBot"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 494,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setFilter(e.target.value)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 494,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSelectedBot(bot.id)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 495,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>toggleBot(selected.id)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 496,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSelected({name:e.target.value})"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 497,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSelected({role:e.target.value})"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 498,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSelected({model:e.target.value})"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 499,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSelected({memory:e.target.value})"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 501,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSelected({autonomy:e.target.value})"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 502,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSelected({priority:e.target.value})"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 503,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSelected({approvalRequired:e.target.checked})"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 506,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "runCartographerInspection"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 511,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSelected({tools:e.target.checked?[...selected.tools,tool]:selected.tools.filter(t=>t!==tool)})"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 512,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>{if(window.confirm(\"Supprimer cet agent de la configuration locale ?\")){setBots(current=>current.filter(bot=>bot.id!==selected.id));setSelectedBot(bots.find(bot=>bot.id!==selec"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 519,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(\"model\",e.target.value)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 520,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(\"creativity\",Number(e.target.value))"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 521,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(\"responseSpeed\",Number(e.target.value))"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 522,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(\"memoryMode\",e.target.value)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 523,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(\"maxParallel\",Number(e.target.value))"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 524,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(\"dailyBudget\",Number(e.target.value))"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 529,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "saveServerLimit"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 533,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(key,e.target.checked)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 538,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setWorkflows(current=>current.map(item=>item.id===flow.id?{...item,enabled:e.target.checked}:item))"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 542,
+      "event": "Notice",
+      "action_type": "function_or_prop_reference",
+      "action": "record"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 544,
+      "event": "Notice",
+      "action_type": "function_or_prop_reference",
+      "action": "record"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 546,
+      "event": "Notice",
+      "action_type": "function_or_prop_reference",
+      "action": "record"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 578,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "startMfaEnrollment"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 583,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setMfaCode(e.target.value.replace(/\\D/g,\"\").slice(0,6))"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 584,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "verifyMfaEnrollment"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 588,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(key,e.target.checked)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 594,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(\"theme\",e.target.value)"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 594,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(\"maxParallel\",Math.min(2, Math.max(1, Number(e.target.value) || 2)))"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 594,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateSetting(\"dailyBudget\",Number(e.target.value))"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 595,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "copyConfig"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 595,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "exportConfig"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 595,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>{if(window.confirm(\"Réinitialiser les paramètres locaux de la console ?\")){clearConfig();setBots(DEFAULT_BOTS);setWorkflows([]);record(\"Configuration locale réinitialisée.\")}}"
+    },
+    {
+      "file": "src/AICommandCenter.jsx",
+      "line": 602,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setNotice(\"\")"
+    },
+    {
+      "file": "src/AIMemory.jsx",
+      "line": 110,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "refresh"
+    },
+    {
+      "file": "src/AIMemory.jsx",
+      "line": 113,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setAgent(event.target.value)"
+    },
+    {
+      "file": "src/AIMemory.jsx",
+      "line": 124,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "save"
+    },
+    {
+      "file": "src/AIMemory.jsx",
+      "line": 127,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setType(event.target.value)"
+    },
+    {
+      "file": "src/AIMemory.jsx",
+      "line": 135,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setTitle(event.target.value)"
+    },
+    {
+      "file": "src/AIMemory.jsx",
+      "line": 136,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setContent(event.target.value)"
+    },
+    {
+      "file": "src/AIMemory.jsx",
+      "line": 151,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => remove(item)"
+    },
+    {
+      "file": "src/AIOperations.jsx",
+      "line": 55,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "refresh"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 120,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "addPasskey"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 127,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => removePasskey(item.id)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 568,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setMfaPhoneNumber(event.target.value)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 575,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "startPhoneEnrollment"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 583,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "cancelPhoneEnrollment"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 588,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "startMfaChallenge"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 595,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setMfaCode(event.target.value.replace(/\\D/g, \"\").slice(0, 8))"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 596,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "verifyMfaChallenge"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 606,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "refreshInventory"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 610,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "runBlompHealthCheck"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 651,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setSecretName(event.target.value)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 655,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setOperation(event.target.value)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 661,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setSecretValue(event.target.value)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 664,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "prepareOperation"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 675,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setConfirmationInput(event.target.value)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 679,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "approveOperation"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 682,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "cancelPending"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 899,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "challengeVerifiedFactor"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 904,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "beginEnrollment"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 909,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "restartEnrollment"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 924,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "async () => { try { await navigator.clipboard.writeText(secret); setSecretCopied(true); setError(\"\"); } catch { setError(\"La copie automatique est indisponible. Sélectionne la clé "
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 939,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "verifyCode"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 941,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setCode(event.target.value.replace(/\\\\D/g, \"\").slice(0, 6))"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2334,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Missions\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2337,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Portefeuille\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2341,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setAuthOpen(true)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2365,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Portefeuille\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2371,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Portefeuille\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2395,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(page)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2421,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setAuthOpen(true)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2457,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => simulatePokerDeposit(amount)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2477,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => convertFree(amount)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2530,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => spinWheel(type)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2573,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Gains\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2615,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setAuthOpen(true)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2632,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setMissionFilter(value)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2668,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => completeMission(mission)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2722,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Missions\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2729,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setActivePage(\"Accueil\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2739,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setAuthOpen(true)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2774,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(destination)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2788,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "updateProfile"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2792,
+      "event": "Change",
+      "action_type": "function_or_prop_reference",
+      "action": "uploadAvatar"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2806,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "updatePassword"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2818,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "signOut"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2842,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "playDemoSlots"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2854,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => openPokerTable(\"FREE\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2880,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "copyReferralLink"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2937,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { if (destination === \"owner-assistant\") { setOwnerAssistantOpen(true); } else { navigateToPage(destination); } }"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2956,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => openPokerTable(\"FREE\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 2984,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "playDemoSlots"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3007,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "requestWithdrawal"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3025,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "copyReferralLink"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3159,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { const managerUrl = new URL(window.location.href); managerUrl.searchParams.set(\"owner\", \"1\"); window.location.assign(managerUrl.toString()); }"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3178,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Cash Zone Mail\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3197,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Assistant\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3202,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => document.getElementById(\"owner-agent-workbench\")?.scrollIntoView({ behavior: \"smooth\", block: \"start\" })"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3207,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Clés & accès\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3212,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"AI Command Center\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3217,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Pronos\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3227,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "saveOwnerMission"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3238,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "saveOwnerMission"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3249,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => deleteOwnerMission(mission)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3270,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "reviewOwnerMission"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3293,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "configureWheel"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3320,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setOwnerSearch(event.target.value)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3336,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "setOwnerUserRole"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3345,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "setOwnerUserSuspended"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3368,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "adjustOwnerWallet"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3394,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "reviewOwnerWithdrawal"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3416,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "submitOwnerAgentTask"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3508,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => sendPrivateChatMessage(null, \"Continuons sur le sujet actuel. Développe la suite de ta réponse.\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3509,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => sendPrivateChatMessage(null, \"Prépare l’application de la solution que tu viens de proposer. Explique les étapes et demande-moi une validation explicite avant toute action se"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3510,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => sendPrivateChatMessage(null, \"Propose-moi une autre solution, avec ses avantages et ses limites.\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3520,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => sendPrivateChatMessage(null, \"Continuons sur le sujet actuel. Développe la suite de ta réponse.\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3521,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => sendPrivateChatMessage(null, \"Prépare l’application de la solution que tu viens de proposer. Explique les étapes et demande-moi une validation explicite avant toute action se"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3522,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => sendPrivateChatMessage(null, \"Propose-moi une autre solution, avec ses avantages et ses limites.\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3536,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "sendPrivateChatMessage"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3541,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setPrivateChatInput(event.target.value)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3606,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setPredictionDomain(domain.name); setPredictionResult(null); }"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3637,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "requestPrediction"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3642,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setPredictionQuestion(event.target.value)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3742,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setCryptoMining(active => !active); setNotice(cryptoMining ? \"Simulation crypto mise en pause.\" : \"Simulation Bitcoin démarrée. Aucun minage réel.\"); }"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3753,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setCryptoCredits(0)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3793,
+      "event": "Notice",
+      "action_type": "function_or_prop_reference",
+      "action": "setNotice"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3799,
+      "event": "Notice",
+      "action_type": "function_or_prop_reference",
+      "action": "setNotice"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3808,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setActivePage(\"Accueil\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3815,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(destination)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3821,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"Espace OWNER\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3824,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => navigateToPage(\"AI Command Center\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3832,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "session ? () => setActivePage(\"Profil\") : () => setAuthOpen(true)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3850,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "session ? () => setActivePage(\"Profil\") : () => setAuthOpen(true)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3856,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setNotice(\"\")"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3866,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setQuickMenuOpen(false); navigateToPage(destination); }"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3871,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setQuickMenuOpen(false); setOwnerAssistantOpen(false); navigateToPage(\"Plus\"); window.scrollTo({ top: 0, behavior: \"smooth\" }); }"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3885,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setOwnerAssistantOpen(false)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3887,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "submitOwnerAgentTask"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3922,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "handleRecoveryPassword"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3939,
+      "event": "MouseDown",
+      "action_type": "inline_callback",
+      "action": "() => setAuthOpen(false)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3940,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "handleAuth"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3940,
+      "event": "MouseDown",
+      "action_type": "inline_callback",
+      "action": "event => event.stopPropagation()"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3941,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setAuthOpen(false)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3969,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "handlePasskeyLogin"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3976,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setAuthMode(\"magiclink\"); setAuthMessage(\"\"); }"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3987,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => handleSocialLogin(provider.provider)"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3993,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setAuthMode(\"recovery\"); setAuthMessage(\"\"); }"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 3997,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setAuthMode(authMode === \"login\" ? \"signup\" : \"login\"); setAuthMessage(\"\"); }"
+    },
+    {
+      "file": "src/App.jsx",
+      "line": 4002,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setAuthMode(\"login\"); setAuthMessage(\"\"); }"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 106,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setFolder(\"inbox\"); setSelected(null); }"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 107,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setFolder(\"sent\"); setSelected(null); }"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 108,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setFolder(\"archive\"); setSelected(null); }"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 110,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => { setComposeOpen(true); setSelected(null); }"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 111,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "load"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 117,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "sendMessage"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 118,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setComposeOpen(false)"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 120,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setExternalMode(false)"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 121,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setExternalMode(true)"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 136,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setSelected(null)"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 141,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => archiveMessage(selected)"
+    },
+    {
+      "file": "src/CashZoneMail.jsx",
+      "line": 147,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => openMessage(message)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 237,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "save"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 238,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "loadCloud"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 239,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "exportJson"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 240,
+      "event": "Change",
+      "action_type": "function_or_prop_reference",
+      "action": "importJson"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 250,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "chooseCloud"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 250,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "keepLocal"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 251,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setSearch(e.target.value)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 254,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setShowNewCategory(v=>!v)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 255,
+      "event": "Submit",
+      "action_type": "inline_callback",
+      "action": "e=>{e.preventDefault();addCategory();}"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 255,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>setNewCategory(e.target.value)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 256,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>{setSelectedCategory(category.id);setSelectedId(category.items[0]?.id||\"\");setDraft(null);}"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 260,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>editCategoryName(e.target.value)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 260,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "addItem"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 260,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "deleteCategory"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 265,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>selectItem(item)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 270,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "deleteItem"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 272,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateDraft(\"label\",e.target.value)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 273,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateDraft(\"role\",e.target.value)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 274,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateDraft(\"owner\",e.target.value)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 275,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateDraft(\"status\",e.target.value)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 276,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateDraft(\"dependencies\",e.target.value.split(\"\\n\").map(v=>v.trim()).filter(Boolean))"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 277,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateDraft(\"notes\",e.target.value)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 278,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "e=>updateDraft(\"detail\",e.target.value)"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 280,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "commitDraft"
+    },
+    {
+      "file": "src/InfrastructureLiveEditor.jsx",
+      "line": 282,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>openEditor(currentItem)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 251,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "addAccount"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 253,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setLabel(event.target.value)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 256,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setBucket(event.target.value)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 258,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setAccessKeyId(event.target.value)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 260,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setSecretAccessKey(event.target.value)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 277,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => verifyRestore(account.id)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 278,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => disableAccount(account)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 292,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setRoute(key, event.target.value)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 302,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setWritePolicy(true, false)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 303,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setWritePolicy(true, true)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 304,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setWritePolicy(false, false)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 311,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "uploadFile"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 313,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setNamespace(event.target.value)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 317,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setSpace(event.target.value)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 321,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => { setFile(event.target.files?.[0] || null); setError(\"\"); }"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 332,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setSearch(event.target.value)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 334,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setFilter(value)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 340,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => downloadObject(object)"
+    },
+    {
+      "file": "src/MemoryCloud.jsx",
+      "line": 341,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => deleteObject(object)"
+    },
+    {
+      "file": "src/OfferwallGG.jsx",
+      "line": 15,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "launch"
+    },
+    {
+      "file": "src/OfferwallGG.jsx",
+      "line": 20,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setOpen(false)"
+    },
+    {
+      "file": "src/OwnerGovernorDashboard.jsx",
+      "line": 141,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "refresh"
+    },
+    {
+      "file": "src/OwnerGovernorDashboard.jsx",
+      "line": 160,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "bridgeQueuedMessages"
+    },
+    {
+      "file": "src/OwnerGovernorDashboard.jsx",
+      "line": 182,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "sendCommand"
+    },
+    {
+      "file": "src/OwnerGovernorDashboard.jsx",
+      "line": 184,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => { const next = DEVICE_LABELS.has(event.target.value) ? event.target.value : \"unknown\"; setSourceDeviceLabel(next); try { window.localStorage.setItem(DEVICE_STORAGE_KEY, ne"
+    },
+    {
+      "file": "src/OwnerGovernorDashboard.jsx",
+      "line": 194,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setDraft(event.target.value)"
+    },
+    {
+      "file": "src/OwnerGovernorDashboard.jsx",
+      "line": 212,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => onNavigate?.(\"logs\")"
+    },
+    {
+      "file": "src/OwnerGovernorDashboard.jsx",
+      "line": 224,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => onNavigate?.(\"bots\")"
+    },
+    {
+      "file": "src/OwnerGovernorDashboard.jsx",
+      "line": 225,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => onNavigate?.(\"architecture\")"
+    },
+    {
+      "file": "src/OwnerGovernorDashboard.jsx",
+      "line": 226,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => onNavigate?.(\"security\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 585,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "verifyOwnerMfa"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 591,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setMfaCode(event.target.value.replace(/\\D/g, \"\").slice(0, 6))"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 593,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "refreshOwnerMfaChallenge"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 595,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "signInOwner"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 597,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setLoginEmail(event.target.value)"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 599,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setLoginPassword(event.target.value)"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 602,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "async () => { await supabase?.auth.signOut(); setSession(null); setProfile(null); setAuthState(\"unauthenticated\"); }"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 611,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setSection(label)"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 612,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event => setSection(event.target.value)"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 613,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "signOut"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 619,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "loadTasks"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 622,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setNotice(\"\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 660,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setSection(\"Tâches\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 661,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setSection(\"Équipes IA\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 662,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setSection(\"Assistant OWNER\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 667,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => setSection(\"Tâches\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 697,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => runArchitectureInspection(\"manual\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 715,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event=>setOrchestrationMode(event.target.value)"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 723,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSection(\"Assistant OWNER\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 724,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSection(\"Tâches\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 729,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>runArchitectureInspection(\"foreman_command\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 730,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "loadTasks"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 731,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSection(\"Sécurité\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 732,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setSection(\"Services\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 747,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event=>setCapabilityFlags(current=>({...current,[key]:event.target.checked}))"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 755,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event=>setAgentQuery(event.target.value)"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 765,
+      "event": "Click",
+      "action_type": "function_or_prop_reference",
+      "action": "loadTasks"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 765,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => runArchitectureInspection(\"manual\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 767,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "createTask"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 769,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event=>setTaskTitle(event.target.value)"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 770,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event=>setTaskCategory(event.target.value)"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 771,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event=>setTaskPrompt(event.target.value)"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 776,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>setFilter(value)"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 785,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>updateTask(task,\"CANCELLED\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 786,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>updateTask(task,\"REQUESTED\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 820,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>sendToAgent(null,\"Continuons sur le sujet actuel. Développe la suite de ta réponse.\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 821,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>sendToAgent(null,\"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 822,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>sendToAgent(null,\"Propose-moi une autre solution, avec ses avantages et ses limites.\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 827,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>sendToAgent(null,\"Continuons sur le sujet actuel. Développe la suite de ta réponse.\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 828,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>sendToAgent(null,\"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 829,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "()=>sendToAgent(null,\"Propose-moi une autre solution, avec ses avantages et ses limites.\")"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 835,
+      "event": "Submit",
+      "action_type": "function_or_prop_reference",
+      "action": "sendToAgent"
+    },
+    {
+      "file": "src/OwnerStudio.jsx",
+      "line": 835,
+      "event": "Change",
+      "action_type": "inline_callback",
+      "action": "event=>setChatPrompt(event.target.value)"
+    },
+    {
+      "file": "src/main.jsx",
+      "line": 51,
+      "event": "Click",
+      "action_type": "inline_callback",
+      "action": "() => window.location.reload()"
+    }
+  ],
+  "errors": [],
+  "warnings": [],
+  "reference_resolution": {
+    "method": "Same-file source heuristic matching function declarations, variable assignments, imports, and destructured component props; not a TypeScript type check.",
+    "handler_reference_occurrences": 91,
+    "matched": 91,
+    "unresolved": 0,
+    "unique_file_symbol_pairs": [
+      {
+        "file": "src/AIArchitecture.jsx",
+        "name": "save"
+      },
+      {
+        "file": "src/AIArchitecture.jsx",
+        "name": "publishServerPolicy"
+      },
+      {
+        "file": "src/AIArchitecture.jsx",
+        "name": "addLink"
+      },
+      {
+        "file": "src/AIArchitecture.jsx",
+        "name": "checks"
+      },
+      {
+        "file": "src/AIArchitecture.jsx",
+        "name": "onNotice"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "exportConfig"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "save"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "setTab"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "syncAgentRegistry"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "runCartographerInspection"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "addBot"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "saveServerLimit"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "record"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "startMfaEnrollment"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "verifyMfaEnrollment"
+      },
+      {
+        "file": "src/AICommandCenter.jsx",
+        "name": "copyConfig"
+      },
+      {
+        "file": "src/AIMemory.jsx",
+        "name": "refresh"
+      },
+      {
+        "file": "src/AIMemory.jsx",
+        "name": "save"
+      },
+      {
+        "file": "src/AIOperations.jsx",
+        "name": "refresh"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "addPasskey"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "startPhoneEnrollment"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "cancelPhoneEnrollment"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "startMfaChallenge"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "verifyMfaChallenge"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "refreshInventory"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "runBlompHealthCheck"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "prepareOperation"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "approveOperation"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "cancelPending"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "challengeVerifiedFactor"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "beginEnrollment"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "restartEnrollment"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "verifyCode"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "updateProfile"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "uploadAvatar"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "updatePassword"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "signOut"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "playDemoSlots"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "copyReferralLink"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "requestWithdrawal"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "saveOwnerMission"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "reviewOwnerMission"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "configureWheel"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "setOwnerUserRole"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "setOwnerUserSuspended"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "adjustOwnerWallet"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "reviewOwnerWithdrawal"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "submitOwnerAgentTask"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "sendPrivateChatMessage"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "requestPrediction"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "setNotice"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "handleRecoveryPassword"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "handleAuth"
+      },
+      {
+        "file": "src/App.jsx",
+        "name": "handlePasskeyLogin"
+      },
+      {
+        "file": "src/CashZoneMail.jsx",
+        "name": "load"
+      },
+      {
+        "file": "src/CashZoneMail.jsx",
+        "name": "sendMessage"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "save"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "loadCloud"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "exportJson"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "importJson"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "chooseCloud"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "keepLocal"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "addItem"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "deleteCategory"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "deleteItem"
+      },
+      {
+        "file": "src/InfrastructureLiveEditor.jsx",
+        "name": "commitDraft"
+      },
+      {
+        "file": "src/MemoryCloud.jsx",
+        "name": "addAccount"
+      },
+      {
+        "file": "src/MemoryCloud.jsx",
+        "name": "uploadFile"
+      },
+      {
+        "file": "src/OfferwallGG.jsx",
+        "name": "launch"
+      },
+      {
+        "file": "src/OwnerGovernorDashboard.jsx",
+        "name": "refresh"
+      },
+      {
+        "file": "src/OwnerGovernorDashboard.jsx",
+        "name": "bridgeQueuedMessages"
+      },
+      {
+        "file": "src/OwnerGovernorDashboard.jsx",
+        "name": "sendCommand"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "verifyOwnerMfa"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "refreshOwnerMfaChallenge"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "signInOwner"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "signOut"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "loadTasks"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "createTask"
+      },
+      {
+        "file": "src/OwnerStudio.jsx",
+        "name": "sendToAgent"
+      }
+    ],
+    "unresolved_details": []
+  }
+}
