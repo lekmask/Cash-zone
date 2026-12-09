@@ -315,3 +315,42 @@ Relecture en direct de GitHub et Supabase : PR #385 `open`, `draft=true`, `merge
 L'écart `PLANNED/enabled=true` demeure présent ; aucune activation/désactivation n'a été effectuée. La cartographie antérieure de 70 fichiers locaux contre 62 versions distantes reste un constat de registre et doit être prouvée par comparaison SQL complète ; elle ne justifie aucune application automatique. Les risques de sécurité précédemment documentés restent à vérifier par tests ciblés.
 
 Aucune migration, écriture SQL, modification de grants, statut d'agent, solde, identité, secret, worker, scheduler ou déploiement n'a été exécuté pendant ce contrôle. Mise à jour documentaire seulement.
+
+
+## 17. Commande globale — audit transversal du 9 décembre 2026, 01:25 CET
+
+Contrôles indépendants exécutés en parallèle, en lecture seule : statut projet Supabase, migrations, Edge Functions, Database Linter, comptages SQL ciblés, inventaire GitHub des PR ouvertes et relecture du registre.
+
+### État d'infrastructure et runtime
+- Projet Supabase `cash-zone` : `ACTIVE_HEALTHY`, région `eu-west-3`, PostgreSQL 17.12.0.002.
+- 62 migrations distantes listées et identifiées. Cela ne valide pas leur correspondance avec les 70 fichiers SQL locaux ; comparaison par contenu/hash toujours requise.
+- 16 Edge Functions actives. Certaines ont `verify_jwt=false` (`link-owner-telegram`, `owner-architecture-inspector`, entre autres) : cela impose une revue des contrôles d'authentification applicatifs, mais ne prouve pas à lui seul une vulnérabilité. Les sources de `link-owner-telegram` montrent une validation Telegram initData HMAC avec contrôle de fraîcheur ; `owner-architecture-inspector` doit faire l'objet d'une revue complète de son secret/contrôle OWNER et de son AAL2.
+- `owner-agent-worker` v7 est déployé avec `verify_jwt=true`. Son code contient un coupe-circuit serveur `OWNER_AGENT_ENABLED` qui doit valoir exactement `true` pour continuer ; la valeur réelle du secret n'a pas été consultée et aucun worker n'a été déclenché.
+- Registre agents : ACTIVE/enabled 4 ; CONFIGURED/enabled 50 ; PLANNED/disabled 1 ; PLANNED/enabled 2. Les deux lignes planifiées activées restent une anomalie à expliquer, sans changement de statut.
+- `prediction_runs` : 0 ligne. Les capacités Edge déployées ne démontrent donc pas qu'un historique de prédictions est effectivement produit.
+
+### Database Linter — contrôles complets
+- 35 fonctions SECURITY DEFINER exécutables par authenticated (warning) : audit fonction par fonction nécessaire, particulièrement les fonctions de conversion FREE/POKER, configuration de roue, quota, messages et opérations OWNER.
+- Protection Auth contre les mots de passe compromis désactivée (warning).
+- 27 tables RLS sans policy (information) ; ne pas ajouter de policy générique. Vérifier leur intention backend-only et les grants réels.
+- 17 groupes de policies permissives multiples (warning), 50 tables sans clé primaire (information), 13 clés étrangères sans index couvrant et 20 index inutilisés.
+- Vérifications security, performance et health : statut `complete`.
+
+### GitHub
+- Inventaire de recherche : 58 PR ouvertes dans la première page/limite de recherche retournée ; 58 résultats, à traiter comme inventaire de travail et non comme total historique garanti.
+- Principaux dossiers récents : #385 réconciliation, #384 spécification, #383 CERVEAU 2, #381 runtime assistant, #380 orchestration observe-only, #379 AAL2, #378 blocages, #377 mobile, #370 audit Supabase, #362 commandes et barrières.
+- PR #385 : ouverte, brouillon, non fusionnée, mergeable=true, branche `audit/reconciliation-2026-12-08`, head `8a1383f897e610d828ced22e02165f4e424cf8cc`.
+
+### RSI et périmètre global
+La recherche des dépôts GitHub installés pour un dépôt explicitement RSI/finance dashboard n'a retourné aucun dépôt. Cela ne prouve pas qu'aucun fichier ou projet RSI n'existe ailleurs ; l'interface et les sources de données doivent être retrouvées. Ne pas inventer de prix, de portefeuille OKX ni de valeur RSI.
+
+### Priorités et validations OWNER
+P0 : (1) comparer les 70 fichiers SQL locaux aux 62 migrations par hash/contenu ; (2) analyser les 35 fonctions SECURITY DEFINER et leurs grants ; (3) examiner les 2 agents PLANNED/enabled=true ; (4) auditer complètement les fonctions Edge sans vérification JWT intégrée et les contrôles d'authentification applicatifs ; (5) examiner le coupe-circuit du worker sans le modifier.
+
+P1 : revue des 17 groupes de policies, des 27 tables RLS sans policy, des tables sans PK, contrats de tâches/events, AAL2, anti-rejeu et passerelle inter-projets.
+
+P2 : arbitrer le périmètre produit divergent, retrouver le projet RSI et vérifier l'interface mobile/Telegram.
+
+P3 : tests isolés, tests négatifs, recette OWNER et approbation avant toute fusion/publication.
+
+Aucune migration, écriture SQL, modification de grants, statut d'agent, solde, identité, secret, configuration Auth, worker, scheduler, fusion ou déploiement n'a été exécuté. Cette section est documentaire seulement.
