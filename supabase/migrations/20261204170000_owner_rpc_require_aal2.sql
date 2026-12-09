@@ -46,6 +46,7 @@ declare
     'owner_set_catalog_active',
     'owner_set_user_role',
     'owner_set_user_suspended',
+    'record_referral_commission',
     'set_user_jurisdiction'
   ];
 begin
@@ -83,50 +84,6 @@ begin
   end if;
 end;
 $$;
-
--- Referral commission is a backend-only accounting operation, not a user OWNER RPC.
--- service_role calls have no authenticated user AAL2 context; enforce the service role
--- here and keep EXECUTE unavailable to anon/authenticated.
-create or replace function public.record_referral_commission(
-  p_referrer uuid,
-  p_referred uuid,
-  p_gross numeric,
-  p_rate numeric,
-  p_reference text
-)
-returns void
-language plpgsql
-security definer
-set search_path = pg_catalog, public, auth, pg_temp
-as $function$
-declare
-  v_commission numeric(20,6);
-  v_wallet public.wallets%rowtype;
-begin
-  if auth.role() is distinct from 'service_role' then
-    raise exception 'Service role required' using errcode = '42501';
-  end if;
-  if p_gross < 0 or p_rate < 0 or p_rate > 100 then
-    raise exception 'Valeurs de commission invalides';
-  end if;
-  if exists(select 1 from public.referral_commissions where reference=p_reference) then
-    return;
-  end if;
-  v_commission := p_gross * p_rate / 100;
-  insert into public.referral_commissions(referrer_id,referred_id,gross_revenue,commission,reference)
-  values(p_referrer,p_referred,p_gross,v_commission,p_reference);
-  select * into v_wallet from public.wallets
-    where user_id=p_referrer and wallet_type='REWARD' for update;
-  update public.wallets set balance=balance+v_commission,updated_at=now() where id=v_wallet.id;
-  insert into public.transactions(user_id,wallet_type,kind,amount,balance_after,reference)
-  values(p_referrer,'REWARD','REFERRAL_COMMISSION',v_commission,v_wallet.balance+v_commission,p_reference);
-end
-$function$;
-
-revoke all on function public.record_referral_commission(uuid,uuid,numeric,numeric,text)
-  from public, anon, authenticated;
-grant execute on function public.record_referral_commission(uuid,uuid,numeric,numeric,text)
-  to service_role;
 
 -- Enforce AAL2 on every existing RLS policy that grants OWNER/privileged access.
 -- Preserve the rest of each predicate (for example, own-row access) unchanged.
