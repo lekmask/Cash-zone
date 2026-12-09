@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions] = await Promise.all([
+const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions, permissionControl, aiCommandCenter] = await Promise.all([
   readFile("supabase/functions/owner-agent-command/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-worker/index.ts", "utf8"),
@@ -10,7 +10,9 @@ const [command, runtime, taskWorker, gateway, migration, config, worker, ownerSt
   readFile("supabase/config.jsonc", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/wrangler.toml", "utf8"),
   readFile("src/OwnerStudio.jsx", "utf8"),
-  readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8")
+  readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8"),
+  readFile("supabase/functions/ai-permission-control/index.ts", "utf8"),
+  readFile("src/AICommandCenter.jsx", "utf8")
 ]);
 
 assert.match(command, /hasRecentAal2\(token\)/);
@@ -93,6 +95,21 @@ assert.match(config, /"owner-agent-runtime":\s*\{\s*"verify_jwt": false\s*\}/);
 assert.match(config, /"owner-agent-command":\s*\{\s*"verify_jwt": true\s*\}/);
 assert.match(worker, /\["\*\/5 \* \* \* \*"/);
 assert.match(ownerStudio, /owner-agent-command/);
+assert.doesNotMatch(ownerStudio, /supabase\.(?:from|rpc|channel)\(/, "OWNER Studio must route data access through Edge Functions");
+assert.match(ownerStudio, /action: "identity"/);
+assert.match(ownerStudio, /action: "chat_initialize"/);
+assert.match(ownerStudio, /action: "chat_history"/);
+assert.match(command, /body\?\.action === "chat_initialize" \|\| body\?\.action === "chat_history"/);
+assert.match(command, /get_or_create_assistant_conversation/);
+assert.match(command, /assistant_messages/);
+assert.match(command, /conversation\.assistant_scope !== "foreman"/);
+assert.match(permissionControl, /body\.action==="identity"/);
+assert.match(permissionControl, /body\.action==="runtime_settings_get"/);
+assert.match(permissionControl, /body\.action==="runtime_settings_save"/);
+assert.match(permissionControl, /freshAal2\(token\)/);
+assert.doesNotMatch(aiCommandCenter, /supabase\.from\(/, "AI Command Center must not access runtime settings directly from the phone");
+assert.match(aiCommandCenter, /action: "runtime_settings_get"/);
+assert.match(aiCommandCenter, /action: "runtime_settings_save"/);
 assert.doesNotMatch(ownerStudio, /\.from\(["']owner_agent_tasks["']\)/);
 assert.doesNotMatch(ownerStudio, /owner-agent-worker/);
 assert.match(ownerStudio, /Traitement en attente d’activation/);
