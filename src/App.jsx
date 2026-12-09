@@ -258,7 +258,7 @@ const getLaunchReferralCode = () => {
 
 const getTelegramBotId = () => {
   const requestedBotId = new URLSearchParams(window.location.search).get("botId");
-  return requestedBotId === "agent_cashbot" ? "agent_cashbot" : "czfr65bot";
+  return requestedBotId || "czfr65bot";
 };
 
 const getReferralUrl = referralCode => {
