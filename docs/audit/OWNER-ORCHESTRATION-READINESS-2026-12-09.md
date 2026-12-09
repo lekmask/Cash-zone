@@ -43,13 +43,12 @@ La branche comporte désormais `20261209060000_owner_runtime_remote_reconciliati
 
 Branche de travail : `integration/cash-zone-finalisation`.
 
-Dernière comparaison observée avant la mise à jour documentaire : 55 commits en avance et 37 en retard sur `main`. Les branches sont divergentes. Aucun merge ni rebase automatique n'est autorisé.
+La branche reste divergente de `main`. Aucun merge ni rebase automatique n'est autorisé ; refaire une comparaison GitHub juste avant toute intégration.
 
-- Quality run #5227 (`48228081913`) : succès sur le commit `6e016a9a990a641ab599c3fa5734b0ee852e6ae2`.
-- Le rejeu SQL run #10 a réussi sur ce même commit.
-- Des modifications ultérieures ont ajouté la prévisualisation et la confirmation du pont de messages, le garde-fou ACTIVE du scheduler et les étiquettes d'appareil comme métadonnées d'audit.
-- Le quality run #5251 (`48228951912`) a échoué parce que le test statique `owner-runtime-policy-check.mjs` exigeait encore `const device = "unknown"`. Le code a été corrigé pour accepter les seules valeurs `iphone-se`, `iphone-13` et `unknown` comme métadonnées déclaratives, sans les utiliser pour authentifier, autoriser ou router. Le test obsolète a été mis à jour dans `25cfbf2449b29b27d2887a71b5fd968ffc828983`.
-- Le nouveau quality run #5252 et le rejeu SQL associé doivent être suivis jusqu'à leur conclusion. Ne pas déclarer la dernière tête CI verte avant preuve.
+- Quality run #5283 (`48230125918`) : succès sur le commit `9d6a9fc0a5ab9a5c11542807cab8d88f40a3776d`. Les tests de politique OWNER, le type-check Deno, les contrôles AAL2/Telegram, les permissions mémoire, les garde-fous partenaires, l'audit de dépendances, le build, la navigation OWNER, l'UX/accessibilité et les assets générés ont réussi.
+- Les runs #5271/#5276/#5282 ont détecté des assertions statiques obsolètes dans les tests de préparation ; elles ont été corrigées et le run #5283 est vert.
+- Le rejeu SQL run #10 (`48226844085`) a réussi toutes les migrations, les 18 assertions pgTAP et le nettoyage sur le commit `6e016a9a990a641ab599c3fa5734b0ee852e6ae2`. La migration et le fichier pgTAP sont inchangés depuis.
+- Le rejeu SQL run #40 (`48230125927`) est encore en attente au moment de ce relevé. Ne pas le déclarer terminé avant preuve.
 
 ## Supabase Edge Functions — état distant
 
