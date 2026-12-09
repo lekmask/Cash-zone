@@ -1,144 +1,106 @@
 # CASH ZONE — Readiness du Contremaître et de l'orchestration
 
-Relevé du 9 décembre 2026. GitHub, Supabase et Cloudflare ont été inspectés en lecture seule. Les changements de code décrits ci-dessous sont préparés uniquement sur `integration/cash-zone-finalisation`. Ce document ne constitue ni une activation, ni un test fonctionnel de production.
+Relevé actualisé le 9 décembre 2026. GitHub et Supabase ont été consultés en lecture seule. Les changements de code et documents restent isolés sur `integration/cash-zone-finalisation`. Ce document n'autorise ni activation ni opération de production.
 
-## Résumé exécutif
+## Décision
 
-**État : BLOQUÉ — ne pas activer les agents et ne pas traiter la mission P0 en production.**
+**BLOQUÉ — préparation uniquement.** Ne pas activer les agents, ne pas traiter la mission P0 historique et ne pas déployer le runtime.
 
-La mission `f76b445e-53e9-46dc-b3f0-492ef7f3a98d` reste `REQUESTED`, avec zéro tentative, aucun verrou et aucun bail. Les deux messages associés restent `QUEUED` et portent déjà le même `task_id` que la mission. Aucun message ne doit être recréé en tâche et aucune tentative ne doit être forcée.
+La mission `f76b445e-53e9-46dc-b3f0-492ef7f3a98d` reste `REQUESTED`, `attempt_count=0`, sans verrou ni bail. Les deux messages liés restent `QUEUED` et portent déjà ce `task_id` :
+- `deef87f6-3596-4c21-b915-d446f782c593` (`TASK`)
+- `d35b3982-e453-469a-af6b-3a6674cf00df` (`MESSAGE`)
 
-Les deux identités de runtime ne sont pas activées :
-- `automation` : `enabled=true`, `runtime_status=PLANNED`, `execution_mode=DETERMINISTIC`.
-- `owner-control-agent` : `enabled=true`, `runtime_status=CONFIGURED`, `execution_mode=CONSULTATIVE`.
+Aucun replay, bridge, cancel, retry ou mutation de ces trois enregistrements n'est autorisé dans le cadre de cet audit.
 
-Les permissions ne remplacent pas le statut `ACTIVE`. Le worker manuel vérifie les deux statuts et leurs permissions avant l'inspection d'architecture et avant toute réservation. Le scheduler signé a maintenant le même garde-fou avant d'écrire son registre d'invocation ou de réclamer une tâche.
+## État Supabase distant — constat direct
 
-## Preuves de l'état de la mission
+Projet `cash-zone` (`gsybqmxspsuvtypmhtwr`), région `eu-west-3`, statut `ACTIVE_HEALTHY`.
 
-- Mission : `REQUESTED`, `attempt_count=0`, `locked_by=null`, `lock_expires_at=null`.
-- Message `TASK` : `QUEUED`, déjà relié à la mission par `task_id`.
-- Message `MESSAGE` : `QUEUED`, déjà relié à la même mission par `task_id`.
-- Aucun worker ne l'a réservée pendant les contrôles.
-- Les contrôles les plus récents ont confirmé que la mission et les deux messages n'ont pas changé.
+- Historique distant : 62 migrations ; dernière version `20261206000122`.
+- Edge Functions : 17 fonctions actives recensées.
+- Présentes : `owner-agent-worker` v7, `owner-control-agent` v26, `ai-permission-control` v6.
+- Absentes : `owner-agent-command`, `owner-agent-runtime`, `owner-agent-scheduler`.
+- Schéma distant manquant : `source_device`, `requested_by`, tables `owner_agent_task_events`, `owner_agent_runtime_runs`, `owner_agent_scheduler_runs`, RPC `owner_agent_owner_submit_task` et `owner_agent_owner_transition_task`.
+- `automation` : enabled=true, runtime_status=`PLANNED`, execution_mode=`DETERMINISTIC`.
+- `owner-control-agent` : enabled=true, runtime_status=`CONFIGURED`, execution_mode=`CONSULTATIVE`.
 
-## Supabase — schéma, fonctions et permissions
+Ces statuts ne sont pas `ACTIVE`. Un champ enabled=true ne prouve pas qu'un worker tourne ou qu'un agent peut exécuter une tâche.
 
-Historique de migrations distant : 62 versions, dernière version `20261206000122`.
+## Migrations préparées — pas appliquées en production
 
-Le schéma de production ne contient pas :
-- `owner_agent_task_events`
-- `owner_agent_runtime_runs`
-- `owner_agent_scheduler_runs`
-- `owner_agent_owner_submit_task(...)`
-- `owner_agent_owner_transition_task(...)`
+La branche contient deux migrations additives postérieures à l'historique distant :
+- `20261209060000_owner_runtime_remote_reconciliation.sql` : colonnes de métadonnées, journaux privés, RLS/grants minimaux et RPC serveur pour soumission/transition avec contrôle d'appartenance OWNER.
+- `20261209070000_owner_claim_active_agent_gate.sql` : claim transactionnel fail-closed exigeant Automation et agent assigné explicitement `ACTIVE`, permissions cataloguées, sérialisation par OWNER, maximum de deux claims actifs, respect des verrous de ressources et dépendances.
 
-Les RPC de base `owner_agent_claim_task`, `owner_agent_heartbeat_task` et `owner_agent_finish_task` existent. Les colonnes `source_device` et `requested_by` sont absentes de la table de tâches distante.
+Les migrations n'ont pas été appliquées à Supabase production. Les migrations locales antérieures à la tête distante ne doivent pas être poussées aveuglément : la réconciliation post-historique doit être revue contre le schéma réel et l'ordre distant.
 
-La branche comporte désormais `20261209060000_owner_runtime_remote_reconciliation.sql`, migration additive postérieure à la tête distante. Elle prépare les colonnes manquantes, les trois journaux privés, RLS, les grants minimaux, les deux RPC de commande et une vérification d'appartenance OWNER dans les RPC. Elle ne contient aucune modification de portefeuille, solde, retrait, transaction ou compte utilisateur.
+## Preuves CI récentes sur la branche
 
-**Validation SQL prouvée :** le workflow Supabase temporaire run #10 (`48226844085`) a démarré une pile locale jetable, rejoué toutes les migrations, exécuté les 18 assertions pgTAP OWNER AAL2 avec succès, puis arrêté et supprimé les données locales. La migration et le fichier pgTAP n'ont pas changé depuis ce succès. Ce test ne constitue pas une application en production.
+- Quality workflow #5290 (`48230430454`) : SUCCESS.
+- Rejeu Supabase local jetable #47 (`48230430648`) : SUCCESS, migrations rejouées, 22 assertions pgTAP OWNER AAL2 réussies, nettoyage effectué.
+- Ces preuves concernent le code de branche et un environnement temporaire. Elles ne prouvent ni application des migrations distantes, ni déploiement, ni activation, ni tests sur appareils.
+- Après actualisation documentaire, deux nouveaux workflows ont démarré sur le commit `50f714c525755f9a83e074be48cebbbe7fd859af` : qualité run `48238822602` et rejeu SQL run `48238822539`. Leur dernier état observé au moment de ce relevé était `pending`; ne pas les déclarer réussis avant résultat final.
 
-## GitHub — branche et CI
+## Git — intégration toujours interdite automatiquement
 
-Branche de travail : `integration/cash-zone-finalisation`.
+Branche : `integration/cash-zone-finalisation`.
 
-La branche reste divergente de `main`. Aucun merge ni rebase automatique n'est autorisé ; refaire une comparaison GitHub juste avant toute intégration.
+Dernière comparaison live avec `main` :
+- statut : `diverged`
+- avance : 85 commits
+- retard : 37 commits
+- tête de `main` : `03f06322b3e2a4c1dc3d09e9865936a956f1e0c7`
+- merge-base : `d272145dfb9609664d6c36158114d34105fdc888`
 
-- Quality run #5283 (`48230125918`) : succès sur le commit `9d6a9fc0a5ab9a5c11542807cab8d88f40a3776d`. Les tests de politique OWNER, le type-check Deno, les contrôles AAL2/Telegram, les permissions mémoire, les garde-fous partenaires, l'audit de dépendances, le build, la navigation OWNER, l'UX/accessibilité et les assets générés ont réussi.
-- Les runs #5271/#5276/#5282 ont détecté des assertions statiques obsolètes dans les tests de préparation ; elles ont été corrigées et le run #5283 est vert.
-- Le rejeu SQL run #10 (`48226844085`) a réussi toutes les migrations, les 18 assertions pgTAP et le nettoyage sur le commit `6e016a9a990a641ab599c3fa5734b0ee852e6ae2`. La migration et le fichier pgTAP sont inchangés depuis.
-- Un rejeu SQL ultérieur est encore en attente au moment de ce relevé. Ne pas déclarer la dernière relance terminée avant preuve. Le plan de canary isolé et de recette des deux iPhone est documenté dans `docs/OWNER_FOREMAN_CANARY_TEST_PLAN.md`.
+Aucun merge, rebase, force-push ou changement de `main`. Une revue de conflit et de sémantique fichier par fichier est nécessaire avant une éventuelle intégration.
 
-## Supabase Edge Functions — état distant
+## Frontend et sécurité d'accès
 
-Inventaire actif observé :
-- `owner-agent-worker` v7.
-- `owner-control-agent` v26.
-- 16 fonctions Edge actives dans l'inventaire au moment du relevé.
+Sur la branche uniquement :
+- `OwnerStudio` n'effectue plus d'accès direct aux tables, RPC ou Realtime pour les données Owner ; identité et chat passent par Edge Functions.
+- `AICommandCenter` n'accède plus directement aux réglages runtime ; lecture/écriture passent par `ai-permission-control`, avec AAL2 et AAL2 récent pour la sauvegarde.
+- `OwnerGovernorDashboard` utilise la passerelle authentifiée `owner-agent-command`.
+- Les appels Supabase Auth de session/sign-in/MFA restent côté client ; les opérations de données applicatives sont côté serveur.
 
-Absentes de l'inventaire distant :
-- `owner-agent-command`
-- `owner-agent-runtime`
-- `owner-agent-scheduler`
+Production `ai-permission-control` v6 ne possède pas encore les nouvelles actions `identity` et `runtime_settings_get/save`, et `owner-agent-command` est absente. Publier le frontend avant les endpoints correspondants casserait les parcours Owner concernés.
 
-Les sources existent dans la branche, mais leur présence GitHub ne prouve aucun déploiement. La version v7 du worker est plus ancienne que la source de la branche. Aucun déploiement n'a été exécuté.
+## Cloudflare et dépense
 
-## Cloudflare — état distant
+Dernier inventaire connu : seuls `cash-zone` et `spring-forest-a369` sont présents ; les Workers dédiés `cash-zone-owner-scheduler` et `cash-zone-owner-gateway` sont absents. Le Worker `cash-zone` existant n'a pas de Cron schedules ni de secret bindings. Les valeurs de secrets n'ont pas été lues. La disponibilité zéro dépense du fournisseur IA n'est pas confirmée.
 
-L'inventaire des Workers du compte a retourné uniquement `cash-zone` et `spring-forest-a369`.
-- `cash-zone-owner-scheduler` n'est pas déployé.
-- `cash-zone-owner-gateway` n'est pas déployé.
-- Le Worker existant `cash-zone` ne possède aucun Cron trigger.
-- Le Worker existant `cash-zone` ne possède aucun secret binding.
-- Les fichiers Wrangler de la branche prévoient un scheduler toutes les 15 minutes et un gateway/runtime toutes les 5 minutes, mais ce sont des configurations source non déployées.
+Aucun Worker, Cron, secret, fournisseur, abonnement, quota payant ou service n'a été modifié/acheté. Aucun paid fallback, essai ou crédit payant.
 
-La présence, la longueur ou les valeurs des secrets nécessaires aux Workers absents n'ont pas été vérifiées. Aucun secret n'a été affiché ou modifié. Aucun Worker ni Cron n'a été créé ou activé.
+## Avis Supabase à traiter individuellement
 
-## Pont des anciens messages — corrections de code préparées
+Le contrôle complet sécurité/performance/santé est revenu `complete`. Les avertissements observés :
+- protection contre les mots de passe compromis désactivée : 1 finding ;
+- 35 fonctions `SECURITY DEFINER` exécutables par `authenticated` ;
+- 17 tables avec plusieurs politiques permissives `SELECT`.
 
-Le serveur possède désormais deux actions distinctes :
-1. `preview_bridge_messages` : lecture seule, retourne les seuls messages réconciliables.
-2. `bridge_messages` : exige une liste de 1 à 20 identifiants UUID uniques, limite la requête à ces identifiants et refuse toute opération si la file a changé depuis la prévisualisation.
+Aucune finding critique n'était présente dans le résultat consulté. Ces avertissements demandent une revue fonction par fonction/table par table ; ils ne justifient pas une révocation globale ni une modification RLS aveugle.
 
-Le tableau de bord Gouverneur affiche la prévisualisation et demande une confirmation OWNER avant l'appel d'écriture. Le serveur ne traite que les identifiants sélectionnés. Les messages existants déjà reliés ne sont pas recréés comme tâches. Cette fonction n'a pas été déployée ni exécutée en production.
+## Correctifs P0 préparés sur la branche
 
-## Métadonnées iPhone
+- Pont de messages : prévisualisation en lecture seule, puis confirmation explicite sur une liste exacte d'UUID uniques (maximum 20) ; changement de file entre aperçu et confirmation provoque un refus sans mutation.
+- Scheduler : vérification fail-closed des statuts `ACTIVE` avant registre d'invocation, inspection ou claim.
+- Worker/claim : contrôle d'agent actif et de permissions minimales avant incrément d'essai et attribution de bail.
+- Métadonnées iPhone : `iphone-se`, `iphone-13`, `unknown` sont de simples étiquettes déclaratives d'audit, jamais une preuve d'identité ou une permission.
 
-Le Gouverneur permet de choisir iPhone SE ou iPhone 13. Le serveur accepte uniquement `iphone-se`, `iphone-13` ou `unknown` comme étiquette déclarative pour le journal. Cette étiquette n'est jamais une preuve d'identité et ne contrôle ni permission, ni routage, ni exécution. L'authentification repose toujours sur la session OWNER AAL2 et les contrôles serveur.
+Aucun de ces changements de branche n'est déployé en production.
 
-## Accès aux données depuis les iPhone — correction préparée
+## Ordre restant — portes obligatoires
 
-L'audit du frontend a trouvé des accès directs à des tables et RPC Supabase depuis les consoles OWNER :
-- `OwnerStudio` lisait `profiles` et `assistant_messages`, appelait `get_or_create_assistant_conversation` et utilisait Realtime.
-- `AICommandCenter` lisait et écrivait `owner_agent_runtime_settings`.
+1. Obtenir les résultats finaux des workflows qualité et rejeu SQL déclenchés par le dernier commit documentaire.
+2. Examiner les 37 commits en retard et les 85 commits en avance sans merge/rebase ; établir une matrice de conflits et dépendances.
+3. Revoir les deux migrations contre le schéma distant, RPC, RLS, grants et dépendances ; conserver un rejeu local propre.
+4. Préparer les Edge Functions approuvées, leurs dépendances et hashes ; ne pas déployer sans autorisation distincte.
+5. Préparer les Workers Cloudflare et vérifier présence/longueur des secrets sans afficher les valeurs ; garder Cron désactivé.
+6. Confirmer le modèle et quota strictement gratuits dans l'interface autorisée ; à défaut, bloquer les appels IA.
+7. Faire la recette isolée AUTH/MFA/permissions/idempotence/bridge/HMAC/leases/audit/coûts avec données synthétiques.
+8. Réaliser et consigner les tests physiques iPhone SE et iPhone 13.
+9. Obtenir les autorisations distinctes pour migration production, déploiements, secrets/permissions et activation des agents, si et seulement si toutes les portes précédentes sont satisfaites.
+10. Traiter la mission P0 historique via un plan séparé, avec audit trail, sans la réutiliser comme test.
 
-Ces accès ont été retirés de la source de branche :
-- identité OWNER via `ai-permission-control` action `identity` ;
-- réglages runtime via `runtime_settings_get` et `runtime_settings_save`, avec AAL2 et AAL2 récent pour l'écriture ;
-- initialisation et historique du chat Contremaître via `owner-agent-command` actions `chat_initialize` et `chat_history` ;
-- soumission du chat via `owner-control-agent`, qui persiste les messages côté serveur ;
-- tâches et journal via `owner-agent-command`.
+## Interdictions maintenues
 
-Vérification statique sur les fichiers actuels : aucun appel `supabase.from(...)`, `supabase.rpc(...)` ou `supabase.channel(...)` ne reste dans `OwnerStudio.jsx`, et aucun `supabase.from(...)` ne reste dans `AICommandCenter.jsx`. L'authentification Supabase et les appels Edge Function restent côté client. Les nouveaux endpoints sont des changements de branche, pas des déploiements.
-
-La fonction `ai-permission-control` actuellement déployée en production est v6 et ne contient pas encore les nouvelles actions `identity` et `runtime_settings_get/save`. `owner-agent-command` n'est pas déployée. Le frontend ne doit donc pas être publié avant le déploiement vérifié de ces endpoints. Ordre de livraison préparé : migration approuvée, Edge Functions, runtime/Workers contrôlés, puis frontend.
-
-## Contrôles de sécurité Supabase
-
-Dernier contrôle Advisor :
-- aucun avis de sévérité critique ;
-- protection contre les mots de passe compromis désactivée ;
-- 35 fonctions `SECURITY DEFINER` exécutables par `authenticated`, à examiner individuellement ;
-- 17 cas de politiques RLS permissives multiples, principalement SELECT.
-
-Ces avertissements ne sont pas automatiquement des vulnérabilités exploitables. Ne pas révoquer en bloc les droits ni modifier les politiques sans examen du corps, des rôles, de l'AAL2, des appels et des tests de chaque fonction/table.
-
-## Ordre de résolution restant
-
-1. Obtenir le succès du quality run #5252 après la correction du test statique ; analyser tout nouvel échec à partir des logs.
-2. Terminer le rejeu SQL le plus récent ; les fichiers SQL n'ont pas changé depuis le run #10 réussi, mais conserver la preuve du dernier run.
-3. Revoir les trois fonctions Edge à déployer, les versions et les hashes approuvés ; ne pas déployer.
-4. Préparer les Workers Cloudflare dédiés, leurs HMAC secrets, les Cron triggers et la procédure d'arrêt ; ne rien activer.
-5. Vérifier les secrets et la configuration du fournisseur IA gratuit dans l'interface autorisée, sans exporter ni afficher les valeurs. En l'absence de preuve zéro dépense, runtime bloqué.
-6. Préparer une recette synthétique USER refusé, OWNER AAL1 refusé, OWNER AAL2 accepté, doublon idempotent, messages périmés, bail expiré, reprise et journalisation.
-7. Réaliser les tests physiques iPhone SE et iPhone 13 ; ils ne sont pas encore validés.
-8. Ne traiter la mission P0 et ses deux messages qu'après autorisation distincte, migration, fonctions, runtime et procédure d'audit approuvés.
-9. Garder l'issue #268 ouverte jusqu'à validation intégrée.
-
-## Sécurité et limites
-
-Aucun statut d'agent, secret, grant, paramètre Supabase, message, mission, portefeuille, compte, migration de production, déploiement Edge, Worker ou Cron n'a été modifié. Aucun message n'a été bridge, aucune tâche n'a été réservée, aucun agent n'a été activé. Les tests de CI et le rejeu SQL local ne sont pas une recette de production ni une validation physique sur les iPhones.
-
-## Critères de sortie
-
-Le Contremaître ne sera déclaré opérationnel que lorsque :
-- le schéma distant est aligné avec la migration validée et l'autorisation de production ;
-- les Edge Functions et Workers déployés correspondent aux commits approuvés ;
-- les Cron et secrets sont vérifiés sans exposition de valeurs ;
-- les deux agents ont été activés explicitement après revue des permissions ;
-- une mission synthétique est réservée, traitée, journalisée et clôturée avec preuve ;
-- les messages OWNER et les états de mission sont synchronisés sans doublon ;
-- les tests AAL1/USER, erreurs réseau, retries et leases expirés passent ;
-- les tests iPhone SE et iPhone 13 sont documentés ;
-- aucune opération financière ou modification sensible n'est accessible aux agents consultatifs.
+Aucune modification de `main`, aucun merge/rebase, aucun déploiement, aucune migration de production, aucun changement de secret ou permission, aucune activation d'agent/Cron, aucune mutation de mission/message/lease, aucun mouvement financier, aucune dépense. Tests physiques iPhone non réalisés. La préparation ne vaut pas livraison.
