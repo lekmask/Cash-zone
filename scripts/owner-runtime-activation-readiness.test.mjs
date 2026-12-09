@@ -45,6 +45,9 @@ test("OWNER runtime activation remains fail-closed until signed runtime gates pa
 
 
   assert.match(command, /hasRecentAal2\(token\)/);
+  assert.match(command, /SOURCE_DEVICES = new Set\(\["iphone-se", "iphone-13", "unknown"\]\)/);
+  assert.equal((command.match(/Client-declared device label is audit metadata only/g) || []).length, 2);
+  assert.equal((command.match(/body\.source_device === "string"/g) || []).length, 2);
   assert.match(command, /resolveOwnerAccountId/);
   assert.match(command, /owner_agent_owner_submit_task/);
   assert.match(command, /owner_agent_task_events/);
