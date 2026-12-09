@@ -128,3 +128,8 @@ Projet Supabase `mudinaanjnmzsnqeqfvo` (eu-west-3) :
 ## RSI — limite de vérification
 
 Aucun identifiant de projet RSI distinct ni dépôt RSI n'a été confirmé dans les ressources inspectées pendant cette passe. RSI reste dans le registre d'architecture comme interface économique et financière unifiée, mais son état technique, ses sources de données et ses connexions ne sont pas déclarés vérifiés ici. Ne pas créer de projet ou de connexion supposés.
+
+
+### Précision complémentaire — session OWNER par Telegram
+
+La fonction `telegram-auth` v20 génère un magic link pour le compte déjà lié et retourne au client `user_id`, `email` et `token_hash`. La validation Telegram est bien faite côté serveur, mais le contrôle de cette fonction ne prouve pas à lui seul que le parcours client impose ensuite le challenge MFA. Vérifier que la session créée reste AAL1 jusqu'à la validation du second facteur, que toutes les opérations OWNER sensibles restent bloquées tant que le claim AAL2 n'est pas présent, et que l'adresse e-mail OWNER n'est ni journalisée ni exposée au-delà du parcours strictement nécessaire. Les fonctions SQL OWNER inspectées utilisent `is_owner()`, qui exige AAL2; aucune preuve d'accès aux soldes ou aux rôles par une session AAL1 n'a été trouvée dans ce contrôle ciblé. Aucun compte n'a été connecté ni modifié pendant l'audit.
