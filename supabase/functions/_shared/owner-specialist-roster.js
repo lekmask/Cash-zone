@@ -75,13 +75,16 @@ export function eligibleSpecialists(roster) {
 export function selectSpecialistHierarchy(roster, prompt, options = {}) {
   const eligible = eligibleSpecialists(roster);
   const deputySlug = options.deputySlug || "deputy-foreman";
+  const foremanSlug = options.foremanSlug || "owner-control-agent";
   const maxPrimary = Math.max(0, Number(options.maxPrimary ?? 3));
   const maxAssistants = Math.max(0, Number(options.maxAssistants ?? 2));
   const mandatory = new Set(options.mandatorySlugs || []);
   const keywordMap = options.keywordMap || {};
   const normalizedPrompt = String(prompt || "").trim().toLocaleLowerCase("fr");
-  const deputy = eligible.find(item => item.slug === deputySlug) || null;
-  const primaryCandidates = eligible.filter(item => !item.assistant_of && item.slug !== deputySlug);
+  const deputy = eligible.find(item => item.slug === deputySlug && item.supervisor_key === foremanSlug) || null;
+  const primaryCandidates = eligible.filter(item =>
+    !item.assistant_of && item.slug !== deputySlug && item.supervisor_key === deputySlug
+  );
   const mandatoryCandidates = primaryCandidates.filter(item => mandatory.has(item.slug));
   const topicalCandidates = primaryCandidates.filter(item => {
     if (mandatory.has(item.slug)) return false;
@@ -94,7 +97,7 @@ export function selectSpecialistHierarchy(roster, prompt, options = {}) {
     .map(item => [item.slug, item])).values()].slice(0, maxPrimary);
   const assistants = [];
   for (const parent of primary) {
-    const child = eligible.find(item => item.assistant_of === parent.slug);
+    const child = eligible.find(item => item.assistant_of === parent.slug && item.supervisor_key === deputySlug);
     if (child && assistants.length < maxAssistants) assistants.push(child);
   }
   return { deputy, primary, assistants };

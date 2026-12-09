@@ -19,6 +19,7 @@ test("isolated hierarchy selection keeps deputy, primary specialists and assista
     deputySlug: "deputy-foreman", mandatorySlugs: ["database-architecture"], maxPrimary: 3, maxAssistants: 2
   });
   assert.equal(selected.deputy.slug, "deputy-foreman");
+  assert.equal(selected.deputy.supervisor_key, "owner-control-agent");
   assert.deepEqual(selected.primary.map(item => item.slug), ["database-architecture"]);
   assert.deepEqual(selected.assistants.map(item => item.slug), ["assistant-database-architecture"]);
   assert.ok(selected.assistants.every(item => selected.primary.some(parent => parent.slug === item.assistant_of)));
@@ -26,13 +27,13 @@ test("isolated hierarchy selection keeps deputy, primary specialists and assista
 
 test("isolated selection enforces caps and excludes disabled agents", () => {
   const manifest = [
-    { slug: "deputy-foreman" },
-    { slug: "database-architecture", keywords: ["database"] },
-    { slug: "security-rls", keywords: ["database"] },
-    { slug: "queue-orchestration", keywords: ["database"] },
-    { slug: "assistant-database-architecture", assistant_of: "database-architecture" },
-    { slug: "assistant-security-rls", assistant_of: "security-rls" },
-    { slug: "assistant-queue-orchestration", assistant_of: "queue-orchestration" }
+    { slug: "deputy-foreman", supervisor_key: "owner-control-agent" },
+    { slug: "database-architecture", supervisor_key: "deputy-foreman", keywords: ["database"] },
+    { slug: "security-rls", supervisor_key: "deputy-foreman", keywords: ["database"] },
+    { slug: "queue-orchestration", supervisor_key: "deputy-foreman", keywords: ["database"] },
+    { slug: "assistant-database-architecture", supervisor_key: "deputy-foreman", assistant_of: "database-architecture" },
+    { slug: "assistant-security-rls", supervisor_key: "deputy-foreman", assistant_of: "security-rls" },
+    { slug: "assistant-queue-orchestration", supervisor_key: "deputy-foreman", assistant_of: "queue-orchestration" }
   ];
   const roster = manifest.map(item => ({ slug: item.slug, keywords: item.keywords || [] }));
   const roles = manifest.map(item => ({
@@ -76,4 +77,19 @@ test("SFTPGo zero-cost plan keeps production namespaces inaccessible until a fre
   assert.match(doc, /AES-GCM/i);
   assert.match(doc, /Aucune écriture Blomp ou Supabase/i);
   assert.match(doc, /carte bancaire obligatoire/i);
+});
+
+test("roles with an incorrect supervisor are not dispatched", () => {
+  const manifest = [
+    { slug: "deputy-foreman", supervisor_key: "wrong-foreman" },
+    { slug: "database-architecture", supervisor_key: "wrong-deputy", keywords: ["database"] }
+  ];
+  const roster = manifest.map(item => ({ slug: item.slug, keywords: item.keywords || [] }));
+  const roles = manifest.map(item => ({
+    agent_key: item.slug, assistant_of: null, enabled: true, runtime_status: "CONFIGURED"
+  }));
+  const selected = selectSpecialistHierarchy(enrichSpecialistRoster(roster, roles, manifest), "database");
+  assert.equal(selected.deputy, null);
+  assert.deepEqual(selected.primary, []);
+  assert.deepEqual(selected.assistants, []);
 });

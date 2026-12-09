@@ -164,13 +164,13 @@ test("specialist hierarchy selects only eligible direct reports and pairs assist
 
 test("specialist hierarchy enforces its per-request execution limits", () => {
   const manifest = [
-    { slug: "deputy-foreman" },
-    { slug: "database-architecture", keywords: ["database"] },
-    { slug: "security-rls", keywords: ["database"] },
-    { slug: "queue-orchestration", keywords: ["database"] },
-    { slug: "assistant-database-architecture", assistant_of: "database-architecture" },
-    { slug: "assistant-security-rls", assistant_of: "security-rls" },
-    { slug: "assistant-queue-orchestration", assistant_of: "queue-orchestration" }
+    { slug: "deputy-foreman", supervisor_key: "owner-control-agent" },
+    { slug: "database-architecture", supervisor_key: "deputy-foreman", keywords: ["database"] },
+    { slug: "security-rls", supervisor_key: "deputy-foreman", keywords: ["database"] },
+    { slug: "queue-orchestration", supervisor_key: "deputy-foreman", keywords: ["database"] },
+    { slug: "assistant-database-architecture", supervisor_key: "deputy-foreman", assistant_of: "database-architecture" },
+    { slug: "assistant-security-rls", supervisor_key: "deputy-foreman", assistant_of: "security-rls" },
+    { slug: "assistant-queue-orchestration", supervisor_key: "deputy-foreman", assistant_of: "queue-orchestration" }
   ];
   const roster = manifest.map(item => ({ slug: item.slug, keywords: item.keywords || [] }));
   const roles = manifest.map(item => ({ agent_key: item.slug, assistant_of: item.assistant_of || null, enabled: true, runtime_status: "CONFIGURED" }));
