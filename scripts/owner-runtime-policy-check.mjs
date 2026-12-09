@@ -106,6 +106,7 @@ assert.match(command, /conversation\.assistant_scope !== "foreman"/);
 assert.match(permissionControl, /body\.action==="identity"/);
 assert.match(permissionControl, /body\.action==="runtime_settings_get"/);
 assert.match(permissionControl, /body\.action==="runtime_settings_save"/);
+assert.match(permissionControl, /updated_at:new Date\(\)\.toISOString\(\)/);
 assert.match(permissionControl, /freshAal2\(token\)/);
 assert.doesNotMatch(aiCommandCenter, /supabase\.from\(/, "AI Command Center must not access runtime settings directly from the phone");
 assert.match(aiCommandCenter, /action: "runtime_settings_get"/);
