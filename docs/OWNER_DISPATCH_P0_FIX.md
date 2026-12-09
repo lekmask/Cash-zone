@@ -29,10 +29,25 @@ Les RPC et tables de journal requis par le flux complet ne sont pas tous présen
 
 - Aucun appel de la passerelle ou du worker de production n'a été exécuté.
 - Aucune ligne Supabase n'a été modifiée.
-- Aucune migration n'a été appliquée ou ajoutée dans cette livraison.
+- Une migration additive de lecture OWNER/Realtime est ajoutée à cette branche ; aucune migration n'a été appliquée à la production.
 - Aucun secret n'a été lu ou modifié.
 - Aucun worker n'a été activé ou déployé.
 - Aucun merge, changement de `main`, publication ou déploiement n'a été effectué.
 - Aucun test physique iPhone SE / iPhone 13 n'est revendiqué.
 
 La livraison est considérée validée uniquement après réussite des workflows déclenchés sur cette branche. La mise en service reste soumise à une autorisation OWNER séparée.
+
+
+## Coordination collective et mémoire partagée
+
+- Le tableau de bord OWNER écoute les insertions du journal `owner_agent_task_events` via Supabase Realtime, recharge les tâches et actualise la mémoire partagée. Les deux téléphones restent des clients de commande ; ils n'exécutent pas les agents.
+- Une migration additive autorise uniquement la lecture du journal à l'utilisateur OWNER propriétaire, via RLS. Les insertions restent réservées à `service_role`. La table est ajoutée à `supabase_realtime` si la publication existe.
+- Le worker ajoute une contribution horodatée `AGENT_CONTRIBUTION` avec résumé expurgé des emails et secrets courants. Le résultat intégral reste dans le résultat de tâche privé.
+- Les résumés de mission sont proposés à la mémoire Blomp en scope `SHARED`, avec validation OWNER et les permissions `memory.write.own` + `memory.write.shared`. La lecture partagée nécessite `memory.read.shared`; aucune permission n'est accordée automatiquement.
+- La lecture collective de mémoire combine les souvenirs privés de l'agent appelant et les enregistrements `SHARED` accessibles par permission. L'interface n'affiche que les éléments `SHARED`.
+- Si Blomp n'est pas configuré, si le round-trip n'a pas été vérifié ou si une permission manque, la mémoire partagée reste indisponible sans faux statut de succès.
+
+## Statut de la prévisualisation Cloudflare
+
+Le build Cloudflare lié à la branche a été identifié : trigger `e890f5c5-5a38-4a5e-8974-1ef75beffdba`, limité à cette branche, avec la commande `npx wrangler preview`. La tentative de mise à jour API pour exclure temporairement la branche a renvoyé HTTP 400 `Invalid request body`. Le trigger n'a donc pas été désactivé ; aucune nouvelle modification Cloudflare n'est revendiquée. Le build observé est terminé et n'a pas créé de nouvelle version dans l'historique des déploiements du Worker.
+

@@ -95,6 +95,25 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 }
 
+function collectiveEventLabel(event) {
+  return ({
+    ORDER_RECEIVED: "Ordre reçu",
+    ORDER_DEDUPLICATED: "Ordre rapproché sans doublon",
+    TASK_CLAIMED: "Tâche réservée",
+    AGENT_SELECTED: "Agent sélectionné",
+    AGENT_BLOCKED: "Agent bloqué par une permission",
+    EXECUTION_STARTED: "Exécution commencée",
+    AGENT_EXECUTION_COMPLETED: "Analyse terminée",
+    AGENT_CONTRIBUTION: "Contribution ajoutée",
+    EXECUTION_RETRIED: "Nouvelle tentative planifiée",
+    TASK_COMPLETED: "Tâche terminée",
+    TASK_FAILED: "Tâche en échec",
+    TASK_CANCELLED: "Tâche annulée",
+    TASK_REQUEUED: "Tâche remise en attente",
+    RESULT_DELIVERED: "Résultat transmis"
+  })[event?.event_type] || event?.event_type || "Événement";
+}
+
 function Status({ value }) {
   const tone = value === "COMPLETED" ? "good" : value === "FAILED" ? "danger" : value === "PROCESSING" ? "active" : value === "CANCELLED" ? "muted" : "pending";
   return <span className={`om-status ${tone}`}>{STATUS_LABELS[value] || value || "Inconnu"}</span>;
@@ -111,6 +130,12 @@ export default function OwnerStudio() {
   const [loginBusy, setLoginBusy] = useState(false);
   const [tasks, setTasks] = useState([]);
   const [tasksLoading, setTasksLoading] = useState(false);
+  const [ownerAccountId, setOwnerAccountId] = useState("");
+  const [collectiveEvents, setCollectiveEvents] = useState([]);
+  const [sharedMemories, setSharedMemories] = useState([]);
+  const [collectiveLiveStatus, setCollectiveLiveStatus] = useState("En attente");
+  const [collectiveError, setCollectiveError] = useState("");
+  const [sharedMemoryStatus, setSharedMemoryStatus] = useState("Non vérifiée");
   const [taskError, setTaskError] = useState("");
   const [taskTitle, setTaskTitle] = useState("");
   const [taskPrompt, setTaskPrompt] = useState("");
@@ -159,6 +184,39 @@ export default function OwnerStudio() {
     }
   }, [session?.access_token]);
 
+  const loadCollectiveActivity = useCallback(async () => {
+    if (!supabase || !session?.access_token) return;
+    try {
+      const { data, error } = await supabase.functions.invoke("owner-agent-command", {
+        body: { action: "events", limit: 40 }
+      });
+      if (error) throw error;
+      if (!data?.ok || !Array.isArray(data.items)) throw new Error(data?.error || "Journal collectif indisponible.");
+      setCollectiveEvents(data.items);
+      setCollectiveError("");
+    } catch (error) {
+      setCollectiveError(error?.message || "Journal collectif indisponible.");
+    }
+  }, [session?.access_token]);
+
+  const loadCollectiveMemory = useCallback(async () => {
+    if (!supabase || !session?.access_token) return;
+    setSharedMemoryStatus("Actualisation…");
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-memory", {
+        body: { action: "context", agent_key: "automation", limit: 20 }
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const shared = Array.isArray(data?.memories) ? data.memories.filter(item => item.scope === "SHARED") : [];
+      setSharedMemories(shared);
+      setSharedMemoryStatus(shared.length ? "Mémoire commune accessible" : "Aucune mémoire commune accessible");
+    } catch (error) {
+      setSharedMemories([]);
+      setSharedMemoryStatus(error?.message || "Mémoire commune indisponible");
+    }
+  }, [session?.access_token]);
+
   const resolveCanonicalOwner = async () => {
     const { data, error } = await supabase.functions.invoke("owner-agent-command", {
       body: { action: "status", limit: 1 }
@@ -167,6 +225,7 @@ export default function OwnerStudio() {
     if (!data?.ok || typeof data.owner_id !== "string" || !data.owner_id) {
       throw new Error(data?.error || "Espace OWNER partagé indisponible : vérifie la MFA AAL2.");
     }
+    setOwnerAccountId(data.owner_id);
     return data.owner_id;
   };
 
@@ -372,6 +431,42 @@ export default function OwnerStudio() {
   useEffect(() => {
     if (authState === "owner") loadTasks();
   }, [authState, loadTasks]);
+
+  useEffect(() => {
+    if (authState !== "owner" || !ownerAccountId || !supabase) return undefined;
+    let alive = true;
+    setCollectiveLiveStatus("Connexion…");
+    loadCollectiveActivity();
+    loadCollectiveMemory();
+    const channel = supabase
+      .channel(`owner-collective-${ownerAccountId}`)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "owner_agent_task_events",
+        filter: `owner_id=eq.${ownerAccountId}`
+      }, payload => {
+        if (!alive || !payload?.new?.id) return;
+        const row = payload.new;
+        setCollectiveEvents(current => [row, ...current.filter(item => item.id !== row.id)].slice(0, 40));
+        loadTasks();
+        loadCollectiveMemory();
+      })
+      .subscribe(status => {
+        if (!alive) return;
+        if (status === "SUBSCRIBED") {
+          setCollectiveLiveStatus("En direct");
+          loadCollectiveActivity();
+          loadCollectiveMemory();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setCollectiveLiveStatus("Reconnexion requise");
+        }
+      });
+    return () => {
+      alive = false;
+      supabase.removeChannel(channel);
+    };
+  }, [authState, ownerAccountId, loadCollectiveActivity, loadCollectiveMemory, loadTasks]);
 
   const counts = useMemo(() => ({
     total: tasks.length,
@@ -644,6 +739,44 @@ export default function OwnerStudio() {
             })}
           </div>
           <p className="om-footnote">Les tableaux de bord restent reliés à leurs modules d’origine. Les fonctions qui dépendent d’un partenaire, d’une clé API ou d’un service externe conservent leur état de configuration actuel.</p>
+        </section>
+        <section className="om-panel om-collective-panel">
+          <header>
+            <div><small>COORDINATION COLLECTIVE</small><h3>Avancement partagé en temps réel</h3></div>
+            <span className={`om-pill ${collectiveLiveStatus === "En direct" ? "good" : "pending"}`}>{collectiveLiveStatus}</span>
+          </header>
+          <div className="om-collective-metrics">
+            <article><small>ÉVÉNEMENTS</small><b>{collectiveEvents.length}</b></article>
+            <article><small>CONTRIBUTIONS AGENTS</small><b>{collectiveEvents.filter(event => event.event_type === "AGENT_CONTRIBUTION").length}</b></article>
+            <article><small>TÂCHES EN COURS</small><b>{counts.processing}</b></article>
+            <article><small>TÂCHES TERMINÉES</small><b>{counts.completed}</b></article>
+          </div>
+          <div className="om-collective-toolbar">
+            <span className="om-muted">Le journal est partagé entre les sessions OWNER autorisées. Chaque événement conserve son horodatage et son agent auteur.</span>
+            <button className="om-button secondary" type="button" onClick={() => { loadCollectiveActivity(); loadCollectiveMemory(); loadTasks(); }}><RefreshCw size={14}/> Actualiser</button>
+          </div>
+          {collectiveError && <p className="om-muted">{collectiveError}</p>}
+          <div className="om-collective-feed">
+            {collectiveEvents.slice(0, 12).map(event => (
+              <article className="om-collective-event" key={event.id}>
+                <span className="om-agent-dot"/>
+                <div><b>{collectiveEventLabel(event)}</b><small>{event.actor_key || event.actor_type || "Système"} · {formatDate(event.created_at)}</small>
+                  {event.details?.summary && <p>{event.details.summary}</p>}
+                </div>
+              </article>
+            ))}
+            {!collectiveEvents.length && <p className="om-muted">Aucun événement collectif accessible pour le moment. Le journal apparaîtra après activation des migrations et des permissions dédiées.</p>}
+          </div>
+          <div className="om-collective-memory">
+            <header><div><small>MÉMOIRE IA PARTAGÉE</small><h3>Connaissances communes des agents</h3></div><span className="om-pill">{sharedMemories.length} éléments</span></header>
+            <p className="om-muted">{sharedMemoryStatus}. Les mémoires privées restent isolées ; seuls les éléments marqués SHARED et autorisés sont présentés ici.</p>
+            {sharedMemories.slice(0, 6).map(memory => (
+              <article className="om-collective-memory-row" key={memory.id}>
+                <b>{memory.title}</b><small>{memory.agent_key} · {memory.memory_type} · {formatDate(memory.updated_at || memory.created_at)}</small>
+                {memory.summary && <p>{memory.summary}</p>}
+              </article>
+            ))}
+          </div>
         </section>
       </div>}
 

@@ -146,7 +146,7 @@ Deno.serve(async request => {
         .select("id,agent_key,scope,memory_type,title,summary,tags,object_key,content_bytes,storage_account_id,created_at,updated_at")
         .eq("owner_id", ownerId);
       memoryQuery = readScope === "PRIVATE_AND_SHARED"
-        ? memoryQuery.or(`agent_key.eq.${agent},and(scope.eq.SHARED,agent_key.eq.orchestrator)`)
+        ? memoryQuery.or(`agent_key.eq.${agent},scope.eq.SHARED`)
         : memoryQuery.eq("agent_key", agent).eq("scope", "PRIVATE");
       const { data: rows, error } = await memoryQuery
         .order("updated_at", { ascending: false }).limit(limit);

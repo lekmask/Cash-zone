@@ -197,3 +197,27 @@
   .om-header-actions button, .om-header-actions a { width:34px; }
   .om-identity-strip { padding:11px; }
 }
+
+
+/* Shared OWNER coordination feed: compact, timestamped and mobile-first. */
+.om-collective-panel { display:grid; gap:16px; }
+.om-collective-panel>header, .om-collective-memory>header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.om-collective-panel>header h3, .om-collective-memory>header h3 { margin:4px 0 0; }
+.om-collective-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.om-collective-metrics article { display:grid; gap:5px; padding:12px; border:1px solid var(--om-line); border-radius:12px; background:rgba(255,255,255,.025); }
+.om-collective-metrics small { color:var(--om-muted); font-size:9px; font-weight:800; letter-spacing:.6px; }
+.om-collective-metrics b { font-size:22px; color:var(--om-text); }
+.om-collective-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.om-collective-feed { display:grid; gap:0; border-top:1px solid var(--om-line); }
+.om-collective-event { display:flex; align-items:flex-start; gap:12px; padding:12px 2px; border-bottom:1px solid var(--om-line); }
+.om-collective-event>div { min-width:0; display:grid; gap:4px; }
+.om-collective-event b, .om-collective-memory-row b { color:var(--om-text); font-size:12px; }
+.om-collective-event small, .om-collective-memory-row small { color:var(--om-muted); font-size:10px; }
+.om-collective-event p, .om-collective-memory-row p { margin:2px 0 0; color:var(--om-muted); font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
+.om-collective-memory { display:grid; gap:10px; padding-top:14px; border-top:1px solid var(--om-line); }
+.om-collective-memory-row { display:grid; gap:4px; padding:10px 12px; border:1px solid var(--om-line); border-radius:10px; background:rgba(255,255,255,.02); }
+@media (max-width:760px) {
+  .om-collective-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .om-collective-toolbar { align-items:stretch; flex-direction:column; }
+  .om-collective-panel>header, .om-collective-memory>header { align-items:flex-start; }
+}

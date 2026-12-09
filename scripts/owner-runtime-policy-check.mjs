@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions] = await Promise.all([
+const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions, collectiveMigration, memory] = await Promise.all([
   readFile("supabase/functions/owner-agent-command/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-worker/index.ts", "utf8"),
@@ -10,7 +10,9 @@ const [command, runtime, taskWorker, gateway, migration, config, worker, ownerSt
   readFile("supabase/config.jsonc", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/wrangler.toml", "utf8"),
   readFile("src/OwnerStudio.jsx", "utf8"),
-  readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8")
+  readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8"),
+  readFile("supabase/migrations/20261205260000_owner_collective_realtime.sql", "utf8"),
+  readFile("supabase/functions/ai-memory/index.ts", "utf8")
 ]);
 
 assert.match(command, /hasRecentAal2\(token\)/);
@@ -29,7 +31,7 @@ assert.match(command, /message\.message_type === "MESSAGE"/);
 assert.match(command, /UUID\.test\(message\.task_id\)/);
 assert.match(command, /linkedTask\.agent_id !== "owner-control-agent"/);
 assert.match(command, /\.eq\("status", "QUEUED"\)/);
-assert.match(command, /\.select\("id,body,metadata,task_id"\)/);
+assert.match(command, /\.select\("id,body,metadata,task_id,message_type"\)/);
 assert.match(command, /if \(taskId\)/);
 assert.match(command, /\.eq\("task_id", taskId\)/);
 assert.match(command, /p_request_id: message\.id/);
@@ -86,8 +88,19 @@ assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|s
 assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);
 assert.match(taskWorker, /hasRecentAal2\(token\)/);
 assert.match(taskWorker, /owner_agent_heartbeat_task/);
+assert.match(taskWorker, /event_type: "AGENT_CONTRIBUTION"/);
+assert.match(taskWorker, /scope: "SHARED", owner_approved: true/);
+assert.match(memory, /scope\\.eq\\.SHARED/);
+assert.match(collectiveMigration, /AGENT_CONTRIBUTION/);
+assert.match(collectiveMigration, /owner_agent_task_events_owner_read/);
+assert.match(collectiveMigration, /ALTER PUBLICATION supabase_realtime ADD TABLE public\\.owner_agent_task_events/i);
+assert.match(ownerStudio, /postgres_changes/);
+assert.match(ownerStudio, /owner_agent_task_events/);
+assert.match(ownerStudio, /loadCollectiveMemory/);
+assert.match(ownerStudio, /Avancement partagé en temps réel/);
+assert.match(ownerStudio, /CONTRIBUTIONS AGENTS/);
 assert.ok(taskWorker.indexOf('adminClient.rpc("owner_agent_heartbeat_task"') < taskWorker.indexOf('functions/v1/owner-control-agent'));
 assert.match(taskWorker, /Deno\.serve\(async request/);
 assert.doesNotMatch(worker, /iphone-se|iphone-13/);
 
-console.log("OWNER orchestration policy verified: AAL2 command intake, idempotent message bridge, server-side worker independence from iPhone clients, signed runtime, private audit ledger, and least-privilege execution.");
+console.log("OWNER orchestration policy verified: AAL2 command intake, idempotent message bridge, realtime collective event ledger, permission-gated shared Blomp memory, timestamped agent contributions, server-side worker independence from iPhone clients, signed runtime, and least-privilege execution.");

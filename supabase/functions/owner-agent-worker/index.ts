@@ -257,13 +257,36 @@ Retourne un rapport actionnable, les risques, les critères d’acceptation et l
       return json(502, { error: "L’agent n’a pas fourni de résultat exploitable.", task_id: task.id });
     }
 
-    // Persist a concise private task memory when the server-side write gate is enabled.
+    // Append a timestamped contribution to the shared OWNER activity ledger.
+    const contributionSummary = String(agentData.text)
+      .replace(/Bearer\s+[A-Za-z0-9._~-]+/gi, "Bearer [redacted]")
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email redacted]")
+      .replace(/(?:sk-[A-Za-z0-9_-]{12,}|sb_secret_[A-Za-z0-9_-]+)/g, "[secret redacted]")
+      .slice(0, 700);
+    const { error: contributionError } = await adminClient.from("owner_agent_task_events").insert({
+      owner_id: canonicalOwnerId,
+      task_id: task.id,
+      event_type: "AGENT_CONTRIBUTION",
+      actor_type: "AI_AGENT",
+      actor_key: typeof task.agent_id === "string" ? task.agent_id : "owner-control-agent",
+      source_device: "unknown",
+      details: {
+        summary: contributionSummary,
+        output_chars: String(agentData.text).length,
+        source: "owner-agent-worker"
+      }
+    });
+    if (contributionError) {
+      console.warn("Shared contribution event could not be recorded.", contributionError.code || "unknown");
+    }
+
+    // Persist a concise shared task memory only when Blomp and shared-memory grants are enabled.
     try {
       const memoryWriteResponse = await fetch(`${supabaseUrl}/functions/v1/ai-memory`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, apikey: publishableKey, "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "remember", agent_key: "automation", memory_type: "task_summary", scope: "PRIVATE",
+          action: "remember", agent_key: "automation", memory_type: "task_summary", scope: "SHARED", owner_approved: true,
           title: `Mission terminée : ${String(task.title || "Tâche").slice(0, 130)}`,
           summary: "",
           content: `Mission : ${String(task.title || "")}\nCatégorie : ${String(task.category || "")}\nRésultat :\n${String(agentData.text).slice(0, 5000)}`
