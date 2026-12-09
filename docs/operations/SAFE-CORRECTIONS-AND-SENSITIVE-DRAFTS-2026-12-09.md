@@ -340,7 +340,7 @@ Le workflow de la PR #23 CENTRAL-BLUMP s'est terminé avec succès :
 - Stack locale arrêtée proprement.
 - CI générale de la PR #23 : SUCCESS.
 
-Une exécution déclenchée sur la branche PR #12 a retourné `NOTESTS` car cette branche ne contenait pas le fichier de test pgTAP (0 test découvert). Ce n'était pas un échec d'une assertion AAL2. Pour éviter ce contrôle vide, le workflow local a été retiré de la branche PR #12 et reste défini sur la branche PR #23 qui porte les tests. La CI générale de PR #12 reste à vérifier sur son nouveau commit.
+Une exécution déclenchée sur la branche PR #12 a retourné `NOTESTS` car cette branche ne contenait pas le fichier de test pgTAP (0 test découvert). Ce n'était pas un échec d'une assertion AAL2. Pour éviter ce contrôle vide, le workflow local a été retiré de la branche PR #12 et reste défini sur la branche PR #23 qui porte les tests. La CI générale de PR #12 est SUCCESS sur son nouveau head `70509aae9b43af55ff94a086f4751d656028d532`.
 
 La CI générale CASH ZONE sur le commit du registre `42df1863c30b99acab3537c4f22bad474b255309` est SUCCESS : Quality checks, Secret scan et build/artifact GitHub Pages. L'étape de publication GitHub Pages a été SKIPPED : aucun déploiement n'a été réalisé. L'agent de revue PR est également SKIPPED.
 
@@ -356,3 +356,6 @@ Contrôles revérifiés après la séparation du workflow pgTAP :
 - CASH ZONE PR #390 : sur le commit `998728c5dc9883f66faf9d1d3dd6ff49a7ab1c34`, Quality checks SUCCESS, Secret scan SUCCESS, build GitHub Pages SUCCESS; l'étape Publish GitHub Pages est SKIPPED, donc aucun site n'a été publié. PR Review Agent SKIPPED.
 
 Les quatre PR restent ouvertes, brouillon et non fusionnées. Les points non réalisables sans accès/autorisation sensible restent : test TOTP manuel avec compte synthétique dans un navigateur, recette HTTP réelle des Edge Functions, revue finale humaine des changements et décision explicite de sortie du mode brouillon. Aucun changement de production ou financier.
+
+
+Le commit de registre `f8e52905a2d04c2a1878e09fae05907df839d61b` a également passé le build GitHub Pages : SUCCESS; la publication reste SKIPPED. Aucun déploiement n'a eu lieu.
