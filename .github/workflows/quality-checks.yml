@@ -38,6 +38,8 @@ jobs:
         run: npm run test:owner-foreman-truth
       - name: Test isolated specialist and deputy selection without external services
         run: npm run test:owner-specialist-runtime
+      - name: Test deterministic specialist lifecycle, leases, retries and fail-closed permissions
+        run: npm run test:owner-specialist-lifecycle
       - name: Verify prediction-agent bounded request and cache policy
         run: npm run test:prediction-agent-policy
       - name: Test OWNER worker permission gate before inspector
