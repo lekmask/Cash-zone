@@ -62,6 +62,15 @@ assert.match(runtime, /finish\("FAILED", null, code, null, true\)/, "blocked sch
 assert.match(runtime, /owner_agent_heartbeat_task/);
 assert.ok(runtime.indexOf('admin.rpc("owner_agent_heartbeat_task"') < runtime.indexOf("const result = foremanMode"), "scheduled runtime must renew the lease before invoking an agent");
 assert.ok(runtime.indexOf("await requireAgentPermission(admin, ownerId, agentKey, permission)") < runtime.indexOf('admin.rpc("owner_agent_heartbeat_task"'), "agent permission must be checked before execution");
+const completedSaveIndex = runtime.indexOf('const saved = await finish("COMPLETED"');
+const completedEventIndex = runtime.indexOf('await event("TASK_COMPLETED"');
+const deliveredEventIndex = runtime.indexOf('await event("RESULT_DELIVERED"');
+const auditCatchIndex = runtime.indexOf("} catch (auditError) {", completedEventIndex);
+assert.ok(completedSaveIndex >= 0 && completedSaveIndex < completedEventIndex, "task must be durably completed before final audit events");
+assert.ok(completedEventIndex < deliveredEventIndex && deliveredEventIndex < auditCatchIndex, "final audit writes must be isolated after task completion");
+assert.doesNotMatch(runtime.slice(completedEventIndex, auditCatchIndex), /finish\("FAILED"/, "final audit failure must never requeue an already completed task");
+assert.match(runtime, /audit_status: "INCOMPLETE"/, "audit failure must be visible without changing task completion");
+assert.match(runtime, /return !error;/, "runtime ledger update errors must be observable");
 assert.doesNotMatch(runtime, /finish\("FAILED", null, "AGENT_NOT_ACTIVE", null, false\)/);
 assert.doesNotMatch(runtime, /finish\("FAILED", null, code, null, false\)/);
 assert.match(taskWorker, /agent_key", "automation"/);
