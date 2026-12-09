@@ -134,24 +134,21 @@ export default function AICommandCenter({ onNotice, supabase, session, initialTa
   }, [initialTab]);
 
   useEffect(() => {
-    if (!supabase || !session?.user?.id) return undefined;
+    if (!supabase || !session?.access_token) return undefined;
     let cancelled = false;
-    supabase.from("owner_agent_runtime_settings")
-      .select("max_model_concurrency")
-      .eq("owner_id", session.user.id)
-      .maybeSingle()
+    supabase.functions.invoke("ai-permission-control", { body: { action: "runtime_settings_get" } })
       .then(({ data, error }) => {
         if (cancelled) return;
-        if (error) {
+        if (error || data?.ok !== true) {
           setServerLimit(null);
-          setServerLimitMessage("Réglage serveur indisponible : applique la migration et vérifie les droits OWNER.");
+          setServerLimitMessage(data?.error || error?.message || "Réglage serveur indisponible via la passerelle OWNER.");
           return;
         }
-        setServerLimit(Number(data?.max_model_concurrency ?? 2));
-        setServerLimitMessage("Plafond lu depuis Supabase. Il est appliqué aux appels de modèle côté serveur.");
+        setServerLimit(Number(data.max_model_concurrency ?? 2));
+        setServerLimitMessage("Plafond lu par la passerelle serveur. Il est appliqué aux appels de modèle côté serveur.");
       });
     return () => { cancelled = true; };
-  }, [supabase, session?.user?.id]);
+  }, [supabase, session?.access_token]);
 
   useEffect(() => {
     if (!supabase || !session?.access_token) {
@@ -202,20 +199,20 @@ export default function AICommandCenter({ onNotice, supabase, session, initialTa
   }, [tab, supabase, session?.access_token]);
 
   const saveServerLimit = async () => {
-    if (!supabase || !session?.user?.id) return;
+    if (!supabase || !session?.access_token) return;
     setServerLimitBusy(true);
     setServerLimitMessage("");
     try {
       const requested = Math.min(2, Math.max(1, Number(settings.maxParallel) || 2));
-      const { data, error } = await supabase.from("owner_agent_runtime_settings")
-        .upsert({ owner_id: session.user.id, max_model_concurrency: requested })
-        .select("max_model_concurrency")
-        .single();
+      const { data, error } = await supabase.functions.invoke("ai-permission-control", {
+        body: { action: "runtime_settings_save", max_model_concurrency: requested }
+      });
       if (error) throw error;
+      if (data?.ok !== true) throw new Error(data?.error || "La passerelle OWNER n'a pas confirmé le réglage.");
       const applied = Number(data.max_model_concurrency);
       setServerLimit(applied);
       setSettings(current => ({ ...current, maxParallel: applied }));
-      setServerLimitMessage("Plafond serveur enregistré et appliqué aux prochaines coordinations.");
+      setServerLimitMessage("Plafond serveur enregistré via la passerelle OWNER et appliqué aux prochaines coordinations.");
       record("Plafond de concurrence serveur réglé à " + applied + " appels maximum par demande.");
     } catch (error) {
       setServerLimitMessage(error?.message || "Impossible d'enregistrer le plafond serveur.");
