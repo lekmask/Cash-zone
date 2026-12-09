@@ -328,3 +328,20 @@ Pour éviter la création d'un projet hébergé potentiellement facturable, un e
 La branche prérequise PR #12 a reçu le workflow local pour que la PR #23 puisse déclencher le contrôle. Son head est désormais `8a85865921e0c0080f46304233ba78963eaa3c75`; PR #12 reste en brouillon et non fusionnée.
 
 Aucun `supabase link`, aucun `--remote`, aucune connexion aux projets hébergés, aucune création de projet Supabase payant, aucune migration distante ni donnée de production n'ont été utilisés. Les tests simulent les claims JWT au niveau SQL; ils ne remplacent pas encore une session Auth/TOTP réelle ni la recette HTTP des Edge Functions.
+
+
+## Résultat final des tests AAL2 locaux — 9 décembre 2026
+
+Le workflow de la PR #23 CENTRAL-BLUMP s'est terminé avec succès :
+- Supabase CLI 3.4.0 installé et vérifié.
+- Stack Supabase éphémère démarrée.
+- Toutes les migrations de la branche de test rejouées sur PostgreSQL local.
+- pgTAP : 1 fichier, 14 tests, tous réussis (`Result: PASS`).
+- Stack locale arrêtée proprement.
+- CI générale de la PR #23 : SUCCESS.
+
+Une exécution déclenchée sur la branche PR #12 a retourné `NOTESTS` car cette branche ne contenait pas le fichier de test pgTAP (0 test découvert). Ce n'était pas un échec d'une assertion AAL2. Pour éviter ce contrôle vide, le workflow local a été retiré de la branche PR #12 et reste défini sur la branche PR #23 qui porte les tests. La CI générale de PR #12 reste à vérifier sur son nouveau commit.
+
+La CI générale CASH ZONE sur le commit du registre `42df1863c30b99acab3537c4f22bad474b255309` est SUCCESS : Quality checks, Secret scan et build/artifact GitHub Pages. L'étape de publication GitHub Pages a été SKIPPED : aucun déploiement n'a été réalisé. L'agent de revue PR est également SKIPPED.
+
+Portée et limites : les 14 tests SQL vérifient des claims JWT synthétiques, ACL, rôles, accès aux conversations et idempotence. Ils ne valident pas encore l'authentification HTTP réelle des Edge Functions, l'enrôlement TOTP dans un navigateur, ni les scénarios réels d'invitation OWNER. Aucun projet hébergé, aucune base distante, aucun compte ni secret réel n'a été utilisé.
