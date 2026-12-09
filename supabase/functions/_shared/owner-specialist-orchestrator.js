@@ -46,6 +46,33 @@ function validateSnapshot(snapshot) {
     if (!validStatuses.has(execution.status) || !Number.isSafeInteger(execution.attempt) || execution.attempt < 0 ||
         !Number.isFinite(execution.createdAt) || !Number.isFinite(execution.deadlineAt) ||
         execution.deadlineAt <= execution.createdAt) throw new TypeError("Invalid execution lifecycle data");
+    const active = ACTIVE.has(execution.status);
+    const terminal = TERMINAL.has(execution.status);
+    if (execution.status === "REQUESTED" &&
+        (execution.leaseOwner != null || execution.leaseExpiresAt != null || execution.startedAt != null ||
+         execution.finishedAt != null || execution.outputRef != null || execution.errorCode != null)) {
+      throw new TypeError("Invalid REQUESTED execution lease state");
+    }
+    if (active &&
+        (typeof execution.leaseOwner !== "string" || !execution.leaseOwner.trim() ||
+         !Number.isFinite(execution.leaseExpiresAt) || !Number.isFinite(execution.startedAt) ||
+         execution.startedAt < execution.createdAt || execution.leaseExpiresAt <= execution.startedAt ||
+         execution.leaseExpiresAt > execution.deadlineAt || execution.finishedAt != null ||
+         execution.outputRef != null || execution.errorCode != null)) {
+      throw new TypeError("Invalid active execution lease state");
+    }
+    if (terminal &&
+        (execution.leaseOwner != null || execution.leaseExpiresAt != null ||
+         !Number.isFinite(execution.finishedAt) || execution.finishedAt < execution.createdAt)) {
+      throw new TypeError("Invalid terminal execution state");
+    }
+    if (execution.status === "SUCCEEDED" &&
+        (typeof execution.outputRef !== "string" || !execution.outputRef.trim() || execution.errorCode != null)) {
+      throw new TypeError("Invalid successful execution output");
+    }
+    if (terminal && execution.status !== "SUCCEEDED" && execution.outputRef != null) {
+      throw new TypeError("Terminal non-success execution cannot retain output");
+    }
     assertJsonSafe(execution);
     ids.add(execution.executionId);
     const key = execution.ownerId + ":" + execution.idempotencyKey;
