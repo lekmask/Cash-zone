@@ -31,6 +31,8 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [bridging, setBridging] = useState(false);
+  const [bridgeCandidates, setBridgeCandidates] = useState([]);
+  const [previewingBridge, setPreviewingBridge] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
@@ -78,14 +80,42 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
     failed: tasks.filter(task => task.status === "FAILED").length
   }), [serverAgents, tasks]);
 
+  const previewQueuedMessages = async () => {
+    if (previewingBridge || bridging) return;
+    setPreviewingBridge(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await invokeGateway({ action: "preview_bridge_messages" });
+      if (result?.ok !== true || !Array.isArray(result.candidates)) {
+        throw new Error("La prévisualisation des anciens messages est invalide.");
+      }
+      setBridgeCandidates(result.candidates);
+      setNotice(result.candidate_count
+        ? String(result.candidate_count) + " ancien(s) message(s) réconciliable(s). Aucun changement n'a encore été effectué."
+        : "Aucun ancien message réconciliable n'est actuellement en attente.");
+    } catch (previewError) {
+      setError(previewError?.message || "La prévisualisation des anciens messages a échoué.");
+    } finally {
+      setPreviewingBridge(false);
+    }
+  };
+
   const bridgeQueuedMessages = async () => {
-    if (bridging) return;
+    if (bridging || bridgeCandidates.length === 0) return;
+    const messageIds = bridgeCandidates.map(candidate => candidate.id);
+    const approved = window.confirm(
+      "Confirmer la réconciliation de " + messageIds.length +
+      " ancien(s) message(s) ? Seuls les identifiants prévisualisés seront traités. Leur statut passera à DELIVERED ; les tâches resteront en attente et aucun agent ne sera lancé."
+    );
+    if (!approved) return;
     setBridging(true);
     setError("");
     setNotice("");
     try {
-      const result = await invokeGateway({ action: "bridge_messages" });
+      const result = await invokeGateway({ action: "bridge_messages", message_ids: messageIds });
       if (result?.ok !== true) throw new Error("Le pont messages-vers-tâches n'a pas confirmé son résultat.");
+      setBridgeCandidates([]);
       setNotice(String(result.bridged_count || 0) + " ancien(s) message(s) relié(s) à une tâche. " +
         String(result.failed_count || 0) + " élément(s) à vérifier. Aucune tâche n'est déclarée terminée.");
       await refresh();
@@ -157,9 +187,19 @@ export default function OwnerGovernorDashboard({ supabase, session, serverAgents
             <MessageSquareText size={19}/>
           </div>
           <p className="owner-governor-muted">Événements renvoyés par la passerelle OWNER, pas de lecture directe des tables depuis le navigateur.</p>
-          <button type="button" className="owner-governor-link" onClick={bridgeQueuedMessages} disabled={bridging}>
+          <button type="button" className="owner-governor-link" onClick={previewQueuedMessages} disabled={bridging || previewingBridge}>
+            <Workflow size={14}/>{previewingBridge ? "Prévisualisation…" : "Prévisualiser les anciens messages"}
+          </button>
+          <button type="button" className="owner-governor-link" onClick={bridgeQueuedMessages} disabled={bridging || bridgeCandidates.length === 0}>
             <Workflow size={14}/>{bridging ? "Réconciliation…" : "Relier les anciens messages en attente"}
           </button>
+          {bridgeCandidates.length > 0 && <div className="owner-governor-message-list" aria-live="polite">
+            <strong>{bridgeCandidates.length} message(s) prévisualisé(s), sans écriture</strong>
+            {bridgeCandidates.map(candidate => <article className="owner-governor-message" key={candidate.id}>
+              <div className="owner-governor-message-top"><strong>{candidate.message_type}</strong><span>{candidate.already_linked ? "Déjà lié" : "À rattacher"}</span></div>
+              <small>Message {candidate.id.slice(0, 8)} · Tâche {candidate.task_id ? candidate.task_id.slice(0, 8) : "à créer"}</small>
+            </article>)}
+          </div>}
           <div className="owner-governor-message-list" aria-live="polite">
             {events.map(item => (
               <article className="owner-governor-message" key={item.id}>
