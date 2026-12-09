@@ -164,7 +164,7 @@ export class LocalDurableRuntimeStore {
     });
   }
 
-  cancelExecution(executionId, { ownerId, now, reason = "OWNER_CANCELLED" }, expectedRevision = this.revision) {
+  cancelExecution(executionId, { ownerId, ownerAal2 = false, now, reason = "OWNER_CANCELLED" }, expectedRevision = this.revision) {
     if (!Number.isFinite(now) || now < 0) throw new TypeError("now must be a non-negative finite timestamp");
     text(ownerId, "ownerId");
     text(reason, "reason");
@@ -172,6 +172,7 @@ export class LocalDurableRuntimeStore {
       const root = state.executions.find(item => item.executionId === executionId);
       if (!root) return { ok: false, reason: "EXECUTION_NOT_FOUND" };
       if (root.ownerId !== ownerId) return { ok: false, reason: "OWNER_MISMATCH" };
+      if (ownerAal2 !== true) return { ok: false, reason: "AAL2_REQUIRED" };
       const descendants = new Set([executionId]);
       let changed = true;
       while (changed) {
@@ -302,7 +303,7 @@ export class LocalDurableRuntimeStore {
     return this.#commit(expectedRevision, state => {
       const index = state.executions.findIndex(item => item.executionId === executionId);
       if (index < 0) return { ok: false, reason: "EXECUTION_NOT_FOUND" };
-      if (options.to === "SUCCEEDED" && state.executions.some(item =>
+      if (TERMINAL.has(options.to) && state.executions.some(item =>
         item.parentExecutionId === executionId && !TERMINAL.has(item.status))) {
         return { ok: false, reason: "CHILDREN_INCOMPLETE" };
       }
@@ -458,11 +459,24 @@ export class LocalWorkerSimulator {
     this.leaseMs = leaseMs;
   }
 
-  async runOnce(store, { now, handler = async execution => ({ outputRef: "local://" + execution.executionId + "/result" }) } = {}) {
+  async runOnce(store, {
+    now, granted = [], agentEnabled = false, ownerAal2 = false,
+    requiredPermissions = ["task.read"],
+    handler = async execution => ({ outputRef: "local://" + execution.executionId + "/result" })
+  } = {}) {
     const claimed = store.claimNext({ workerId: this.workerId, now, leaseMs: this.leaseMs });
     if (!claimed.ok) return claimed;
     const started = store.start(claimed.execution.executionId, { workerId: this.workerId, now });
     if (!started.ok) return started;
+    const permissions = store.permissions(started.execution.executionId, {
+      workerId: this.workerId, now, granted, agentEnabled, ownerAal2
+    });
+    if (!Array.isArray(requiredPermissions) || !requiredPermissions.every(permission => permissions.includes(permission))) {
+      const denied = store.transition(started.execution.executionId, {
+        to: "FAILED", workerId: this.workerId, now, errorCode: "PERMISSION_DENIED"
+      });
+      return { ok: false, reason: "PERMISSION_DENIED", transition: denied };
+    }
     try {
       const result = await handler(Object.freeze(clone(started.execution)));
       if (!result || typeof result.outputRef !== "string" || !result.outputRef.trim()) {
