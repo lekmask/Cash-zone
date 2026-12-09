@@ -28,6 +28,8 @@ test("Contremaître reports consultative model analyses separately from autonomo
   assert.match(ownerStudio, /appels consultatifs indépendants · 0 runtime autonome avec outils/);
   assert.match(ownerStudio, /Adjoint principal/);
   assert.match(ownerStudio, /Liens adjoint métier/);
+  assert.match(ownerStudio, /5 responsables · spécialistes sélectionnés · appels séquencés/);
+  assert.doesNotMatch(ownerStudio, /10 sous-agents|consultation parallèle/);
 });
 
 test("Blomp status distinguishes native S3/Swift from an unconfigured FTP/SFTP gateway", async () => {
