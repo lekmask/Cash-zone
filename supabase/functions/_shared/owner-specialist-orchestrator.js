@@ -431,6 +431,7 @@ export class LocalDurableRuntimeStore {
       const parent = state.executions.find(item => item.executionId === parentExecutionId);
       const child = state.executions.find(item => item.executionId === childExecutionId);
       if (!parent || !child || child.parentExecutionId !== parentExecutionId) return { ok: false, reason: "PARENT_CHILD_MISMATCH" };
+      if (TERMINAL.has(child.status)) return { ok: false, reason: "CHILD_TERMINAL" };
       if (parent.status !== "RUNNING" || parent.leaseOwner !== workerId) return { ok: false, reason: "PARENT_LEASE_OWNER_MISMATCH" };
       if (parent.leaseExpiresAt == null || parent.leaseExpiresAt <= now) return { ok: false, reason: "LEASE_EXPIRED" };
       const childContext = state.contexts.find(item => item.executionId === childExecutionId);
