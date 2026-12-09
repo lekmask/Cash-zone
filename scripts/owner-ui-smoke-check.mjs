@@ -18,6 +18,13 @@ assert.equal((ai.match(/\[\s*"(?:overview|operations|bots|studio|workflows|archi
 assert.match(aiCss, /\.ai-mobile-nav[\s\S]*@media\s*\(max-width:\s*980px\)/, "AI mobile navigation styles must exist");
 assert.match(owner, /className="om-mobile-section-picker"/, "OWNER Studio must expose mobile section navigation");
 assert.match(owner, /OWNER_SECTIONS\.has\(requested\) \? requested : "Tableaux de bord"/, "OWNER Studio must open on the overview when no section is requested");
+assert.doesNotMatch(owner, /supabase\.(?:from|rpc|channel)\(/, "OWNER Studio must not access Supabase tables, RPCs or Realtime directly from the phone");
+assert.match(owner, /action: "identity"/, "OWNER identity must be resolved through the server gateway");
+assert.match(owner, /action: "chat_initialize"/, "Foreman chat initialization must use the server gateway");
+assert.match(owner, /action: "chat_history"/, "Foreman chat history must use the server gateway");
+assert.doesNotMatch(ai, /supabase\.from\(/, "AI Command Center must not read or write runtime settings directly from the phone");
+assert.match(ai, /action: "runtime_settings_get"/, "Runtime settings must be read through the permission Edge Function");
+assert.match(ai, /action: "runtime_settings_save"/, "Runtime settings must be saved through the permission Edge Function");
 assert.doesNotMatch(owner, /<b>Lek<\/b>|<b>Jenny Wap<\/b>/, "OWNER identity must come from the authenticated session, not hardcoded account labels");
 assert.match(ownerCss, /\.om-mobile-section-picker[\s\S]*@media \(max-width: 760px\)/, "OWNER Studio must have touch-first mobile styles");
 assert.match(ownerCss, /\.om-rightbar \{ display:none !important; \}/, "Duplicate dashboard sidebar must not consume the mobile viewport");
