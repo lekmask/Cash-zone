@@ -511,3 +511,14 @@ Inventaire GitHub : 60 PR ouvertes CASH ZONE, toutes en brouillon au moment du c
 La configuration France continue d'exiger une revue juridique, l'âge et le KYC ; le poker réel reste désactivé. Les fonctions de simulation ne constituent pas un paiement réel. Les retraits et jeux d'argent restent bloqués tant que partenaire autorisé, conformité, contrôles géographiques, KYC/AML, jeu responsable et paiements ne sont pas validés.
 
 Aucune migration, donnée, balance, permission, secret, configuration Auth, fonction Edge ou déploiement n'a été modifié pendant ce contrôle.
+### 16.6 Règles de récompense, bonus OWNER et conversion — vérification SQL
+
+- La fonction record_owner_bonus calcule 30 % de p_gross, stocke gross_revenue et bonus_amount, marque la source comme éligible au bonus et utilise une référence idempotente. Le calcul est bien basé sur le brut transmis, mais aucun enregistrement owner_bonuses ni partner_revenues n'existe actuellement.
+- Les privilèges effectifs confirment que record_owner_bonus et record_referral_commission sont exécutables par service_role uniquement, pas par anon ni authenticated. Leur exécution réelle doit rester côté serveur.
+- record_owner_bonus s'appuie aussi sur auth.uid() pour retrouver le profil OWNER. Le contexte d'identité transmis par le futur appel serveur doit être testé en staging ; ne pas supposer qu'un appel service_role fournit un auth.uid() utilisateur.
+- record_referral_commission calcule p_gross * p_rate / 100, requiert is_privileged() et une référence idempotente ; aucune commission n'est enregistrée. Le taux doit provenir d'une configuration métier approuvée, pas d'une valeur arbitraire fournie par le client.
+- convert_free_to_poker utilise p_free / 2, exige une session authentifiée, valide le montant et verrouille les wallets. Le cas d'un wallet POKER absent doit être couvert par un test négatif avant validation.
+- wheel_configurations et wheel_rewards contiennent chacun 0 ligne ; la roue n'est donc pas configurée dans la base actuelle, malgré la présence des tables et de la fonction spin_wheel.
+- Configuration France revérifiée : real_money_poker_enabled=false, legal_review_required=true, age_verification_required=true, kyc_required=true, devise EUR.
+
+Conclusion : plusieurs règles métier sont codées, mais les tables de revenus/bonus/parrainage et les récompenses de roue sont vides. Cela ne démontre ni génération réelle de revenus, ni versement de bonus, ni fonctionnement complet de la roue. Aucune balance ni donnée n'a été modifiée.
