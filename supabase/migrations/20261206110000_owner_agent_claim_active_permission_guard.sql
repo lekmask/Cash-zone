@@ -78,7 +78,7 @@ begin
           and agent.enabled = true
           and agent.runtime_status = 'ACTIVE'
           and grant_row.permission_code = case
-            when agent.agent_type = 'AUTOMATION' then 'tools.invoke.read'
+            when agent.agent_type = 'AUTOMATION' then 'workflow.run'
             else 'models.select'
           end
       )
