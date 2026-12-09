@@ -26,16 +26,19 @@ Deno.serve(async req=>{
   const {data:userData,error:authError}=await auth.auth.getUser(token);
   if(authError||!userData.user)return reply(401,{error:"Session invalide."},origin);
   const admin=createClient(url,service,{auth:{autoRefreshToken:false,persistSession:false}});
-  const {data:profile,error:profileError}=await admin.from("profiles").select("role").eq("id",userData.user.id).maybeSingle();
+  const {data:profile,error:profileError}=await admin.from("profiles").select("role,display_name").eq("id",userData.user.id).maybeSingle();
   if(profileError)return reply(503,{error:"Vérification OWNER indisponible."},origin);
   if(profile?.role!=="OWNER")return reply(403,{error:"Accès réservé à OWNER."},origin);
-  const {data:canonicalOwnerId,error:ownerAccountError}=await auth.rpc("current_owner_account_id");
-  if(ownerAccountError||typeof canonicalOwnerId!=="string")return reply(403,{code:"OWNER_ACCOUNT_UNAVAILABLE",error:"Espace OWNER partagé indisponible ou MFA AAL2 manquante."},origin);
   if(!(req.headers.get("Content-Type")||"").toLowerCase().includes("application/json"))return reply(415,{error:"JSON requis."},origin);
   let body:Record<string,unknown>;
   try{const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>256_000)return reply(413,{error:"Requête trop volumineuse."},origin);
     const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return reply(400,{error:"Objet JSON invalide."},origin);body=parsed;
   }catch{return reply(400,{error:"JSON invalide."},origin);}
+  if(body.action==="identity"){
+    return reply(200,{ok:true,role:profile.role,display_name:profile.display_name||null},origin);
+  }
+  const {data:canonicalOwnerId,error:ownerAccountError}=await auth.rpc("current_owner_account_id");
+  if(ownerAccountError||typeof canonicalOwnerId!=="string")return reply(403,{code:"OWNER_ACCOUNT_UNAVAILABLE",error:"Espace OWNER partagé indisponible ou MFA AAL2 manquante."},origin);
   if(body.action==="status"){
     const [{count:agents, error:aErr},{count:grants,error:gErr}] = await Promise.all([
       admin.from("ai_agent_registry").select("id",{count:"exact",head:true}).eq("owner_id",canonicalOwnerId),
@@ -53,6 +56,23 @@ Deno.serve(async req=>{
     ]);
     if(aErr||gErr||cErr||logErr)return reply(503,{error:"Lecture de la politique impossible. Vérifie la migration."},origin);
     return reply(200,{agents:agents||[],grants:grants||[],catalog:catalog||[],audit:audit||[],can_sync:hasAal2(token)&&freshAal2(token)},origin);
+  }
+  if(body.action==="runtime_settings_get"){
+    if(!hasAal2(token))return reply(403,{code:"OWNER_MFA_REQUIRED",error:"Session OWNER AAL2 requise."},origin);
+    const {data,error}=await admin.from("owner_agent_runtime_settings")
+      .select("max_model_concurrency").eq("owner_id",canonicalOwnerId).maybeSingle();
+    if(error)return reply(503,{error:"Lecture du plafond de concurrence serveur impossible."},origin);
+    return reply(200,{ok:true,max_model_concurrency:Number(data?.max_model_concurrency??2)},origin);
+  }
+  if(body.action==="runtime_settings_save"){
+    if(!hasAal2(token)||!freshAal2(token))return reply(403,{code:"OWNER_FRESH_MFA_REQUIRED",error:"Authentification OWNER AAL2 récente requise (5 minutes) pour modifier le plafond serveur."},origin);
+    const requested=body.max_model_concurrency;
+    if(!Number.isInteger(requested)||Number(requested)<1||Number(requested)>2)return reply(400,{error:"Le plafond de concurrence doit être compris entre 1 et 2."},origin);
+    const {data,error}=await admin.from("owner_agent_runtime_settings")
+      .upsert({owner_id:canonicalOwnerId,max_model_concurrency:Number(requested)},{onConflict:"owner_id"})
+      .select("max_model_concurrency").single();
+    if(error)return reply(503,{error:"Enregistrement du plafond de concurrence impossible."},origin);
+    return reply(200,{ok:true,max_model_concurrency:Number(data.max_model_concurrency)},origin);
   }
   if(body.action==="sync"){
     if(!hasAal2(token)||!freshAal2(token))return reply(403,{code:"OWNER_FRESH_MFA_REQUIRED",error:"Authentification OWNER AAL2 récente requise (5 minutes) pour modifier les permissions."},origin);
