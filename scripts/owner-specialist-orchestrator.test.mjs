@@ -82,6 +82,7 @@ test("idempotency index survives snapshot export and restore", () => {
 test("each child has a separate private memory namespace and receives only explicit parent inputs", () => {
   const store = runningParent();
   assert.equal(store.createExecution(childInput()).ok, true);
+  assert.deepEqual(store.transition("parent-exec", { to: "SUCCEEDED", workerId: "worker-parent", now: 135, outputRef: "local://parent" }), { ok: false, reason: "CHILDREN_INCOMPLETE" });
   store.claim("child-exec", { workerId: "worker-child", now: 140, leaseMs: 1_000 });
   store.start("child-exec", { workerId: "worker-child", now: 150 });
 
@@ -91,9 +92,10 @@ test("each child has a separate private memory namespace and receives only expli
   assert.equal(store.writePrivateMemory("child-exec", {
     workerId: "worker-child", now: 160, key: "notes", value: { plan: "child-only note" }
   }).ok, true);
-  assert.deepEqual(store.readPrivateMemory("parent-exec", "notes"), { plan: "private parent note" });
-  assert.deepEqual(store.readPrivateMemory("child-exec", "notes"), { plan: "child-only note" });
-  assert.deepEqual(store.readSharedInputs("child-exec"), {});
+  assert.deepEqual(store.readPrivateMemory("parent-exec", "notes", { workerId: "worker-parent" }), { plan: "private parent note" });
+  assert.deepEqual(store.readPrivateMemory("child-exec", "notes", { workerId: "worker-child" }), { plan: "child-only note" });
+  assert.equal(store.readPrivateMemory("parent-exec", "notes", { workerId: "worker-child" }), null);
+  assert.deepEqual(store.readSharedInputs("child-exec", { workerId: "worker-child" }), {});
 
   assert.equal(store.shareExplicitInput("parent-exec", "child-exec", {
     workerId: "worker-parent", now: 170, key: "approved-task-brief", value: { scope: "read-only", task: "inspect schema" }
@@ -101,7 +103,7 @@ test("each child has a separate private memory namespace and receives only expli
   assert.deepEqual(store.readSharedInputs("child-exec"), {
     "approved-task-brief": { scope: "read-only", task: "inspect schema" }
   });
-  assert.equal(store.readSharedInputs("parent-exec").hasOwnProperty("approved-task-brief"), false);
+  assert.equal(store.readSharedInputs("parent-exec", { workerId: "worker-parent" }).hasOwnProperty("approved-task-brief"), false);
 });
 
 test("private context rejects stale workers and sensitive credential-shaped fields", () => {
