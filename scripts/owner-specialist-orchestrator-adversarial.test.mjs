@@ -397,6 +397,67 @@ test("worker completion exactly at the absolute deadline is rejected and expires
   assert.equal(store.listQueue().length, 0);
 });
 
+test("snapshot validation rejects impossible lease and terminal lifecycle combinations", () => {
+  const store = new LocalDurableRuntimeStore();
+  store.createExecution(root());
+  const requestedWithLease = store.snapshot();
+  requestedWithLease.executions[0].leaseOwner = "forged-worker";
+  requestedWithLease.executions[0].leaseExpiresAt = 900;
+  assert.throws(() => new LocalDurableRuntimeStore(requestedWithLease), /Invalid REQUESTED execution lease state/);
+
+  const activeWithoutLease = store.snapshot();
+  Object.assign(activeWithoutLease.executions[0], {
+    status: "RUNNING", startedAt: 20, leaseOwner: null, leaseExpiresAt: null
+  });
+  assert.throws(() => new LocalDurableRuntimeStore(activeWithoutLease), /Invalid active execution lease state/);
+
+  const successfulWithoutOutput = store.snapshot();
+  Object.assign(successfulWithoutOutput.executions[0], {
+    status: "SUCCEEDED", startedAt: 20, finishedAt: 30,
+    leaseOwner: null, leaseExpiresAt: null
+  });
+  successfulWithoutOutput.queue = [];
+  assert.throws(() => new LocalDurableRuntimeStore(successfulWithoutOutput), /Invalid successful execution output/);
+});
+
+test("snapshot restore preserves idempotency and snapshots cannot mutate live store state", () => {
+  const store = new LocalDurableRuntimeStore();
+  store.createExecution(root());
+  const external = store.snapshot();
+  const restored = new LocalDurableRuntimeStore(external);
+  external.executions[0].taskId = "tampered-outside";
+  const replay = restored.createExecution(root({ executionId: "restored-replay" }));
+  assert.equal(replay.ok, true);
+  assert.equal(replay.duplicate, true);
+  assert.equal(replay.execution.taskId, "root-task");
+
+  const returned = restored.snapshot();
+  returned.queue.length = 0;
+  returned.executions[0].status = "FAILED";
+  assert.equal(restored.listQueue().length, 1);
+  assert.equal(restored.getExecution("root").status, "REQUESTED");
+});
+
+test("lease and deadline boundaries are closed at exact expiry timestamps", () => {
+  const store = new LocalDurableRuntimeStore();
+  store.createExecution(root({ deadlineAt: 500 }));
+  start(store, "root", "boundary-worker", 100, 50);
+  assert.equal(store.writePrivateMemory("root", {
+    workerId: "boundary-worker", now: 151, key: "at-expiry", value: true
+  }).reason, "LEASE_EXPIRED");
+  const recovered = store.recoverInterrupted({ now: 150, maxAttempts: 3 });
+  assert.equal(recovered.recovered[0].action, "REQUEUED");
+
+  const deadlineStore = new LocalDurableRuntimeStore();
+  deadlineStore.createExecution(root({ deadlineAt: 500 }));
+  start(deadlineStore, "root", "deadline-worker", 100, 1_000);
+  assert.equal(deadlineStore.readPrivateMemory("root", "x", {
+    workerId: "deadline-worker", now: 500
+  }), null);
+  const expired = deadlineStore.recoverInterrupted({ now: 500, maxAttempts: 3 });
+  assert.equal(expired.recovered[0].action, "EXPIRED");
+});
+
 test("adversarial source guard proves the coordinator has no external clients or network calls", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../supabase/functions/_shared/owner-specialist-orchestrator.js", import.meta.url), "utf8");
