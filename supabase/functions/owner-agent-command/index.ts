@@ -72,6 +72,49 @@ Deno.serve(async request => {
     auth: { autoRefreshToken: false, persistSession: false }
   });
 
+  if (body?.action === "chat_initialize" || body?.action === "chat_history") {
+    try {
+      await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select");
+    } catch (permissionError) {
+      const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
+      return response(denied ? 403 : 503, {
+        error: denied ? "Le Contremaître n'a pas la permission requise." : "Le contrôle des permissions du Contremaître est indisponible."
+      }, headers);
+    }
+    let conversationId = "";
+    if (body.action === "chat_initialize") {
+      const { data, error } = await user.rpc("get_or_create_assistant_conversation", { p_scope: "foreman" });
+      if (error || typeof data !== "string" || !UUID.test(data)) {
+        return response(503, { error: "Initialisation du canal du Contremaître indisponible." }, headers);
+      }
+      conversationId = data;
+    } else {
+      conversationId = typeof body.conversation_id === "string" ? body.conversation_id : "";
+      if (!UUID.test(conversationId)) return response(400, { error: "Identifiant de conversation invalide." }, headers);
+      const { data: conversation, error: conversationError } = await user.from("assistant_conversations")
+        .select("id,assistant_scope").eq("id", conversationId)
+        .eq("user_id", auth.user.id).maybeSingle();
+      if (conversationError) return response(503, { error: "Vérification de la conversation indisponible." }, headers);
+      if (!conversation?.id || conversation.assistant_scope !== "foreman") {
+        return response(403, { error: "Cette discussion du Contremaître n'est pas accessible." }, headers);
+      }
+    }
+    const { data: messages, error: historyError } = await user.from("assistant_messages")
+      .select("id,request_id,role,content,created_at")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: true })
+      .limit(100);
+    if (historyError) return response(503, { error: "Historique du Contremaître indisponible." }, headers);
+    return response(200, {
+      ok: true,
+      conversation_id: conversationId,
+      items: (messages || []).map(message => ({
+        id: message.id, request_id: message.request_id, role: message.role,
+        text: message.content, created_at: message.created_at
+      }))
+    }, headers);
+  }
+
   if (body?.action === "submit") {
     const requestId = typeof body.request_id === "string" ? body.request_id : "";
     const title = typeof body.title === "string" ? body.title.trim() : "";
