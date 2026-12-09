@@ -13,10 +13,20 @@ Branche de production : `main`
 | Base, Auth et fonctions serveur | Supabase `cash-zone`, `gsybqmxspsuvtypmhtwr`, région `eu-west-3` | `ACTIVE_HEALTHY`, PostgreSQL 17 |
 | Publication de secours | [GitHub Pages](https://lekmask.github.io/Cash-zone/) | Workflow de publication configuré |
 | Worker | [Cloudflare Worker](https://cash-zone.krs93bangbang.workers.dev) | Script `cash-zone` présent, sous-domaine Workers activé, déploiement enregistré le 4 décembre |
-| Telegram | [@Czfr65bot](https://t.me/Czfr65bot) | Fonctions Telegram déployées ; configuration BotFather et liaison OWNER à confirmer |
+| Telegram | [@Agent_cashbot](https://t.me/Agent_cashbot) + [@Czfr65bot](https://t.me/Czfr65bot) | Deux bots officiels validés par OWNER avec rôles distincts ; routage multi-bot serveur et vérification BotFather non réalisés |
 | Partenaires et prestataires | [Registre des intégrations](./integrations/README.md) | Source de vérité des fournisseurs et de leurs états |
 
 Les anciennes URL Bolt, les branches Git et les archives ZIP ne sont pas des environnements de production supplémentaires. Ne pas créer de deuxième base ou de deuxième dépôt pour contourner une erreur.
+
+### Registre Telegram — décision OWNER du 9 décembre 2026
+
+- Décision explicite : **les deux bots sont conservés comme bots officiels CASH ZONE, avec des rôles distincts**.
+- Bot principal pour les nouveaux accès et la Mini App : @Agent_cashbot.
+- Bot de compatibilité / continuité pour les utilisateurs et liens existants : @Czfr65bot.
+- Les deux bots doivent ouvrir la même application CASH ZONE et résoudre vers le même compte utilisateur ; ne pas créer un compte, portefeuille ou identité séparés par bot.
+- État technique : le code actuel de telegram-auth lit un seul secret serveur TELEGRAM_BOT_TOKEN. Le routage serveur multi-bot est préparé sur `integration/cash-zone-finalisation` : allowlist stricte, secret dédié par bot, validation HMAC avec le token correspondant et refus des bots inconnus. La branche n'est pas fusionnée ni déployée ; la présence des secrets serveur et la configuration BotFather restent à vérifier séparément. L'authentification multi-bot n'est **pas déclarée opérationnelle en production**.
+- Aucun token, secret, réglage BotFather, compte Telegram ou déploiement n'a été modifié par cette décision.
+- La suite doit implémenter un routage serveur strict entre identifiants de bot et secrets dédiés, avec validation HMAC indépendante par bot, refus par défaut des bots inconnus et tests de non-duplication de compte. Ne jamais placer un token dans le frontend, Git ou les journaux.
 
 ## 2. Déploiement et hébergement
 
