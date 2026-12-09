@@ -996,6 +996,8 @@ export default function App() {
   const [ownerMissionCompletions, setOwnerMissionCompletions] = useState([]);
   const [ownerWallets, setOwnerWallets] = useState([]);
   const [ownerSearch, setOwnerSearch] = useState("");
+  const [ownerTelegramLinkBusy, setOwnerTelegramLinkBusy] = useState(false);
+  const [ownerTelegramLinkMessage, setOwnerTelegramLinkMessage] = useState("");
   const [ownerAssistantOpen, setOwnerAssistantOpen] = useState(false);
   const [ownerAssistantPosition, setOwnerAssistantPosition] = useState(null);
   const ownerAssistantDragRef = useRef(null);
@@ -3138,6 +3140,38 @@ export default function App() {
       ownerWallets.find(item => item.user_id === userId && item.wallet_type === walletType)?.balance || 0
     );
 
+    const linkOwnerTelegram = async () => {
+      const telegram = window.Telegram?.WebApp;
+      const initData = typeof telegram?.initData === "string" ? telegram.initData : "";
+      if (!session?.access_token || !isOwner) {
+        setOwnerTelegramLinkMessage("Connecte-toi avec le compte OWNER existant.");
+        return;
+      }
+      if (!initData) {
+        setOwnerTelegramLinkMessage("Ouvre CASH ZONE depuis le bot Telegram officiel, puis relance l’association.");
+        return;
+      }
+      setOwnerTelegramLinkBusy(true);
+      setOwnerTelegramLinkMessage("");
+      try {
+        const { data, error } = await supabase.functions.invoke("link-owner-telegram", {
+          body: { initData, botId: getTelegramBotId() }
+        });
+        if (error) throw error;
+        if (!data?.linked) throw new Error("L’association Telegram n’a pas été confirmée par le serveur.");
+        setOwnerTelegramLinkMessage("Compte Telegram associé au compte OWNER existant. Aucun rôle ni portefeuille n’a été modifié.");
+      } catch (error) {
+        const message = error?.context?.body?.error || error?.message;
+        setOwnerTelegramLinkMessage(
+          typeof message === "string" && message.length < 240
+            ? message
+            : "Association refusée. Vérifie la session OWNER, la MFA AAL2 et le bot Telegram sélectionné."
+        );
+      } finally {
+        setOwnerTelegramLinkBusy(false);
+      }
+    };
+
     return (
       <section className="page-section owner-console">
         <header className="owner-command-hero">
@@ -3169,6 +3203,26 @@ export default function App() {
             managerUrl.searchParams.set("owner", "1");
             window.location.assign(managerUrl.toString());
           }}>Ouvrir le manager OWNER <ArrowRight size={15} /></button>
+        </article>
+
+        <article className="owner-panel owner-telegram-link-panel">
+          <div className="owner-panel-heading">
+            <div><span className="owner-panel-index">00.2</span><h2>Liaison Telegram OWNER</h2></div>
+            <span className="status">MFA AAL2 REQUISE</span>
+          </div>
+          <p className="owner-panel-description">
+            Associe un compte Telegram vérifié à cette identité OWNER existante. L’opération est signée côté Telegram et contrôlée côté serveur avec le token du bot sélectionné. Elle ne crée aucun compte, ne change aucun rôle et ne déplace aucun portefeuille.
+          </p>
+          <div className="owner-mail-status-grid">
+            <div className="owner-mail-status-item"><span>BOT PRINCIPAL</span><strong>@Agent_cashbot</strong><small>Accès par défaut et nouveaux utilisateurs</small></div>
+            <div className="owner-mail-status-item"><span>BOT DE CONTINUITÉ</span><strong>@Czfr65bot</strong><small>Compatibilité des liens existants</small></div>
+            <div className="owner-mail-status-item"><span>PROTECTION</span><strong>HMAC + OWNER + AAL2</strong><small>Refus si le compte Telegram est déjà lié à un autre OWNER</small></div>
+          </div>
+          <button type="button" className="primary-button" onClick={linkOwnerTelegram} disabled={ownerTelegramLinkBusy || !session}>
+            {ownerTelegramLinkBusy ? "Vérification Telegram…" : "Associer ce compte Telegram"} <ArrowRight size={15} />
+          </button>
+          {ownerTelegramLinkMessage && <p className="owner-panel-description" role="status" aria-live="polite">{ownerTelegramLinkMessage}</p>}
+          <small className="owner-panel-description">À lancer depuis CASH ZONE ouvert dans Telegram, avec une session OWNER renforcée par MFA AAL2. Aucun secret Telegram n’est demandé dans l’interface.</small>
         </article>
 
         <article className="owner-panel owner-mail-control">
