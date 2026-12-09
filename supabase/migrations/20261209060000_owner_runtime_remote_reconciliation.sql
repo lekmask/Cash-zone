@@ -62,7 +62,7 @@ create index if not exists owner_agent_task_events_request_idx
   where request_id is not null;
 
 alter table public.owner_agent_task_events enable row level security;
-revoke all on table public.owner_agent_task_events from public, anon, authenticated;
+revoke all on table public.owner_agent_task_events from public, anon, authenticated, service_role;
 grant select, insert on table public.owner_agent_task_events to service_role;
 
 create table if not exists public.owner_agent_runtime_runs (
@@ -78,7 +78,7 @@ create table if not exists public.owner_agent_runtime_runs (
 create index if not exists owner_agent_runtime_runs_created_idx
   on public.owner_agent_runtime_runs(created_at desc);
 alter table public.owner_agent_runtime_runs enable row level security;
-revoke all on table public.owner_agent_runtime_runs from public, anon, authenticated;
+revoke all on table public.owner_agent_runtime_runs from public, anon, authenticated, service_role;
 grant select, insert, update on table public.owner_agent_runtime_runs to service_role;
 
 create table if not exists public.owner_agent_scheduler_runs (
@@ -94,7 +94,7 @@ create table if not exists public.owner_agent_scheduler_runs (
 create index if not exists owner_agent_scheduler_runs_created_at_idx
   on public.owner_agent_scheduler_runs(created_at desc);
 alter table public.owner_agent_scheduler_runs enable row level security;
-revoke all on table public.owner_agent_scheduler_runs from public, anon, authenticated;
+revoke all on table public.owner_agent_scheduler_runs from public, anon, authenticated, service_role;
 grant select, insert, update on table public.owner_agent_scheduler_runs to service_role;
 
 create or replace function public.owner_agent_owner_transition_task(
