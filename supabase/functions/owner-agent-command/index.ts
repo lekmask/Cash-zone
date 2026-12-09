@@ -121,7 +121,7 @@ Deno.serve(async request => {
     }, headers);
   }
 
-  if (body?.action === "bridge_messages") {
+  if (body?.action === "preview_bridge_messages" || body?.action === "bridge_messages") {
     try {
       await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select");
     } catch (permissionError) {
@@ -131,7 +131,15 @@ Deno.serve(async request => {
       }, headers);
     }
 
-    const { data: queued, error: queueError } = await admin.from("owner_agent_messages")
+    const selectedIds = body?.action === "bridge_messages" ? body.message_ids : null;
+    if (body?.action === "bridge_messages"
+      && (!Array.isArray(selectedIds) || selectedIds.length < 1 || selectedIds.length > 20
+        || selectedIds.some((id: unknown) => typeof id !== "string" || !UUID.test(id))
+        || new Set(selectedIds).size !== selectedIds.length)) {
+      return response(400, { error: "Sélection de messages invalide. Prévisualise à nouveau la file." }, headers);
+    }
+
+    let queueQuery = admin.from("owner_agent_messages")
       .select("id,body,metadata,task_id,message_type")
       .eq("owner_id", ownerId)
       .eq("channel_key", "foreman")
@@ -141,6 +149,8 @@ Deno.serve(async request => {
       .eq("status", "QUEUED")
       .order("created_at", { ascending: true })
       .limit(20);
+    if (body?.action === "bridge_messages") queueQuery = queueQuery.in("id", selectedIds);
+    const { data: queued, error: queueError } = await queueQuery;
     if (queueError) return response(503, { error: "La file des anciens messages est indisponible." }, headers);
 
     const bridgeableMessages = (queued || []).filter(message =>
@@ -149,6 +159,22 @@ Deno.serve(async request => {
         && typeof message.task_id === "string"
         && UUID.test(message.task_id))
     );
+
+    if (body?.action === "preview_bridge_messages") {
+      return response(200, {
+        ok: true,
+        candidate_count: bridgeableMessages.length,
+        candidates: bridgeableMessages.map(message => ({
+          id: message.id,
+          task_id: typeof message.task_id === "string" ? message.task_id : null,
+          message_type: message.message_type,
+          already_linked: typeof message.task_id === "string" && UUID.test(message.task_id)
+        }))
+      }, headers);
+    }
+    if (bridgeableMessages.length !== selectedIds.length) {
+      return response(409, { error: "La file a changé depuis la prévisualisation. Aucun message n'a été réconcilié." }, headers);
+    }
     const bridged: string[] = [];
     let failed = 0;
     for (const message of bridgeableMessages) {
