@@ -217,6 +217,9 @@ test("corrupted snapshots reject terminal parents with active children", () => {
   parent.status = "SUCCEEDED";
   parent.leaseOwner = null;
   parent.leaseExpiresAt = null;
+  parent.startedAt = 120;
+  parent.finishedAt = 150;
+  parent.errorCode = null;
   parent.outputRef = "local://invalid-parent-result";
   assert.throws(
     () => new LocalDurableRuntimeStore(inconsistent),
