@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: cash-zone-supabase-replay-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   local-migrations-and-pgtap:
     runs-on: ubuntu-latest
@@ -17,14 +17,20 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      - name: Install project dependencies
+        run: npm ci
+      - name: Verify local filenames against recorded remote migration history
+        run: npm run supabase:migrations:verify
       - name: Verify pinned Supabase CLI
         run: npx --yes supabase@3.5.0 --version
       - name: Start disposable local Supabase stack
         run: npx --yes supabase@3.5.0 start
       - name: Replay every migration against the disposable local database
         run: npx --yes supabase@3.5.0 db reset --local --no-seed
-      - name: Run OWNER AAL2 pgTAP regression tests
-        run: npx --yes supabase@3.5.0 test db supabase/tests/owner_rpc_aal2.sql --local
+      - name: Run all database security and schema assertions
+        run: npx --yes supabase@3.5.0 test db --local
+      - name: Verify local migration history
+        run: npx --yes supabase@3.5.0 migration list --local
       - name: Stop and remove disposable local Supabase data
         if: always()
         run: npx --yes supabase@3.5.0 stop --no-backup
