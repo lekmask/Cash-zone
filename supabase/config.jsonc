@@ -52,6 +52,9 @@
     "owner-agent-scheduler": {
       "verify_jwt": false
     },
+    "owner-scheduler-mandate": {
+      "verify_jwt": true
+    },
     "integration-control-agent": {
       "verify_jwt": true
     },
