@@ -221,3 +221,74 @@ CASH ZONE :
 
 Les 50 tables de backup ne doivent pas recevoir de clés primaires ou être modifiées automatiquement : elles peuvent constituer une sauvegarde historique. Les index inutilisés ne doivent pas être supprimés sans période d'observation et plan de retour arrière. Les 17 groupes de politiques nécessitent une analyse de l'union réelle des prédicats avant toute modification.
 
+
+
+## 14. Actualisation complémentaire — 9 décembre 2026
+
+Contrôle en lecture seule effectué le 9 décembre 2026. La PR #385 a été relue : elle reste ouverte, en brouillon, non fusionnée, cible `main`, branche `audit/reconciliation-2026-12-08`, head `f14d31a339b5842e874f9b7f4610e153da2e089a`.
+
+### 14.1 État exact du registre des agents
+
+Requête directe sur `public.ai_agent_registry` :
+| runtime_status | enabled | nombre |
+|---|---:|---:|
+| ACTIVE | true | 4 |
+| CONFIGURED | true | 50 |
+| PLANNED | false | 1 |
+| PLANNED | true | 2 |
+
+Total : 57 enregistrements. Les deux lignes `PLANNED/enabled=true` sont un écart de configuration à expliquer avant toute activation du runtime. Cela ne prouve pas qu'un worker est en cours d'exécution.
+
+Le registre de réconciliation PR #385 rapporte également 618 entrées de grants (203 low sans approbation et 415 medium sans approbation), 1 tâche OWNER `REQUESTED`, et l'absence des tables `owner_agent_task_events` et `owner_agent_runtime_runs`. La valeur du coupe-circuit serveur de `owner-agent-worker` n'a pas été lue lors de ce contrôle complémentaire.
+
+### 14.2 État de l'exécution IA et des prédictions
+
+- Une tâche OWNER en statut `REQUESTED` est rapportée dans le registre.
+- Aucune ligne de résultat dans `prediction_runs` n'a été observée lors de la requête de contrôle précédente.
+- Les statuts d'un registre d'agents ne suffisent pas à démontrer qu'un agent a exécuté un travail réel.
+- Ne pas déclencher `automation`, scheduler ou worker ; examiner d'abord les deux profils PLANNED activés et leurs permissions, notamment `workflow.run`.
+
+### 14.3 Pull requests et documents de périmètre
+
+Les PR #337, #362, #370, #377, #378, #379, #380, #381, #383, #384 et #385 ont été retrouvées ouvertes et en brouillon lors de l'inventaire. La PR #385 est le registre d'audit ; les PR #383/#384 définissent des propositions de runtime et de périmètre produit, non des fonctionnalités déjà publiées.
+
+Le document de décision sur `main` du 5 décembre présente un périmètre qui diverge de plusieurs demandes antérieures :
+- bot `@Czfr65bot` dans le document, alors que le bot précédemment demandé était `@Agent_cashbot` ;
+- Telegram Mini App principale ;
+- web autonome, cartes cadeaux, pronostics IA et assistant utilisateur indiqués comme gelés ou hors périmètre ;
+- bonus OWNER de 30 % sur revenus bruts éligibles effectivement encaissés et rapprochés, alors que la formule initialement demandée reste à clarifier.
+
+Ces écarts sont conservés comme décisions à arbitrer. Ils ne constituent pas une autorisation de supprimer des fonctionnalités ou des données existantes. Poker réel et retraits restent bloqués jusqu'aux validations réglementaires, opérateur, juridiction, KYC/AML, jeu responsable et paiements.
+
+### 14.4 Sécurité — interprétation et actions
+
+Les constats précédemment relevés restent à traiter : 35 fonctions SECURITY DEFINER exécutables par authenticated, 27 tables RLS sans policy, 50 tables sans clé primaire (exemples identifiés dans le schéma de sauvegarde), 13 clés étrangères sans index couvrant, 20 index signalés inutilisés, 17 groupes de policies permissives multiples et protection contre les mots de passe compromis désactivée.
+
+La revue précédente des grants indiquait 0 grant anon et 0 grant authenticated sur les 27 tables publiques RLS sans policy, avec 141 grants service_role cumulés. Cela appuie l'hypothèse d'un schéma fermé côté clients, mais ne remplace pas les tests négatifs sur les RPC, les fonctions et les prédicats de policies.
+
+Ne pas ajouter de policies génériques, ne pas révoquer massivement EXECUTE, ne pas modifier les tables de sauvegarde et ne pas activer la protection Auth sans revue de configuration et validation OWNER.
+
+### 14.5 Décisions produit à conserver
+
+Les éléments suivants restent dans le registre global comme exigences antérieures à ne pas perdre : web autonome, deux catalogues de cartes cadeaux, pronostics IA sport/météo, assistant USER, bot `@Agent_cashbot`, missions, vidéos partenaires, roue, parrainage, portefeuilles FREE/POKER/REWARD, et budget cible inférieur à 10 000 €. Ils sont en divergence avec le périmètre proposé dans le document du 5 décembre et doivent être arbitrés avant d'être considérés comme inclus dans la version de livraison.
+
+Décisions métier antérieures à préserver :
+- Bonus OWNER basé sur les revenus bruts générés ; la définition exacte du 30 % (revenu généré, encaissé, éligible, net ou brut) reste à formaliser.
+- Conversion FREE/POKER : facteur 2.
+- Retraits : les deux modalités envisagées.
+- Poker : modes gratuit et réel, ce dernier conditionné à un partenaire et à la conformité.
+- Roue configurable par OWNER.
+- Parrainage calculé en pourcentage des revenus générés par le filleul.
+- Minimum de retrait à définir.
+
+### 14.6 Ordre de travail actualisé
+
+P0 : cartographie des 70 fichiers locaux et 62 versions distantes ; sauvegarde restaurable ; revue ciblée des 35 SECURITY DEFINER ; explication des deux agents PLANNED/enabled=true ; vérification du coupe-circuit sans le modifier.
+
+P1 : manifeste canonique agents/grants ; modèle de tâches et événements idempotent ; contrôles Auth/AAL2 ; tests RLS ; runtime isolé et désactivé en production.
+
+P2 : arbitrage documenté du périmètre produit et du bot Telegram ; tests Mini App iPhone ; passerelle inter-projets ; parcours missions/roue/wallets ; revue conformité des retraits et du poker.
+
+P3 : recette OWNER, revue de PR, approbation explicite puis seulement proposition de publication.
+
+Aucun changement de base, permission, solde, identité, statut d'agent, secret, fonction déployée, worker, scheduler, fusion ou déploiement n'a été effectué pendant cette actualisation. Seul ce registre documentaire sur la branche d'audit est mis à jour.
