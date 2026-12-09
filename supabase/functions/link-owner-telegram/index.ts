@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { validateTelegramInitData } from "../_shared/telegram-init-data.ts";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { resolveTelegramBotToken } from "../_shared/telegram-bot-config.ts";
+import { evaluateOwnerTelegramLink } from "../_shared/owner-telegram-link-policy.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
@@ -77,8 +78,9 @@ Deno.serve(async request => {
   const { data: existing, error: lookupError } = await admin.from("owner_telegram_links")
     .select("owner_user_id").eq("telegram_id", telegramId).maybeSingle();
   if (lookupError) return respond(500, { error: "Impossible de vérifier l’association existante." });
-  if (existing && existing.owner_user_id !== authData.user.id) {
-    return respond(409, { error: "Ce compte Telegram est déjà associé à un autre compte OWNER. Aucune modification effectuée." });
+  const linkDecision = evaluateOwnerTelegramLink(existing?.owner_user_id ?? null, authData.user.id);
+  if (!linkDecision.allowed) {
+    return respond(409, { error: "Ce compte Telegram est déjà associé à un autre compte OWNER, ou l’identité OWNER est invalide. Aucune modification effectuée." });
   }
   const { data: ownerLink, error: linkError } = await admin.from("owner_telegram_links").upsert({
     telegram_id: telegramId,
