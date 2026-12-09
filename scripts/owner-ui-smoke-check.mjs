@@ -34,6 +34,10 @@ assert.match(governor, /request_id: requestId/, "Governor submissions must carry
 assert.match(governor, /action: "status"/, "Task status must be read through the server gateway");
 assert.match(governor, /action: "events"/, "Audit events must be read through the server gateway");
 assert.match(governor, /action: "bridge_messages"/, "Legacy queued messages must be bridged only through the server gateway");
+assert.match(governor, /action: "preview_bridge_messages"/, "Legacy queued messages must be previewed before any write");
+assert.match(governor, /message_ids: messageIds/, "Only the previewed message IDs may be reconciled");
+assert.match(governor, /window\.confirm/, "Legacy message reconciliation must require a second explicit OWNER confirmation");
+assert.match(governor, /bridgeCandidates\.length === 0/, "The bridge action must remain disabled until a non-empty preview exists");
 assert.match(governor, /Relier les anciens messages en attente/, "Legacy message reconciliation must require an explicit OWNER action");
 assert.doesNotMatch(governor, /\.from\(["']owner_agent_(?:tasks|messages|task_events)["']\)/, "Governor UI must not access private orchestration tables directly");
 assert.doesNotMatch(governor, /status:\s*["']COMPLETED["']|\.update\(/, "Governor UI must never mark tasks complete or update server state directly");
