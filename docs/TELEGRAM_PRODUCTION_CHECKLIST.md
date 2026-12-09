@@ -1,48 +1,59 @@
 # CASH ZONE — Contrôle de mise en production Telegram
 
-Ce document décrit le déploiement contrôlé de la PR #23. Il ne lance aucun déploiement et ne modifie aucune donnée.
+Dernière actualisation : 9 décembre 2026.
 
-## État connu avant release
+Ce document est un contrôle de release. La PR de préparation multi-bot #387 est en brouillon. Son CI est vert, mais elle n'est ni fusionnée ni déployée. La documentation ne vaut pas configuration réelle de BotFather ni présence des secrets serveur.
 
-- Branche de correction : `fix/telegram-and-config-stability-2026-12-02`
-- Pull request : https://github.com/lekmask/Cash-zone/pull/23
-- Edge Function `telegram-auth` actuellement en production : version 1
-- Le code de la PR ajoute la récupération du `start_param` Telegram signé et le transfert du code de parrainage à la création du profil.
-- La création du profil et des portefeuilles est assurée par le trigger existant `auth.users.on_auth_user_created` / `public.handle_new_user()`. La fonction lit `raw_user_meta_data.referral_code`.
-- Aucun changement de schéma SQL n'est nécessaire pour cette correction.
+## État connu
 
-## Pré-requis bloquants
+- `@Agent_cashbot` : bot principal prévu pour les nouveaux accès Mini App.
+- `@Czfr65bot` : bot de compatibilité et de continuité pour les utilisateurs et liens existants.
+- Les deux bots doivent ouvrir la même application, réutiliser le même compte CASH ZONE et le même portefeuille.
+- La fonction de production ne prend actuellement en charge que le token historique `TELEGRAM_BOT_TOKEN`.
+- Le routage multi-bot est préparé sur la branche `fix/telegram-dual-bot-auth-2026-12-09`, PR #387.
+- Plan technique : [TELEGRAM-DUAL-BOT-ROLLOUT-2026-12-09.md](./TELEGRAM-DUAL-BOT-ROLLOUT-2026-12-09.md).
 
-1. Confirmer l'URL HTTPS publique réellement publiée et accessible depuis un navigateur externe. URL de publication actuellement documentée : `https://lekmask.github.io/Cash-zone/`.
-2. Dans BotFather, configurer le bouton/menu de la Mini App du bot `@Czfr65bot` avec cette URL exacte. Vérifier également que le bot ouvre bien cette URL depuis iOS et Android.
-3. Dans Supabase Dashboard > Edge Functions > Secrets, vérifier la présence de `TELEGRAM_BOT_TOKEN` pour le projet `gsybqmxspsuvtypmhtwr`. Ne jamais copier le token dans GitHub, le navigateur ou une conversation. Ne pas remplacer les secrets système Supabase.
-4. Confirmer que les URL d'authentification Supabase autorisées incluent l'URL de l'application et son chemin `/Cash-zone/`.
-5. Vérifier que la configuration publique du build contient `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` (ou l'ancien nom `VITE_SUPABASE_ANON_KEY`). Ne jamais utiliser une clé `service_role` dans le navigateur.
+## Pré-requis bloquants avant release
+
+1. Vérifier dans BotFather que les deux bots sont bien contrôlés par OWNER et que leurs usernames sont exacts.
+2. Confirmer l'URL HTTPS publique publiée et accessible depuis l'extérieur. URL de secours documentée : `https://lekmask.github.io/Cash-zone/`.
+3. Configurer l'URL Mini App de `@Czfr65bot` avec l'URL historique, sans paramètre bot ; le client utilise `czfr65bot` par défaut.
+4. Configurer l'URL Mini App de `@Agent_cashbot` avec le paramètre public `?botId=agent_cashbot`.
+5. Après fusion OWNER explicite et seulement au moment de la release, configurer dans Supabase Edge Functions → Secrets du projet `gsybqmxspsuvtypmhtwr` :
+   - `TELEGRAM_BOT_TOKEN_AGENT_CASHBOT`
+   - `TELEGRAM_BOT_TOKEN_CZFR65BOT`
+   - conserver temporairement `TELEGRAM_BOT_TOKEN` comme fallback de compatibilité `czfr65bot`.
+6. Ne jamais copier les tokens dans GitHub, le navigateur, une conversation ou les journaux. Ne pas remplacer les secrets système Supabase.
+7. Confirmer que les URL d'authentification Supabase autorisées incluent l'URL de l'application et son chemin `/Cash-zone/`.
+8. Vérifier que le build contient `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` (ou l'ancien nom `VITE_SUPABASE_ANON_KEY`). Ne jamais placer une clé `service_role` dans le navigateur.
 
 ## Ordre de release recommandé
 
-1. Relire la PR #23 et vérifier que les checks GitHub du commit courant sont tous verts.
-2. Fusionner la PR dans `main` après validation explicite du propriétaire.
-3. Déployer la version de l'Edge Function `telegram-auth` issue de `main`, avec `verify_jwt=false` (la fonction vérifie elle-même la signature Telegram et doit accepter l'appel initial sans session).
+1. Relire la PR #387, vérifier tous les checks GitHub du commit courant et obtenir l'approbation OWNER.
+2. Fusionner uniquement après cette approbation explicite.
+3. Déployer l'Edge Function `telegram-auth` depuis `main`, avec `verify_jwt=false` (la fonction vérifie elle-même la signature Telegram et doit accepter l'appel initial sans session).
 4. Publier le frontend depuis `main` sur l'hébergement HTTPS retenu.
-5. Contrôler immédiatement les smoke tests ci-dessous. En cas d'échec, arrêter les tests et revenir au commit / à la version de fonction précédente.
+5. Contrôler immédiatement les smoke tests ci-dessous. En cas d'échec, arrêter les tests et revenir à la version précédente.
 
-## Smoke tests obligatoires après déploiement
+## Smoke tests obligatoires
 
-- Ouvrir le bot depuis Telegram iOS : la Mini App s'affiche, appelle `ready()` et `expand()`, sans écran noir.
+- Ouvrir `@Agent_cashbot` depuis Telegram iOS : la Mini App s'affiche, appelle `ready()` et `expand()`, sans écran noir.
 - Refaire le test sur Telegram Android.
-- Première connexion : la requête `telegram-auth` reçoit un `initData` valide, crée une session Supabase, puis le profil et les trois portefeuilles sont présents.
-- Relancer la Mini App : la session existante est réutilisée sans créer un second compte.
+- Refaire les mêmes tests avec `@Czfr65bot`.
+- Première connexion : la requête `telegram-auth` reçoit un `initData` valide, crée une session Supabase, puis le profil et les portefeuilles attendus sont présents.
+- Relancer les deux Mini Apps : un même identifiant Telegram doit retrouver le même `user_id`, sans créer un deuxième compte ni un deuxième portefeuille.
+- Présenter au bot principal un `initData` signé avec le token de compatibilité, puis l'inverse : les deux cas doivent être refusés.
+- Envoyer un identifiant bot inconnu, un `initData` falsifié ou expiré : refus attendu (400 ou 401 selon le cas).
 - Bouton Retour : ferme d'abord le formulaire de connexion, puis revient à l'accueil depuis une page secondaire.
-- Lien de parrainage : ouvrir un lien `https://t.me/Czfr65bot?startapp=ref_CODE` avec un code de test valide et vérifier uniquement sur un compte de test que `profiles.referred_by` est renseigné.
-- Sécurité : un `initData` falsifié ou expiré doit être refusé (401) ; une requête sans configuration serveur doit échouer sans exposer de secret.
-- Vérifier les logs Edge Function sans afficher de token, d'initData complet, de données personnelles ou de session.
+- Liens de parrainage : tester les liens `https://t.me/Agent_cashbot?startapp=ref_CODE` et `https://t.me/Czfr65bot?startapp=ref_CODE` avec deux comptes de test ; vérifier uniquement sur compte test que `profiles.referred_by` est renseigné.
+- Vérifier les logs Edge Function sans afficher token, `initData` complète, données personnelles ou session.
 
 ## Protection des données et limites
 
 - Ne lancer aucune migration SQL pour cette correction.
 - Ne pas modifier les soldes, transactions, comptes, rôles, retraits ou portefeuilles existants.
-- Ne pas tester le parrainage sur un vrai compte client ; utiliser deux comptes de test.
+- Ne pas tester le parrainage sur un vrai compte client ; utiliser des comptes de test.
 - Ne pas activer Offerwall.GG dans cette release.
-- Ne pas considérer les checks de build comme une validation de connexion réelle : le test dans Telegram iOS/Android reste obligatoire.
-- Le Worker Cloudflare doit être testé séparément du build GitHub Pages : chargement des assets, navigation SPA, session Supabase, iPhone et ouverture depuis Telegram.
+- Ne pas considérer les checks de build comme une validation de connexion réelle : la recette Telegram iOS/Android reste obligatoire.
+- Tester le Worker Cloudflare séparément du build GitHub Pages : chargement des assets, navigation SPA, session Supabase, iPhone et ouverture depuis Telegram.
+- Ne pas activer les paiements poker en argent réel dans cette release.
