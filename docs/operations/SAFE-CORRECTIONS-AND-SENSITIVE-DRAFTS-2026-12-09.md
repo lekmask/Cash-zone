@@ -241,3 +241,30 @@ Pour la PR #12, le commit `918c1d300f3d21de7c9d3443c2126695b4918706` (ajout du p
 Pour la PR #390 CASH ZONE, le commit courant `043c7a67c0ac88a219bc6bada8d3b72175df69ee` a son Secret scan réussi, le PR Review Agent ignoré, le build Pages/artefact terminé sans publication, et Quality checks encore en cours au dernier contrôle.
 
 Les trois PR restent ouvertes et en brouillon. Aucune fusion, migration, modification Auth/ACL, invitation, facteur MFA ou déploiement n'a été exécuté.
+
+
+
+## Derniers résultats — 9 décembre 2026, 04:37 UTC
+
+### CENTRAL BLUMP
+
+- PR #12 : CI SUCCESS sur le commit `918c1d300f3d21de7c9d3443c2126695b4918706`.
+- PR #22 : CI SUCCESS sur le commit `3975ce54b40ba78d2cbb8b39559a967e64acc144`, y compris le nouveau test Node de verrouillage AAL2 pour les OWNER déjà actifs.
+- Les PR #12 et #22 restent ouvertes, brouillon, non fusionnées.
+- Les tests PostgreSQL sur base jetable et la recette MFA TOTP manuelle ne sont pas exécutés.
+
+### CASH ZONE — Vercel
+
+Le projet existant `cash-zone` a été retrouvé dans l'équipe Vercel Hobby : projet `prj_fkoLDwVH4hB2LoyXoZl8YvuyIOfS`, framework Vite, `live=false`, dernier déploiement production toujours en erreur `git_info_fail`. Ses domaines de déploiement Vercel existent encore.
+
+Une recherche Vercel filtrée sur le dépôt GitHub `lekmask/Cash-zone` retourne zéro projet lié. Le projet Vercel existe donc, mais la connexion Git au dépôt n'est pas confirmée et apparaît absente dans la liste des projets filtrés. Ne pas créer un deuxième projet ni utiliser l'outil de création de projet pour contourner ce problème : le projet existant doit être reconnecté manuellement depuis ses réglages Git dans le tableau de bord Vercel, après vérification de l'accès GitHub App. Aucun changement de liaison n'a été exécuté.
+
+### CASH ZONE — CI PR #390
+
+Sur le commit `50e76b92209c418d76cd7ed0d63496ccdec9468a` :
+- Secret scan : SUCCESS.
+- Build Pages / artefact : SUCCESS, publication : SKIPPED.
+- PR Review Agent : SKIPPED.
+- Quality checks : encore IN_PROGRESS au dernier contrôle.
+
+Ne pas déclarer le head PR #390 entièrement validé avant la fin de Quality checks.
