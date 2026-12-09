@@ -1,0 +1,61 @@
+# Contrat cible — runtimes indépendants des spécialistes OWNER
+
+Date de référence : 2026-12-09
+Statut : spécification et critères de test ; aucun runtime autonome activé.
+
+## État réellement présent dans le code
+
+Le Contremaître appelle séparément le modèle pour chaque responsable de domaine, spécialiste sélectionné, adjoint métier admissible, adjoint principal et synthèse finale. Un sémaphore limite actuellement la concurrence à une requête modèle à la fois pour le mode zéro euro. Chaque appel est consultatif.
+
+Cela ne constitue PAS encore un runtime autonome indépendant par agent : les appels partagent le même processus Edge Function, le même prompt OWNER, le même instantané d'architecture, la même configuration modèle et le même sémaphore. Il n'existe pas de boucle de vie persistante par spécialiste, de lease propre, de checkpoint, de reprise indépendante, ni de mémoire d'exécution isolée persistante. Le registre et la sélection d'agents ne prouvent pas qu'un worker dédié existe.
+
+## Contrat cible avant tout runtime réel
+
+Chaque exécution devra recevoir un `execution_id` unique et un `task_id` stable, avec les champs suivants :
+
+- `agent_key`, `agent_version`, `parent_agent_key`, `owner_id` et `mission_id` ;
+- `execution_mode` explicite (`CONSULTATIVE` ou autre mode autorisé) ;
+- `status`, `created_at`, `started_at`, `finished_at`, `deadline_at` ;
+- `attempt`, `idempotency_key`, `lease_owner`, `lease_expires_at` ;
+- références vers les entrées autorisées, les sorties et les preuves ;
+- budget de tokens/requêtes, plafond de durée et politique de retry.
+
+## Isolation obligatoire
+
+1. Un contexte d'exécution distinct par agent ; aucune lecture implicite de la mémoire privée d'un autre agent.
+2. Les données partagées sont passées explicitement par le parent avec une classification et une portée.
+3. Les permissions sont recalculées côté serveur à chaque exécution ; le manifeste seul n'accorde aucun droit.
+4. Aucun agent ne peut s'accorder de droits, appeler une opération interdite, écrire en production, déployer ou engager une dépense.
+5. Les adjoints ne sont éligibles qu'avec un parent valide, enregistré, autorisé et sélectionné.
+6. L'adjoint métier rend son rapport au responsable parent ; le responsable transmet au Contremaître adjoint ; celui-ci rapporte au Contremaître principal ; OWNER garde la décision finale.
+7. Chaque exécution possède ses propres journaux, erreurs, délais, annulations et résultats. Les secrets ne figurent jamais dans les prompts ni les rapports.
+
+## Cycle de vie cible
+
+`REQUESTED -> CLAIMED -> RUNNING -> SUCCEEDED | FAILED | CANCELLED | EXPIRED`
+
+- Le claim doit être atomique et protégé contre les doubles traitements.
+- Le lease doit expirer et permettre une reprise sûre.
+- Les retries sont bornés et idempotents ; aucune répétition aveugle d'un effet externe.
+- Les sorties sont persistées avant de marquer l'exécution `SUCCEEDED`.
+- Une exécution partielle ne doit jamais être présentée comme une réussite globale.
+- Les tâches enfants sont corrélées à la mission parent et consolidées dans l'ordre hiérarchique.
+
+## Tests isolés requis
+
+Les tests locaux doivent fonctionner sans réseau, sans Supabase, sans Blomp, sans secrets et sans écriture de données. Couvrir au minimum :
+
+- séparation des contextes entre deux agents et absence de fuite croisée ;
+- permissions minimales et refus par défaut ;
+- parent manquant, parent désactivé et hiérarchie incorrecte ;
+- double claim, lease expiré, retry et idempotence ;
+- annulation, timeout, résultat partiel et panne du modèle ;
+- plafonds de concurrence et budget zéro euro ;
+- absence d'accès direct des téléphones aux tables sensibles ;
+- traçabilité `mission_id -> task_id -> execution_id -> rapport`.
+
+## Conditions de sortie
+
+Le statut restera `SPECIFIED_NOT_IMPLEMENTED` tant que les tables/queues, leases, worker isolé, contrôle de permissions, persistance des événements et tests de reprise ne sont pas démontrés en environnement local isolé. Le statut ne pourra pas devenir actif par simple présence dans le manifeste.
+
+Aucune migration, écriture Supabase/Blomp, activation d'agent, dépense ou déploiement n'est autorisé par cette spécification.
