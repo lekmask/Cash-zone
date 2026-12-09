@@ -11,11 +11,18 @@ Status: PREPARED ONLY. No production test is authorized by this document.
 - Do not deploy Edge Functions or Cloudflare Workers, apply production migrations, enable Cron, change secrets/permissions, or set agents ACTIVE without separate explicit OWNER authorization.
 - Record evidence for every test: commit SHA, workflow run, environment, request ID, expected result, actual result and sanitized logs.
 
+## Latest automated evidence (2026-12-09)
+
+- Quality workflow #5290, run `48230430454`: SUCCESS.
+- Disposable Supabase local replay #47, run `48230430648`: SUCCESS; 22 OWNER AAL2 pgTAP assertions passed and cleanup succeeded.
+- These results apply to the integration branch and disposable local environment. They do not prove production migration, deployment, runtime activation, zero-spend provider readiness or physical-device acceptance.
+- The latest branch compare reports 83 commits ahead and 37 behind `main` (diverged). No merge/rebase is authorized.
+
 ## Gate 0 — prerequisites before any canary
 
 1. Quality run for the exact approved commit is green, including Edge Function type-check, policy tests, UI smoke, accessibility and build.
-2. Disposable migration replay succeeds from an empty local database; all 18 OWNER AAL2 pgTAP assertions pass; cleanup succeeds.
-3. Review the post-history migration `20261209060000_owner_runtime_remote_reconciliation.sql`, all RPC signatures, RLS, indexes, grants and OWNER membership guard.
+2. Disposable migration replay succeeds from an empty local database; all 22 current OWNER AAL2 pgTAP assertions pass; cleanup succeeds.
+3. Review both post-history migrations: `20261209060000_owner_runtime_remote_reconciliation.sql` and `20261209070000_owner_claim_active_agent_gate.sql`, all RPC signatures, RLS, indexes, grants and OWNER membership guard.
 4. Production migration and Edge Function deployment have their own explicit approvals and rollback plan.
 5. Verify the deployed versions/hashes of `ai-permission-control`, `owner-agent-command`, `owner-control-agent`, `owner-agent-worker`, `owner-agent-runtime` and `owner-agent-scheduler`.
 6. Verify Cloudflare gateway/scheduler Worker deployment, HMAC secret presence and length, origin allowlist and intended Cron schedule without displaying secret values.
@@ -80,7 +87,7 @@ Screenshots or recordings must avoid tokens, secret values, personal data and fi
 ## Production canary — separate authorization required
 
 Only after all Gate 0 evidence is complete and the OWNER separately authorizes each production change:
-1. Apply the reviewed migration with a restorable backup and verify remote schema/history.
+1. Apply the reviewed migrations with a restorable backup and verify remote schema/history.
 2. Deploy approved Edge Function versions in dependency order; verify hashes and health.
 3. Deploy Cloudflare gateway/scheduler only after secrets and origin restrictions are verified; keep Cron disabled initially.
 4. Explicitly approve agent activation only after permission review and zero-spend provider verification.
