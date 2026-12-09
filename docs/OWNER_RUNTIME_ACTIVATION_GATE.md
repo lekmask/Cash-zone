@@ -21,12 +21,12 @@ No production data, migration, secret, registry status, function deployment, or 
 
 - Migration `20261209060000_owner_runtime_remote_reconciliation.sql` adds the missing task metadata, private runtime/scheduler ledgers, RLS/grants and service-role-only task RPCs. The RPCs also verify that the actor is an OWNER member of the target workspace.
 - On commit `6e016a9a990a641ab599c3fa5734b0ee852e6ae2`, the disposable local Supabase workflow replayed every migration successfully, ran all 18 OWNER AAL2 pgTAP assertions successfully, and removed the temporary local data. The migration and pgTAP files have not changed since that successful replay.
-- Quality run `#5227` succeeded on the same commit. Later changes added explicit bridge preview/confirmation, scheduler ACTIVE-state gates and source-device audit metadata. A later quality run caught an outdated policy-test expectation; that expectation was corrected in commit `25cfbf2449b29b27d2887a71b5fd968ffc828983`. Its new CI run is still pending/in progress and must pass before these later code changes are considered validated.
+- Quality run `#5283` (`48230125918`) succeeded on commit `9d6a9fc0a5ab9a5c11542807cab8d88f40a3776d`: OWNER policy tests, Deno type-check, AAL2/Telegram checks, memory permissions, partner safeguards, dependency audit, build, OWNER dashboard navigation, UX/accessibility and generated HTML/assets all passed. Earlier runs caught stale test expectations; those were corrected before #5283. SQL replay #10 (`48226844085`) passed all migrations and 18 pgTAP assertions on commit `6e016a9a990a641ab599c3fa5734b0ee852e6ae2`; the migration and pgTAP files have not changed since. The newest SQL replay run #40 (`48230125927`) is pending, so do not claim that latest run completed.
 - Legacy-message reconciliation now has a read-only preview and requires a second explicit OWNER confirmation. The write request is restricted to the exact previewed message IDs and fails closed if the queue changes.
 - Both the manual worker and signed scheduler require Automation and Contremaître registry states to be explicitly `ACTIVE` before inspection/claim. The scheduler checks this before inserting its invocation ledger.
 - iPhone SE / iPhone 13 labels are accepted only as client-declared audit metadata. They are not authentication, authorization, routing or proof of device identity.
 
-The integration branch remains divergent from `main`; the latest comparison was 55 commits ahead and 37 behind. Do not merge or rebase automatically.
+The integration branch remains divergent from `main`. Do not merge or rebase automatically; recheck the live comparison immediately before any integration.
 
 ## Mobile data-access boundary
 
