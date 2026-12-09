@@ -290,6 +290,19 @@ test("permission bypass attempts cannot invoke worker handlers", async () => {
     handler: async () => ({ outputRef: "local://forbidden" })
   });
   assert.equal(result.reason, "PERMISSION_DENIED");
+
+  const emptyPermissionStore = new LocalDurableRuntimeStore();
+  emptyPermissionStore.createExecution(root());
+  let emptyPermissionHandlerInvoked = false;
+  const emptyPermissionResult = await worker.runOnce(emptyPermissionStore, {
+    now: 100, ...workerAccess, requiredPermissions: [],
+    handler: async () => {
+      emptyPermissionHandlerInvoked = true;
+      return { outputRef: "local://empty-permission-bypass" };
+    }
+  });
+  assert.equal(emptyPermissionResult.reason, "PERMISSION_DENIED");
+  assert.equal(emptyPermissionHandlerInvoked, false);
 });
 
 test("non-JSON objects and prototype-pollution keys are rejected from checkpoints", () => {
