@@ -158,3 +158,6 @@ Références runtime consultées :
 - Non autorisé et non réalisé : migration Supabase distante, déploiement, activation, merge, changement de `main`, écriture mémoire ou démarrage d'agent.
 
 Le CLI Supabase n'était pas disponible dans cette session ; le fichier de migration a été ajouté avec un nom horodaté conventionnel via l'API GitHub, et non généré par `supabase migration new`. Avant toute fusion, il faut exécuter la commande de génération/conformité locale prévue par le workflow du dépôt, puis tester la migration sur une base locale jetable Postgres 15 ou 17. Aucun test local n'a été simulé ni déclaré réussi.
+
+- Le workflow `.github/workflows/quality-checks.yml` inclut désormais le test Deno du contrat d'adaptateur.
+- Le workflow `.github/workflows/supabase-local-replay.yml` existant rejoue les migrations et tous les tests pgTAP sur une pile Supabase jetable ; il est déclenché sur cette branche. Aucune exécution associée aux commits préparés n'était visible dans les résultats GitHub consultés à la dernière vérification.
