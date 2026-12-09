@@ -68,7 +68,7 @@ select extensions.ok(
       ])
       and position('public.is_owner_aal2()' in pg_get_functiondef(p.oid)) > 0
   ),
-  'all 16 targeted SECURITY DEFINER RPCs enforce the AAL2 OWNER guard'
+  'all 15 targeted SECURITY DEFINER RPCs enforce the AAL2 OWNER guard'
 );
 
 select extensions.ok(
