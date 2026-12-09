@@ -15,6 +15,22 @@ Le module `supabase/functions/_shared/owner-specialist-runtime.js` fournit déso
 
 Limite importante : ce prototype ne fournit ni claim atomique entre plusieurs workers, ni déduplication persistante de la clé d'idempotence, ni stockage durable, ni queue, ni isolation de processus, ni authentification/autorisation de production. Les leases sont simulés en mémoire et ne résistent pas à deux processus concurrents. Il sert de noyau testable pour la future intégration ; il ne rend aucun agent autonome ou actif. Le statut global reste `SPECIFIED_NOT_IMPLEMENTED`.
 
+## Coordinateur parent-enfant local (prototype de test)
+
+Le module `supabase/functions/_shared/owner-specialist-orchestrator.js` ajoute un coordinateur local déterministe :
+
+- création de tâches enfants uniquement sous un parent `RUNNING`, avec contrôle du même OWNER, de la même mission et de la clé du parent ;
+- index d'idempotence conservé dans le snapshot JSON et restauré après reconstruction du store ;
+- claims simulés par révision attendue (compare-and-swap synchrone dans un seul processus) ;
+- checkpoints sérialisables, événements de cycle de vie et reprise des exécutions dont le lease a expiré ;
+- espaces mémoire privés distincts par exécution, accès limité au worker propriétaire et partage parent-enfant uniquement par entrée explicite ;
+- permissions recalculées à chaque demande dans une allowlist de lecture, avec refus si worker, agent ou AAL2 ne sont pas valides ;
+- validation du snapshot, des références parent-enfant et des contextes à la restauration ; le parent ne peut pas terminer tant qu'un enfant n'a pas atteint un état terminal.
+
+Le test `scripts/owner-specialist-orchestrator.test.mjs` couvre les doubles claims par conflit de révision, l'idempotence après restauration, la hiérarchie, l'isolation mémoire, le partage explicite, les checkpoints, la récupération après panne, les plafonds de reprise et les permissions.
+
+**Limite non négociable :** le snapshot JSON est une simulation de persistance, pas un stockage durable transactionnel. Le compare-and-swap est atomique uniquement dans l'appel synchrone d'un processus JavaScript ; il ne protège pas plusieurs processus ou machines. Aucune file réelle, transaction SQL, worker indépendant, identité serveur authentifiée, chiffrement au repos, ni intégration Supabase/Blomp n'est fournie. Le coordinateur reste un prototype local de test et n'active aucun agent.
+
 ## Contrat cible avant tout runtime réel
 
 Chaque exécution devra recevoir un `execution_id` unique et un `task_id` stable, avec les champs suivants :
