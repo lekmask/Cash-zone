@@ -102,3 +102,29 @@ Le dernier déploiement `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP` est en erreur avec le
 3. Vérifier les valeurs de configuration de conformité par juridiction sans afficher de données personnelles, puis faire valider les règles par un conseil compétent.
 4. Confirmer si `OWNER_AGENT_ENABLED` est activé et si le compte OWNER dispose de permissions d'agent, sans changer ces valeurs.
 5. Réparer d'abord la liaison Git Vercel dans le tableau de bord; ne pas relancer la production tant que la source et le commit ne sont pas confirmés.
+
+
+## CENTRAL BLOMP — contrôle complémentaire
+
+Projet Supabase `mudinaanjnmzsnqeqfvo` (eu-west-3) :
+- 9 migrations distantes recensées.
+- 2 tables publiques, toutes deux avec RLS activé.
+- 3 Edge Functions actives : `blomp-storage-manager` v1, `central-assistant` v3, `claim-owner-invite` v3; les trois exigent la vérification JWT automatique.
+- L'avis Supabase signale 5 fonctions SECURITY DEFINER accessibles à `authenticated`.
+
+### Contrôles positifs observés
+
+- `blomp-storage-manager` valide le token avec `auth.getUser`, contrôle AAL2 puis l'appartenance OWNER active avant les opérations de stockage. Les secrets de stockage passent par les RPC de coffre; ils n'ont pas été lus.
+- `claim-owner-invite` valide un compte authentifié avec e-mail confirmé puis réclame une invitation en attente via une RPC serveur. Le code ne permet pas de choisir librement un rôle.
+- Les RPC `append_blump_assistant_messages`, `get_blump_agent_prompt` et `get_or_create_blump_assistant_conversation` contrôlent l'appartenance OWNER active et, pour les conversations, l'appartenance de la conversation à l'utilisateur.
+
+### Point de sécurité à préparer en priorité
+
+- `central-assistant` v3 valide le JWT, puis appelle `is_blump_owner()`; la définition actuelle de `is_blump_owner()` vérifie le statut OWNER actif mais ne vérifie pas AAL2. Contrairement au gestionnaire de stockage, l'endpoint de chat ne contrôle donc pas explicitement AAL2 dans le code inspecté.
+- Les trois RPC de conversation citées plus haut appellent également `is_blump_owner()` sans contrôle AAL2 dans leurs définitions actuelles. Cela peut être un choix de politique produit, mais doit être confirmé puisque les instructions globales du projet réservent les opérations OWNER sensibles à AAL2.
+- Préparer un patch isolé qui impose AAL2 à l'assistant et aux RPC de lecture/écriture des conversations, avec tests d'accès AAL1/AAL2, tests de régression et vérification de l'impact sur les parcours OWNER. Ne pas l'appliquer à la base active sans revue et approbation.
+- `request_blump_owner_access()` permet à tout utilisateur authentifié de créer une demande au statut `invited`; confirmer que cette demande ne confère aucun accès tant qu'une invitation OWNER préexistante et vérifiée n'est pas réclamée. Le code de la fonction d'attribution interne doit être relu avant validation finale.
+
+## RSI — limite de vérification
+
+Aucun identifiant de projet RSI distinct ni dépôt RSI n'a été confirmé dans les ressources inspectées pendant cette passe. RSI reste dans le registre d'architecture comme interface économique et financière unifiée, mais son état technique, ses sources de données et ses connexions ne sont pas déclarés vérifiés ici. Ne pas créer de projet ou de connexion supposés.
