@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LocalDurableRuntimeStore } from "../supabase/functions/_shared/owner-specialist-orchestrator.js";
+import { LocalDurableRuntimeStore, LocalWorkerSimulator } from "../supabase/functions/_shared/owner-specialist-orchestrator.js";
 
 const rootInput = overrides => ({
   executionId: "parent-exec",
@@ -143,6 +143,7 @@ test("checkpoint survives simulated process restart and recovery requeues the in
     executionId: "child-exec", action: "REQUEUED", checkpointId: "checkpoint-1"
   }]);
   assert.equal(restarted.getExecution("child-exec").status, "REQUESTED");
+  assert.deepEqual(restarted.listQueue().map(item => item.executionId), ["child-exec"]);
   const reclaimed = restarted.claim("child-exec", { workerId: "worker-child-2", now: 360, leaseMs: 500 });
   assert.equal(reclaimed.execution.attempt, 2);
   assert.deepEqual(restarted.readCheckpoint("child-exec").data.completedItems, ["users", "profiles"]);
@@ -195,4 +196,102 @@ test("runtime coordinator source is local-only and does not instantiate external
   assert.doesNotMatch(source, /createClient\s*\(|fetch\s*\(|Deno\.env|process\.env/);
   assert.match(source, /snapshot\(\)/);
   assert.match(source, /recoverInterrupted\(/);
+});
+
+
+test("local queue is priority ordered, snapshot-restorable and removes claimed items", () => {
+  const store = new LocalDurableRuntimeStore();
+  store.createExecution(rootInput({ priority: 1 }));
+  store.createExecution(rootInput({
+    executionId: "urgent-exec", taskId: "urgent-task", idempotencyKey: "urgent-key",
+    agentKey: "security-rls", priority: 9, createdAt: 101
+  }));
+  assert.deepEqual(store.listQueue().map(item => item.executionId), ["urgent-exec", "parent-exec"]);
+  const restored = new LocalDurableRuntimeStore(JSON.parse(JSON.stringify(store.snapshot())));
+  const claimed = restored.claimNext({ workerId: "worker-urgent", now: 120, leaseMs: 500 });
+  assert.equal(claimed.execution.executionId, "urgent-exec");
+  assert.deepEqual(restored.listQueue().map(item => item.executionId), ["parent-exec"]);
+});
+
+test("simultaneous queue claims with one expected revision have one winner", async () => {
+  const store = new LocalDurableRuntimeStore();
+  store.createExecution(rootInput());
+  const revision = store.revision;
+  const claims = await Promise.all([
+    Promise.resolve().then(() => store.claimNext({ workerId: "worker-a", now: 110, leaseMs: 500 }, revision)),
+    Promise.resolve().then(() => store.claimNext({ workerId: "worker-b", now: 110, leaseMs: 500 }, revision)),
+    Promise.resolve().then(() => store.claimNext({ workerId: "worker-c", now: 110, leaseMs: 500 }, revision))
+  ]);
+  assert.equal(claims.filter(item => item.ok).length, 1);
+  assert.equal(claims.filter(item => item.reason === "REVISION_CONFLICT").length, 2);
+  assert.equal(store.getExecution("parent-exec").attempt, 1);
+});
+
+test("simulated worker completes tasks and reports handler failures without external access", async () => {
+  const store = new LocalDurableRuntimeStore();
+  store.createExecution(rootInput());
+  store.createExecution(rootInput({
+    executionId: "failure-exec", taskId: "failure-task", idempotencyKey: "failure-key",
+    agentKey: "ci-quality", createdAt: 101
+  }));
+  const worker = new LocalWorkerSimulator({ workerId: "worker-sim", leaseMs: 500 });
+  const success = await worker.runOnce(store, { now: 110 });
+  assert.equal(success.ok, true);
+  assert.equal(store.getExecution("parent-exec").status, "SUCCEEDED");
+  const failure = await worker.runOnce(store, {
+    now: 120,
+    handler: async () => { const error = new Error("simulated failure"); error.code = "MODEL_UNAVAILABLE"; throw error; }
+  });
+  assert.equal(failure.ok, false);
+  assert.equal(store.getExecution("failure-exec").status, "FAILED");
+  assert.equal(store.getExecution("failure-exec").errorCode, "MODEL_UNAVAILABLE");
+  assert.deepEqual(await worker.runOnce(store, { now: 130 }), { ok: false, reason: "QUEUE_EMPTY" });
+});
+
+test("OWNER cancellation cascades to queued and running descendants and clears leases", () => {
+  const store = runningParent();
+  assert.equal(store.createExecution(childInput()).ok, true);
+  store.claim("child-exec", { workerId: "worker-child", now: 140, leaseMs: 1_000 });
+  store.start("child-exec", { workerId: "worker-child", now: 150 });
+  assert.deepEqual(store.cancelExecution("parent-exec", { ownerId: "wrong-owner", now: 160 }), {
+    ok: false, reason: "OWNER_MISMATCH"
+  });
+  const cancelled = store.cancelExecution("parent-exec", { ownerId: "owner-1", now: 160, reason: "OWNER_STOP" });
+  assert.deepEqual(cancelled.cancelled.sort(), ["child-exec", "parent-exec"]);
+  for (const id of cancelled.cancelled) {
+    const execution = store.getExecution(id);
+    assert.equal(execution.status, "CANCELLED");
+    assert.equal(execution.leaseOwner, null);
+    assert.equal(execution.leaseExpiresAt, null);
+  }
+  assert.equal(store.listQueue().length, 0);
+});
+
+test("hierarchical report aggregates specialist statuses and checkpoint references", () => {
+  const store = runningParent();
+  store.createExecution(childInput());
+  store.claim("child-exec", { workerId: "worker-child", now: 140, leaseMs: 1_000 });
+  store.start("child-exec", { workerId: "worker-child", now: 150 });
+  store.checkpoint("child-exec", {
+    workerId: "worker-child", now: 160, checkpointId: "child-checkpoint",
+    data: { phase: "review" }
+  });
+  const report = store.buildHierarchyReport("parent-exec");
+  assert.equal(report.missionId, "mission-42");
+  assert.equal(report.tree.agentKey, "deputy-foreman");
+  assert.equal(report.tree.children[0].agentKey, "database-architecture");
+  assert.equal(report.tree.children[0].checkpointId, "child-checkpoint");
+  assert.equal(report.totals.RUNNING, 2);
+  assert.equal(report.totals.REQUESTED, 0);
+});
+
+test("cancelled executions stay terminal across recovery and snapshot restore", () => {
+  const store = runningParent();
+  store.createExecution(childInput());
+  store.cancelExecution("parent-exec", { ownerId: "owner-1", now: 180 });
+  const restored = new LocalDurableRuntimeStore(JSON.parse(JSON.stringify(store.snapshot())));
+  const recovery = restored.recoverInterrupted({ now: 500, maxAttempts: 3 });
+  assert.deepEqual(recovery.recovered, []);
+  assert.equal(restored.getExecution("child-exec").status, "CANCELLED");
+  assert.equal(restored.listQueue().length, 0);
 });
