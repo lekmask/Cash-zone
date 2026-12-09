@@ -19,7 +19,7 @@ test("Contremaître reports consultative model analyses separately from autonomo
   assert.match(foreman, /Tu es \$\{team\.role\}, responsable spécialisé CASH ZONE/);
   assert.match(foreman, /execution_mode: "separate_model_call"/);
   assert.match(foreman, /teamLeads: teamReports\.map/);
-  assert.match(foreman, /métierAgents: \[\]/);
+  assert.match(foreman, /specialists: specialistReports\.map/);
   assert.match(foreman, /completedSubagents: 0/);
   assert.match(foreman, /totalSubagents: 0/);
   assert.match(foreman, /completedConsultativeAnalyses/);
