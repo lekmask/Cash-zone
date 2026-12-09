@@ -133,3 +133,42 @@ Aucun identifiant de projet RSI distinct ni dépôt RSI n'a été confirmé dans
 ### Précision complémentaire — session OWNER par Telegram
 
 La fonction `telegram-auth` v20 génère un magic link pour le compte déjà lié et retourne au client `user_id`, `email` et `token_hash`. La validation Telegram est bien faite côté serveur, mais le contrôle de cette fonction ne prouve pas à lui seul que le parcours client impose ensuite le challenge MFA. Vérifier que la session créée reste AAL1 jusqu'à la validation du second facteur, que toutes les opérations OWNER sensibles restent bloquées tant que le claim AAL2 n'est pas présent, et que l'adresse e-mail OWNER n'est ni journalisée ni exposée au-delà du parcours strictement nécessaire. Les fonctions SQL OWNER inspectées utilisent `is_owner()`, qui exige AAL2; aucune preuve d'accès aux soldes ou aux rôles par une session AAL1 n'a été trouvée dans ce contrôle ciblé. Aucun compte n'a été connecté ni modifié pendant l'audit.
+
+
+
+## Vérifications complémentaires — 9 décembre 2026, passe suivante
+
+### CENTRAL BLOMP — invitation OWNER
+
+La fonction privée `blump_private.claim_owner_invite(uuid)` a été relue. Elle :
+- récupère uniquement l'e-mail d'un utilisateur Auth confirmé et non supprimé;
+- cherche une invitation préexistante dont l'e-mail correspond et dont le statut est `pending`;
+- verrouille l'invitation (`FOR UPDATE SKIP LOCKED`), la marque `claimed`, puis active l'appartenance OWNER avec le rôle stocké dans l'invitation;
+- n'est exécutable que par `postgres` et `service_role`.
+
+La demande `request_blump_owner_access()` crée seulement une ligne au statut `invited`; elle ne crée pas une invitation `owner_invites` en attente et ne l'active pas. Contrôle positif sur le chemin d'activation observé. Restent à vérifier l'origine des invitations en base et le contrôle AAL2 du point d'émission des invitations.
+
+### CASH ZONE — fonctions financières supplémentaires
+
+Revue ciblée en lecture seule :
+- `owner_adjust_wallet`, `owner_review_withdrawal`, `owner_set_user_role`, `owner_set_user_suspended` et `configure_wheel` exigent `is_owner()` dans leur corps. Le contrôle OWNER/AAL2 de cette fonction avait été vérifié dans la passe précédente.
+- `apply_ayet_reward` est exécutable uniquement par `service_role` et `postgres`, contrôle le rôle serveur, l'identifiant de transaction, le type de source et les montants; les doublons sont ignorés.
+- `record_referral_commission` et `set_user_jurisdiction` s'appuient sur `is_privileged()`; ACL observée limitée à `service_role` et `postgres` pour la première, et grant authenticated présent pour la seconde. La seconde doit rester dans la revue d'appels indirects, mais son corps exige le contrôle privilégié.
+- `verify_ad_view` est limité à `service_role` et `postgres` dans l'ACL observée.
+- **Point à clarifier avant activation de tout poker échangeable :** `simulate_poker_deposit(numeric)` est exécutable par `authenticated` et crédite le portefeuille POKER de l'utilisateur connecté avec 100, 500 ou 1000 unités. L'écriture est étiquetée `SIMULATED_DEPOSIT`, avec `simulation=true` et `payment_processed=false`, mais elle reste un crédit réel dans la table wallet. Confirmer que le portefeuille POKER est strictement un bac à sable non retirable/non convertible et que cette RPC n'est jamais présentée comme un dépôt réel. Avant tout partenaire poker ou toute valeur échangeable, isoler/supprimer ce parcours de démonstration via une PR et tests dédiés; aucune modification n'a été effectuée.
+
+### GitHub — état PR et contrôles
+
+- PR #390 revérifiée : ouverte, brouillon, non fusionnée; branche `audit/safe-corrections-and-sensitive-drafts-2026-12-09`; dernier commit observé après ajout de la proposition AAL2 : `da5d799de37f12d2df2405aa28412b59bd2d5cf2`.
+- Pour le commit précédent `15a861302eb6701915faf0d55a73d1f6a84c0213`, les quatre workflows sont désormais terminés : Secret scan = success; Quality checks = success; Deploy Cash Zone to GitHub Pages = success; PR Review Agent = skipped. Le workflow Pages a terminé avec succès, mais la publication du site était explicitement ignorée dans le détail d'exécution consulté précédemment.
+- Pour le nouveau commit `da5d799...`, aucun workflow PR n'était encore retourné au moment du contrôle. Ne pas étendre le statut CI du commit précédent au nouveau commit.
+- PR #390 contient maintenant deux documents; elle reste en brouillon. Ne pas fusionner automatiquement.
+
+### Vercel — source Git
+
+Le déploiement en erreur `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP` confirme le dépôt GitHub `lekmask/Cash-zone`, branche `main`, commit `57b621b470c776ba66cacc00302eefe2ea4d4242`, projet Vercel `cash-zone` (framework Vite), cible production, état `ERROR`, code `git_info_fail`. La lecture des événements de build retourne une liste vide : aucun log exploitable n'est disponible pour ce déploiement.
+Le contexte Git Vercel actuellement retourné ne liste aucun projet lié dans l'équipe Hobby. Préparation manuelle recommandée dans le tableau de bord : vérifier l'intégration GitHub installée pour le bon compte/organisation, l'accès du connecteur au dépôt `lekmask/Cash-zone`, la liaison du projet `cash-zone`, la branche de production `main` et les permissions de l'application GitHub. Ne pas cliquer sur redeploy, ne pas recréer le projet, ne pas changer les variables d'environnement et ne pas promouvoir un ancien déploiement pendant ce diagnostic.
+
+### CI — état de validation
+
+La proposition AAL2 CENTRAL BLOMP a été ajoutée dans `docs/operations/CENTRAL-BLOMP-AAL2-PATCH-PROPOSAL-2026-12-09.md`. Aucun workflow n'était encore associé à son commit au dernier contrôle. Les documents ne sont donc pas déclarés validés par CI sur ce commit.
