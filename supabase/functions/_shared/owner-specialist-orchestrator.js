@@ -562,5 +562,4 @@ export class LocalWorkerSimulator {
       return staleOutcome(failed, finishedAt) ?? { ok: false, reason: "WORKER_HANDLER_FAILED", workerId: this.workerId, transition: failed };
     }
   }
-  }
 }
