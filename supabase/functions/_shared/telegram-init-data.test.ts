@@ -93,3 +93,9 @@ Deno.test("rejects malformed user JSON even when the payload is correctly signed
   const result = await validateTelegramInitData(initData, BOT_TOKEN, NOW);
   if (result !== null) throw new Error("Malformed signed user JSON must be rejected");
 });
+
+Deno.test("rejects initData signed for a different bot token", async () => {
+  const initData = await signedInitData(baseFields(), BOT_TOKEN);
+  const result = await validateTelegramInitData(initData, "987654:other-bot-token", NOW);
+  if (result !== null) throw new Error("initData signed for another bot must be rejected");
+});
