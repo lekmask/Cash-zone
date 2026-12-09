@@ -86,6 +86,7 @@ test("each child has a separate private memory namespace and receives only expli
   const store = runningParent();
   assert.equal(store.createExecution(childInput()).ok, true);
   assert.deepEqual(store.transition("parent-exec", { to: "SUCCEEDED", workerId: "worker-parent", now: 135, outputRef: "local://parent" }), { ok: false, reason: "CHILDREN_INCOMPLETE" });
+  assert.deepEqual(store.transition("parent-exec", { to: "FAILED", workerId: "worker-parent", now: 135, errorCode: "PARENT_FAILURE" }), { ok: false, reason: "CHILDREN_INCOMPLETE" });
   store.claim("child-exec", { workerId: "worker-child", now: 140, leaseMs: 1_000 });
   store.start("child-exec", { workerId: "worker-child", now: 150 });
 
@@ -235,11 +236,13 @@ test("simulated worker completes tasks and reports handler failures without exte
     agentKey: "ci-quality", createdAt: 101
   }));
   const worker = new LocalWorkerSimulator({ workerId: "worker-sim", leaseMs: 500 });
-  const success = await worker.runOnce(store, { now: 110 });
+  const success = await worker.runOnce(store, {
+    now: 110, granted: ["task.read"], agentEnabled: true, ownerAal2: true
+  });
   assert.equal(success.ok, true);
   assert.equal(store.getExecution("parent-exec").status, "SUCCEEDED");
   const failure = await worker.runOnce(store, {
-    now: 120,
+    now: 120, granted: ["task.read"], agentEnabled: true, ownerAal2: true,
     handler: async () => { const error = new Error("simulated failure"); error.code = "MODEL_UNAVAILABLE"; throw error; }
   });
   assert.equal(failure.ok, false);
@@ -253,10 +256,13 @@ test("OWNER cancellation cascades to queued and running descendants and clears l
   assert.equal(store.createExecution(childInput()).ok, true);
   store.claim("child-exec", { workerId: "worker-child", now: 140, leaseMs: 1_000 });
   store.start("child-exec", { workerId: "worker-child", now: 150 });
-  assert.deepEqual(store.cancelExecution("parent-exec", { ownerId: "wrong-owner", now: 160 }), {
+  assert.deepEqual(store.cancelExecution("parent-exec", { ownerId: "wrong-owner", ownerAal2: true, now: 160 }), {
     ok: false, reason: "OWNER_MISMATCH"
   });
-  const cancelled = store.cancelExecution("parent-exec", { ownerId: "owner-1", now: 160, reason: "OWNER_STOP" });
+  assert.deepEqual(store.cancelExecution("parent-exec", { ownerId: "owner-1", now: 160 }), {
+    ok: false, reason: "AAL2_REQUIRED"
+  });
+  const cancelled = store.cancelExecution("parent-exec", { ownerId: "owner-1", ownerAal2: true, now: 160, reason: "OWNER_STOP" });
   assert.deepEqual(cancelled.cancelled.sort(), ["child-exec", "parent-exec"]);
   for (const id of cancelled.cancelled) {
     const execution = store.getExecution(id);
@@ -288,10 +294,31 @@ test("hierarchical report aggregates specialist statuses and checkpoint referenc
 test("cancelled executions stay terminal across recovery and snapshot restore", () => {
   const store = runningParent();
   store.createExecution(childInput());
-  store.cancelExecution("parent-exec", { ownerId: "owner-1", now: 180 });
+  store.cancelExecution("parent-exec", { ownerId: "owner-1", ownerAal2: true, now: 180 });
   const restored = new LocalDurableRuntimeStore(JSON.parse(JSON.stringify(store.snapshot())));
   const recovery = restored.recoverInterrupted({ now: 500, maxAttempts: 3 });
   assert.deepEqual(recovery.recovered, []);
   assert.equal(restored.getExecution("child-exec").status, "CANCELLED");
   assert.equal(restored.listQueue().length, 0);
+});
+
+
+test("worker fails closed when AAL2, agent enablement or task permission is absent", async () => {
+  for (const options of [
+    { granted: ["task.read"], agentEnabled: true, ownerAal2: false },
+    { granted: ["task.read"], agentEnabled: false, ownerAal2: true },
+    { granted: ["project.read"], agentEnabled: true, ownerAal2: true }
+  ]) {
+    const store = new LocalDurableRuntimeStore();
+    store.createExecution(rootInput());
+    const worker = new LocalWorkerSimulator({ workerId: "worker-denied", leaseMs: 500 });
+    let invoked = false;
+    const result = await worker.runOnce(store, {
+      now: 110, ...options,
+      handler: async () => { invoked = true; return { outputRef: "local://should-not-run" }; }
+    });
+    assert.equal(result.reason, "PERMISSION_DENIED");
+    assert.equal(invoked, false);
+    assert.equal(store.getExecution("parent-exec").errorCode, "PERMISSION_DENIED");
+  }
 });
