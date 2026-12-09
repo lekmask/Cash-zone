@@ -37,11 +37,11 @@ Le coordinateur local inclut maintenant un tableau de file sérialisé dans le s
 
 `claimNext` retire une tâche de la file et pose son lease dans une seule mutation synchronisée sur la révision attendue. Les tests lancent plusieurs tentatives avec la même révision : une seule gagne et les autres reçoivent `REVISION_CONFLICT`. Cela simule un compare-and-swap dans un processus, pas un verrou distribué.
 
-`LocalWorkerSimulator` simule le claim, le démarrage, le résultat et l'échec d'un worker. Le handler est une fonction de test exécutée dans le même processus, sans sandbox système, réseau ni isolation réelle. Les erreurs sont consignées comme FAILED avec un code de diagnostic ; un résultat sans outputRef est refusé.
+`LocalWorkerSimulator` simule le claim, le démarrage, le résultat et l'échec d'un worker. Le handler est une fonction de test exécutée dans le même processus, sans sandbox système, réseau ni isolation réelle. Avant son appel, le worker exige agentEnabled, ownerAal2 et les permissions de lecture explicitement demandées ; sinon il termine en refusant l'exécution. Les erreurs sont consignées comme FAILED avec un code de diagnostic ; un résultat sans outputRef est refusé.
 
-`cancelExecution` vérifie le propriétaire de la mission, annule en cascade les descendants non terminaux, révoque leurs leases et retire les tâches de la file. `buildHierarchyReport` construit un arbre parent-enfants avec états, tentatives, checkpoints, résultats, erreurs et compteurs agrégés par état.
+`cancelExecution` exige le propriétaire de la mission et le drapeau AAL2 simulé, annule en cascade les descendants non terminaux, révoque leurs leases et retire les tâches de la file. `buildHierarchyReport` construit un arbre parent-enfants avec états, tentatives, checkpoints, résultats, erreurs et compteurs agrégés par état.
 
-Les tests couvrent l'ordre de priorité, la restauration de file, les claims concurrents, le succès et l'échec worker, l'annulation en cascade, les rapports hiérarchiques et la conservation des états terminaux lors d'une reprise.
+Les tests couvrent l'ordre de priorité, la restauration de file, les claims concurrents, le succès et l'échec worker, l'annulation en cascade avec contrôle OWNER/AAL2, les refus d'exécution worker sans permission, les rapports hiérarchiques et la conservation des états terminaux lors d'une reprise.
 
 **Limites maintenues :** file stockée dans le snapshot local uniquement ; workers dans le même processus ; pas de concurrence inter-processus, d'exécution isolée, de stockage durable transactionnel, de queue réelle ou de service actif. Ces composants restent des simulations de test.
 
