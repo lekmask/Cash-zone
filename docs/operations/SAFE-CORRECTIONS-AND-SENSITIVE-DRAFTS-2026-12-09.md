@@ -220,3 +220,24 @@ La PR #390 est ouverte, brouillon, non fusionnée. Son head est désormais mis �
 ### Vercel — statut inchangé
 
 Le déploiement `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP` demeure le dernier déploiement diagnostiqué : `git_info_fail`, aucun événement de build exploitable. Aucun projet Git lié n'était listé par le contexte Vercel consulté. Aucune correction de liaison, aucun redéploiement et aucune modification de variables n'ont été faits. Le diagnostic reste une vérification manuelle de l'installation GitHub App, de l'accès au dépôt et du lien du projet.
+
+
+
+## Dernière correction MFA — 9 décembre 2026
+
+La revue de la PR #22 CENTRAL-BLUMP a identifié un cas UX : un OWNER déjà actif avec une session AAL1 pouvait afficher l'interface de discussion sans voir le parcours MFA. Les RPC et l'Edge Function refusaient néanmoins l'accès AAL1 côté serveur; il s'agissait donc d'un blocage de parcours, pas d'un accès aux données démontré.
+
+Correction préparée dans la branche brouillon de la PR #22 :
+- l'initialisation de conversation est désormais conditionnée à `mfaState === "verified"`;
+- le composant de discussion reste masqué tant que la session n'est pas AAL2;
+- l'effet d'initialisation se relance après le challenge AAL2 et le renouvellement du token;
+- un message spécifique est affiché à l'OWNER actif en AAL1;
+- un test Node dédié couvre le garde-fou, la dépendance de l'effet et l'appel serveur `claim-owner-invite`.
+
+Nouveau commit PR #22 : `3975ce54b40ba78d2cbb8b39559a967e64acc144`. La CI correspondante était en file d'attente au dernier contrôle; aucune validation CI n'est revendiquée pour ce nouveau correctif avant résultat.
+
+Pour la PR #12, le commit `918c1d300f3d21de7c9d3443c2126695b4918706` (ajout du plan d'intégration isolé et mise à jour de la description) a terminé sa CI avec succès. Cela valide les tests existants, le type-check Deno et le build; pas un test PostgreSQL réel.
+
+Pour la PR #390 CASH ZONE, le commit courant `043c7a67c0ac88a219bc6bada8d3b72175df69ee` a son Secret scan réussi, le PR Review Agent ignoré, le build Pages/artefact terminé sans publication, et Quality checks encore en cours au dernier contrôle.
+
+Les trois PR restent ouvertes et en brouillon. Aucune fusion, migration, modification Auth/ACL, invitation, facteur MFA ou déploiement n'a été exécuté.
