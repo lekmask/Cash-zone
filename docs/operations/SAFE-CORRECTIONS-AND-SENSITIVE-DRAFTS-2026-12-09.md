@@ -431,3 +431,24 @@ La couverture pgTAP a été élargie à 21 assertions : absence de JWT, OWNER su
 - Les deux PR restent en brouillon, non fusionnées. La revue automatique ou l'absence de commentaires ne remplace pas l'approbation indépendante humaine/OWNER.
 
 Aucun facteur MFA, invitation réelle, rôle, ACL ou donnée de production n'a été modifié.
+
+
+## Mise à jour CI après durcissement — 9 décembre 2026
+
+### CASH ZONE PR #390 — head `90924e5263c6dbb801ca445a8d32de93f3a9981a`
+
+- Quality checks : SUCCESS, y compris les contrôles OWNER/AAL2/Telegram, mémoire IA, callbacks partenaires sans écriture de portefeuille, validation Supabase CLI v3, vulnérabilités npm, build et contrôles UX/navigation.
+- Secret scan : SUCCESS.
+- Build GitHub Pages et upload artefact : SUCCESS.
+- Job de publication : SKIPPED. Aucun déploiement Pages n'a été publié.
+- Revue automatique : SKIPPED.
+- PR toujours ouverte et brouillon.
+
+### CENTRAL-BLUMP PR #23
+
+- Premier passage : 14/14 tests pgTAP PASS, migrations rejouées sur Supabase local et stack arrêtée.
+- Correctif de masquage des clés locales : le démarrage de la stack a réussi et le job poursuit le reset local.
+- Couverture étendue à 21 assertions : workflow en cours; résultat final pas encore disponible au dernier relevé.
+- Ne pas déclarer les 21 assertions validées avant le résultat final.
+
+Les tests SQL sont uniquement locaux avec identités synthétiques. Le parcours TOTP navigateur réel, les appels HTTP Edge Functions et la liaison Vercel restent des étapes non terminées.
