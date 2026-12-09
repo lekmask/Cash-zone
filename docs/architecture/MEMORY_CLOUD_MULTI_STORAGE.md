@@ -110,3 +110,19 @@ La restauration doit être testée avant d'autoriser les écritures mémoire. Le
 - Non autorisé : aucune migration distante, activation d'écriture, dépense ou déploiement.
 
 **Conclusion : décision de conception actée ; implémentation multi-protocole à réaliser et à tester sur la branche avant toute release.**
+
+
+## Vérification complémentaire du schéma distant (lecture seule)
+
+Le schéma Supabase actuellement consulté confirme que la généralisation exige une migration ciblée :
+- `memory_storage_accounts.provider` est actuellement contraint à `blomp_s3` uniquement ;
+- `memory_storage_accounts.endpoint` est contraint à `https://storage.blomp.com` uniquement ;
+- `region` est contraint à `us-east-1` ;
+- `bucket` est obligatoire et soumis à un format S3 ;
+- `memory_storage_objects.provider` est lui aussi contraint à `blomp_s3` ;
+- les objets référencent le compte par la clé étrangère composite `(owner_id, storage_account_id)` ;
+- les routes référencent également les comptes par cette clé composite.
+
+Conséquence de conception : ne pas faire un simple ajout de valeurs au CHECK sans traiter les champs obligatoires spécifiques à S3. La migration devra être additive et introduire des champs protocolaires optionnels (par exemple `protocol`, `remote_root`, `host_key_fingerprint`, `port`, `capabilities`) tout en gardant `bucket`/endpoint/région compatibles pour les comptes Blomp existants. Les champs SFTP/FTPS ne doivent pas contenir de secrets. Le contrôle de clé d'hôte doit être stocké comme empreinte vérifiée, et les secrets de connexion uniquement dans le coffre.
+
+Aucune modification de schéma n'a été exécutée à distance. Cette inspection SQL confirme les contraintes mais ne remplace pas un test de migration sur une base jetable ni une revue de tous les RPC et consommateurs.
