@@ -5,12 +5,13 @@ import { readFile } from "node:fs/promises";
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
 test("OWNER runtime activation remains fail-closed until signed runtime gates pass", async () => {
-  const [runtime, command, config, migration, transitions, gateway] = await Promise.all([
+  const [runtime, command, config, migration, transitions, reconciliation, gateway] = await Promise.all([
     read("../supabase/functions/owner-agent-runtime/index.ts"),
     read("../supabase/functions/owner-agent-command/index.ts"),
     read("../supabase/config.jsonc"),
     read("../supabase/migrations/20261205240000_owner_agent_orchestration_runtime.sql"),
     read("../supabase/migrations/20261205250000_owner_task_transitions.sql"),
+    read("../supabase/migrations/20261209060000_owner_runtime_remote_reconciliation.sql"),
     read("../cloudflare/cash-zone-owner-gateway/src/index.js")
   ]);
 
@@ -43,6 +44,19 @@ test("OWNER runtime activation remains fail-closed until signed runtime gates pa
   assert.match(transitions, /owner_agent_owner_submit_task/);
   assert.match(transitions, /owner_agent_owner_transition_task/);
   assert.match(transitions, /auth\.role\(\) is distinct from 'service_role'/);
+  assert.match(reconciliation, /alter table public\.owner_agent_tasks[\s\S]*add column if not exists source_device/);
+  assert.match(reconciliation, /add column if not exists requested_by/);
+  assert.match(reconciliation, /create table if not exists public\.owner_agent_task_events/);
+  assert.match(reconciliation, /create table if not exists public\.owner_agent_runtime_runs/);
+  assert.match(reconciliation, /create table if not exists public\.owner_agent_scheduler_runs/);
+  assert.match(reconciliation, /revoke all on table public\.owner_agent_scheduler_runs from public, anon, authenticated/i);
+  assert.match(reconciliation, /grant select, insert, update on table public\.owner_agent_scheduler_runs to service_role/i);
+  assert.match(reconciliation, /create or replace function public\.owner_agent_owner_submit_task/);
+  assert.match(reconciliation, /create or replace function public\.owner_agent_owner_transition_task/);
+  assert.match(reconciliation, /revoke all on function public\.owner_agent_owner_submit_task[\s\S]*from public, anon, authenticated/i);
+  assert.match(reconciliation, /grant execute on function public\.owner_agent_owner_submit_task[\s\S]*to service_role/i);
+  assert.match(reconciliation, /revoke all on function public\.owner_agent_owner_transition_task[\s\S]*from public, anon, authenticated/i);
+  assert.match(reconciliation, /grant execute on function public\.owner_agent_owner_transition_task[\s\S]*to service_role/i);
 
   assert.match(gateway, /OWNER_RUNTIME_SHARED_SECRET/);
   assert.match(gateway, /X-CZ-Scheduler-Signature/);
