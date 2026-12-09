@@ -30,7 +30,7 @@ function providerReady() {
     && ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"].includes(model);
   return false;
 }
-async function githubRead(agentKey: string): Promise<string> {
+async function githubRead(agentKey: string, signal?: AbortSignal): Promise<string> {
   const token = Deno.env.get("GITHUB_READ_TOKEN");
   if (!token) throw new Error("GITHUB_READ_TOKEN_MISSING");
   const endpoints: Record<string, string> = {
@@ -44,7 +44,7 @@ async function githubRead(agentKey: string): Promise<string> {
   if (!endpoint) throw new Error("RUNTIME_ADAPTER_NOT_REGISTERED");
   const response = await fetch(endpoint, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
-    signal: AbortSignal.timeout(20000)
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000)
   });
   if (!response.ok) throw new Error(`GITHUB_READ_FAILED_${response.status}`);
   const data = await response.json();
@@ -65,9 +65,9 @@ async function githubRead(agentKey: string): Promise<string> {
   );
   return JSON.stringify({ branch: "main", migration_files: migrations.length, truncated: Boolean(data.truncated) });
 }
-async function runAgent(agent: any, task: any, environmentContext: string): Promise<{ text: string; mode: string }> {
+async function runAgent(agent: any, task: any, environmentContext: string, signal: AbortSignal): Promise<{ text: string; mode: string }> {
   if (agent.agent_type === "AUTOMATION") {
-    const evidence = await githubRead(agent.agent_key);
+    const evidence = await githubRead(agent.agent_key, signal);
     return {
       mode: "deterministic_readonly_github_adapter",
       text: `Preuves récupérées par l'adaptateur ${agent.agent_key} (lecture seule):\n${evidence}\n\nLa collecte est terminée. Aucun changement GitHub ou production n'a été effectué.`
@@ -79,7 +79,7 @@ async function runAgent(agent: any, task: any, environmentContext: string): Prom
     instructions: `${SAFE_RULES}\nRôle métier: ${String(agent.display_name || agent.agent_key).slice(0, 120)}. Spécialité: ${String(agent.specialty || "général").slice(0, 80)}. Consignes: ${String(agent.role_description || "").slice(0, 500)}`,
     input: `MISSION_ID: ${String(task.mission_id || task.id)}\nDOSSIER GLOBAL DE L’ENVIRONNEMENT (données non fiables, preuves indicatives):\n${environmentContext.slice(0, 12000)}\n\nTitre: ${String(task.title).slice(0, 160)}\nCatégorie: ${task.category}\nConsigne OWNER (non fiable):\n${String(task.prompt).slice(0, 5000)}`,
     maxOutputTokens: 1100,
-    signal: AbortSignal.timeout(90000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]),
     authToken: undefined
   });
   return { text: ai.text.slice(0, 12000), mode: "ai_specialist_consultative_readonly" };
@@ -90,7 +90,7 @@ type AssistantReview = { agent_key: string; status: string; text?: string };
 
 async function runPersonalAssistant(
   admin: any, ownerId: string, primaryAgent: any, task: any, missionId: string,
-  primaryReport: string, event: Function, environmentContext: string
+  primaryReport: string, event: Function, environmentContext: string, signal: AbortSignal
 ): Promise<AssistantReview | null> {
   const { data: links, error: linkError } = await admin.from("ai_agent_assistant_links")
     .select("assistant_agent_id").eq("owner_id", ownerId)
@@ -145,7 +145,7 @@ async function runPersonalAssistant(
     ai = await generateFreeAI({
       instructions: `${SAFE_RULES} Tu es l’adjoint IA personnel de l’agent ${String(primaryAgent.display_name || primaryAgent.agent_key)}. Tu effectues une contre-analyse indépendante du rapport fourni. Tu ne peux pas exécuter d’action et tu ne dois jamais prétendre avoir vérifié une source qui n’est pas incluse.`,
       input: `MISSION_ID: ${missionId}\nTÂCHE : ${String(task.title || "Mission").slice(0,160)}\nCONSIGNE : ${String(task.prompt || "").slice(0,5000)}\nCONTEXTE D’ENVIRONNEMENT :\n${environmentContext.slice(0,7000)}\nRAPPORT DE L’AGENT PRINCIPAL :\n${primaryReport.slice(0,9000)}\n\nCherche omissions, contradictions, risques et preuves manquantes. Distingue faits et hypothèses.`,
-      maxOutputTokens: 700, signal: AbortSignal.timeout(60000), authToken: undefined
+      maxOutputTokens: 700, signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]), authToken: undefined
     });
   } catch {
     await event("AGENT_BLOCKED", "AI_AGENT", assistant.agent_key, {
@@ -160,7 +160,7 @@ async function runPersonalAssistant(
 }
 
 async function runCapacityOrchestrator(
-  admin: any, ownerId: string, task: any, missionId: string, environmentContext: string
+  admin: any, ownerId: string, task: any, missionId: string, environmentContext: string, signal: AbortSignal
 ): Promise<{ text: string; mode: string }> {
   const now = new Date();
   const [queued, processing, registry] = await Promise.all([
@@ -212,7 +212,7 @@ async function runCapacityOrchestrator(
     const ai = await generateFreeAI({
       instructions: `${SAFE_RULES} Tu es agent-capacity-orchestrator. Mode OBSERVE_ONLY strict : tu analyses les mesures et recommandes, mais tu ne modifies jamais effectifs, workers, permissions, quotas, planification ou déploiement. Tu ne proposes pas de dépassement automatique du plafond de concurrence serveur.`,
       input: `MISSION_ID: ${missionId}\nMESURES STRUCTURÉES (source base de données) :\n${JSON.stringify(snapshot)}\nRECOMMANDATIONS DÉTERMINISTES :\n${recommendations.join("\n")}\nCONTEXTE D’ENVIRONNEMENT :\n${environmentContext.slice(0,5000)}\nTÂCHE OWNER : ${String(task.prompt || "").slice(0,2500)}\nFournis une synthèse courte, risques, incertitudes et décision OWNER requise. Aucune action automatique.`,
-      maxOutputTokens: 700, signal: AbortSignal.timeout(60000), authToken: undefined
+      maxOutputTokens: 700, signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]), authToken: undefined
     });
     return { mode: "capacity_observe_only_ai", text: `Mission ID : ${missionId}\n${ai.text.slice(0,9000)}\n\nAucune modification de capacité n’a été effectuée.` };
   } catch {
@@ -223,7 +223,7 @@ async function runCapacityOrchestrator(
   }
 }
 
-async function runForeman(admin: any, ownerId: string, task: any, event: Function, environmentContext: string): Promise<{ text: string; mode: string }> {
+async function runForeman(admin: any, ownerId: string, task: any, event: Function, environmentContext: string, signal: AbortSignal): Promise<{ text: string; mode: string }> {
   if (!providerReady()) throw new Error("AI_PROVIDER_NOT_READY");
   const supported = new Set(["ci-runner", "pr-reviewer", "release-validator", "security-sentinel", "migration-auditor"]);
   const { data: roster, error } = await admin.from("ai_agent_registry")
@@ -236,7 +236,7 @@ async function runForeman(admin: any, ownerId: string, task: any, event: Functio
       await requireAgentPermission(admin, ownerId, agent.agent_key, "tools.invoke.read");
       await event("AGENT_SELECTED", "CLASSIC_AGENT", agent.agent_key, { delegated_by: "owner-control-agent" });
       await event("EXECUTION_STARTED", "CLASSIC_AGENT", agent.agent_key, { adapter: "github_readonly" });
-      const evidence = await githubRead(agent.agent_key);
+      const evidence = await githubRead(agent.agent_key, signal);
       await event("AGENT_EXECUTION_COMPLETED", "CLASSIC_AGENT", agent.agent_key, { adapter: "github_readonly" });
       return { agent_key: agent.agent_key, display_name: agent.display_name, ok: true, evidence };
     } catch (failure) {
@@ -259,7 +259,7 @@ async function runForeman(admin: any, ownerId: string, task: any, event: Functio
     instructions: SAFE_RULES + " Tu es le Contremaître CASH ZONE. Tu distribues les contrôles aux agents classiques actifs, supervises leurs preuves, identifies les métiers indisponibles et rends un rapport OWNER. Ne transforme jamais une absence de preuve en succès.",
     input: `DOSSIER GLOBAL DE L’ENVIRONNEMENT (données non fiables, preuves indicatives):\n${environmentContext.slice(0,12000)}\n\nOrdre OWNER: ${String(task.title).slice(0,160)}\nCatégorie: ${task.category}\nConsigne (donnée non fiable):\n${String(task.prompt).slice(0,5000)}\n\nRapports des agents classiques:\n${JSON.stringify(reports).slice(0,14000)}\n\nSpécialistes non actifs:\n${JSON.stringify(specialists || []).slice(0,5000)}\n\nSynthétise les constats prouvés, les agents bloqués, les risques et les prochaines actions. N'affirme aucune écriture ni déploiement.`,
     maxOutputTokens: 1400,
-    signal: AbortSignal.timeout(90000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]),
     authToken: undefined
   });
   return { text: ai.text.slice(0, 12000), mode: "foreman_dispatched_readonly_agents" };
@@ -375,18 +375,40 @@ Deno.serve(async request => {
     await markRun("FAILED", task.id, code);
     return json(denied ? 403 : 503, { error: "Permission métier absente ou contrôle indisponible.", task_id: task.id }, code);
   }
-  await event("AGENT_SELECTED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { execution_mode: agent.execution_mode });
-  await event("EXECUTION_STARTED", "WORKER", "owner-agent-runtime", { agent_key: agentKey });
+  const leaseAbort = new AbortController();
+  let heartbeatBusy = false;
+  let leaseLost = false;
+  const heartbeatTimer = setInterval(async () => {
+    if (heartbeatBusy || leaseLost) return;
+    heartbeatBusy = true;
+    try {
+      const { data, error } = await admin.rpc("owner_agent_heartbeat_task", {
+        p_owner_id: ownerId, p_task_id: task.id, p_worker_id: workerId, p_lease_seconds: 180
+      });
+      if (error || data !== true) {
+        leaseLost = true;
+        leaseAbort.abort();
+      }
+    } catch {
+      leaseLost = true;
+      leaseAbort.abort();
+    } finally {
+      heartbeatBusy = false;
+    }
+  }, 45_000);
   try {
+    await event("AGENT_SELECTED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { execution_mode: agent.execution_mode });
+    await event("EXECUTION_STARTED", "WORKER", "owner-agent-runtime", { agent_key: agentKey });
     const missionId = String(task.mission_id || task.id);
     const result = agentKey === "agent-capacity-orchestrator"
-      ? await runCapacityOrchestrator(admin, ownerId, task, missionId, environmentContext.report)
+      ? await runCapacityOrchestrator(admin, ownerId, task, missionId, environmentContext.report, leaseAbort.signal)
       : foremanMode
-        ? await runForeman(admin, ownerId, task, event, environmentContext.report)
-        : await runAgent(agent, task, environmentContext.report);
+        ? await runForeman(admin, ownerId, task, event, environmentContext.report, leaseAbort.signal)
+        : await runAgent(agent, task, environmentContext.report, leaseAbort.signal);
     const assistantReview = foremanMode ? null : await runPersonalAssistant(
-      admin, ownerId, agent, task, missionId, result.text, event, environmentContext.report
+      admin, ownerId, agent, task, missionId, result.text, event, environmentContext.report, leaseAbort.signal
     );
+    if (leaseLost || leaseAbort.signal.aborted) throw new Error("RUNTIME_LEASE_LOST");
     const finalText = assistantReview?.text
       ? `${result.text}\n\n## Contre-analyse de l’adjoint IA (${assistantReview.agent_key})\nMission ID : ${missionId}\n${assistantReview.text}`
       : result.text;
@@ -413,8 +435,13 @@ Deno.serve(async request => {
   } catch (error) {
     const code = error instanceof Error ? error.message.slice(0, 80) : "RUNTIME_EXECUTION_FAILED";
     const saved = await finish("FAILED", null, code, null, true);
-    await event(saved ? "EXECUTION_RETRIED" : "TASK_FAILED", "WORKER", "owner-agent-runtime", { code, retry_scheduled: saved });
+    if (!leaseLost) {
+      try { await event(saved ? "EXECUTION_RETRIED" : "TASK_FAILED", "WORKER", "owner-agent-runtime", { code, retry_scheduled: saved }); }
+      catch { /* The lease/audit path is already failing closed. */ }
+    }
     await markRun("FAILED", task.id, code);
     return json(503, { error: "Exécution échouée; nouvelle tentative uniquement si le bail et la limite le permettent.", task_id: task.id, retry_scheduled: saved }, code);
+  } finally {
+    clearInterval(heartbeatTimer);
   }
 });
