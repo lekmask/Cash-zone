@@ -2,7 +2,7 @@
 -- Executed only by the disposable local Supabase migration workflow.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(15);
+select extensions.plan(16);
 
 select extensions.ok(
   exists (select 1 from pg_class where oid='public.owner_agent_resource_locks'::regclass and relrowsecurity),
@@ -137,6 +137,16 @@ select extensions.ok(
     'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
   ))) > 0,
   'research report retry returns the existing report identifier'
+);
+
+select extensions.ok(
+  position('when agent.agent_type = ''AUTOMATION'' then ''workflow.run''' in pg_get_functiondef(
+    'public.owner_agent_claim_task(uuid,text,integer)'::regprocedure
+  )) > 0
+  and position('else ''models.select''' in pg_get_functiondef(
+    'public.owner_agent_claim_task(uuid,text,integer)'::regprocedure
+  )) > 0,
+  'task claim requires workflow.run for automation and models.select for AI specialists'
 );
 
 select * from extensions.finish();

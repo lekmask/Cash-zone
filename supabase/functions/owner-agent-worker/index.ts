@@ -225,7 +225,8 @@ CONSIGNE :
 ${prompt}
 
 Retourne un rapport actionnable, les risques, les critères d’acceptation et les actions qui exigent une approbation. N’affirme pas qu’un changement a été exécuté.`,
-        trigger_source: "queue_worker"
+        trigger_source: "queue_worker",
+        mission_id: task.mission_id || task.id
       })
     });
 
