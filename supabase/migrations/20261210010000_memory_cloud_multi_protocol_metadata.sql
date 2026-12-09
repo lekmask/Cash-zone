@@ -61,7 +61,7 @@ alter table public.memory_storage_accounts
       (
         provider = 'sftp'
         and protocol = 'sftp'
-        and endpoint ~ '^sftp://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'
+        and endpoint ~ '^sftp://[A-Za-z0-9.-]+$'
         and bucket is null
         and region is null
         and port is not null
@@ -75,7 +75,7 @@ alter table public.memory_storage_accounts
       (
         provider = 'ftps'
         and protocol = 'ftps'
-        and endpoint ~ '^ftps://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'
+        and endpoint ~ '^ftps://[A-Za-z0-9.-]+$'
         and bucket is null
         and region is null
         and port is not null
