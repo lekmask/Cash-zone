@@ -3140,7 +3140,7 @@ export default function App() {
       ownerWallets.find(item => item.user_id === userId && item.wallet_type === walletType)?.balance || 0
     );
 
-    const linkOwnerTelegram = async () => {
+    const linkOwnerTelegram = async botId => {
       const telegram = window.Telegram?.WebApp;
       const initData = typeof telegram?.initData === "string" ? telegram.initData : "";
       if (!session?.access_token || !isOwner) {
@@ -3155,11 +3155,11 @@ export default function App() {
       setOwnerTelegramLinkMessage("");
       try {
         const { data, error } = await supabase.functions.invoke("link-owner-telegram", {
-          body: { initData, botId: getTelegramBotId() }
+          body: { initData, botId }
         });
         if (error) throw error;
         if (!data?.linked) throw new Error("L’association Telegram n’a pas été confirmée par le serveur.");
-        setOwnerTelegramLinkMessage("Compte Telegram associé au compte OWNER existant. Aucun rôle ni portefeuille n’a été modifié.");
+        setOwnerTelegramLinkMessage(`@${botId === "agent_cashbot" ? "Agent_cashbot" : "Czfr65bot"} associé au compte OWNER existant. Aucun rôle ni portefeuille n’a été modifié.`);
       } catch (error) {
         const message = error?.context?.body?.error || error?.message;
         setOwnerTelegramLinkMessage(
@@ -3218,9 +3218,14 @@ export default function App() {
             <div className="owner-mail-status-item"><span>BOT DE CONTINUITÉ</span><strong>@Czfr65bot</strong><small>Compatibilité des liens existants</small></div>
             <div className="owner-mail-status-item"><span>PROTECTION</span><strong>HMAC + OWNER + AAL2</strong><small>Refus si le compte Telegram est déjà lié à un autre OWNER</small></div>
           </div>
-          <button type="button" className="primary-button" onClick={linkOwnerTelegram} disabled={ownerTelegramLinkBusy || !session}>
-            {ownerTelegramLinkBusy ? "Vérification Telegram…" : "Associer ce compte Telegram"} <ArrowRight size={15} />
-          </button>
+          <div className="owner-record-actions">
+            <button type="button" className="primary-button" onClick={() => linkOwnerTelegram("agent_cashbot")} disabled={ownerTelegramLinkBusy || !session}>
+              {ownerTelegramLinkBusy ? "Vérification…" : "Associer via @Agent_cashbot"} <ArrowRight size={15} />
+            </button>
+            <button type="button" className="secondary-button" onClick={() => linkOwnerTelegram("czfr65bot")} disabled={ownerTelegramLinkBusy || !session}>
+              {ownerTelegramLinkBusy ? "Vérification…" : "Associer via @Czfr65bot"} <ArrowRight size={15} />
+            </button>
+          </div>
           {ownerTelegramLinkMessage && <p className="owner-panel-description" role="status" aria-live="polite">{ownerTelegramLinkMessage}</p>}
           <small className="owner-panel-description">À lancer depuis CASH ZONE ouvert dans Telegram, avec une session OWNER renforcée par MFA AAL2. Aucun secret Telegram n’est demandé dans l’interface.</small>
         </article>
