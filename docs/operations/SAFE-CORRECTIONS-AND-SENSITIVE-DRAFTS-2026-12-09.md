@@ -55,3 +55,50 @@ Dépôt : `lekmask/Cash-zone`, branche cible `main`.
 ## État de ce registre
 
 Document de travail créé sur une branche dédiée. Il ne constitue ni une approbation, ni une migration, ni un changement de configuration, ni une autorisation de mise en production.
+
+
+## Analyse approfondie des chemins sensibles — relevé complémentaire
+
+### Contrôles de fonctions SQL vérifiés
+
+Les définitions et ACL de onze RPC prioritaires ont été lues en lecture seule. Les contrôles internes suivants sont présents dans les définitions observées :
+
+- `is_owner()` vérifie simultanément l'identité authentifiée, le rôle OWNER, l'appartenance `owner_account_members` et le claim AAL2 signé.
+- `owner_adjust_wallet`, `owner_review_withdrawal`, `owner_review_mission`, `owner_set_user_role`, `owner_set_user_suspended` et `configure_wheel` appellent `is_owner()`. Leurs effets de bord sont donc derrière ce contrôle OWNER/AAL2 dans la définition observée.
+- `request_withdrawal` exige une juridiction déclarée, une ligne de configuration de conformité, l'absence de verrouillage juridique et les vérifications d'âge/KYC configurées avant de débiter le portefeuille REWARD.
+- `convert_free_to_poker` vérifie l'utilisateur authentifié, le montant positif et le solde FREE; le ratio codé est 2 FREE pour 1 POKER.
+- `purchase_gift_card` vérifie l'authentification, la carte active, le catalogue actif, le stock et le solde correspondant au catalogue.
+- `spin_wheel` vérifie la limite quotidienne et le total de probabilité à 100; le tirage utilise des octets cryptographiquement aléatoires.
+- `submit_mission` empêche la re-soumission d'une mission déjà approuvée.
+- `apply_ayet_reward` exige `service_role`, protège contre les doublons par transaction_id et journalise les variations de portefeuille; son exécution n'est accordée qu'à `service_role` et `postgres`.
+- `owner_agent_claim_task` exige `service_role`, limite la durée du bail et le nombre de tâches concurrentes, vérifie le rôle OWNER du propriétaire et verrouille les ressources.
+
+**Conclusion provisoire :** la présence d'un grant `authenticated` sur une fonction SECURITY DEFINER ne suffit pas à conclure à une faille. Les vérifications métier doivent être rapprochées des tests, des policies RLS et de toutes les fonctions appelées. Aucune ACL n'a été modifiée.
+
+### Fonctions Edge exposées sans vérification JWT automatique
+
+Les fonctions suivantes ont `verify_jwt=false` dans le relevé Supabase. Ce réglage n'est pas une faille à lui seul si la fonction authentifie autrement chaque requête :
+
+- `telegram-auth` v20 : valide la signature Telegram `initData`, son horodatage (fenêtre de 5 minutes), et utilise un jeton bot côté serveur. Pas de preuve de test anti-rejeu ou de limitation de débit dans ce contrôle de code ciblé; à tester avant ouverture publique.
+- `link-owner-telegram` v6 : valide explicitement le token Supabase avec `auth.getUser`, contrôle le rôle OWNER et AAL2, puis vérifie les données Telegram signées. Contrôle positif dans le code inspecté.
+- `owner-architecture-inspector` v10 : contrôle le token via `auth.getUser`, le rôle OWNER et AAL2, ou une clé d'ingestion CI dédiée. L'accès CI et la gestion de cette clé restent à vérifier sans afficher le secret.
+- `ayet-rewards` v15 : vérifie la signature HMAC du callback, l'adslot autorisé, le format des identifiants et passe par une RPC réservée à `service_role`; vérifier en test la tolérance aux callbacks répétés et aux chargebacks.
+
+### État runtime agrégé
+
+- `owner_agent_tasks` contient une tâche au statut `REQUESTED` au moment de la lecture.
+- `owner_agent_runtime_settings` contient zéro ligne.
+- `owner_agent_specialists` ne renvoie aucune ligne.
+- Le worker `owner-agent-worker` v7 est déployé et exige OWNER/AAL2, permission `workflow.run`, une inspection d'architecture préalable et le paramètre serveur `OWNER_AGENT_ENABLED=true`. La valeur de ce paramètre n'a pas été lue. Un déploiement actif ne prouve donc pas que le worker traite effectivement la file.
+
+### Diagnostic Vercel affiné
+
+Le dernier déploiement `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP` est en erreur avec le code explicite `git_info_fail`; Vercel ne fournit aucun événement de build consultable pour ce déploiement. Le projet Vercel rapporte `live=false`. Ce constat oriente d'abord vers une vérification de l'intégration Git et de l'état de la liaison dépôt/commit, et non vers une modification arbitraire du code applicatif. Aucun build, redéploiement, alias ou rollback n'a été déclenché.
+
+### Points à vérifier avant toute mise en service
+
+1. Tester la résistance au rejeu et au spam de `telegram-auth` (sans token réel partagé), ainsi que les limites de génération de liens.
+2. Examiner les corps complets et les appels indirects des fonctions restantes; la revue ci-dessus est ciblée, pas un audit exhaustif des 55 fonctions.
+3. Vérifier les valeurs de configuration de conformité par juridiction sans afficher de données personnelles, puis faire valider les règles par un conseil compétent.
+4. Confirmer si `OWNER_AGENT_ENABLED` est activé et si le compte OWNER dispose de permissions d'agent, sans changer ces valeurs.
+5. Réparer d'abord la liaison Git Vercel dans le tableau de bord; ne pas relancer la production tant que la source et le commit ne sont pas confirmés.
