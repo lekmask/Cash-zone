@@ -43,8 +43,19 @@ function validateSnapshot(snapshot) {
     if (idempotency.has(key)) throw new TypeError("Duplicate idempotency key in snapshot");
     idempotency.add(key);
   }
+  const contexts = new Set();
   for (const context of snapshot.contexts) {
-    if (!ids.has(context.executionId)) throw new TypeError("Orphan execution context");
+    if (!ids.has(context.executionId) || contexts.has(context.executionId)) throw new TypeError("Orphan or duplicate execution context");
+    contexts.add(context.executionId);
+  }
+  if (contexts.size !== ids.size) throw new TypeError("Missing execution context");
+  const byId = new Map(snapshot.executions.map(item => [item.executionId, item]));
+  for (const execution of snapshot.executions) {
+    if (!execution.parentExecutionId) continue;
+    const parent = byId.get(execution.parentExecutionId);
+    if (!parent || parent.executionId === execution.executionId ||
+        parent.ownerId !== execution.ownerId || parent.missionId !== execution.missionId ||
+        parent.agentKey !== execution.parentAgentKey) throw new TypeError("Invalid parent-child relationship");
   }
 }
 
@@ -165,6 +176,10 @@ export class LocalDurableRuntimeStore {
     return this.#commit(expectedRevision, state => {
       const index = state.executions.findIndex(item => item.executionId === executionId);
       if (index < 0) return { ok: false, reason: "EXECUTION_NOT_FOUND" };
+      if (options.to === "SUCCEEDED" && state.executions.some(item =>
+        item.parentExecutionId === executionId && !TERMINAL.has(item.status))) {
+        return { ok: false, reason: "CHILDREN_INCOMPLETE" };
+      }
       const changed = transitionExecution(state.executions[index], options);
       if (!changed.ok) return changed;
       state.executions[index] = changed.execution;
@@ -220,7 +235,9 @@ export class LocalDurableRuntimeStore {
     });
   }
 
-  readPrivateMemory(executionId, key) {
+  readPrivateMemory(executionId, key, { workerId } = {}) {
+    const execution = this.#state.executions.find(item => item.executionId === executionId);
+    if (!execution || execution.status !== "RUNNING" || execution.leaseOwner !== workerId) return null;
     const context = this.#state.contexts.find(item => item.executionId === executionId);
     return context && Object.hasOwn(context.privateMemory, key) ? clone(context.privateMemory[key]) : null;
   }
@@ -241,7 +258,9 @@ export class LocalDurableRuntimeStore {
     });
   }
 
-  readSharedInputs(executionId) {
+  readSharedInputs(executionId, { workerId } = {}) {
+    const execution = this.#state.executions.find(item => item.executionId === executionId);
+    if (!execution || execution.status !== "RUNNING" || execution.leaseOwner !== workerId) return null;
     const context = this.#state.contexts.find(item => item.executionId === executionId);
     return context ? clone(context.sharedInputs) : null;
   }
@@ -253,6 +272,8 @@ export class LocalDurableRuntimeStore {
   }
 
   recoverInterrupted({ now, maxAttempts = 3 }, expectedRevision = this.revision) {
+    if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new RangeError("maxAttempts must be >= 1");
+    if (!Number.isFinite(now) || now < 0) throw new TypeError("now must be a non-negative finite timestamp");
     return this.#commit(expectedRevision, state => {
       const recovered = [];
       for (let index = 0; index < state.executions.length; index += 1) {
