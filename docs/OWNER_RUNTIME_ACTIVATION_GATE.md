@@ -28,10 +28,22 @@ No production data, migration, secret, registry status, function deployment, Clo
 
 The integration branch remains divergent from `main`; the latest comparison was 55 commits ahead and 37 behind. Do not merge or rebase automatically.
 
+## Mobile data-access boundary
+
+The integration source now routes OWNER phone data operations through Edge Functions:
+- `OwnerStudio` no longer calls Supabase tables, RPCs or Realtime directly. Profile identity uses `ai-permission-control`; foreman chat initialization/history uses `owner-agent-command`.
+- `AICommandCenter` no longer reads or writes `owner_agent_runtime_settings` directly. It uses `ai-permission-control` actions with AAL2 for reads and fresh AAL2 for saves.
+- `OwnerGovernorDashboard` uses only the authenticated `owner-agent-command` gateway.
+- Supabase Auth SDK calls for sign-in, session and MFA remain client-side; application data access is server-side.
+
+These are branch changes only. Production `ai-permission-control` is currently v6 and does not yet include the new `identity` and `runtime_settings_get/save` actions. `owner-agent-command` is absent from production. Deploying the frontend before those Edge Functions would break the corresponding OWNER flows.
+
+**Required rollout order after separate approvals:** migration first; then deploy and verify `ai-permission-control` and `owner-agent-command`; then the remaining runtime/scheduler Edge Functions and Cloudflare Workers; finally deploy the frontend. Do not expose the new UI actions until their server endpoints are confirmed.
+
 ## Activation prerequisites — all must pass
 
 1. **Migration review:** review the exact post-history migration against the live schema and test replay. Apply only after a separate explicit production-migration authorization. Verify remote history, tables, RPC signatures, RLS and grants afterward.
-2. **Function deployment review:** deploy `owner-agent-command`, `owner-agent-runtime` and `owner-agent-scheduler` only after a separate explicit production-deployment authorization. Confirm deployed source hashes against the approved commit. Keep command JWT verification enabled; runtime/scheduler JWT verification is disabled only because mandatory HMAC authentication is implemented in code.
+2. **Function deployment review:** deploy `ai-permission-control` (new identity/runtime-settings actions), `owner-agent-command` (task and foreman chat gateway), `owner-agent-runtime` and `owner-agent-scheduler` only after a separate explicit production-deployment authorization. Confirm deployed source hashes against the approved commit. Keep command JWT verification enabled; runtime/scheduler JWT verification is disabled only because mandatory HMAC authentication is implemented in code.
 3. **Cloudflare deployment review:** deploy the dedicated gateway/scheduler only after explicit approval. Verify exact endpoints, Cron schedules, origin allowlist and presence/length of required secrets without revealing values. Keep both Cron triggers disabled until all earlier gates pass.
 4. **Runtime identity:** keep `automation` PLANNED and `owner-control-agent` CONFIGURED until the OWNER explicitly approves activation. Review exact grants first. Do not grant write, deploy, billing, secrets, financial or production permissions.
 5. **Zero-spend provider:** verify provider/model configuration through an approved secret-management screen without printing or exporting secret values. Only supported free models and explicit zero-spend guards are acceptable. No paid fallback, trial, subscription, credit purchase or quota bypass.
