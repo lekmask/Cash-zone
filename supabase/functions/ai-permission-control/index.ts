@@ -69,7 +69,7 @@ Deno.serve(async req=>{
     const requested=body.max_model_concurrency;
     if(!Number.isInteger(requested)||Number(requested)<1||Number(requested)>2)return reply(400,{error:"Le plafond de concurrence doit être compris entre 1 et 2."},origin);
     const {data,error}=await admin.from("owner_agent_runtime_settings")
-      .upsert({owner_id:canonicalOwnerId,max_model_concurrency:Number(requested)},{onConflict:"owner_id"})
+      .upsert({owner_id:canonicalOwnerId,max_model_concurrency:Number(requested),updated_at:new Date().toISOString()},{onConflict:"owner_id"})
       .select("max_model_concurrency").single();
     if(error)return reply(503,{error:"Enregistrement du plafond de concurrence impossible."},origin);
     return reply(200,{ok:true,max_model_concurrency:Number(data.max_model_concurrency)},origin);
