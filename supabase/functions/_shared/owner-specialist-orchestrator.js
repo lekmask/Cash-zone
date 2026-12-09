@@ -120,10 +120,6 @@ export class LocalDurableRuntimeStore {
 
   createExecution(input, expectedRevision = this.revision) {
     const idempotencyKey = text(input?.idempotencyKey, "idempotencyKey");
-    const lookup = `${text(input.ownerId, "ownerId")}:${idempotencyKey}`;
-    const existingId = this.#idempotency.get(lookup);
-    if (existingId) return { ok: true, duplicate: true, execution: this.getExecution(existingId), revision: this.revision };
-
     const envelope = createExecutionEnvelope(input);
     const parentExecutionId = input.parentExecutionId == null ? null : text(input.parentExecutionId, "parentExecutionId");
     if (parentExecutionId) {
@@ -137,6 +133,20 @@ export class LocalDurableRuntimeStore {
       }
     } else if (envelope.parentAgentKey) {
       return { ok: false, reason: "PARENT_EXECUTION_REQUIRED" };
+    }
+
+    const lookup = `${envelope.ownerId}:${idempotencyKey}`;
+    const existingId = this.#idempotency.get(lookup);
+    if (existingId) {
+      const existing = this.getExecution(existingId);
+      const sameIntent = existing.taskId === envelope.taskId &&
+        existing.missionId === envelope.missionId &&
+        existing.agentKey === envelope.agentKey &&
+        existing.parentAgentKey === envelope.parentAgentKey &&
+        existing.parentExecutionId === parentExecutionId;
+      return sameIntent
+        ? { ok: true, duplicate: true, execution: existing, revision: this.revision }
+        : { ok: false, reason: "IDEMPOTENCY_CONFLICT" };
     }
 
     const execution = Object.freeze({ ...envelope, parentExecutionId });
