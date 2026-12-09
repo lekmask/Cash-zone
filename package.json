@@ -32,7 +32,8 @@
     "test:prediction-agent-policy": "node scripts/prediction-agent-policy-check.mjs",
     "test:owner-specialist-runtime": "node --test scripts/owner-specialist-runtime-isolation.test.mjs",
     "test:owner-specialist-lifecycle": "node --test scripts/owner-specialist-runtime-lifecycle.test.mjs",
-    "test:owner-specialist-orchestrator": "node --test scripts/owner-specialist-orchestrator.test.mjs"
+    "test:owner-specialist-orchestrator": "node --test scripts/owner-specialist-orchestrator.test.mjs",
+    "test:owner-specialist-orchestrator-adversarial": "node --test scripts/owner-specialist-orchestrator-adversarial.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
