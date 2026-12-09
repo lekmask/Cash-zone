@@ -206,7 +206,11 @@ Deno.serve(async request => {
     return !error && data === true;
   };
   try { await event("TASK_CLAIMED", "WORKER", "owner-agent-runtime", { worker_id: workerId }); }
-  catch { await finish("FAILED", null, "TASK_EVENT_JOURNAL_UNAVAILABLE", null, false); await markRun("FAILED", task.id, "TASK_EVENT_JOURNAL_UNAVAILABLE"); return json(503, { error: "Journal d’audit indisponible; mission arrêtée.", task_id: task.id }, "TASK_EVENT_JOURNAL_UNAVAILABLE"); }
+  catch {
+    const retryScheduled = await finish("FAILED", null, "TASK_EVENT_JOURNAL_UNAVAILABLE", null, true);
+    await markRun("FAILED", task.id, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+    return json(503, { error: "Journal d’audit indisponible; mission remise en file si les tentatives le permettent.", task_id: task.id, retry_scheduled: retryScheduled }, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+  }
 
   const agentKey = typeof task.agent_id === "string" ? task.agent_id : "owner-control-agent";
   const foremanMode = agentKey === "owner-control-agent";
@@ -243,7 +247,13 @@ Deno.serve(async request => {
     const retryScheduled = await blockTask(code, { permission });
     return json(denied ? 403 : 503, { error: "Permission métier absente ou contrôle indisponible; mission remise en file si les tentatives le permettent.", task_id: task.id, retry_scheduled: retryScheduled }, code);
   }
-  await event("AGENT_SELECTED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { execution_mode: agent.execution_mode });
+  try {
+    await event("AGENT_SELECTED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { execution_mode: agent.execution_mode });
+  } catch {
+    const retryScheduled = await finish("FAILED", null, "TASK_EVENT_JOURNAL_UNAVAILABLE", null, true);
+    await markRun("FAILED", task.id, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+    return json(503, { error: "Journal d’audit indisponible; mission remise en file si les tentatives le permettent.", task_id: task.id, retry_scheduled: retryScheduled }, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+  }
   // Renew the 180-second lease immediately before the bounded agent call.
   // Agent/model requests are capped at 90s and GitHub read adapters at 20s.
   const { data: heartbeat, error: heartbeatError } = await admin.rpc("owner_agent_heartbeat_task", {
@@ -253,7 +263,13 @@ Deno.serve(async request => {
     await markRun("FAILED", task.id, "RUNTIME_LEASE_LOST");
     return json(409, { error: "Bail expiré ou renouvellement impossible; aucun appel agent ne sera lancé.", task_id: task.id }, "RUNTIME_LEASE_LOST");
   }
-  await event("EXECUTION_STARTED", "WORKER", "owner-agent-runtime", { agent_key: agentKey, lease_seconds: 180 });
+  try {
+    await event("EXECUTION_STARTED", "WORKER", "owner-agent-runtime", { agent_key: agentKey, lease_seconds: 180 });
+  } catch {
+    const retryScheduled = await finish("FAILED", null, "TASK_EVENT_JOURNAL_UNAVAILABLE", null, true);
+    await markRun("FAILED", task.id, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+    return json(503, { error: "Journal d’audit indisponible; mission remise en file si les tentatives le permettent.", task_id: task.id, retry_scheduled: retryScheduled }, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+  }
   try {
     const result = foremanMode
       ? await runForeman(admin, ownerId, task, event, environmentContext.report)
