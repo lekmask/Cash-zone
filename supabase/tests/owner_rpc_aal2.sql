@@ -4,7 +4,7 @@
 -- Real browser MFA enrollment and authenticated-session acceptance remain separate.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(13);
+select extensions.plan(14);
 
 -- Runtime JWT-claim fixtures are created only in the disposable local test database.
 -- The auth.users trigger creates the matching profile and wallets.
@@ -43,8 +43,17 @@ select extensions.ok(
 );
 
 select extensions.ok(
+  has_function_privilege('service_role', 'public.record_referral_commission(uuid,uuid,numeric,numeric,text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.record_referral_commission(uuid,uuid,numeric,numeric,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.record_referral_commission(uuid,uuid,numeric,numeric,text)', 'EXECUTE')
+  and position('auth.role()' in pg_get_functiondef('public.record_referral_commission(uuid,uuid,numeric,numeric,text)'::regprocedure)) > 0
+  and position('public.is_owner_aal2()' in pg_get_functiondef('public.record_referral_commission(uuid,uuid,numeric,numeric,text)'::regprocedure)) = 0,
+  'referral commission stays backend-only and uses a service-role guard, not user AAL2'
+);
+
+select extensions.ok(
   (
-    select count(*) = 16
+    select count(*) = 15
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
@@ -54,7 +63,7 @@ select extensions.ok(
         'owner_delete_gift_card','owner_delete_mission','owner_list_users',
         'owner_list_withdrawals','owner_review_mission','owner_review_withdrawal',
         'owner_save_gift_card','owner_save_mission','owner_set_catalog_active',
-        'owner_set_user_role','owner_set_user_suspended','record_referral_commission',
+        'owner_set_user_role','owner_set_user_suspended',
         'set_user_jurisdiction'
       ])
       and position('public.is_owner_aal2()' in pg_get_functiondef(p.oid)) > 0
