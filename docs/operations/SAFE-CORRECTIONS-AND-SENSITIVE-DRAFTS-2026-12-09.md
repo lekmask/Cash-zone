@@ -405,3 +405,29 @@ Le bot Cloudflare signale un déploiement de preview de PR du Worker `cash-zone`
 5. Pour CASH ZONE, validation séparée de la conformité, des partenaires de poker, paiements et retraits avant toute fonctionnalité en argent réel.
 
 Aucun projet Supabase hébergé n'a été créé. Aucun `supabase link`, `--remote`, migration distante, déploiement de production, fusion, modification de comptes/roles/ACL, secret, invitation, facteur MFA ou solde financier n'a été effectué.
+
+
+
+## Résultat détaillé et durcissement des tests — 9 décembre 2026
+
+### CENTRAL-BLUMP PR #23
+
+Le premier run du workflow local est terminé avec succès :
+- Supabase CLI 3.4.0 installé.
+- Stack éphémère locale démarrée.
+- Toutes les migrations de la branche rejouées sur PostgreSQL local.
+- pgTAP : 1 fichier, 14 tests, 0 échec, `Result: PASS`.
+- Stack locale arrêtée à la fin du job.
+- CI générale de la PR #23 : SUCCESS.
+
+Revue complémentaire : les logs de démarrage du CLI affichaient les clés de développement générées par la stack locale. Il ne s'agissait pas de clés des projets hébergés; la stack a été arrêtée. Pour éviter cette exposition de clés temporaires dans les prochains logs, le workflow a été modifié pour rediriger la sortie brute du démarrage vers un fichier temporaire non publié et n'émettre qu'un message de succès générique. Ce correctif doit encore passer son run CI.
+
+La couverture pgTAP a été élargie à 21 assertions : absence de JWT, OWNER suspendu en AAL2, privilèges du rôle authenticated sous garde interne et assistant distinct. Le head `01c02e044c17da8ac6cc40972f60c3f775039fab` n'a pas encore un résultat CI confirmé; ne pas annoncer les 21 tests comme réussis avant le nouveau passage.
+
+### Revue indépendante des PR #12 et #22
+
+- PR #12 : diff inspecté; aucun commentaire de revue inline ouvert détecté. Le garde AAL2 est ajouté après validation de la session Auth et avant l'appel service_role dans claim-owner-invite; les trois RPC vérifient également le claim AAL2. La migration candidate reste en docs sur cette PR et n'est pas appliquée à une base hébergée.
+- PR #22 : diff inspecté; aucun commentaire de revue inline ouvert détecté. Le chat reste masqué tant que le MFA n'est pas vérifié. La recette TOTP réelle n'a pas été exécutée.
+- Les deux PR restent en brouillon, non fusionnées. La revue automatique ou l'absence de commentaires ne remplace pas l'approbation indépendante humaine/OWNER.
+
+Aucun facteur MFA, invitation réelle, rôle, ACL ou donnée de production n'a été modifié.
