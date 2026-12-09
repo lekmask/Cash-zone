@@ -184,3 +184,39 @@ La revue a confirmé les gardes prévues et l'absence de fils de revue GitHub au
 Une PR dépendante existe aussi : [CENTRAL-BLUMP PR #22](https://github.com/lekmask/CENTRAL-BLUMP/pull/22), parcours d'enrôlement/challenge TOTP côté interface. Sa CI est également réussie sur le commit consulté, mais la recette manuelle TOTP et la réclamation d'invitation restent à effectuer. Sa description interdit explicitement de la fusionner/activer avant validation et intégration de la PR #12.
 
 **Décision de coordination :** ne pas créer un deuxième patch AAL2 ni une PR concurrente. Le document de proposition de ce registre a été réécrit pour référencer les PR #12 et #22, leurs dépendances et les tests restants. Les deux PR CENTRAL-BLUMP sont toujours en brouillon et non fusionnées au dernier contrôle.
+
+
+
+## Mise à jour des contrôles — dernier passage
+
+### CENTRAL BLUMP — tests AAL2
+
+- Le plan de recette d'intégration PostgreSQL/TOTP sur base jetable a été ajouté dans le dépôt CENTRAL-BLUMP : `docs/20261209_aal2_disposable_database_integration_test_plan.md`, sur la branche de la PR #12.
+- La description de la PR #12 référence désormais cette recette et précise que la CI statique ne remplace pas un test PostgreSQL réel ni une recette TOTP manuelle.
+- La PR #12 est toujours ouverte, brouillon et non fusionnée. Le commit documentaire courant `918c1d300f3d21de7c9d3443c2126695b4918706` a déclenché une CI encore `in_progress` au dernier contrôle.
+- La PR #22 reste ouverte, brouillon et non fusionnée; sa CI sur le commit `5e1fa8d02dc9e864d0717ae24e7ab40328136f2c` est terminée avec succès.
+- La revue des changements a confirmé que le bouton de réclamation dans `AssistantPanel.jsx` appelle bien l'Edge Function `claim-owner-invite`, qui vérifie AAL2 côté serveur avant l'appel privilégié.
+- Les tests actuels restent principalement structurels. Aucun replay PostgreSQL, test de JWT AAL1/AAL2 réel ni enrôlement TOTP manuel n'a été exécuté. Aucun projet Supabase jetable n'a été créé afin d'éviter une création de ressource potentiellement facturable sans approbation.
+
+### CASH ZONE — sécurité poker démonstration
+
+- Le plan de sécurité du portefeuille POKER de démonstration a été ajouté : `docs/operations/POKER-DEMO-WALLET-SAFETY-PLAN-2026-12-09.md`.
+- La fonction de crédit simulé accepte seulement 100/500/1000, exige l'authentification, crédite le portefeuille POKER de l'utilisateur et journalise `SIMULATED_DEPOSIT`, `simulation=true`, `payment_processed=false`.
+- Le code ne définit pas de plafond cumulatif ni de quota serveur. L'interface qualifie toutefois les jetons de fictifs, non retirables et non convertibles en récompenses; le retrait vérifié utilise le portefeuille REWARD, et la conversion vérifiée va de FREE vers POKER.
+- Le cahier des charges consolidé mentionne le poker gratuit et maintient l'argent réel désactivé. Le correctif prudent est de conserver les portefeuilles séparés et d'ajouter un garde-fou serveur/quotas avant toute évolution. Aucune fonction ni solde n'a été modifié.
+- Recherche des PR ouvertes : aucune PR dédiée au durcissement de `simulate_poker_deposit` n'a été retrouvée. Ne pas modifier le comportement avant d'avoir défini le plafond de démonstration et la politique d'activation.
+
+### CASH ZONE — CI du registre
+
+Pour le head courant de PR #390 `0a5bfe38d9b4fb421def4b4c7dab23ff8b9d7c11`, les workflows sont terminés :
+- Quality checks : SUCCESS.
+- Secret scan : SUCCESS.
+- Build/UX/wallet safety/Offerwall checks et artefact Pages : SUCCESS.
+- Publication GitHub Pages : SKIPPED (aucune publication déclenchée).
+- PR Review Agent : SKIPPED.
+
+La PR #390 est ouverte, brouillon, non fusionnée. Son head est désormais mis à jour par le présent commit documentaire; relancer/consulter la CI de ce nouveau head avant de déclarer ce commit validé.
+
+### Vercel — statut inchangé
+
+Le déploiement `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP` demeure le dernier déploiement diagnostiqué : `git_info_fail`, aucun événement de build exploitable. Aucun projet Git lié n'était listé par le contexte Vercel consulté. Aucune correction de liaison, aucun redéploiement et aucune modification de variables n'ont été faits. Le diagnostic reste une vérification manuelle de l'installation GitHub App, de l'accès au dépôt et du lien du projet.
