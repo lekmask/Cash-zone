@@ -87,15 +87,17 @@ const NEXT = Object.freeze({
   RUNNING: new Set(["SUCCEEDED", "FAILED", "CANCELLED", "EXPIRED"])
 });
 
-export function transitionExecution(execution, { to, now, outputRef = null, errorCode = null }) {
+export function transitionExecution(execution, { to, now, workerId, outputRef = null, errorCode = null }) {
   requireTime(now, "now");
   if (!execution || !NEXT[execution.status]?.has(to)) {
     return { ok: false, reason: "INVALID_TRANSITION" };
   }
+  if (typeof workerId !== "string" || workerId !== execution.leaseOwner) return { ok: false, reason: "LEASE_OWNER_MISMATCH" };
+  if (execution.leaseExpiresAt == null || execution.leaseExpiresAt <= now) return { ok: false, reason: "LEASE_EXPIRED" };
   if (now >= execution.deadlineAt && to !== "EXPIRED" && to !== "CANCELLED") {
     return { ok: false, reason: "DEADLINE_EXPIRED" };
   }
-  if (to === "SUCCEEDED" && !requireText(outputRef, "outputRef")) {
+  if (to === "SUCCEEDED" && (typeof outputRef !== "string" || !outputRef.trim())) {
     return { ok: false, reason: "OUTPUT_REQUIRED" };
   }
   return {
