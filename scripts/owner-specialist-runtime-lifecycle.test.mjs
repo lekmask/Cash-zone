@@ -55,28 +55,28 @@ test("expired lease permits deterministic reclaim but never beyond the deadline"
 
 test("lifecycle requires a persisted output reference before success", () => {
   const claimed = claimExecution(create(), { workerId: "worker-a", now: 200, leaseMs: 500 }).execution;
-  const running = transitionExecution(claimed, { to: "RUNNING", now: 250 }).execution;
-  assert.deepEqual(transitionExecution(running, { to: "SUCCEEDED", now: 300 }), {
+  const running = transitionExecution(claimed, { to: "RUNNING", now: 250, workerId: "worker-a" }).execution;
+  assert.deepEqual(transitionExecution(running, { to: "SUCCEEDED", now: 300, workerId: "worker-a" }), {
     ok: false, reason: "OUTPUT_REQUIRED"
   });
-  const done = transitionExecution(running, { to: "SUCCEEDED", now: 300, outputRef: "local://report-1" });
+  const done = transitionExecution(running, { to: "SUCCEEDED", now: 300, workerId: "worker-a", outputRef: "local://report-1" });
   assert.equal(done.execution.status, "SUCCEEDED");
   assert.equal(done.execution.finishedAt, 300);
   assert.equal(done.execution.leaseOwner, null);
-  assert.deepEqual(transitionExecution(done.execution, { to: "FAILED", now: 301 }), {
+  assert.deepEqual(transitionExecution(done.execution, { to: "FAILED", now: 301, workerId: "worker-a" }), {
     ok: false, reason: "INVALID_TRANSITION"
   });
 });
 
 test("failure retry is bounded, idempotency key is preserved, and deadline is enforced", () => {
   const claimed = claimExecution(create(), { workerId: "worker-a", now: 200, leaseMs: 500 }).execution;
-  const failed = transitionExecution(claimed, { to: "FAILED", now: 300, errorCode: "MODEL_TIMEOUT" }).execution;
+  const failed = transitionExecution(claimed, { to: "FAILED", now: 300, workerId: "worker-a", errorCode: "MODEL_TIMEOUT" }).execution;
   const retry = retryExecution(failed, { now: 400, maxAttempts: 2 });
   assert.equal(retry.ok, true);
   assert.equal(retry.execution.status, "REQUESTED");
   assert.equal(retry.execution.idempotencyKey, failed.idempotencyKey);
   const secondClaim = claimExecution(retry.execution, { workerId: "worker-b", now: 500, leaseMs: 500 }).execution;
-  const secondFailure = transitionExecution(secondClaim, { to: "FAILED", now: 600 }).execution;
+  const secondFailure = transitionExecution(secondClaim, { to: "FAILED", now: 600, workerId: "worker-b" }).execution;
   assert.deepEqual(retryExecution(secondFailure, { now: 700, maxAttempts: 2 }), {
     ok: false, reason: "ATTEMPTS_EXHAUSTED"
   });
@@ -89,6 +89,12 @@ test("permission filter fails closed and only retains approved read-only scopes"
     "github.read", "project.read"
   ]);
   assert.deepEqual(filterExecutionPermissions({ granted: grants, agentEnabled: false, ownerAal2: true }), []);
+});
+
+test("lease owner mismatch and lease expiry cannot mutate an execution", () => {
+  const claimed = claimExecution(create(), { workerId: "worker-a", now: 200, leaseMs: 100 }).execution;
+  assert.deepEqual(transitionExecution(claimed, { to: "RUNNING", now: 220, workerId: "worker-b" }), { ok: false, reason: "LEASE_OWNER_MISMATCH" });
+  assert.deepEqual(transitionExecution(claimed, { to: "RUNNING", now: 300, workerId: "worker-a" }), { ok: false, reason: "LEASE_EXPIRED" });
 });
 
 test("invalid inputs and expired deadlines fail closed", () => {
