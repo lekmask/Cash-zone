@@ -4,37 +4,52 @@ Status checked: 2026-12-09. This document is a release gate, not an activation i
 
 ## Current observed production state
 
-The Supabase project is healthy, but the OWNER dispatch path is **not ready to execute**:
+The Supabase project is healthy, but the OWNER dispatch path is **not ready to execute**.
 
-- The only OWNER task observed is still `REQUESTED`; the two messages for `owner-control-agent` remain `QUEUED`.
-- `owner-control-agent` is registered with `enabled=true`, but `runtime_status=CONFIGURED` and `execution_mode=CONSULTATIVE`. CONFIGURED is intentionally not ACTIVE.
-- The remote migration history ends at `20261206000122`. Migrations `20261205240000` and `20261205250000` are not recorded remotely.
-- The remote schema does not contain `owner_agent_task_events`, `owner_agent_runtime_runs`, `owner_agent_owner_submit_task`, or `owner_agent_owner_transition_task`. The base claim, heartbeat and finish RPCs do exist.
-- The remote Edge Function inventory does not include `owner-agent-command` or `owner-agent-runtime`. The deployed `owner-agent-worker` is an older deployment than the integration source.
-- No matching runtime/command Edge Function logs were returned in the inspected log window.
+- Mission `f76b445e-53e9-46dc-b3f0-492ef7f3a98d` remains `REQUESTED`, with `attempt_count=0`, no active lease and no worker claim.
+- Its two linked messages remain `QUEUED`; both already have the mission's `task_id`. They must not be re-created as duplicate tasks.
+- `automation` is `enabled=true`, `runtime_status=PLANNED`; `owner-control-agent` is `enabled=true`, `runtime_status=CONFIGURED`. Neither is `ACTIVE`.
+- Remote migration history ends at `20261206000122`. The branch now contains additive migration `20261209060000_owner_runtime_remote_reconciliation.sql`, ordered after that remote history.
+- Production still lacks `owner_agent_task_events`, `owner_agent_runtime_runs`, and `owner_agent_scheduler_runs`, plus the command RPCs `owner_agent_owner_submit_task` and `owner_agent_owner_transition_task`.
+- Supabase Edge inventory contains `owner-agent-worker` v7 and `owner-control-agent` v26, but does not contain `owner-agent-command`, `owner-agent-runtime`, or `owner-agent-scheduler`.
+- Cloudflare's Worker script inventory returned only `cash-zone` and `spring-forest-a369`. The dedicated `cash-zone-owner-scheduler` and `cash-zone-owner-gateway` scripts are absent. The existing `cash-zone` script has no Cron schedules and no secret bindings. The Wrangler files in GitHub are source configuration, not proof of deployment.
+- No production provider configuration or secret values were read. Zero-spend readiness is therefore not confirmed.
 
-No production data, migration, secret, registry status, function deployment, or Cloudflare Worker was changed during this audit.
+No production data, migration, secret, registry status, function deployment, Cloudflare Worker or Cron trigger was changed.
+
+## Verified branch preparation
+
+- Migration `20261209060000_owner_runtime_remote_reconciliation.sql` adds the missing task metadata, private runtime/scheduler ledgers, RLS/grants and service-role-only task RPCs. The RPCs also verify that the actor is an OWNER member of the target workspace.
+- On commit `6e016a9a990a641ab599c3fa5734b0ee852e6ae2`, the disposable local Supabase workflow replayed every migration successfully, ran all 18 OWNER AAL2 pgTAP assertions successfully, and removed the temporary local data. The migration and pgTAP files have not changed since that successful replay.
+- Quality run `#5227` succeeded on the same commit. Later changes added explicit bridge preview/confirmation, scheduler ACTIVE-state gates and source-device audit metadata. A later quality run caught an outdated policy-test expectation; that expectation was corrected in commit `25cfbf2449b29b27d2887a71b5fd968ffc828983`. Its new CI run is still pending/in progress and must pass before these later code changes are considered validated.
+- Legacy-message reconciliation now has a read-only preview and requires a second explicit OWNER confirmation. The write request is restricted to the exact previewed message IDs and fails closed if the queue changes.
+- Both the manual worker and signed scheduler require Automation and Contremaître registry states to be explicitly `ACTIVE` before inspection/claim. The scheduler checks this before inserting its invocation ledger.
+- iPhone SE / iPhone 13 labels are accepted only as client-declared audit metadata. They are not authentication, authorization, routing or proof of device identity.
+
+The integration branch remains divergent from `main`; the latest comparison was 55 commits ahead and 37 behind. Do not merge or rebase automatically.
 
 ## Activation prerequisites — all must pass
 
-1. **Migration review:** review the exact branch versions `20261205240000_owner_agent_orchestration_runtime.sql` and `20261205250000_owner_task_transitions.sql` against the live schema. Confirm dependencies and grants. Apply only after a separate explicit production-migration authorization. Verify the migration history and all expected tables/RPCs afterward.
-2. **Function deployment review:** deploy `owner-agent-command` and `owner-agent-runtime` only after a separate explicit production-deployment authorization. Confirm the deployed source hashes match the approved branch commit. Keep command JWT verification enabled; runtime JWT verification is disabled only because its HMAC scheduler signature is mandatory in code.
-3. **Runtime identity:** keep `owner-control-agent` CONFIGURED until the OWNER explicitly approves activation. Before changing it to ACTIVE, inspect its exact permission grants and confirm only `models.select` is required for consultative analysis. Do not grant write, deploy, billing, secrets, or production permissions.
-4. **Zero-spend provider:** verify the provider/model configuration through an approved secret-management screen without printing or exporting secret values. Runtime may proceed only with a supported free model and the existing explicit zero-spend guard. No paid fallback, trial, subscription, or credit purchase.
-5. **Scheduler:** verify the Cloudflare Worker deployment, endpoint, HMAC secret presence/length, origin allowlist, and cron configuration without exposing secret values. Keep the scheduler disabled until all prior gates pass.
-6. **Canary:** after separate authorization, submit one new harmless read-only test task with a fresh request ID. Do not reuse, replay, cancel, or mutate the existing P0 task/messages as a test. Confirm signed invocation, lease claim/heartbeat, permission check, append-only event journal, result persistence, and idempotent replay rejection.
-7. **Rollback/stop:** if any prerequisite fails, leave the agent CONFIGURED, keep scheduler disabled, do not claim tasks, and report the exact failing gate. Never reset attempts or change queued records merely to make the dashboard look healthy.
+1. **Migration review:** review the exact post-history migration against the live schema and test replay. Apply only after a separate explicit production-migration authorization. Verify remote history, tables, RPC signatures, RLS and grants afterward.
+2. **Function deployment review:** deploy `owner-agent-command`, `owner-agent-runtime` and `owner-agent-scheduler` only after a separate explicit production-deployment authorization. Confirm deployed source hashes against the approved commit. Keep command JWT verification enabled; runtime/scheduler JWT verification is disabled only because mandatory HMAC authentication is implemented in code.
+3. **Cloudflare deployment review:** deploy the dedicated gateway/scheduler only after explicit approval. Verify exact endpoints, Cron schedules, origin allowlist and presence/length of required secrets without revealing values. Keep both Cron triggers disabled until all earlier gates pass.
+4. **Runtime identity:** keep `automation` PLANNED and `owner-control-agent` CONFIGURED until the OWNER explicitly approves activation. Review exact grants first. Do not grant write, deploy, billing, secrets, financial or production permissions.
+5. **Zero-spend provider:** verify provider/model configuration through an approved secret-management screen without printing or exporting secret values. Only supported free models and explicit zero-spend guards are acceptable. No paid fallback, trial, subscription, credit purchase or quota bypass.
+6. **Canary:** after separate authorization, submit one new harmless read-only test task with a fresh request ID. Do not reuse, replay, cancel or mutate the existing P0 mission/messages as a test. Confirm signed invocation, lease claim/heartbeat, permission check, append-only events, result persistence and replay rejection.
+7. **Rollback/stop:** if any prerequisite fails, leave agents non-ACTIVE, keep Cron disabled, do not claim tasks and report the exact failing gate. Never reset attempts or change queued records to make the dashboard appear healthy.
 
 ## Required evidence before calling it operational
 
-- Remote migration versions and table/RPC existence confirmed.
+- Remote migration versions, tables, RPCs, RLS and grants confirmed.
 - Deployed Edge Function versions/hashes confirmed against the approved commit.
+- Cloudflare gateway/scheduler scripts, Cron triggers and required secret bindings confirmed without exposing values.
 - OWNER status and minimum permission grants confirmed.
-- Zero-spend provider readiness confirmed without exposing secrets.
+- Zero-spend provider readiness confirmed.
 - Signed scheduler invocation and anti-replay behavior verified.
 - A fresh canary task completes with a valid lease and audit events.
-- The original P0 mission and its two queued messages are separately reconciled with an audit trail; no silent deletion or synthetic completion.
+- The original P0 mission and its two queued messages are reconciled with an audit trail; no silent deletion or synthetic completion.
+- Manual acceptance on iPhone SE and iPhone 13 is documented separately.
 
 ## Current decision
 
-**BLOCKED — preparation only.** The source branch is ready for continued code review, but production activation is not authorized by the current scope. This gate deliberately does not enable agents, dispatch messages, deploy functions, apply migrations, alter secrets, or write production data.
+**BLOCKED — preparation only.** Source changes and local migration tests are not production readiness. The current scope does not authorize migrations, function/Worker deployments, Cron activation, secret changes, agent activation or production queue writes.
