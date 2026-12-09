@@ -268,3 +268,42 @@ Sur le commit `50e76b92209c418d76cd7ed0d63496ccdec9468a` :
 - Quality checks : encore IN_PROGRESS au dernier contrôle.
 
 Ne pas déclarer le head PR #390 entièrement validé avant la fin de Quality checks.
+
+
+
+## Point d'avancement confirmé — 9 décembre 2026, 07:08 UTC
+
+### PR et CI
+
+- CASH ZONE PR #390, head `0824831dbb4cecfc5a6380c6da611bd425e1f338` : Quality checks SUCCESS, Secret scan SUCCESS, build GitHub Pages SUCCESS. Le job de publication n'implique pas que le site a été publié; aucune publication n'a été effectuée. PR Review Agent SKIPPED.
+- CENTRAL-BLUMP PR #12, head `918c1d300f3d21de7c9d3443c2126695b4918706` : CI SUCCESS.
+- CENTRAL-BLUMP PR #22, head `3975ce54b40ba78d2cbb8b39559a967e64acc144` : CI SUCCESS, incluant le test ajouté pour bloquer un OWNER actif en AAL1 avant MFA.
+- Les trois PR sont toujours ouvertes, en brouillon et non fusionnées.
+
+### Environnements Supabase
+
+La liste actualisée des projets Supabase retourne seulement :
+- `cash-zone` — `gsybqmxspsuvtypmhtwr`, `ACTIVE_HEALTHY`.
+- `central-blump` — `mudinaanjnmzsnqeqfvo`, `ACTIVE_HEALTHY`.
+
+Aucun projet de test jetable n'existe dans le compte consulté. Ces deux projets sont les environnements actifs des applications : ils ne seront pas utilisés pour les tests AAL2. Aucun nouveau projet n'a été créé, car cela peut entraîner des coûts et nécessite l'autorisation de l'OWNER.
+
+### Vercel
+
+Recontrôle confirmé :
+- Projet `cash-zone`, ID `prj_fkoLDwVH4hB2LoyXoZl8YvuyIOfS`, `live=false`.
+- Dernier déploiement `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP`, état `ERROR`, code `git_info_fail`.
+- Le contexte Git Vercel ne liste aucun projet lié au dépôt; l'équipe Hobby renvoie `linkedProjects=[]`.
+- Le déploiement contient bien les métadonnées du dépôt `lekmask/Cash-zone`, branche `main`, commit `57b621b470c776ba66cacc00302eefe2ea4d4242`, mais cela ne prouve pas une liaison Git opérationnelle actuelle.
+
+Action restante : reconnecter le dépôt depuis les réglages Git du projet Vercel, après contrôle de l'installation GitHub App et des permissions. Aucun changement de liaison, déploiement, variable ou domaine n'a été exécuté.
+
+### Opérations restantes
+
+1. Autorisation OWNER pour créer un projet Supabase temporaire potentiellement facturable, ou mise en place d'un environnement local Supabase CLI sans accès aux projets actifs.
+2. Exécuter les tests PostgreSQL T01–T20 et la recette MFA TOTP avec utilisateurs synthétiques.
+3. Revue indépendante des PR #12 et #22, puis approbation explicite avant fusion.
+4. Décider du plafond et du feature flag de crédits POKER de démonstration; aucune fonction/solde modifié.
+5. Reconnecter le projet Vercel au dépôt GitHub et seulement ensuite préparer un déploiement distinct, avec approbation.
+
+Aucun changement de production, migration, fusion, activation d'argent réel, transfert de solde, secret ou permission n'a été effectué.
