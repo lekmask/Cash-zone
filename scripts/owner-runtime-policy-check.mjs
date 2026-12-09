@@ -93,7 +93,7 @@ assert.match(taskWorker, /scope: "SHARED", owner_approved: true/);
 assert.match(memory, /scope\.eq\.SHARED/);
 assert.match(collectiveMigration, /AGENT_CONTRIBUTION/);
 assert.match(collectiveMigration, /owner_agent_task_events_owner_read/);
-assert.match(collectiveMigration, /owner_id = public\\.current_owner_account_id\\(\\)/);
+assert.match(collectiveMigration, /owner_id = public\.current_owner_account_id\(\)/);
 assert.match(collectiveMigration, /ALTER PUBLICATION supabase_realtime ADD TABLE public\.owner_agent_task_events/i);
 assert.match(ownerStudio, /postgres_changes/);
 assert.match(ownerStudio, /owner_agent_task_events/);
