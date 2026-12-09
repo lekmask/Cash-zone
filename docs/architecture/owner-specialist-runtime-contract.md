@@ -11,9 +11,9 @@ Cela ne constitue PAS encore un runtime autonome indépendant par agent : les ap
 
 ## Prototype local livré sur la branche
 
-Le module `supabase/functions/_shared/owner-specialist-runtime.js` fournit désormais des primitives pures et déterministes pour construire une enveloppe d'exécution, réclamer un lease simulé, appliquer les transitions d'état, borner les retries et filtrer les permissions locales en refusant par défaut les droits non explicitement autorisés. Le test `scripts/owner-specialist-runtime-lifecycle.test.mjs` couvre ces règles sans réseau ni client externe.
+Le module `supabase/functions/_shared/owner-specialist-runtime.js` fournit désormais des primitives pures et déterministes pour construire une enveloppe d'exécution, réclamer et renouveler un lease simulé, finaliser les leases/délais expirés, appliquer les transitions avec vérification du propriétaire du lease, borner les retries et filtrer les permissions locales en refusant par défaut les droits non explicitement autorisés. Le test `scripts/owner-specialist-runtime-lifecycle.test.mjs` couvre ces règles sans réseau ni client externe.
 
-Limite importante : ce prototype ne fournit ni claim atomique entre plusieurs workers, ni stockage durable, ni queue, ni isolation de processus, ni authentification/autorisation de production. Il sert de noyau testable pour la future intégration ; il ne rend aucun agent autonome ou actif. Le statut global reste `SPECIFIED_NOT_IMPLEMENTED`.
+Limite importante : ce prototype ne fournit ni claim atomique entre plusieurs workers, ni déduplication persistante de la clé d'idempotence, ni stockage durable, ni queue, ni isolation de processus, ni authentification/autorisation de production. Les leases sont simulés en mémoire et ne résistent pas à deux processus concurrents. Il sert de noyau testable pour la future intégration ; il ne rend aucun agent autonome ou actif. Le statut global reste `SPECIFIED_NOT_IMPLEMENTED`.
 
 ## Contrat cible avant tout runtime réel
 
