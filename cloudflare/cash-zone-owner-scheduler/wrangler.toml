@@ -6,5 +6,5 @@ workers_dev = true
 [vars]
 SCHEDULER_ENDPOINT = "https://gsybqmxspsuvtypmhtwr.supabase.co/functions/v1/owner-agent-scheduler"
 
-[triggers]
-crons = ["*/15 * * * *"]
+# Intentionally no [triggers] / crons block.
+# Scheduled execution stays dormant until a separate OWNER-approved release gate.
