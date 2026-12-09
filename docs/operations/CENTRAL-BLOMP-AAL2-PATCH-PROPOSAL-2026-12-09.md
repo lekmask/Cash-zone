@@ -1,77 +1,66 @@
-# CENTRAL BLOMP — proposition de correctif AAL2 (brouillon, non appliqué)
+# CENTRAL BLOMP — proposition AAL2 (réconciliée avec le correctif existant)
 
 Date : 9 décembre 2026  
-Projet Supabase : `mudinaanjnmzsnqeqfvo`  
-Statut : proposition d'architecture et de tests uniquement. Aucun SQL, code déployé, rôle, ACL ou donnée n'a été modifié.
+Statut : **la proposition est désormais couverte par une PR technique existante dans le dépôt CENTRAL-BLUMP. Ne pas créer de patch concurrent.**
 
-## 1. Constat vérifié en lecture seule
+## Correctif déjà préparé
 
-La fonction `public.is_blump_owner()` vérifie uniquement l'existence d'une appartenance active avec le rôle `owner` dans `blump_private.owner_memberships`. Elle ne vérifie pas le niveau AAL2.
+- Dépôt : [lekmask/CENTRAL-BLUMP](https://github.com/lekmask/CENTRAL-BLUMP)
+- PR #12 : [Require AAL2 for CENTRAL BLUMP assistant access](https://github.com/lekmask/CENTRAL-BLUMP/pull/12)
+- Branche : `fix/central-assistant-aal2-rpc-guard-2026-12-05`
+- Commit contrôlé : `7c36c24c3837b0710724ba7f393808a41236ba90`
+- État : ouverte, brouillon, non fusionnée.
+- CI sur ce commit : succès (tests Node, vérification de types Deno des Edge Functions et build web).
+- Changements : contrôle AAL2 dans `central-assistant`, dans les trois RPC de conversation et dans `claim-owner-invite); SQL maintenu en document de revue, non appliqué.
 
-Les fonctions SECURITY DEFINER suivantes sont accordées à `authenticated` et délèguent leur contrôle d'accès à `is_blump_owner()` :
-- `append_blump_assistant_messages(uuid, uuid, text, text)` : écrit les messages de conversation.
-- `get_blump_agent_prompt(text)` : lit les instructions système d'un agent depuis le schéma privé.
-- `get_or_create_blump_assistant_conversation(text)` : crée ou retrouve une conversation OWNER.
+## Revue indépendante effectuée
 
-La fonction `request_blump_owner_access()` peut créer une ligne `owner` avec le statut `invited`. Le code observé ne l'active pas directement. Il reste à vérifier le parcours de réclamation d'invitation et toutes les transitions de statut avant de conclure que ce flux est entièrement sûr.
+Points positifs :
+- L'Edge Function valide d'abord le JWT avec `auth.getUser(token)`, puis vérifie le claim AAL2.
+- Les RPC SQL vérifient indépendamment AAL2 et l'appartenance OWNER active.
+- La réclamation de l'invitation vérifie AAL2 avant l'appel privilégié `service_role`.
+- Les privilèges `public` et `anon` sont révoqués sur les trois RPC; `authenticated` conserve le droit d'appel sous réserve des contrôles dans le corps.
+- Aucun fil de revue GitHub n'était présent lors du contrôle.
 
-## 2. Stratégie recommandée — correction la plus étroite
+Limites non levées :
+- Les tests ajoutés sont principalement des tests statiques de source et de structure SQL. Ils ne remplacent pas un replay PostgreSQL réel sur base jetable.
+- La CI verte confirme les tests Node, le type-check Deno et le build, mais ne prouve pas le comportement runtime PostgreSQL ni la recette MFA réelle.
+- Il faut vérifier que le claim `aal2` est toujours évalué sur un JWT validé et frais dans chaque chemin d'accès (c'est le cas dans l'Edge Function observée après `auth.getUser`; le contexte SQL dépend du JWT transmis par Supabase).
+- La matrice AAL1/AAL2, membership active/révoquée, propriété de conversation, invitation et expiration de session doit être exécutée sur environnement isolé.
 
-Ne pas modifier globalement `is_blump_owner()` : elle peut être utilisée par des écrans ou parcours de lecture qui ne doivent pas nécessairement exiger une authentification renforcée.
+## Dépendance MFA — PR #22
 
-Préparer un contrôle dédié, par exemple `is_blump_owner_aal2()`, qui :
-1. exige un utilisateur authentifié (`auth.uid() IS NOT NULL`) ;
-2. exige un claim d'authentification AAL2 valide dans le JWT courant (même convention que le contrôle AAL2 déjà éprouvé dans CASH ZONE, à confirmer avec la version de Supabase et le flux de rafraîchissement de session CENTRAL BLOMP) ;
-3. exige une appartenance OWNER active ;
-4. retourne false ou lève une erreur contrôlée en l'absence de l'une de ces conditions.
+- PR #22 : [secure OWNER TOTP MFA onboarding](https://github.com/lekmask/CENTRAL-BLUMP/pull/22)
+- État : ouverte, brouillon, non fusionnée au dernier contrôle.
+- CI sur le commit `5e1fa8d02dc9e864d0717ae24e7ab40328136f2c` : succès.
+- La PR #22 indique explicitement qu'elle dépend de la protection serveur de la PR #12 et ne doit pas être fusionnée/activée avant validation et intégration de #12.
+- Recette manuelle avec un vrai facteur TOTP et une invitation OWNER encore à effectuer.
 
-Remplacer le contrôle dans les trois RPC listées ci-dessus par ce contrôle renforcé. Conserver les vérifications existantes de propriété de conversation, de validation des contenus, d'existence de l'agent et les limites de longueur.
-
-Pour `central-assistant`, ajouter aussi une vérification AAL2 explicite côté Edge Function après validation du JWT, avant l'appel au fournisseur IA ou toute lecture/écriture de conversation. La vérification SQL reste obligatoire : le contrôle Edge seul ne doit pas devenir l'unique barrière.
-
-Ne pas révoquer globalement les grants `authenticated` et ne pas changer les privilèges des autres fonctions. Confirmer les ACL de la nouvelle fonction et l'exposition effective avant toute proposition de migration.
-
-## 3. Tests obligatoires en environnement isolé
+## Matrice de tests avant fusion
 
 | Scénario | Résultat attendu |
 |---|---|
-| Anonyme, sans JWT | Refus |
-| Utilisateur authentifié AAL1, sans membership OWNER | Refus |
-| Utilisateur AAL1 avec membership OWNER active | Refus |
-| Utilisateur AAL2 sans membership OWNER | Refus |
-| Utilisateur AAL2 avec membership OWNER active | Autorisé |
-| Membership OWNER suspendue/révoquée | Refus, même avec AAL2 |
+| Anonyme / JWT absent ou invalide | Refus |
+| Authentifié AAL1, sans membership OWNER | Refus |
+| AAL1 avec membership OWNER active | Refus |
+| AAL2 sans membership OWNER | Refus |
+| AAL2 avec membership OWNER active | Autorisé |
+| Membership suspendue/révoquée | Refus |
 | Conversation appartenant à un autre utilisateur | Refus |
-| Agent inexistant ou inactif | Refus |
-| Répétition du même request_id | Pas de doublon de messages |
-| JWT expiré ou AAL2 non rafraîchi | Refus jusqu'au renouvellement de session |
+| Invitation absente, expirée ou déjà réclamée | Refus |
+| Invitation pending préexistante + compte confirmé + AAL2 | Réclamation unique autorisée |
+| JWT expiré ou session repassée AAL1 | Refus jusqu'au renouvellement/challenge |
+| Appel répété avec même request_id | Pas de doublon de messages |
 
-Ajouter des tests Edge Function : aucun appel fournisseur IA avant validation AAL2; réponses d'erreur sans fuite de prompt, e-mail, token ou contenu de conversation.
+## Séquence sûre restante
 
-## 4. Régression et sécurité
+1. Ne pas dupliquer le correctif : poursuivre sur la PR #12 existante.
+2. Ajouter/exécuter les tests d'intégration PostgreSQL sur une base jetable, avec JWT AAL1/AAL2 et utilisateurs OWNER de test.
+3. Vérifier la migration SQL complète et les ACL après replay; contrôler les signatures réelles des fonctions et les dépendances.
+4. Recetter le parcours MFA TOTP et la réclamation d'invitation avec un compte de test.
+5. Faire une revue indépendante des PR #12 et #22, puis obtenir une approbation OWNER explicite.
+6. Seulement après validation, envisager fusion et déploiement séparément; aucune application en production n'est autorisée par ce document.
 
-- Tester les écrans OWNER, l'ouverture de conversation, le chargement du prompt, l'envoi/réception de messages et la reprise de session.
-- Vérifier le comportement après expiration/rafraîchissement du JWT et après retrait de membership.
-- Vérifier que les journaux ne contiennent ni secrets ni contenu sensible inutile.
-- Exécuter les advisors Supabase et les tests d'intégration après implémentation.
-- Examiner les dépendances de `is_blump_owner()` avant toute évolution de cette fonction.
-- Vérifier la fonction de réclamation d'invitation : seule une invitation préexistante, émise par une voie OWNER autorisée, doit pouvoir devenir active; une simple demande ne doit jamais accorder de privilège.
+## Limites de cette passe
 
-## 5. Séquence proposée — aucune exécution automatique
-
-1. Revoir la fonction de réclamation d'invitation et les transitions de `owner_memberships`.
-2. Créer une branche de code isolée et une migration candidate, sans l'appliquer à la base distante.
-3. Déployer sur un projet Supabase jetable avec comptes de test AAL1/AAL2.
-4. Exécuter toute la matrice de tests et les tests de régression.
-5. Faire relire le diff SQL, les ACL et le code Edge.
-6. Soumettre une PR brouillon distincte; demander une approbation explicite avant toute application en production.
-
-## 6. État
-
-- [x] Définitions SQL et ACL des quatre fonctions principales relues en lecture seule.
-- [x] Point AAL2 manquant confirmé sur le contrôle OWNER CENTRAL BLOMP.
-- [x] Proposition de correction étroite et matrice de tests préparées.
-- [ ] Parcours complet de réclamation d'invitation à vérifier.
-- [ ] Patch code/migration candidate à écrire après revue du flux d'invitation.
-- [ ] Tests sur projet isolé.
-- [ ] Approbation explicite avant toute action en production.
+Aucun code, migration, rôle, ACL, facteur MFA, invitation, secret ou donnée de production n'a été modifié. Les PR #12 et #22 restent des brouillons.
