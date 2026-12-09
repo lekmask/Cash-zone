@@ -457,3 +457,11 @@ Aucune migration, donnée métier, solde, permission, identité, secret, statut 
 
 
 Complément final : les 11 fichiers locaux hors manifeste ont ensuite été comparés individuellement aux 62 corps SQL distants. Aucun de ces 11 fichiers ne correspond à une version distante. L'écart est donc confirmé : 59 sources locales correspondent aux 59 versions du manifeste, 11 sources locales n'ont pas d'équivalent distant, et 3 versions distantes ajoutées après le snapshot ne sont pas couvertes par ce manifeste. Les 3 nouvelles versions doivent encore être recherchées dans les sources locales déjà mappées si l'on veut exclure tout doublon de contenu ; aucun changement de statut n'a été effectué.
+
+
+## 21. Vérification du chemin de retrait — 9 décembre 2026
+
+- La fonction `simulate_poker_deposit` crédite exclusivement le portefeuille `POKER` et marque la transaction `simulation=true`, `payment_processed=false`.
+- La fonction `request_withdrawal` inspectée débite exclusivement le portefeuille `REWARD`, pas `POKER`. Elle exige un pays renseigné, une juridiction configurée, l'absence de blocage juridique et les vérifications d'âge/KYC lorsqu'elles sont requises.
+- Dans ces deux fonctions, aucun passage direct du dépôt POKER simulé vers un retrait REWARD n'est présent. Cela réduit le risque de retrait direct par ce RPC, mais ne prouve pas l'absence de tout autre chemin de conversion ou paiement. Les autres RPC, callbacks partenaires et traitements de paiement doivent rester dans la revue avant toute activation financière.
+- `owner_review_withdrawal` exige `is_owner()` (OWNER + AAL2) ; un rejet recrédite le portefeuille `REWARD` et journalise l'opération. Aucun retrait, remboursement ou mouvement de portefeuille n'a été exécuté pendant l'audit.
