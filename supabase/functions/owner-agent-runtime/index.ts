@@ -206,24 +206,37 @@ Deno.serve(async request => {
     return !error && data === true;
   };
   try { await event("TASK_CLAIMED", "WORKER", "owner-agent-runtime", { worker_id: workerId }); }
-  catch { await finish("FAILED", null, "TASK_EVENT_JOURNAL_UNAVAILABLE", null, false); await markRun("FAILED", task.id, "TASK_EVENT_JOURNAL_UNAVAILABLE"); return json(503, { error: "Journal d’audit indisponible; mission arrêtée.", task_id: task.id }, "TASK_EVENT_JOURNAL_UNAVAILABLE"); }
+  catch {
+    const retryScheduled = await finish("FAILED", null, "TASK_EVENT_JOURNAL_UNAVAILABLE", null, true);
+    await markRun("FAILED", task.id, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+    return json(503, { error: "Journal d’audit indisponible; mission remise en file si les tentatives le permettent.", task_id: task.id, retry_scheduled: retryScheduled }, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+  }
 
   const agentKey = typeof task.agent_id === "string" ? task.agent_id : "owner-control-agent";
   const foremanMode = agentKey === "owner-control-agent";
   const { data: agent, error: agentError } = await admin.from("ai_agent_registry")
     .select("agent_key,display_name,role_description,agent_type,specialty,execution_mode,runtime_status,enabled")
     .eq("owner_id", ownerId).eq("agent_key", agentKey).maybeSingle();
+  // A task is selected atomically by the claim RPC, so its specific agent can only
+  // be checked after claim. Any unavailable/denied agent MUST be returned to REQUESTED
+  // (when attempts remain), never stranded as a non-retryable FAILED task.
+  const blockTask = async (code: string, details: Json = {}) => {
+    try {
+      await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", { code, agent_key: agentKey, ...details });
+    } catch {
+      // The queue transition is still attempted; the run ledger records the failure.
+    }
+    const retryScheduled = await finish("FAILED", null, code, null, true);
+    await markRun("FAILED", task.id, code);
+    return retryScheduled;
+  };
   if (agentError || !agent) {
-    await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", { code: "AGENT_NOT_REGISTERED", agent_key: agentKey });
-    await finish("FAILED", null, "AGENT_NOT_REGISTERED", null, false);
-    await markRun("FAILED", task.id, "AGENT_NOT_REGISTERED");
-    return json(422, { error: "Agent absent du registre OWNER; mission bloquée sans exécution.", task_id: task.id }, "AGENT_NOT_REGISTERED");
+    const retryScheduled = await blockTask("AGENT_NOT_REGISTERED");
+    return json(503, { error: "Agent absent du registre OWNER; mission remise en file si les tentatives le permettent.", task_id: task.id, retry_scheduled: retryScheduled }, "AGENT_NOT_REGISTERED");
   }
   if (!agent.enabled || agent.runtime_status !== "ACTIVE") {
-    await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", { code: "AGENT_NOT_ACTIVE", agent_key: agentKey, runtime_status: agent.runtime_status });
-    await finish("FAILED", null, "AGENT_NOT_ACTIVE", null, false);
-    await markRun("FAILED", task.id, "AGENT_NOT_ACTIVE");
-    return json(423, { error: "Agent désactivé ou non activé dans le registre; aucune exécution simulée.", task_id: task.id }, "AGENT_NOT_ACTIVE");
+    const retryScheduled = await blockTask("AGENT_NOT_ACTIVE", { runtime_status: agent.runtime_status });
+    return json(423, { error: "Agent désactivé ou non actif; mission remise en file si les tentatives le permettent.", task_id: task.id, retry_scheduled: retryScheduled }, "AGENT_NOT_ACTIVE");
   }
   const permission = agent.agent_type === "AUTOMATION" ? "tools.invoke.read" : "models.select";
   try {
@@ -231,13 +244,32 @@ Deno.serve(async request => {
   } catch (error) {
     const denied = error instanceof Error && error.message === "AGENT_PERMISSION_DENIED";
     const code = denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_FAILED";
-    await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", { code, agent_key: agentKey, permission });
-    await finish("FAILED", null, code, null, false);
-    await markRun("FAILED", task.id, code);
-    return json(denied ? 403 : 503, { error: "Permission métier absente ou contrôle indisponible.", task_id: task.id }, code);
+    const retryScheduled = await blockTask(code, { permission });
+    return json(denied ? 403 : 503, { error: "Permission métier absente ou contrôle indisponible; mission remise en file si les tentatives le permettent.", task_id: task.id, retry_scheduled: retryScheduled }, code);
   }
-  await event("AGENT_SELECTED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { execution_mode: agent.execution_mode });
-  await event("EXECUTION_STARTED", "WORKER", "owner-agent-runtime", { agent_key: agentKey });
+  try {
+    await event("AGENT_SELECTED", foremanMode ? "FOREMAN" : (agent.agent_type === "AUTOMATION" ? "CLASSIC_AGENT" : "AI_AGENT"), agentKey, { execution_mode: agent.execution_mode });
+  } catch {
+    const retryScheduled = await finish("FAILED", null, "TASK_EVENT_JOURNAL_UNAVAILABLE", null, true);
+    await markRun("FAILED", task.id, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+    return json(503, { error: "Journal d’audit indisponible; mission remise en file si les tentatives le permettent.", task_id: task.id, retry_scheduled: retryScheduled }, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+  }
+  // Renew the 180-second lease immediately before the bounded agent call.
+  // Agent/model requests are capped at 90s and GitHub read adapters at 20s.
+  const { data: heartbeat, error: heartbeatError } = await admin.rpc("owner_agent_heartbeat_task", {
+    p_owner_id: ownerId, p_task_id: task.id, p_worker_id: workerId, p_lease_seconds: 180
+  });
+  if (heartbeatError || heartbeat !== true) {
+    await markRun("FAILED", task.id, "RUNTIME_LEASE_LOST");
+    return json(409, { error: "Bail expiré ou renouvellement impossible; aucun appel agent ne sera lancé.", task_id: task.id }, "RUNTIME_LEASE_LOST");
+  }
+  try {
+    await event("EXECUTION_STARTED", "WORKER", "owner-agent-runtime", { agent_key: agentKey, lease_seconds: 180 });
+  } catch {
+    const retryScheduled = await finish("FAILED", null, "TASK_EVENT_JOURNAL_UNAVAILABLE", null, true);
+    await markRun("FAILED", task.id, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+    return json(503, { error: "Journal d’audit indisponible; mission remise en file si les tentatives le permettent.", task_id: task.id, retry_scheduled: retryScheduled }, "TASK_EVENT_JOURNAL_UNAVAILABLE");
+  }
   try {
     const result = foremanMode
       ? await runForeman(admin, ownerId, task, event, environmentContext.report)
