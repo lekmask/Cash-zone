@@ -165,3 +165,17 @@ Le test pgTAP `supabase/tests/owner_rpc_aal2.sql` passe de 22 à 24 assertions e
 ### Réparation existante — interdite à ce stade
 
 Ne pas créer automatiquement les trois lignes pour le profil existant. Préparer d'abord une prévisualisation OWNER AAL2, puis un parcours de réparation idempotent et audité, qui n'insère que les types manquants à zéro, exclut les comptes protégés, ne modifie aucun solde ni transaction et exige un motif. Cette opération attend une autorisation OWNER explicite et un replay isolé réussi.
+
+### Résultat complet du replay #111
+
+Le replay SQL de la pile Supabase jetable a terminé avec succès : toutes les migrations locales, y compris la migration multi-protocole, ont été appliquées à la base jetable. Le job a ensuite exécuté 225 assertions pgTAP ; 2 tests existants ont échoué :
+1. `memory_cloud_storage.sql` test 9 attendait encore une contrainte UNIQUE classique, remplacée intentionnellement par deux index uniques partiels qui distinguent les objets liés à un compte et les anciennes lignes Blomp sans compte.
+2. `p0_owner_security_regressions.sql` test 3 attendait `auth.role()`, alors que la RPC de commission utilise le rôle vérifié depuis `auth.jwt()`.
+
+Corrections préparées sur la branche :
+- `memory_cloud_storage.sql` vérifie maintenant les deux index uniques par compte.
+- `p0_owner_security_regressions.sql` vérifie le rôle issu du JWT, cohérent avec le contrat testé dans `owner_rpc_aal2.sql`.
+
+Ces corrections ne sont pas encore rejouées ; les deux tests ne sont donc pas déclarés verts. Le replay a bien validé la syntaxe/application de la migration, mais pas la suite pgTAP entière.
+
+Le test d'inscription `owner_rpc_aal2.sql` a aussi été étendu à 24 assertions pour vérifier les trois portefeuilles à zéro lors d'une nouvelle inscription ; cette version étendue n'a pas encore été exécutée.
