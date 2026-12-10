@@ -185,3 +185,39 @@ Le test d'inscription `owner_rpc_aal2.sql` a aussi été étendu à 24 assertion
 Le contrôle qualité a dépassé les tests Node, le test de politique du worker, le contrôle du scheduler dormant et le type-check des Edge Functions. Il a ensuite échoué pendant le type-check des tests Deno : le faux adaptateur de `storage-adapter.test.ts` déclarait `getEncryptedObject()` et `listObjects()` sans les paramètres exigés par l'interface, alors que les tests les appelaient avec des arguments.
 
 Correction préparée dans `storage-adapter.test.ts` : les signatures du faux adaptateur acceptent maintenant `_key`, `_prefix` et le curseur optionnel. Cette correction n'a pas encore de run CI vert associé. Les tests Deno du helper de prédiction n'ont pas été exécutés dans ce run, car l'erreur de type a arrêté la commande avant leur exécution.
+
+
+## 10. Addendum de validation — 10 décembre 2026, après les contrôles #5399 et #123
+
+Ce bloc actualise les statuts CI et replay SQL des sections précédentes. Les observations Supabase de production et les blocages d'orchestration décrits plus haut restent inchangés tant qu'un nouvel audit distant ne les contredit pas.
+
+### Validation du commit courant
+
+- Commit contrôlé : `7657c50e9586b95cd16893c019083857a5817550` (`test: tolerate floating point rounding in weather Brier score`).
+- Workflow Qualité #5399 : **SUCCESS**. Les étapes rapportées incluent Deno, type-check OWNER Edge Functions, tests OWNER AAL2/Telegram, memory scope, partner callbacks, baseline Supabase CLI/migrations, manifest, audit npm, build, navigation dashboard et garde-fous UX/accessibilité.
+- Replay SQL jetable #123 : **SUCCESS** sur le même commit. Le démarrage de la pile, le replay de toutes les migrations, les assertions pgTAP de sécurité/schéma, la vérification de l'historique local et le nettoyage de la pile sont tous terminés avec succès.
+- Replay SQL #122 : **SUCCESS** sur le commit précédent `54fd9b7165113e08dbad599fb40653ba195b59db`. Le résultat #123 est la validation de référence la plus récente.
+- Le test de tolérance flottante du score de Brier a été corrigé pour comparer avec une tolérance numérique `1e-12`; le contrôle Deno du commit #5399 est réussi.
+- Comparaison GitHub au moment de l'addendum : `integration/cash-zone-finalisation` est à 157 commits devant `main`, 0 derrière. Aucun merge n'a été effectué.
+
+Liens de preuve :
+- Qualité #5399 : https://github.com/lekmask/Cash-zone/actions/runs/48436998068
+- Replay SQL #123 : https://github.com/lekmask/Cash-zone/actions/runs/48436997978
+- Commit validé : https://github.com/lekmask/Cash-zone/commit/7657c50e9586b95cd16893c019083857a5817550
+- Comparaison de branche : https://github.com/lekmask/Cash-zone/compare/main...integration/cash-zone-finalisation
+
+### Ce que ces validations prouvent — et ne prouvent pas
+
+Elles prouvent que le contrôle qualité automatisé et le replay complet des migrations/tests de base sur une pile locale jetable réussissent pour le commit indiqué. Elles ne prouvent pas que les Edge Functions divergentes sont déployées, que la file OWNER est traitée, que le scheduler est actif, qu'un compte Blomp/SFTP/FTPS est configuré, que les wallets du profil existant sont réparés, ni que les parcours iPhone SE/iPhone 13 sont validés.
+
+### Blocages toujours ouverts
+
+1. **P0 orchestration** : la mission `f76b445e-53e9-46dc-b3f0-492ef7f3a98d` était encore REQUESTED et ses deux messages QUEUED au dernier relevé Supabase du 10 décembre. Le worker distant v7 diverge du code de branche ; le scheduler et les fonctions command/runtime ne figurent pas dans l'inventaire de déploiement. Refaire un relevé avant toute nouvelle conclusion.
+2. **P0 portefeuille utilisateur** : un profil USER observé ne possède aucun portefeuille. La cause n'est pas établie. Aucun portefeuille n'a été créé et aucun solde/transaction n'a été modifié.
+3. **Mémoire multi-stockage** : aucun compte, objet, route ou enregistrement mémoire n'était présent dans l'index Supabase au relevé. Aucun test réel Blomp/SFTP/FTPS upload → readback → checksum → restore n'a été exécuté.
+4. **Migration** : le replay confirme son application et les assertions locales sur la branche ; la migration reste soumise à revue et normalisation du processus de création avant fusion.
+5. **Recette produit** : aucune preuve de validation physique récente sur iPhone SE ou iPhone 13 n'est disponible.
+
+### Garde-fous inchangés
+
+Aucune écriture Supabase distante, migration de production, activation d'agent, création de Cron, configuration de secret, opération financière, déploiement, fusion ou modification de `main` n'a été effectuée. La branche d'intégration reste non publiée. Toute activation ou opération sensible continue d'exiger une autorisation OWNER explicite.
