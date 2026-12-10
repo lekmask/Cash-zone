@@ -1,7 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasRecentAal2 } from "../_shared/owner-mfa.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
-import { validateOctopusAppend } from "../_shared/octopus-validation.js";
+import { validateOctopusAppend, isUuid } from "../_shared/octopus-validation.js";
+import { generateFreeAI } from "../_shared/ai-provider.js";
+import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 
 const allowedOrigins = new Set([
   "https://lekmask.github.io",
@@ -121,6 +123,103 @@ Deno.serve(async request => {
         .eq("id", message.conversation_id).eq("owner_user_id", auth.user.id);
     }
     return reply(200, { ok: true, inserted: Boolean(data), event: data || null }, headers);
+  }
+
+  if (body.action === "respond") {
+    const sourceEventId = typeof body.source_event_id === "string" ? body.source_event_id : "";
+    const responseEventId = typeof body.response_event_id === "string" ? body.response_event_id : "";
+    const conversationId = typeof body.conversation_id === "string" ? body.conversation_id : "";
+    if (!isUuid(sourceEventId) || !isUuid(responseEventId) || !isUuid(conversationId)) {
+      return reply(400, { error: "Invalid response identifiers." }, headers);
+    }
+    const { data: existingResponse, error: existingError } = await admin.from("octopus_events")
+      .select("event_id,conversation_id,surface,event_type,actor_id,source,content,metadata,created_at")
+      .eq("owner_user_id", auth.user.id).eq("event_id", responseEventId).maybeSingle();
+    if (existingError) return reply(503, { error: "Response idempotency check unavailable." }, headers);
+    if (existingResponse) return reply(200, { ok: true, reused: true, event: existingResponse }, headers);
+
+    const { data: sourceEvent, error: sourceError } = await admin.from("octopus_events")
+      .select("event_id,conversation_id,surface,event_type,content")
+      .eq("owner_user_id", auth.user.id).eq("conversation_id", conversationId)
+      .eq("event_id", sourceEventId).maybeSingle();
+    if (sourceError) return reply(503, { error: "Source message check unavailable." }, headers);
+    if (!sourceEvent || sourceEvent.event_type !== "USER_MESSAGE") {
+      return reply(404, { error: "Source OWNER message not found." }, headers);
+    }
+    try {
+      await requireAgentPermission(admin, ownerAccountId, "owner-control-agent", "models.select");
+    } catch (permissionError) {
+      const denied = permissionError instanceof Error && permissionError.message === "AGENT_PERMISSION_DENIED";
+      return reply(denied ? 403 : 503, {
+        error: denied ? "OCTOPUS model permission is not granted." : "OCTOPUS model permission check unavailable."
+      }, headers);
+    }
+
+    const { data: recentEvents, error: historyError } = await admin.from("octopus_events")
+      .select("event_type,content")
+      .eq("owner_user_id", auth.user.id).eq("conversation_id", conversationId)
+      .in("event_type", ["USER_MESSAGE", "ASSISTANT_MESSAGE"])
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(20);
+    if (historyError) return reply(503, { error: "Conversation context unavailable." }, headers);
+    const input = (recentEvents || []).reverse().map(item => ({
+      role: item.event_type === "USER_MESSAGE" ? "user" : "assistant",
+      content: item.content
+    }));
+    const instructions = [
+      "Tu es OCTOPUS, l'interface conversationnelle centrale de l'OWNER de CASH ZONE.",
+      "Réponds en français, directement, clairement et avec des étapes concrètes.",
+      "Tu es un assistant de coordination : tu peux analyser et préparer, mais tu ne prétends jamais avoir exécuté une action sans preuve.",
+      "Tu ne disposes pas encore d'outils d'exécution dans cette conversation. N'invente aucun résultat de GitHub, Supabase, Blomp, téléphone, fournisseur ou service externe.",
+      "Les agents internes restent inactifs par défaut et ne communiquent avec OWNER qu'à travers OCTOPUS.",
+      "Aucune dépense, aucun fournisseur payant, aucune modification de production, aucun déploiement, aucune migration distante, aucun secret ni aucune opération financière sans autorisation OWNER explicite.",
+      "Si une demande nécessite un outil non connecté, indique-le et propose une préparation sûre. Distingue faits vérifiés, limites et prochaines étapes."
+    ].join(" ");
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25000);
+    try {
+      const generated = await generateFreeAI({
+        instructions,
+        input,
+        maxOutputTokens: 700,
+        signal: controller.signal,
+        authToken: token
+      });
+      const { data: saved, error: saveError } = await admin.from("octopus_events")
+        .insert({
+          event_id: responseEventId,
+          conversation_id: conversationId,
+          owner_user_id: auth.user.id,
+          surface: sourceEvent.surface,
+          event_type: "ASSISTANT_MESSAGE",
+          actor_id: "octopus",
+          source: "octopus_free_ai_router",
+          content: generated.text,
+          metadata: {
+            responds_to_event_id: sourceEventId,
+            provider: generated.provider,
+            model: generated.model
+          }
+        })
+        .select("event_id,conversation_id,surface,event_type,actor_id,source,content,metadata,created_at")
+        .single();
+      if (saveError) return reply(503, { error: "OCTOPUS response could not be saved." }, headers);
+      await admin.from("octopus_conversations")
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", conversationId).eq("owner_user_id", auth.user.id);
+      return reply(200, { ok: true, event: saved, provider: generated.provider, model: generated.model }, headers);
+    } catch (generationError) {
+      const status = generationError instanceof Error && "status" in generationError
+        ? Number((generationError as Error & { status?: number }).status) || 503 : 503;
+      const code = generationError instanceof Error && "code" in generationError
+        ? String((generationError as Error & { code?: string }).code) : "OCTOPUS_MODEL_UNAVAILABLE";
+      return reply(status >= 400 && status < 600 ? status : 503, {
+        error: generationError instanceof Error ? generationError.message : "OCTOPUS model unavailable.",
+        code
+      }, headers);
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   return reply(400, { error: "Unsupported OCTOPUS action." }, headers);
