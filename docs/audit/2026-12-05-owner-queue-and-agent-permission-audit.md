@@ -172,3 +172,35 @@ Le snapshot `remote-history.json` n'associe pas ces quatre fichiers à une versi
 
 - Le dernier commit a déclenché les workflows qualité, migration locale et construction de l'artefact Pages. La CI est en cours au moment de cet addendum; le résultat final doit être confirmé avant de déclarer ce correctif validé.
 - Le workflow Pages sur pull_request ne fait que construire et téléverser un artefact; le job de déploiement est conditionné à un push sur `main` ou à un lancement manuel sur `main`. Aucun déploiement n'a été exécuté.
+
+
+## Mise à jour du runtime scheduler — 2026-12-10 (lecture seule)
+
+### État distant vérifié après les déploiements récents
+
+- Supabase CASH ZONE expose maintenant l'Edge Function `owner-agent-scheduler` en état ACTIVE, version 1, ainsi que `owner-agent-worker` en état ACTIVE, version 8. Le précédent passage indiquant que le scheduler Edge Function était absent est donc obsolète.
+- La table `public.owner_agent_scheduler_runs` existe désormais. Son agrégat de contrôle retourne 0 invocation, 0 exécution en cours et 0 échec enregistré. Aucune exécution réelle du scheduler n'a été déclenchée pendant cet audit.
+- Le code déployé du scheduler exige une requête POST signée HMAC (timestamp, identifiant d'invocation et corps), les drapeaux serveur `OWNER_AGENT_ENABLED=true` et `OWNER_AGENT_SCHEDULER_ENABLED=true`, un fournisseur explicitement gratuit/autorisé, un compte OWNER unique, les permissions `automation.workflow.run` et `owner-control-agent.models.select`, et les registres d'agents actifs. Les valeurs de secrets et de variables n'ont pas été lues; l'aptitude réelle à traiter une tâche n'est donc pas confirmée.
+- Le scheduler est consultatif : ses instructions interdisent les outils d'action et les modifications de production, de portefeuille, de solde, de retrait, de paiement ou de jeu d'argent. Il peut néanmoins réserver/finaliser une tâche et écrire son résultat consultatif dans la file et le ledger. Il ne faut donc pas le lancer à l'aveugle.
+- Le contrôle Cloudflare API liste toujours uniquement les Workers `cash-zone` et `spring-forest-a369`. Aucun Worker `cash-zone-owner-scheduler` n'est présent. Les Cron Triggers du Worker `cash-zone` sont vides; le compte ne fournit pas de déclencheur Cloudflare actif pour le scheduler. Une requête SQL de vérification indique également que la relation `cron.job` n'existe pas dans ce projet, donc aucun planning pg_cron n'a été confirmé.
+- La table de ledger vide et l'absence de déclencheur signifient que la fonction est déployée mais pas démontrée comme planifiée. Ne pas confondre statut Edge Function ACTIVE et automatisation périodique opérationnelle.
+- Le projet CENTRAL BLUMP a 0 appartenance OWNER active au moment de la vérification. Les fonctions `central-assistant`, `claim-owner-invite` et `blomp-storage-manager` sont ACTIVE, mais l'accès OWNER ne peut pas être considéré comme prêt avant qu'une appartenance soit effectivement revendiquée avec MFA/AAL2.
+- Les contrôles de sécurité Supabase ont signalé des fonctions SECURITY DEFINER exécutables par authenticated (35 dans CASH ZONE, 5 dans CENTRAL BLUMP) et la protection des mots de passe compromis désactivée sur CASH ZONE. Ces alertes nécessitent une revue fonction par fonction : plusieurs fonctions contrôlent explicitement `auth.uid()`, le rôle OWNER et/ou AAL2 dans leur corps. Ne pas révoquer globalement EXECUTE ni remplacer SECURITY DEFINER sans analyser les contrats d'appel.
+- Inspection ciblée des fonctions de portefeuille : `convert_free_to_poker` exige une session authentifiée, verrouille les deux portefeuilles et applique le ratio 2:1; `request_withdrawal` applique les contrôles de juridiction, revue juridique, âge et KYC avant de débiter REWARD; `owner_adjust_wallet` vérifie le rôle OWNER et journalise l'ajustement. `simulate_poker_deposit` est explicitement une opération de démonstration marquée `payment_processed=false`. Aucune de ces fonctions n'a été appelée et aucun solde n'a été modifié.
+- Le projet CENTRAL BLUMP présente toujours 5 alertes de fonctions SECURITY DEFINER exécutables par authenticated. Les trois RPC d'assistant examinées exigent une identité utilisateur, une appartenance OWNER active et un JWT AAL2 dans leur corps; les alertes du linter ne suffisent donc pas à conclure à une vulnérabilité exploitable.
+
+### État CI et hébergement
+
+- Sur le commit `58698924057756654c4edcdeb031fa7368f90dd8`, les workflows qualité, agent de file sérialisée, scan des secrets et construction de l'artefact Pages ont tous terminé avec succès.
+- Le job de publication GitHub Pages reste conditionnel et n'a pas publié de site.
+- Render reste lié au fork `krs93bangbang-lab/Cash-zone`, pas au dépôt canonique `lekmask/Cash-zone`; son dernier déploiement live est l'ancien commit du 28 novembre. Aucun outil connecté disponible ne permet de changer le dépôt source du service en sécurité.
+- Vercel ne retourne aucun namespace GitHub connecté pour l'équipe. Le dernier déploiement CASH ZONE reste en erreur `git_info_fail`. Les paramètres de build Vite sont configurés, mais la reconnexion GitHub nécessite l'autorisation de l'application Vercel dans le compte.
+- Aucune migration distante, aucun secret, aucune fonction, aucun trigger Cloudflare, aucun solde et aucune donnée métier n'ont été modifiés dans cette mise à jour.
+
+### Actions bloquées / conditions de reprise
+
+1. Reconnecter le dépôt canonique dans Render et accorder l'accès GitHub à Vercel; les changements de source peuvent déclencher un déploiement et doivent être suivis.
+2. Choisir et configurer explicitement un déclencheur du scheduler (Cloudflare Worker dédié ou mécanisme Supabase officiellement pris en charge), après confirmation des secrets, flags, permissions, fournisseur gratuit et procédure de rollback.
+3. Revendiquer l'invitation OWNER CENTRAL BLUMP, activer MFA/AAL2, puis refaire un test d'accès.
+4. Réconcilier les migrations CENTRAL BLUMP en comparant les corps SQL, sans replay ni modification de l'historique tant que le mapping n'est pas prouvé.
+5. Examiner les alertes SECURITY DEFINER individuellement, avec tests d'accès autorisé/refusé; ne pas appliquer de révocation globale.
