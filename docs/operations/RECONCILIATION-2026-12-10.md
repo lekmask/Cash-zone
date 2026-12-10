@@ -175,3 +175,50 @@ Les trois fonctions assistant vérifient l'appartenance OWNER active avant d'acc
 3. CENTRAL BLOMP : durcir l'authentification OWNER AAL2, puis tester le flux d'invitation, la passerelle, les messages d'assistant et le stockage.
 4. CASH ZONE : terminer la revue des fonctions SECURITY DEFINER restantes et tester les rôles et parcours en environnement isolé.
 5. Les validations GitHub réussies ne certifient pas les connexions fournisseurs, les secrets, les comptes partenaires ou les tests utilisateur de bout en bout.
+
+
+## 11. Résultats de réparation préparatoire — 10 décembre 2026
+
+### Render : cause racine et correctif préparé
+
+La configuration actuelle du service Render a été relue :
+- dépôt configuré : `krs93bangbang-lab/Cash-zone` ;
+- commande de build : `npm install` ;
+- commande de démarrage : `npm start` ;
+- health check : aucun ;
+- auto-deploy : activé sur `main`.
+
+Les journaux contiennent des erreurs répétées `ENOENT` pour `/opt/render/project/src/public/index.html`. Le dépôt canonique `lekmask/Cash-zone` est une application Vite : `index.html` se trouve à la racine, le build produit `dist/index.html`, il n'existe pas de `public/index.html` et le `package.json` d'origine n'avait pas de script `start`.
+
+Le service Render expose les noms de variables `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL` et `TELEGRAM_BOT_TOKEN`. Seuls les noms ont été lus ; aucune valeur n'a été récupérée.
+
+Un correctif est préparé dans [PR #407](https://github.com/lekmask/Cash-zone/pull/407) :
+- serveur Node minimal pour servir `dist/`, routes SPA et endpoint `/healthz` ;
+- ajout de `npm start` ;
+- test de fumée du serveur ajouté à la CI.
+
+La première exécution CI a révélé un défaut de normalisation du chemin racine ; il a été corrigé. La dernière exécution qualité #48476085289 est passée, y compris le nouveau test Render.
+
+**Configuration Render à appliquer ultérieurement, après revue/approbation :** dépôt `lekmask/Cash-zone`, branche `main`, build `npm ci && npm run build`, start `npm start`, health check `/healthz`. Rien n'a été modifié dans Render et aucun déploiement n'a été déclenché.
+
+### CASH ZONE : écart de versions des migrations
+
+Le dépôt canonique contient 73 fichiers SQL locaux ; l'historique distant du projet Supabase CASH ZONE contient 63 versions. La comparaison par numéro de version révèle :
+- 10 migrations distantes ont un numéro de version différent de leur fichier local correspondant (les noms sont proches ou identiques, mais les horodatages divergent) ;
+- 10 fichiers locaux supplémentaires ne figurent pas dans l'historique distant : `owner_research_worker`, `offerwall_gg_rewards`, `owner_rpc_require_aal2`, `owner_agent_scheduler_run_ledger`, `align_owner_task_categories`, `harden_owner_agent_lease_nulls`, `owner_agent_orchestration_runtime`, `owner_task_transitions`, `reconcile_agent_manifest_registry` et `ayet_chargeback_idempotency`.
+
+Cet écart interdit tout `db push` automatique ou toute réinitialisation. Il faut comparer le contenu SQL et l'historique distant migration par migration, identifier les migrations équivalentes et les migrations réellement en attente, puis construire un baseline/reconcile validé sur une copie restaurable. Les 10 fichiers locaux ne doivent pas être appliqués aveuglément.
+
+### CENTRAL BLOMP : écart de versions des migrations
+
+Le dépôt contient 5 fichiers SQL locaux alors que l'historique distant compte 9 versions. Les numéros de version locaux ne correspondent pas aux versions distantes ; quatre entrées distantes ne sont pas représentées comme fichiers autonomes dans le dépôt courant : `central_blump_indexes_and_agent_assistants_v1`, `central_blump_owner_identity_reservation`, `secure_owner_invites_server_only` et `add_atomic_owner_invite_claim`.
+
+La migration AAL2 proposée dans [PR #24](https://github.com/lekmask/CENTRAL-BLUMP/pull/24) est une proposition de sécurité uniquement. Sa CI est passée. Ne pas l'appliquer avant la réconciliation des 9 versions distantes et la confirmation que le compte OWNER obtient effectivement un JWT AAL2.
+
+### État des PR et de la production
+
+- [PR #406](https://github.com/lekmask/Cash-zone/pull/406) : rapport de réconciliation documentaire, ouvert en brouillon.
+- [PR #407](https://github.com/lekmask/Cash-zone/pull/407) : correctif serveur Render préparé, CI qualité passée, ouvert en brouillon.
+- [PR #24 CENTRAL BLOMP](https://github.com/lekmask/CENTRAL-BLUMP/pull/24) : durcissement OWNER AAL2 préparé, CI passée, ouvert en brouillon.
+
+Aucune PR n'a été fusionnée. Aucune migration n'a été appliquée. Aucun réglage Render/Vercel/Cloudflare n'a été modifié et aucun déploiement de production n'a été lancé.
