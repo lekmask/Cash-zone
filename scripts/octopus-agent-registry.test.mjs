@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateAgentManifest } from "../src/octopus/agent-registry.js";
+
+const valid = {
+  id: "memory-observer",
+  version: "1.0.0",
+  capabilities: ["memory_read", "reporting"],
+  scopes: ["memory:read", "conversation:read"],
+  protocols: ["mcp"],
+  state: "OBSERVE_ONLY"
+};
+
+test("agent manifest is declarative, scoped and inactive by default", () => {
+  const result = validateAgentManifest({ ...valid, state: undefined });
+  assert.equal(result.ok, true);
+  assert.equal(result.value.state, "INACTIVE");
+  assert.equal(result.value.ownerApprovalRequired, true);
+});
+
+test("agent manifest rejects unknown scopes and capabilities", () => {
+  assert.equal(validateAgentManifest({ ...valid, scopes: ["admin:*"] }).code, "INVALID_SCOPES");
+  assert.equal(validateAgentManifest({ ...valid, capabilities: ["shell"] }).code, "INVALID_CAPABILITIES");
+});
+
+test("agent manifest cannot smuggle executable endpoints or handlers", () => {
+  assert.equal(validateAgentManifest({ ...valid, endpoint: "https://example.invalid/run" }).code, "REMOTE_EXECUTION_FIELDS_FORBIDDEN");
+  assert.equal(validateAgentManifest({ ...valid, execute: "run arbitrary tool" }).code, "REMOTE_EXECUTION_FIELDS_FORBIDDEN");
+});
+
+test("agent manifest cannot activate itself", () => {
+  assert.equal(validateAgentManifest({ ...valid, state: "ACTIVE" }).code, "ACTIVATION_REQUIRES_OWNER_GATE");
+});
