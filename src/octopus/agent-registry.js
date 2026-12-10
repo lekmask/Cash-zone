@@ -3,9 +3,11 @@ const VERSION = /^\d+\.\d+\.\d+$/;
 const CAPABILITIES = new Set(["conversation", "research", "code_review", "memory_read", "memory_write", "reporting"]);
 const SCOPES = new Set(["conversation:read", "conversation:append", "memory:read", "memory:write", "repo:read", "repo:write", "web:read"]);
 const PROTOCOLS = new Set(["mcp", "a2a"]);
+const ALLOWED_FIELDS = new Set(["id", "version", "capabilities", "scopes", "protocols", "state"]);
 
 export function validateAgentManifest(manifest) {
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) return { ok: false, code: "INVALID_MANIFEST" };
+  if (Object.keys(manifest).some(key => !ALLOWED_FIELDS.has(key))) return { ok: false, code: "UNKNOWN_MANIFEST_FIELD" };
   if (!ID.test(manifest.id || "") || !VERSION.test(manifest.version || "")) return { ok: false, code: "INVALID_ID_OR_VERSION" };
   if (!Array.isArray(manifest.capabilities) || manifest.capabilities.length > 12
     || !manifest.capabilities.every(value => CAPABILITIES.has(value))) return { ok: false, code: "INVALID_CAPABILITIES" };
@@ -15,9 +17,6 @@ export function validateAgentManifest(manifest) {
     || !manifest.protocols.every(value => PROTOCOLS.has(value))) return { ok: false, code: "INVALID_PROTOCOLS" };
   if (manifest.state !== undefined && manifest.state !== "INACTIVE" && manifest.state !== "OBSERVE_ONLY") {
     return { ok: false, code: "ACTIVATION_REQUIRES_OWNER_GATE" };
-  }
-  if (manifest.endpoint !== undefined || manifest.execute !== undefined || manifest.handler !== undefined) {
-    return { ok: false, code: "REMOTE_EXECUTION_FIELDS_FORBIDDEN" };
   }
   return {
     ok: true,
