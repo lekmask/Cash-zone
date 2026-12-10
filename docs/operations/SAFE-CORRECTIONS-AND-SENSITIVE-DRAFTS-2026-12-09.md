@@ -971,3 +971,9 @@ La validation CI de noms/versions et le replay complet des 73 fichiers sur Supab
 - Cloudflare Worker cash-zone : les commentaires CI attestent de previews de branches réussies; ce ne sont pas des validations fonctionnelles de bout en bout ni des changements de production.
 
 Aucune fusion, publication, migration distante, modification de secret, rôle, invitation OWNER, portefeuille, paiement ou configuration de production n'a été exécutée durant ce recontrôle.
+
+
+### Configuration navigateur et disponibilité réelle — contrôle complémentaire
+- Le README de main indique que l'accès actuellement pris en charge est uniquement la Telegram Mini App @Czfr65bot; le site web autonome est explicitement reporté. Le besoin produit « both » (Telegram + navigateur) n'est donc pas encore livré en production.
+- Le client navigateur lit VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY (avec compatibilité legacy VITE_SUPABASE_ANON_KEY). Le fichier .env.example les documente; il refuse explicitement les clés service_role / sb_secret_ dans les variables VITE_.
+- Le service Render actuel ne déclare que SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL et TELEGRAM_BOT_TOKEN. Les variables publiques VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY n'y figurent pas. Une future Static Site devra recevoir uniquement l'URL et la clé publishable/anon publique, jamais les secrets serveur. Le service existant ne doit pas être converti en site statique sans plan de transition et recette.
