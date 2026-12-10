@@ -21,7 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Test OCTOPUS conversation contract, gateway validation and RLS policy
-        run: npm run test:octopus-contract && npm run test:octopus-gateway && npm run test:octopus-schema
+        run: npm run test:octopus-contract && npm run test:octopus-gateway && npm run test:octopus-schema && npm run test:octopus-capabilities
       - name: Verify off-site backup encryption and activation safeguards
         run: npm run test:backup-policy
       - name: Test Cloudflare AI adapter security and free-quota behavior
