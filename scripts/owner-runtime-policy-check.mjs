@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions] = await Promise.all([
+const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions, scheduler] = await Promise.all([
   readFile("supabase/functions/owner-agent-command/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-worker/index.ts", "utf8"),
@@ -101,7 +101,7 @@ assert.match(runtime, /source_device: task\.source_device \|\| "unknown"/, "runt
 assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|source_device.{0,100}(?:===|!==|\.eq\()/, "source-device metadata must not control runtime authorization or routing");
 assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);
 assert.match(taskWorker, /hasRecentAal2\(token\)/);
-assert.match(taskWorker, /owner_agent_heartbeat_task/);
+assert.match(taskWorker, /inspection\\?\\.ok !== true/);\nassert.ok(taskWorker.indexOf("inspection?.ok !== true") < taskWorker.indexOf("owner_agent_claim_task"), "worker must reject unsuccessful inspection before claiming");\nassert.match(taskWorker, /owner_agent_heartbeat_task/);
 assert.ok(taskWorker.indexOf('adminClient.rpc("owner_agent_heartbeat_task"') < taskWorker.indexOf('functions/v1/owner-control-agent'));
 assert.match(taskWorker, /Deno\.serve\(async request/);
 assert.doesNotMatch(worker, /iphone-se|iphone-13/);
