@@ -1,7 +1,9 @@
 name: CASH ZONE - Disposable Supabase SQL replay
 on:
   push:
-    branches: ["integration/cash-zone-finalisation"]
+    branches:
+      - "integration/cash-zone-finalisation"
+      - "feature/octopus-central-interface"
   workflow_dispatch:
 permissions:
   contents: read
