@@ -1,518 +1,340 @@
-# CASH ZONE — Cahier des charges fonctionnel et technique
+# CASH ZONE — Cahier des charges fonctionnel et technique consolidé
 
-Version : 1.0 — 1 décembre 2026  
-Dépôt : `lekmask/Cash-zone`  
-Statut : le périmètre produit est fixé par l'addendum [Périmètre validé du 5 décembre 2026](./PERIMETRE-VALIDÉ-2026-12-05.md), qui prévaut sur les décisions antérieures contradictoires. Les sections historiques ci-dessous restent une référence technique et doivent être lues à la lumière de cet addendum.  
-Document de référence : ce cahier des charges décrit le produit cible et distingue les fonctions présentes, préparées et réellement opérationnelles. Il ne constitue pas une preuve de recette.
+**Version : 1.1 — 7 décembre 2026**  
+**Dépôt :** `lekmask/Cash-zone`  
+**Branche de référence :** `main`  
+**Branche de proposition documentaire :** `docs/final-cahier-des-charges-2026-12-07`  
+**Statut :** cahier des charges consolidé, soumis à revue. Il ne vaut ni recette technique, ni autorisation réglementaire, ni ordre de déploiement.
+
+## 0. Hiérarchie des décisions et périmètre faisant foi
+
+Ce document consolide le cahier des charges initial avec les décisions approuvées le 5 décembre 2026. En cas de contradiction, appliquer dans cet ordre :
+1. `docs/DECISIONS-PERIMETRE-2026-12-05.md` — source de vérité fonctionnelle ;
+2. `docs/PERIMETRE-VALIDÉ-2026-12-05.md` — audit de dépendances et préservation des données ;
+3. le présent cahier des charges ;
+4. les anciens documents et feuilles de route, à corriger lorsqu'ils contredisent les décisions ci-dessus.
+
+Une fonction « présente dans le code », « migrée », « déployée » ou « active » n'est pas considérée comme opérationnelle sans preuve d'un parcours complet réussi. Les statuts doivent distinguer : **documenté**, **présent dans le dépôt**, **CI validée**, **configuré**, **déployé**, **testé de bout en bout**, **validé en production**.
 
 ## 1. Vision et objectifs
 
-CASH ZONE est une application web responsive, utilisable sur iPhone, Android et ordinateur, avec compatibilité prévue avec Telegram Mini App et le bot `@Czfr65bot`. Elle combine des missions, des contenus vidéo, des points et portefeuilles distincts, le parrainage, des catalogues de cartes cadeaux, un espace propriétaire et des modules ludiques. Les fonctions de jeu d'argent et de paiement réel sont conditionnées aux autorisations et partenaires requis.
+CASH ZONE est une plateforme de récompenses et de jeux gratuits dont l'interface principale est une **Telegram Mini App** accessible via le bot cible `@Czfr65bot`. L'interface web React/Vite reste nécessaire à la Mini App et doit être responsive sur iPhone, Android et ordinateur. Une application web autonome indépendante de Telegram est gelée et ne fait pas partie de la livraison actuelle.
 
 Objectifs :
-- offrir une interface stable, rapide, accessible et utilisable sur mobile ;
-- permettre aux utilisateurs de créer un compte, se connecter et consulter leurs activités ;
-- tracer chaque attribution, conversion, commande et opération administrative ;
-- permettre au propriétaire de configurer les contenus et règles sans accès direct à la base ;
-- ne jamais présenter des points fictifs, des simulations ou des gains non payables comme de l'argent réel.
+- protéger les comptes, identités, soldes, transactions, paramètres, historiques et secrets existants ;
+- offrir une expérience mobile stable, rapide, accessible et sans écran noir silencieux ;
+- permettre les missions, vidéos autorisées, roue, parrainage et portefeuilles de points ;
+- donner au propriétaire un panel OWNER et une organisation d'agents IA gouvernés ;
+- assurer des opérations atomiques, idempotentes, auditées et réconciliables ;
+- ne jamais présenter une simulation, un point fictif, une intégration de démonstration ou un paiement en attente comme un paiement réel ;
+- respecter les quotas gratuits et le budget autorisé.
 
-## 2. Identité visuelle et expérience utilisateur
+**Budget :** aucun coût supplémentaire n'est autorisé par le périmètre du 5 décembre 2026 (budget additionnel cible : **0 €**). Tout service payant, essai payant, facturation à l'usage, dépassement de quota ou engagement fournisseur exige une décision OWNER explicite préalable et un coût exact communiqué.
 
-- Direction artistique : premium, sombre, moderne.
-- Palette souhaitée : noir profond, vert néon, or métallique et blanc.
-- Mascotte / identité : lion, à intégrer au logo et aux éléments de marque selon les ressources graphiques validées.
-- Animations fluides et mesurées, icônes cohérentes, contrastes lisibles.
-- Responsive iPhone, Android et desktop ; navigation tactile.
-- Navigation principale souhaitée : Accueil, Missions, Vidéos, Casino, Parrainage, Portefeuille, Profil.
-- Écrans de chargement, états vides, erreurs explicites et reprise après perte réseau obligatoires.
-- L'application ne doit jamais rester sur un écran noir sans message exploitable.
+## 2. Périmètre produit
 
-## 3. Comptes, authentification et profils
+### 2.1 À conserver et développer
 
-Fonctions attendues :
-- inscription et connexion par e-mail/mot de passe ;
-- confirmation d'adresse, déconnexion et récupération/réinitialisation du mot de passe ;
-- maintien et renouvellement sécurisé de session ;
-- connexion / liaison Telegram, avec validation serveur de l'identité Telegram ;
-- Google et Apple uniquement après activation réelle des fournisseurs et configuration des URL de retour ;
-- profil : identifiant interne, pseudonyme, avatar, adresse e-mail et paramètres ;
-- un compte par personne et contrôles antifraude, dans le respect du droit et de la protection des données ;
-- messages d'erreur compréhensibles sans exposer de détails sensibles.
+1. Telegram Mini App et bot `@Czfr65bot`.
+2. Profils utilisateurs et authentification sécurisée.
+3. Missions rémunérées, avec preuve/validation vérifiable et crédit serveur.
+4. Vidéos et publicités ; récompense uniquement après confirmation fiable d'un partenaire autorisé.
+5. Portefeuilles distincts FREE, POKER et REWARD, avec grand livre traçable.
+6. Roue de la fortune, tirage et crédit côté serveur, configuration OWNER.
+7. Parrainage et commissions sur événements de revenus éligibles vérifiés.
+8. Bonus OWNER de 30 % sur les revenus bruts éligibles réellement encaissés et rapprochés.
+9. Retraits, avec statuts réels, contrôles et preuve de paiement ; aucune simulation.
+10. Poker gratuit multijoueur, avec jetons fictifs séparés et non retirables.
+11. Poker en argent réel comme objectif conditionnel, désactivé tant que toutes les validations légales, territoriales, fournisseur, KYC/AML, jeu responsable et paiement ne sont pas établies.
+12. Autres jeux de casino comme objectif conditionnel, chacun soumis à sa propre validation juridique et fournisseur.
+13. Panel OWNER complet, permissions côté serveur et journal d'audit.
+14. Contremaître et agents IA privés OWNER, avec permissions, quotas, tâches, verrous, journaux et validation humaine pour les actions sensibles.
+15. Blomp multi-comptes pour stockage de fichiers uniquement, après validation technique, sécurité, quotas, coût nul et restauration.
+16. Partenaires publicitaires et revenus PPC après approbation, contrat, postback signé, anti-fraude et rapprochement.
+17. Liaison indépendante avec CENTRAL BLUMP par API/Edge Function explicitement autorisée ; séparation des identités, dépôts, rôles, secrets et données.
 
-Critères de recette :
-- inscription, confirmation, connexion, actualisation de page, déconnexion et récupération de mot de passe testées ;
-- un utilisateur ne peut lire ou modifier que ses propres données ;
-- les redirections fonctionnent sur chaque domaine de préproduction et production ;
-- les fournisseurs non configurés ne sont pas affichés.
+### 2.2 Exclus du produit cible
 
-Compte propriétaire désigné : `krs93bangbang@gmail.com`. Le rôle OWNER doit être confirmé dans le projet Supabase réellement utilisé par l'environnement déployé. L'accès administrateur ne doit jamais dépendre uniquement d'une adresse e-mail vérifiée dans le navigateur : rôle et autorisations doivent être contrôlés côté serveur / base de données.
+- Applications natives iOS/Android, binaires et publications App Store/Google Play.
+- Deux catalogues de cartes cadeaux, commandes cadeaux et parcours de délivrance.
 
-## 4. Portefeuilles, points et grand livre
+La compatibilité mobile de la Mini App reste obligatoire. Les composants et données cadeaux historiques ne doivent pas être supprimés automatiquement : les tables, migrations, fonctions, références et historiques restent préservés jusqu'à audit complet des dépendances et autorisation distincte.
 
-Trois portefeuilles sont décrits dans le dépôt :
-- FREE : points gratuits issus des mécanismes autorisés de l'application ;
-- POKER : jetons de jeu fictifs tant qu'aucune offre de poker réel n'est légalement autorisée ;
-- REWARD : points / récompenses destinés aux commandes et avantages.
+### 2.3 En attente / gelé — ne pas exposer aux utilisateurs
+
+- Application Web autonome indépendante de Telegram.
+- Pronostics IA côté utilisateur.
+- Assistant IA destiné aux comptes USER.
+
+Les artefacts et fonctions existants peuvent être conservés en mode dormant. Ce gel ne désactive pas le Contremaître, les agents spécialisés ni les outils IA privés strictement réservés à OWNER.
+
+## 3. Identité visuelle et expérience utilisateur
+
+- Direction artistique premium : noir profond, vert néon, or métallique et blanc ; identité lion.
+- Animations fluides et mesurées, icônes cohérentes, contrastes accessibles.
+- Navigation principale : Accueil, Missions, Vidéos, Casino/Jeux, Parrainage, Portefeuille, Profil.
+- Espace OWNER distinct, avec vues métier, centre de contrôle, alertes et audit.
+- Interface tactile optimisée iPhone, puis Android et desktop via le rendu web de la Mini App.
+- États obligatoires : chargement, vide, erreur explicite, hors ligne et reprise réseau.
+- Aucun écran noir silencieux ; erreur exploitable et mécanisme de reprise.
+- Les fonctionnalités gelées ou non configurées doivent être masquées ou indiquées clairement comme indisponibles.
+
+## 4. Comptes, authentification et autorisations
+
+- Inscription/connexion e-mail, confirmation, récupération, renouvellement de session et déconnexion.
+- Liaison Telegram vérifiée côté serveur : signature cryptographique d'`initData`, date, expiration, anti-rejeu et association explicite.
+- Google/Apple uniquement si fournisseurs et URL de retour sont réellement configurés.
+- Profil : identifiant interne, pseudonyme, avatar, e-mail et paramètres autorisés.
+- Contrôles antifraude et multi-comptes proportionnés, avec procédure de recours.
+- Compte OWNER canonique désigné : `krs93bangbang@gmail.com`. Le rôle doit être vérifié dans le projet Supabase réellement relié à l'environnement testé.
+- Rôle OWNER, MFA/AAL2 et autorisations contrôlés côté serveur ; jamais sur une simple adresse ou variable du navigateur.
+- Les comptes ordinaires ne peuvent ni s'attribuer un rôle privilégié ni consulter les données d'un autre utilisateur.
+
+**Recette :** inscription, confirmation, connexion, actualisation, session persistante, déconnexion, récupération, liaison Telegram, séparation de deux utilisateurs et refus des accès non autorisés.
+
+## 5. Portefeuilles, points et comptabilité
+
+Trois portefeuilles distincts :
+- **FREE** : points gratuits attribués par les mécanismes autorisés.
+- **POKER** : jetons fictifs du mode gratuit tant que le mode réel n'est pas autorisé.
+- **REWARD** : points de récompense internes, selon les règles activées.
+
+Décision enregistrée : facteur FREE/POKER = **2:1**. Le sens exact, les unités, les limites et les frais éventuels doivent être définis dans les paramètres OWNER avant activation. Cette règle ne constitue jamais une conversion automatique en argent.
 
 Exigences :
-- historique immuable et traçable des crédits, débits et conversions ;
-- chaque mouvement a une origine, un statut, une date, un identifiant unique et une référence à l'opération ;
-- opérations sensibles effectuées côté serveur dans une transaction atomique ;
-- protection contre double clic, rejeu, concurrence et appels répétés (idempotence) ;
-- validation des montants, limites, précision décimale et soldes suffisants ;
-- aucune modification directe de solde depuis le navigateur ;
-- soldes affichés clairement et distingués par nature ; les points gratuits / fictifs ne sont pas présentés comme une monnaie ayant valeur légale.
+- grand livre append-only ; corrections par écritures compensatoires motivées ;
+- identifiant unique, origine, type, montant, date, statut, référence et auteur système sur chaque mouvement ;
+- transactions atomiques et idempotentes, protection contre double clic, rejeu et concurrence ;
+- contrôles de solde, limites, précision et validation côté serveur ;
+- aucun solde modifiable directement depuis le navigateur ;
+- séparation absolue entre points gratuits, jetons fictifs et argent réel ;
+- rapprochement régulier des soldes et du ledger.
 
-Décision utilisateur enregistrée : facteur de conversion FREE/POKER = 2. Le sens exact de conversion, les unités, les frais éventuels et les limites doivent être explicités dans l'interface OWNER avant activation. Aucune conversion monétaire ne doit être déduite de ce facteur.
+## 6. Missions, vidéos et publicité
 
-## 5. Missions
+### Missions
+- Catalogue OWNER : titre, description, instructions, type, récompense, période, limites, conditions et statut.
+- Soumission de preuve lorsque nécessaire.
+- États : disponible, commencée, en attente, approuvée, refusée, expirée.
+- Validation serveur automatique uniquement si une preuve fiable existe ; sinon validation OWNER.
+- Crédit unique, motif de décision, historique et protections antifraude.
+- Aucune mission rémunérée avant validation de son budget, ses conditions et sa méthode de preuve.
 
-- catalogue de missions administrable par OWNER : titre, description, instructions, type, récompense, période, limites, statut et conditions ;
-- types possibles : tâches éducatives, participation à une campagne, action partenaire ou autre mission vérifiable ;
-- soumission d'une preuve lorsque nécessaire ;
-- statuts : disponible, commencée, en attente, approuvée, refusée, expirée ;
-- validation automatique uniquement si une preuve fiable et contractuellement autorisée existe ; sinon validation OWNER ;
-- crédit FREE ou REWARD selon règle explicitement configurée ;
-- journal de décision et motif de refus ;
-- protection contre les doublons et la fraude.
-
-Les missions ne doivent pas promettre une récompense avant que son budget, ses conditions et sa méthode de validation soient disponibles.
-
-## 6. Vidéos et publicité
-
-- distinguer vidéo éditoriale gratuite et publicité rémunérée ;
-- les vidéos YouTube éducatives ou externes ne donnent pas droit à une récompense simplement parce qu'elles sont ouvertes ou lues ;
-- une récompense publicitaire n'est autorisée que si un partenaire vérifié fournit un callback / postback serveur fiable et autorise explicitement le modèle ;
-- vérifier signature, identifiant d'événement, unicité, fenêtre de validité et règles du partenaire côté serveur ;
-- plafonds par utilisateur, détection de fraude et journalisation ;
-- espaces publicitaires inactifs tant que le partenaire et le contrat ne sont pas validés.
-
-Partenaires envisagés dans les échanges : Monetag, AdsGram et Telegram Ads. Aucun n'est considéré actif sans compte approuvé, contrat, intégration et test de paiement vérifiés.
+### Vidéos et publicité
+- Distinguer contenu éditorial gratuit, vidéo partenaire et publicité rémunérée.
+- Le simple lancement ou visionnage d'une vidéo ne déclenche pas de récompense sans mécanisme partenaire autorisé.
+- Postback serveur signé, horodaté, unique, idempotent et rapproché.
+- Plafonds, détection de fraude, journalisation et blocage en cas d'événement invalide.
+- Régies envisagées antérieurement non considérées actives sans compte approuvé, contrat et test complet.
 
 ## 7. Roue de la fortune
 
-- roue quotidienne, avec une tentative par période définie ;
-- récompenses, probabilités, période, conditions et activation configurables par OWNER ;
-- probabilités dont le total doit être exactement 100 % ;
-- tirage déterminé côté serveur, jamais par le navigateur ;
-- résultat enregistré et crédité atomiquement ;
-- protection contre rejeu, changement d'heure, multi-comptes et appels simultanés ;
-- historique consultable ;
-- aucune récompense n'est annoncée si le stock / budget ou la configuration n'est pas valide.
-
-Les montants et probabilités ne sont pas prédéfinis : OWNER les configure avant activation. La roue distribue des points gratuits, pas une promesse d'argent.
+- Roue configurable par OWNER ; cadence et conditions définies par configuration.
+- Probabilités totalisant exactement 100 %, versionnées et journalisées.
+- Tirage sécurisé exclusivement côté serveur.
+- Crédit FREE atomique, historique consultable, anti-rejeu et protection contre appels simultanés / changement d'heure.
+- Aucun résultat ni récompense annoncés si configuration ou budget invalide.
+- Aucun gain monétaire implicite.
 
 ## 8. Parrainage et commissions
 
-- lien / code de parrainage individuel ;
-- rattachement au moment de l'inscription, sans possibilité de changer rétroactivement le parrain après attribution ;
-- prévention auto-parrainage, comptes multiples et abus ;
-- tableau de bord des invitations, statut et revenus éligibles ;
-- commission calculée uniquement sur des événements de revenu vérifiés, attribués et non annulés ;
-- journal des calculs et règles de période, seuil, plafonds, annulations et litiges.
+- Code/lien unique ; attribution au moment de l'inscription, non rétroactive.
+- Prévention auto-parrainage, comptes multiples et abus.
+- Commission fondée uniquement sur des revenus réellement générés par le filleul, vérifiés, attribués, encaissés et non annulés.
+- Taux, base comptable, taxes, remboursements, frais, plafonds, périodes et litiges à définir avant activation.
+- Calcul idempotent et journal consultable.
 
-Le taux de commission parrain doit être décidé avant mise en production. Ne pas inventer de taux. La base doit préciser si la commission est calculée sur le revenu brut, net de taxes, remboursements et frais partenaires.
+Le taux exact de commission de parrainage reste à décider : aucun taux ne doit être inventé.
 
-## 9. Bonus OWNER et espace d'administration
+## 9. Bonus OWNER et panel de contrôle
 
-Règle souhaitée : bonus OWNER de 30 % sur les revenus bruts générés par l'activité éligible de CASH ZONE. Cette règle doit être appliquée uniquement aux revenus réellement encaissés et rapprochés, pas aux soldes des utilisateurs, aux dépôts fictifs, aux récompenses simulées ou à une valeur publicitaire estimée.
+Règle enregistrée : **30 % des revenus bruts éligibles**, calculés uniquement sur les revenus réellement encaissés et rapprochés. Avant activation, OWNER doit approuver la définition comptable du brut, les sources éligibles, le traitement des taxes, remboursements, frais partenaires, chargebacks, périodicité et corrections.
 
-Avant activation, définir :
-- liste des sources de revenus éligibles ;
-- définition comptable du brut (taxes, remboursements, commissions partenaires, chargebacks) ;
-- périodicité, plafond éventuel, date de comptabilisation et traitement des corrections ;
-- affichage séparé entre revenu brut, part OWNER et sommes non encore encaissées.
-
-Espace OWNER :
-- tableau de bord revenus, utilisateurs, missions, récompenses, parrainages et commandes ;
-- gestion / archivage des contenus, récompenses, probabilités et catalogues ;
-- gestion des membres avec actions limitées et journalisées ;
-- traitement des demandes de retrait, sans prétendre qu'une approbation réalise un paiement ;
-- correction administrative d'un portefeuille uniquement par opération serveur motivée et auditée ;
-- paramètres de conformité et intégrations ;
-- journal d'audit non modifiable depuis le navigateur ;
+Panel OWNER :
+- synthèse des revenus encaissés, utilisateurs, missions, vidéos, parrainages, portefeuilles et retraits ;
+- configuration des campagnes, récompenses, probabilités, limites et paramètres ;
+- gestion des utilisateurs avec permissions minimales et actions auditées ;
+- revue des demandes de retrait, distincte du paiement effectif ;
+- gestion des agents, assistants, tâches, permissions, quotas, mémoire et journaux ;
+- gestion des intégrations, santé, coûts et quotas ;
+- sauvegardes, restauration, alertes, audit et prévisualisation des changements ;
 - confirmation renforcée pour les opérations sensibles ;
-- protection du compte OWNER contre suspension ou rétrogradation par un administrateur ordinaire.
-
-Le rôle OWNER doit être attribué uniquement au compte propriétaire confirmé. Aucun rôle privilégié ne doit être donné à l'inscription publique.
-
-## 10. Portefeuille, retraits et paiements
-
-- demandes de retrait avec montant, destination, statut et historique ;
-- seuil minimum, frais, délais et moyens disponibles configurables uniquement après décision et contrat ;
-- contrôle du solde disponible, absence de double retrait, limites et journal ;
-- statuts : demandé, contrôles en cours, accepté, refusé, paiement en cours, payé, échoué / annulé ;
-- approbation administrative distincte de l'exécution réelle du paiement ;
-- rapprochement avec référence du prestataire et preuve de paiement ;
-- mécanisme de remboursement / contestation.
-
-Décision enregistrée : l'utilisateur a choisi « les deux » pour les options de retrait. Les deux modes exacts doivent être confirmés dans la spécification de paiement avant intégration ; les moyens évoqués (virement, PayPal, Wero, Paysafecard) sont des pistes à vérifier, pas des intégrations disponibles. Les cartes cadeaux ont leurs propres catalogues et commandes et ne doivent pas être confondues avec un retrait en espèces.
-
-Aucun paiement réel ne doit être simulé. Le module reste en mode préparation tant que le prestataire, le contrat, les contrôles KYC/AML et les conditions réglementaires ne sont pas validés.
-
-## 11. Cartes cadeaux
-
-- deux catalogues distincts, comme demandé ;
-- catégories, marques, pays, valeur, coût en points, stock, conditions et disponibilité ;
-- commande avec vérification atomique du solde ;
-- statuts de commande et historique ;
-- délivrance du code uniquement après confirmation fournisseur ou validation manuelle sécurisée ;
-- protection des codes cadeaux et accès OWNER limité ;
-- annulation / remboursement tracés.
-
-Les deux catalogues et leurs fournisseurs, pays, devises, marges et références doivent être renseignés avant ouverture. Aucun code fictif ne doit être présenté comme livrable.
-
-## 12. Casino et poker
-
-Poker multijoueur souhaité : Texas Hold'em, tables de 2 à 9 joueurs, parties publiques et privées, invitations, temps réel, chat, historique, classements et statistiques.
-
-Deux modes demandés :
-1. mode gratuit avec points / jetons fictifs sans valeur monétaire et non retirables ;
-2. mode argent réel uniquement si le fournisseur, les licences et les autorisations sont applicables et vérifiés.
-
-Le mode gratuit doit être clairement séparé du mode réel, sans transfert implicite de jetons, retrait ou conversion en argent. Le mode argent réel reste désactivé par défaut. Pour la France, aucune ouverture ne peut être présumée légale : vérifier le cadre ANJ, les autorisations, le fournisseur, les territoires accessibles, KYC, AML, lutte contre le blanchiment, jeu responsable, auto-exclusion, limites et protection des mineurs avec des spécialistes compétents.
-
-WhiteCasino a été évoqué comme piste de fournisseur, mais n'est pas considéré comme sélectionné ni intégré. Ne pas activer un adaptateur de démonstration comme s'il s'agissait d'un fournisseur opérationnel. Les machines à sous ou autres jeux de casino ne doivent pas être mis en argent réel sans analyse juridique distincte.
-
-## 13. Pronostics et assistant IA
-
-Agent de pronostics :
-- commencer par 1 à 2 domaines maximum, priorité à des domaines où des données officielles / licenciées sont accessibles (sport et météo ont été proposés) ;
-- appeler les APIs depuis le serveur, jamais exposer les clés dans React ou les variables VITE ;
-- afficher prévision, probabilité, facteurs, sources et date/heure ;
-- conserver les prédictions et comparer aux résultats réels pour mesurer la précision ;
-- expliquer les limites et l'incertitude ; aucune garantie de résultat ni conseil de pari ;
-- limites d'usage, coûts, journalisation et surveillance.
-
-Assistant privé :
-- accès limité au compte propriétaire autorisé ;
-- contrôle d'accès répété côté serveur ;
-- quotas, protection contre abus, secrets hors navigateur ;
-- toute action de modification du produit doit passer par des outils explicitement autorisés, journalisés et confirmés selon son impact ;
-- ne jamais permettre à l'IA de modifier directement des soldes ou des droits sans fonction métier sécurisée.
-
-## 14. Telegram Mini App et bot
-
-- bot cible : `@Czfr65bot` ;
-- application accessible via Telegram Mini App et navigateur classique ;
-- validation cryptographique des données d'initialisation Telegram côté serveur ;
-- association du compte Telegram à un compte CASH ZONE sans usurpation ;
-- parcours de connexion et d'association explicite ;
-- navigation mobile adaptée ;
-- messages bot limités aux actions autorisées ;
-- ne jamais faire confiance à un identifiant Telegram transmis sans validation serveur.
-
-## 15. Sécurité, données personnelles et conformité
-
-- Supabase Auth et PostgreSQL comme socle de données ;
-- Row Level Security sur toutes les tables exposées ;
-- clés `service_role`, tokens et secrets exclusivement côté serveur / coffre de secrets ;
-- aucune clé secrète dans le dépôt, le bundle client, les logs ou les variables `VITE_*` ;
-- fonctions SQL / Edge Functions pour les mutations sensibles ;
-- validation serveur, limitation de débit, idempotence, journal d'audit ;
-- sauvegardes et procédure de restauration testée ;
-- migrations versionnées, relues et appliquées dans l'ordre ;
-- minimisation des données, durée de conservation, export et suppression conformément au RGPD ;
-- politique de confidentialité, conditions d'utilisation, cookies et consentement si requis ;
-- contrôle d'âge et vérification d'identité lorsque la loi ou le service l'exige ;
-- gestion des incidents et des demandes utilisateurs.
-
-Ne pas demander à l'utilisateur de communiquer ses mots de passe, clés API ou tokens dans une conversation.
-
-## 16. Architecture et déploiement
-
-Architecture cible :
-- frontend React + Vite ;
-- dépôt GitHub `lekmask/Cash-zone`, branche principale `main` ;
-- Supabase pour Auth, base de données et fonctions serveur ;
-- Cloudflare Workers + Static Assets pour l'hébergement cible ; GitHub Pages comme secours temporaire jusqu'à validation ;
-- GitHub Actions pour tests, build et déploiement contrôlé.
-
-Règles de déploiement :
-- pull requests et prévisualisations avant fusion ;
-- tests obligatoires avant production ;
-- variables distinctes par environnement ;
-- URL de redirection Supabase autorisées pour chaque domaine ;
-- production protégée, aucun déploiement automatique non testé ;
-- rollback vers le dernier déploiement stable ;
-- vérifier le commit exact réellement déployé ;
-- ne pas remplacer le domaine public avant recette et validation explicite.
-
-## 17. Tests et critères d'acceptation globaux
-
-La version est considérée prête uniquement si les tests suivants sont réussis :
-1. build propre et contrôles statiques ;
-2. ouverture et navigation sur iPhone, Android et desktop ;
-3. inscription, confirmation, connexion, session, déconnexion et récupération de compte ;
-4. isolation des données entre deux utilisateurs ;
-5. rôle OWNER vérifié côté serveur et accès refusé à un USER ;
-6. création / validation / refus d'une mission et crédit unique ;
-7. roue quotidienne : configuration invalide refusée, tirage serveur et crédit unique ;
-8. parrainage attribué correctement et commission calculée une seule fois ;
-9. opérations de portefeuille atomiques, historiques et non modifiables côté client ;
-10. commande cadeau avec déduction unique et délivrance vérifiée ;
-11. retrait bloqué en cas de conformité ou solde insuffisant ;
-12. Telegram init data vérifiée côté serveur ;
-13. aucune clé secrète dans le bundle ou le dépôt ;
-14. tests de sécurité RLS et fonctions serveur ;
-15. déploiement Preview du commit attendu et test de fumée ;
-16. production seulement après approbation de recette et sauvegarde.
-
-Un module non intégré à un fournisseur externe doit être affiché comme indisponible / en préparation, et non comme opérationnel.
-
-## 18. État de réalisation au 1 décembre 2026
-
-### Éléments documentés ou présents dans le dépôt (à confirmer par tests)
-- application React/Vite ;
-- schéma Supabase et migrations versionnées ;
-- structures de profils, rôles, portefeuilles FREE / POKER / REWARD, transactions ;
-- structures missions, roues, parrainage, bonus OWNER, retraits, cartes cadeaux et poker ;
-- fonctions / règles OWNER et restrictions de mutations côté client décrites dans le README ;
-- agent de pronostics serveur décrit dans le README ;
-- assistant privé propriétaire décrit dans le README ;
-- workflows GitHub Pages et documentation de déploiement ;
-- Worker Cloudflare `cash-zone` présent dans le compte ; workflow de déploiement reproductible à finaliser dans GitHub Actions.
-
-### À vérifier par une vraie recette
-- compte OWNER et rôle dans le projet Supabase relié au domaine de production ;
-- connexion réelle sur le domaine Preview et le domaine public ;
-- cohérence entre le commit `main` et le commit déployé ;
-- fonctionnement de chaque fonction SQL / Edge Function ;
-- règles RLS sur toutes les tables et endpoints ;
-- parcours complet des missions, roue, parrainage, commandes et retraits ;
-- rendu et navigation sur iPhone ;
-- restauration d'une sauvegarde ;
-- déploiement Cloudflare relié au dépôt et au commit approuvé, avec rollback vérifié.
-
-### Non opérationnel / dépend d'une configuration ou d'un tiers
-- publicités rémunérées et postbacks partenaires ;
-- paiements et retraits effectifs ;
-- catalogue réel et délivrance automatique de cartes cadeaux ;
-- poker argent réel et fournisseur white-label ;
-- connexion Google / Apple tant que les fournisseurs ne sont pas activés ;
-- Telegram Mini App et bot en production tant que les secrets, domaines et validation ne sont pas testés ;
-- pronostics IA tant que clé API, modèle, sources et budget ne sont pas configurés ;
-- automatisation de modification de code par l'assistant OWNER.
-
-### Décisions enregistrées
-- Bonus OWNER : 30 % sur les revenus bruts générés, sous réserve de définir les sources et règles comptables éligibles.
-- Conversion FREE / POKER : facteur 2 ; sens et unités à préciser avant activation.
-- Retraits : choix « les deux » ; moyens exacts à confirmer.
-- Poker : modes gratuit et argent réel souhaités ; argent réel désactivé jusqu'aux autorisations.
-- Roue : quotidienne ; probabilités et montants configurables par OWNER.
-- Roue : distribution de points gratuits ; possibilité d'obtenir des points poker directement et via conversion selon les règles à définir.
-- Poker multijoueur : Texas Hold'em, tables de 2 à 9 joueurs.
-- Deux catalogues de cartes cadeaux.
-- Budget global cible annoncé : inférieur à 10 000 €.
-
-## 19. Décisions restant à fermer avant lancement
-
-1. Définition précise du facteur de conversion 2 (ex. 2 FREE pour 1 POKER ou l'inverse) et limites quotidiennes.
-2. Taux et base de calcul des commissions de parrainage.
-3. Définition comptable des revenus bruts éligibles au bonus OWNER de 30 %.
-4. Signification exacte des « deux » modes de retrait et prestataires disponibles dans les pays ciblés.
-5. Seuil minimum, frais et délais de retrait.
-6. Contenu, marques, pays et fournisseurs des deux catalogues cadeaux.
-7. Récompenses, probabilités, fréquence et budget de la roue.
-8. Types de missions, critères de preuve et barème de récompense.
-9. Pays de lancement et analyse juridique des activités proposées.
-10. Prestataire publicitaire retenu et modèle de rémunération autorisé.
-11. Fournisseur poker éventuel, autorisations, pays et budget ; aucun fournisseur n'est présumé approuvé.
-12. Domaines finaux, nom de domaine et choix définitif de l'hébergement principal.
-13. Politique de confidentialité, CGU, durée de conservation et support client.
-14. Budget d'exploitation récurrent : hébergement, Supabase, APIs IA, prestataires et frais de paiement.
-
-## 20. Découpage de livraison
-
-### Lot 0 — Stabilisation et sécurité (priorité bloquante)
-- audit du dépôt, migrations, secrets, RLS et déploiements ;
-- correction du chargement / écran noir ;
-- connexion et session sur le bon domaine ;
-- compte OWNER et tests d'accès ;
-- sauvegarde et rollback.
-
-### Lot 1 — Socle utilisable
-- accueil, profil, navigation responsive ;
-- missions gratuites avec validation OWNER ;
-- portefeuilles FREE / POKER de démonstration / REWARD ;
-- historique et paramètres OWNER ;
-- roue de points gratuits après configuration.
-
-### Lot 2 — Engagement et récompenses
-- parrainage avec taux approuvé ;
-- catalogues cadeaux et commandes ;
-- vidéos éditoriales non rémunérées ;
-- publicités rémunérées uniquement après contrat et postback vérifié.
-
-### Lot 3 — Services externes
-- Telegram Mini App et bot ;
-- agent IA avec API et sources officielles ;
-- prestataire de paiement et retraits après conformité ;
-- cartes cadeaux via fournisseur.
-
-### Lot 4 — Poker et lancement réglementé
-- poker gratuit fictif, isolé et testé ;
-- étude juridique et fournisseur pour le poker réel ;
-- activation réelle uniquement après autorisations documentées ;
-- recette finale, audit de sécurité, tests de charge et publication.
-
-## 21. Règle de gestion du projet
-
-Chaque fonctionnalité doit avoir un statut explicite : À faire, En cours, À tester, Validée, Bloquée par fournisseur / conformité. Une fonctionnalité ne passe à « Validée » qu'après test reproductible et preuve de résultat. Les éléments en attente ne doivent pas être présentés comme disponibles aux utilisateurs.
-
-Aucune modification de production, de solde, de transaction, de rôle privilégié ou de donnée personnelle ne doit être faite sans contrôle spécifique, traçabilité et autorisation appropriée.
-
-
-## 22. Environnement IA centralisé et accès à l'intégralité du projet
-
-### 22.1 Objectif obligatoire
-
-CASH ZONE doit disposer d'un environnement IA de travail intégré au projet, et non d'un simple chatbot ou d'un tableau de bord qui affiche des informations. Cet environnement doit permettre à l'orchestrateur et aux agents spécialisés de comprendre le dépôt dans son ensemble, de se répartir les tâches, d'utiliser les outils autorisés, de produire des modifications vérifiables et de suivre chaque tâche jusqu'à sa clôture.
-
-Le périmètre de connaissance du projet comprend, selon les autorisations :
-- l'intégralité de l'arborescence Git, des branches, commits, pull requests, issues, workflows et résultats CI ;
-- le code frontend, backend, fonctions Edge, SQL, migrations, tests, scripts, dépendances et configurations ;
-- tous les documents fonctionnels, techniques, audits, schémas, décisions, rapports et historiques de travail ;
-- les contrats d'API, intégrations, variables attendues, métadonnées des secrets (jamais leurs valeurs en clair), environnements et procédures d'exploitation ;
-- les résultats des outils connectés (Supabase, GitHub, Cloudflare, Google Cloud, stockage, monitoring et navigateur) dans les limites des droits accordés ;
-- les exigences produit, règles métier, critères de recette, risques, tâches ouvertes et décisions antérieures.
-
-L'index de connaissance doit être actualisé après les changements de branche, les commits, les PR, les migrations et les mises à jour documentaires. Chaque réponse et chaque proposition de correction doit pouvoir référencer les fichiers, versions, lignes, tests ou sources qui la justifient.
-
-### 22.2 Accès projet complet, sans accès illimité aux secrets
-
-« Accès à l'intégralité du projet » signifie une visibilité technique et documentaire transversale, pas un droit universel d'exécuter n'importe quelle opération.
-
-- Lecture : accès en lecture à tous les fichiers, dossiers, historiques et rapports nécessaires au projet.
-- Écriture : accès limité à une branche de travail dédiée, aux fichiers attribués à l'agent et à ses livrables.
-- Exécution : commandes, scripts, builds et tests dans un environnement isolé et éphémère.
-- Services connectés : accès par connecteurs/API avec identité de service dédiée et permissions minimales.
-- Production : lecture seule par défaut ; toute écriture, migration, publication ou opération financière exige un contrôle et une approbation explicites.
-- Secrets : les agents voient uniquement le nom, le statut et les métadonnées nécessaires. Les valeurs sont conservées dans un coffre ou gestionnaire de secrets et injectées au runtime uniquement pour les opérations autorisées. Elles ne doivent jamais être copiées dans le contexte du modèle, les prompts, les fichiers, les tickets ou les logs.
-- Données personnelles : accès limité au strict nécessaire ; jeux de tests synthétiques ou anonymisés par défaut.
-
-Aucun agent ne reçoit automatiquement les droits OWNER, administrateur GitHub, service_role Supabase ou propriétaire Google Cloud. Les permissions sont attribuées par rôle, outil, environnement et durée.
-
-### 22.3 Architecture de l'environnement IA
-
-L'environnement doit être composé de modules indépendants reliés par des contrats d'outils explicites :
-
-1. **Orchestrateur central** : comprend l'objectif, lit le contexte du projet, découpe le travail, établit les dépendances, attribue les tâches et suit les livraisons.
-2. **Registre des agents** : spécialité, version, modèle/fournisseur, outils autorisés, périmètre de fichiers, quotas, état, responsable et niveau d'approbation.
-3. **Registre de connaissance** : index des fichiers, symboles, schémas, API, décisions, issues, PR, migrations et preuves de tests, avec liens vers les sources d'origine.
-4. **Planificateur** : graphe de tâches, priorités, dépendances, échéances, critères d'acceptation et détection des tâches bloquées.
-5. **File d'exécution** : tâches atomiques avec identifiant, verrou/lease, propriétaire, idempotence, expiration, reprise et déduplication.
-6. **Passerelle d'outils** : connecteurs GitHub, terminal de sandbox, tests, Supabase, Cloudflare, Google Cloud, navigateur et services externes ; chaque outil applique ses propres autorisations.
-7. **Environnements isolés** : espaces de travail reproductibles par tâche/branche, dépendances verrouillées, réseau sortant limité et absence d'accès implicite aux bases de production.
-8. **Contrôle qualité indépendant** : agent ou étape distincte qui relit les changements, exécute les tests et vérifie les critères sans se fier à l'auto-déclaration de l'agent auteur.
-9. **Journal d'audit** : historique horodaté des demandes, décisions, outils appelés, fichiers modifiés, résultats, validations, erreurs et approbations.
-10. **Tableau de pilotage OWNER** : état en temps réel, tâches en attente/en cours/bloquées/terminées, agents actifs, dépendances, coûts, erreurs, diff, preuves et demandes d'approbation.
-
-### 22.4 Équipe d'agents spécialisés
-
-L'orchestrateur doit pouvoir activer les spécialistes suivants, sans chevauchement de propriété sur les mêmes fichiers :
-
-| Agent | Responsabilité principale |
-|---|---|
-| CZ-ARCHITECT | Architecture globale, cartographie, dépendances et simplification |
-| CZ-FRONTEND | React, Vite, UX, accessibilité et responsive |
-| CZ-BACKEND | APIs, Edge Functions, logique métier et intégrations |
-| CZ-DATABASE | PostgreSQL, Supabase, migrations, RLS, RPC et performances |
-| CZ-SECURITY | IAM, authentification, autorisations, secrets, menaces et audit |
-| CZ-TELEGRAM | Bot, Mini App, validation d'identité et parcours Telegram |
-| CZ-IA | Agents, modèles, prompts, RAG, outils et évaluation |
-| CZ-DEVOPS | GitHub Actions, environnements, Cloudflare, Google Cloud et rollback |
-| CZ-TEST | Tests unitaires, intégration, sécurité, charge et non-régression |
-| CZ-PRODUCT | Cahier des charges, règles métier, portefeuille et expérience |
-| CZ-COMPLIANCE | RGPD, paiements, KYC/AML, âge, jeu responsable et conformité territoriale |
-| CZ-REVIEWER | Revue indépendante, vérification des preuves et décision GO/NO-GO |
-
-Les agents peuvent travailler en parallèle sur des tâches indépendantes. Avant de modifier un fichier, ils doivent réserver son périmètre. En cas de conflit, l'orchestrateur suspend les écritures concurrentes, compare les changements et attribue un propriétaire unique. Les agents communiquent par tâches structurées, rapports courts et références de fichiers, pas par modifications simultanées non coordonnées.
-
-### 22.5 Capacité à terminer les tâches
-
-Une tâche n'est pas considérée terminée parce qu'un agent a généré du code ou annoncé un succès. Elle doit suivre le cycle :
-
-1. découvrir et lire le contexte réel ;
-2. définir le résultat attendu et les critères de réussite ;
-3. identifier les dépendances, risques et fichiers concernés ;
-4. réserver le périmètre et créer une branche dédiée ;
-5. exécuter le travail dans l'environnement autorisé ;
-6. lancer les tests réellement disponibles ;
-7. faire relire le diff par un agent indépendant ;
-8. corriger les défauts détectés ;
-9. produire une PR ou un livrable traçable ;
-10. vérifier les contrôles CI et les approbations ;
-11. clôturer la tâche avec preuves, limites restantes et prochaine dépendance.
-
-Les tâches impossibles à terminer sans accès, secret, compte de test, budget, contrat fournisseur ou décision humaine doivent passer en état « bloquée » avec une explication précise et l'action requise. L'agent ne doit jamais inventer un résultat de test ou une intégration.
-
-### 22.6 Utilisation de modèles et limites des plateformes
-
-Le projet peut disposer de son propre runtime d'agents, indépendant de l'interface ChatGPT, avec une couche d'abstraction permettant de sélectionner des modèles et fournisseurs compatibles. Cela permet d'exécuter des tâches dans les environnements CASH ZONE, de conserver leur état, de planifier des travaux et d'utiliser les outils connectés selon les autorisations.
-
-Cette architecture ne doit pas chercher à contourner les protections, les limites d'utilisation, les quotas, les contrôles de sécurité ou les conditions contractuelles de ChatGPT ou d'un fournisseur de modèles. Elle doit gérer proprement les quotas et coûts : limites par agent et utilisateur, budgets journaliers/mensuels, estimation avant tâche, arrêt automatique en cas de dépassement, temporisation, reprise contrôlée et possibilité de changer de fournisseur lorsque cela est autorisé. Aucun coût payant ou abonnement ne doit être engagé sans accord explicite du propriétaire.
-
-Les clés API restent côté serveur dans le gestionnaire de secrets. Les prompts et données transmis à un fournisseur doivent être minimisés et respecter la confidentialité, les conditions du fournisseur et les règles de conservation configurées.
-
-### 22.7 Actions soumises à approbation
-
-Approbation OWNER explicite obligatoire avant :
-- fusion dans main, suppression de branche ou modification de règles de protection ;
-- déploiement Cloudflare, Google Cloud, Supabase ou publication publique ;
-- migration ou modification du schéma de production ;
-- changement de rôle, privilège, politique RLS ou secret ;
-- opération sur compte, solde, transaction, récompense, retrait ou paiement ;
-- activation d'un fournisseur payant, augmentation de budget ou achat ;
-- activation d'une fonction de jeu réel, de paiement réel ou de collecte de données sensibles.
-
-Les opérations de lecture, d'analyse, de génération de rapports, de tests locaux et de correction sur branche dédiée peuvent être automatisées dans les limites définies. Les approbations doivent être liées à un diff précis, un environnement précis et une durée limitée ; toute modification du diff invalide l'approbation précédente.
-
-### 22.8 Interface graphique de pilotage et de personnalisation
-
-L'OWNER doit disposer d'une interface de gestion fonctionnelle, et non d'un simple visualiseur. Elle doit permettre :
-- créer, activer, suspendre et configurer les agents ;
-- choisir les modèles/fournisseurs autorisés et définir les budgets/quotas ;
-- attribuer les outils et permissions par agent ;
-- créer, prioriser, répartir, relancer et annuler les tâches ;
-- consulter les dépendances, verrous, conflits, journaux et résultats ;
-- visualiser les fichiers proposés, diffs et résultats de tests ;
-- approuver ou refuser les opérations sensibles ;
-- configurer les règles d'orchestration et les critères de validation ;
-- consulter les coûts, temps d'exécution, taux de réussite et erreurs ;
-- exporter les rapports et retrouver les preuves associées.
-
-Chaque contrôle doit être relié à une vraie action backend sécurisée. Aucun bouton décoratif ou indicateur non connecté ne doit être présenté comme opérationnel.
-
-### 22.9 Critères d'acceptation de l'environnement IA
-
-L'environnement IA ne sera déclaré opérationnel qu'après démonstration reproductible des points suivants :
-
-1. indexation de l'ensemble des fichiers et documents du dépôt, avec indication des éléments ignorés ou non accessibles ;
-2. recherche transversale par question, fichier, fonction, table, API, issue et décision ;
-3. lecture des branches, PR, commits, issues et résultats CI ;
-4. accès aux outils connectés avec permissions séparées par agent ;
-5. création de plusieurs tâches indépendantes et exécution parallèle sans conflit de fichiers ;
-6. verrouillage, reprise après interruption, idempotence et déduplication des tâches ;
-7. création d'une branche, modification limitée, tests et PR sans toucher à main ;
-8. revue indépendante du diff et des résultats de tests ;
-9. journal complet des actions et approbations ;
-10. démonstration qu'un agent non autorisé ne peut ni lire les secrets ni écrire en production ;
-11. budgets/quotas appliqués, arrêt sur dépassement et absence de facturation non approuvée ;
-12. interface OWNER reliée à de vraies fonctions de gestion ;
-13. fonctionnement dégradé documenté en cas de panne d'un modèle, d'un connecteur ou d'un fournisseur ;
-14. aucun résultat annoncé comme validé sans preuve consultable.
-
-### 22.10 État et ordre de réalisation
-
-Ce besoin est une exigence cible nouvelle ; il ne signifie pas que tous les agents, connecteurs ou droits sont déjà actifs. L'orchestration documentaire et les tâches GitHub existantes constituent le point de départ, pas une preuve d'autonomie complète.
-
-Ordre de livraison :
-- **IA-P0** : inventaire des outils réellement disponibles, modèle de permissions, registre des agents, journal d'audit et protection des secrets ;
-- **IA-P1** : indexation complète du dépôt et des documents, graphe de dépendances, orchestrateur et file de tâches ;
-- **IA-P2** : sandbox de code, exécution tests, branches/PR, revue indépendante et reprise des tâches ;
-- **IA-P3** : connecteurs Supabase/Cloudflare/Google Cloud en lecture seule, puis actions contrôlées par approbation ;
-- **IA-P4** : interface OWNER interactive, budgets, observabilité et évaluation continue ;
-- **IA-P5** : automatisation progressive des tâches répétitives après preuves de sécurité et de fiabilité.
-
-Tant que les critères d'acceptation ne sont pas démontrés, l'environnement doit afficher clairement « en construction » ou « partiellement opérationnel ».
+- protection contre rétrogradation ou suspension OWNER par un administrateur ordinaire.
+
+Aucune modification de solde ou de rôle ne doit être effectuée directement par l'IA : utiliser des fonctions métier serveur contrôlées et auditées.
+
+## 10. Retraits et paiements
+
+- Demande de retrait, montant, destination, statut et historique.
+- Statuts : demandé, contrôles, accepté, refusé, paiement en cours, payé, échoué/annulé.
+- Contrôle du solde disponible, limites, anti-double demande et conformité.
+- Approbation OWNER distincte de l'exécution effective du paiement.
+- Référence prestataire et preuve de transfert nécessaires pour le statut payé.
+- Rapprochement, litige et correction traçables.
+
+La décision antérieure « les deux » pour les modes de retrait est conservée, mais les deux moyens précis, seuils, frais et délais ne sont pas encore verrouillés. Aucun paiement réel ne doit être simulé. Activation conditionnée au prestataire, contrat, conformité, KYC/AML si applicable et tests.
+
+## 11. Jeux et poker
+
+### Poker gratuit
+- Texas Hold'em multijoueur, tables publiques/privées, invitations, temps réel, historique, classements et statistiques.
+- Jetons fictifs dédiés, sans valeur monétaire, non convertibles et non retirables.
+- Contrôles serveur contre collusion, triche, rejeu et incohérences d'état.
+
+### Poker réel et autres jeux de casino
+- Désactivés par défaut.
+- Aucun lancement sans avis juridique spécialisé, opérateur/fournisseur autorisé, validation par territoire, géoblocage, KYC/AML, protection des mineurs, jeu responsable, auto-exclusion, limites et paiements conformes.
+- Le poker et les autres jeux de casino font l'objet de validations distinctes ; ne pas assimiler une démo ou un adaptateur à un fournisseur agréé.
+
+## 12. Contremaître, agents IA et mémoire
+
+- Le Contremaître répartit et supervise les tâches entre agents spécialistes selon leurs compétences et permissions.
+- Chaque agent possède identité, mission, périmètre, outils, permissions, quotas, mémoire et journal.
+- Les assistants héritent uniquement des permissions explicitement accordées.
+- Coordination, audits croisés, détection de régression, priorités, verrous, reprises et rapports.
+- Propositions automatiques possibles ; aucune modification sensible de production autonome.
+- Toute action sur comptes, rôles, soldes, retraits, secrets, données ou déploiement exige le contrôle et l'approbation adaptés.
+- Ne pas prétendre qu'un agent travaille en arrière-plan si son worker et son ordonnanceur ne sont pas prouvés actifs.
+- Mémoire privée OWNER et mémoire agent cloisonnées ; conservation, export et suppression documentés.
+- Blomp est un stockage de fichiers, jamais le moteur IA ni la base transactionnelle.
+- Multi-comptes Blomp uniquement après validation S3, chiffrement, quotas, droits, coûts nuls et restauration ; aucun secret dans le navigateur.
+
+## 13. Liaison CENTRAL BLUMP
+
+- CASH ZONE et CENTRAL BLUMP restent deux projets indépendants avec dépôts, backends, identités, rôles, secrets et données séparés.
+- Liaison uniquement via interfaces/API Supabase explicitement autorisées.
+- Authentification, autorisation minimale, validation des données, journalisation et révocation obligatoires.
+- Aucun accès direct aux tables internes de l'autre projet, aucun partage de clé privilégiée, session ou compte implicite.
+- Tests contractuels et d'isolation avant toute activation.
+
+## 14. Architecture, données et sécurité
+
+- Frontend React + Vite pour la Telegram Mini App.
+- GitHub `lekmask/Cash-zone` : code, migrations, documentation et tests.
+- Supabase existant : Auth, PostgreSQL, fonctions métier, RLS, ledger, permissions et Edge Functions.
+- Cloudflare Worker/Assets : rôle d'hébergement à confirmer avant toute bascule ; préserver l'existant.
+- GitHub Pages/Vercel : environnements ou secours à clarifier ; un seul domaine canonique de production.
+- Blomp : stockage objet uniquement, après recette.
+
+Exigences de sécurité :
+- RLS sur toutes les tables exposées ; tests multi-utilisateurs.
+- Audit individuel de chaque fonction `SECURITY DEFINER`, `search_path`, grants et droits d'exécution.
+- Secrets uniquement côté serveur/coffre sécurisé ; aucun secret dans Git, logs, bundle client ou variables `VITE_*`.
+- validation serveur, limitation de débit, idempotence, anti-rejeu et journal d'audit.
+- migrations ordonnées, réconciliées entre dépôt et historique distant ; aucune migration destructive sans plan de restauration.
+- sauvegarde chiffrée et restauration effectivement testée.
+- minimisation, rétention, export et suppression des données selon RGPD ; politique de confidentialité et conditions d'utilisation.
+- aucune donnée personnelle ou financière superflue dans les journaux.
+
+## 15. Déploiement, coûts et exploitation
+
+- Pull requests et prévisualisations avant fusion.
+- Vérifier le commit exact réellement déployé.
+- Tests obligatoires avant production ; environnements et variables séparés.
+- URLs de redirection Auth explicitement autorisées pour chaque environnement.
+- Production protégée, rollback documenté et vérifié.
+- Aucun déploiement automatique non testé.
+- Quotas et coûts suivis ; arrêt sûr à l'approche des limites gratuites.
+- Aucun nouveau projet Supabase, service payant ou abonnement pour contourner un problème sans accord OWNER explicite.
+- Ne pas confondre HTTP 200, build réussi ou statut READY avec recette fonctionnelle.
+
+## 16. Tests et critères d'acceptation
+
+La réactivation générale exige des preuves datées pour :
+1. installation reproductible, build propre et contrôles statiques ;
+2. tests unitaires, intégration et non-régression ;
+3. Telegram Mini App réellement lancée depuis le bot ;
+4. inscription, confirmation, connexion, session, récupération et déconnexion ;
+5. connexion OWNER, MFA/AAL2 et refus d'accès USER ;
+6. isolation de deux comptes et tests RLS ;
+7. missions : soumission, décision, crédit unique ;
+8. vidéos : callback partenaire vérifié ou module clairement désactivé ;
+9. roue : configuration, tirage serveur et crédit unique ;
+10. parrainage : attribution et commission calculées une seule fois ;
+11. wallets : opérations atomiques, ledger et rapprochement ;
+12. retraits : contrôles, statuts et preuve de paiement, sans paiement simulé ;
+13. poker gratuit : cohérence multijoueur et séparation des jetons ;
+14. poker réel / jeux : verrouillés tant que les validations ne sont pas obtenues ;
+15. agents OWNER : permissions, MFA, worker, scheduler, tâches, journal et confirmations ;
+16. Blomp : stockage aller-retour, intégrité, quotas, suppression récupérable et restauration ;
+17. liaison CENTRAL BLUMP : authentification, autorisation et isolation ;
+18. absence de secrets dans le dépôt et le bundle ;
+19. tests iPhone et Android réels dans Telegram ;
+20. sauvegarde restaurée en environnement isolé ;
+21. Preview du commit attendu et tests de fumée ;
+22. production seulement après approbation de recette OWNER.
+
+## 17. État de réalisation et registre des tâches — relevé documentaire du 7 décembre 2026
+
+Les statuts ci-dessous sont basés sur les documents et PR consultés ; ils ne remplacent pas une nouvelle lecture des environnements au moment de la livraison.
+
+### Socle et documentation
+- Cahier des charges initial et addendum de périmètre : documentés ; le présent document consolide les contradictions.
+- Carte projet et audit technique : présents dans le dépôt.
+- Registre de 100 tâches P0 à P3 : proposé dans la PR #360, encore en brouillon au relevé consulté.
+- Contrat du centre de commande : PR documentaire #362 à utiliser comme référence ; PR #361 a été fermée comme doublon.
+- Roue et documentation antérieure : annoncées fusionnées dans les relevés précédents ; refaire la vérification du commit de production avant de conclure à la livraison.
+
+### Sécurité et données
+- PR #358 : idempotence retraits/achats et durcissement de validations ; CI rapportée réussie (16 fichiers pgTAP, 184 assertions) sur le HEAD décrit dans la PR ; PR encore ouverte/brouillon au dernier relevé.
+- PR #359 : garde UI contre doubles soumissions, dépend de #358 ; ouverte/brouillon.
+- PR #346 : rapprochement migrations locales/distantes ; documente 62 versions dans l'historique Supabase, 59 dans le snapshot et 3 versions distantes absentes du snapshot ; 11 migrations locales non appariées à analyser. PR ouverte/brouillon.
+- PR #331 : gel de la structure canonique d'orchestration et vérifications de permissions ; dossier en brouillon. Les migrations de production qu'elle décrit sont indiquées comme déjà appliquées ; ne pas les rejouer.
+- PR #342 : contrôles scheduler et identifiants de rejeu ; dépendances et ledger scheduler distant encore bloquants ; ouverte/brouillon.
+- 16 tables RLS sans politiques et 32 fonctions `SECURITY DEFINER` ont été signalées dans un audit antérieur comme nécessitant une revue individuelle ; ne pas considérer ce chantier clos sans rapport de contrôle à jour.
+
+### Mobile, Telegram et publication
+- PR #363 : tests automatisés MOB-003/004/005 et workflow CI ; Run 47612783085 rapporté SUCCESS.
+- Tests physiques iPhone SE et iPhone 13 : non vérifiés au relevé de la PR #363.
+- Auth staging : aucun environnement isolé créé ; plan Free Supabase et quotas empêchent de présumer qu'un staging hébergé est disponible gratuitement.
+- Bot, URL BotFather, initData et lancement réel Telegram : à valider de bout en bout.
+- Domaine canonique, commit de production, déploiement Cloudflare/Vercel et rollback : à confirmer par preuve de déploiement et test réel.
+
+### Blomp et agents
+- PR #354 : leases distribués et tombstones Blomp ; CI/concurrence multi-transaction et opérations S3 réelles encore à valider ; PR ouverte/brouillon et dépendante de #353.
+- Le stockage Blomp ne doit pas être déclaré connecté tant qu'un test réel PUT/GET/DELETE/restauration autorisé n'a pas été effectué.
+- Le registre IA contient des entrées et permissions, mais leur nombre ne prouve pas que tous les agents sont actifs.
+- Le scheduler doit rester bloqué tant que ses dépendances et validations ne sont pas établies.
+
+### Modules commerciaux et réglementés
+- Missions, roue, wallets et parrainage : structures et code présents selon les audits ; recette de bout en bout à fournir.
+- Vidéos rémunérées/PPC : partenaire, contrat, postback et rapprochement à confirmer ; sinon désactivés.
+- Retraits : module à tester ; aucun paiement réel à annoncer sans prestataire et preuve.
+- Poker gratuit : à recetter ; mode argent réel verrouillé.
+- Cartes cadeaux : hors périmètre utilisateur ; préserver les tables, fonctions, migrations et historiques pendant le retrait réversible des interfaces.
+- Pronostics IA et assistant USER : gelés, non exposés.
+- Poker réel et autres jeux : non activés.
+
+## 18. Décisions restant à verrouiller avant activation métier
+
+1. Sens exact et unités du ratio FREE/POKER 2:1.
+2. Taux de parrainage et base de calcul.
+3. Définition comptable détaillée des revenus bruts éligibles au bonus OWNER 30 %.
+4. Les deux moyens de retrait retenus, seuils, frais, délais et prestataire.
+5. Cadence et règles d'affichage de la roue.
+6. Contrat et partenaire vidéo/publicité.
+7. Cadre juridique, opérateur et territoires du poker réel et de chaque autre jeu.
+8. Politique de rétention, export et suppression de la mémoire IA.
+9. Rôle exact de chaque environnement de publication et domaine canonique.
+10. Budget : toute dépense supplémentaire doit faire l'objet d'une autorisation explicite préalable ; cible actuelle 0 €.
+
+## 19. Règles de changement et définition du « terminé »
+
+- Toute modification commence par un audit des dépendances et un diff relu.
+- Préserver comptes, profils, soldes, wallets, transactions, rôles, permissions, paramètres, tâches, journaux, fichiers et historiques.
+- Aucun `DROP`, `TRUNCATE`, purge, reset, changement de rôle, ajustement de solde, création de compte fournisseur ou migration de production sans autorisation explicite distincte.
+- Toute suppression d'interface doit être réversible et ne pas supprimer les données ou migrations historiques.
+- Toute opération sensible doit être atomique, idempotente, journalisée et réconciliable.
+- Les tâches sont réparties et supervisées par le Contremaître ; les spécialistes rendent leurs preuves et le Contremaître consolide.
+- Une tâche n'est « terminée » que si le résultat est vérifiable : commit/PR fusionnée si nécessaire, CI réussie, configuration prouvée, test de bout en bout réussi et, pour la production, preuve du commit déployé et recette OWNER.
+- Aucun déploiement, merge, paiement, migration ou suppression n'est implicitement autorisé par ce document.
+
+**Définition de livraison :** CASH ZONE est déclaré prêt uniquement lorsque l'OWNER peut se connecter, que Telegram Mini App fonctionne sur appareil réel, que les parcours autorisés passent les tests, que les données et permissions sont cohérentes, que les sauvegardes sont restaurables et que les modules indisponibles restent verrouillés et clairement signalés.
+
+---
+
+**Documents de référence :**
+- [Décisions de périmètre du 5 décembre 2026](./DECISIONS-PERIMETRE-2026-12-05.md)
+- [Périmètre validé et audit préalable des retraits](./PERIMETRE-VALIDÉ-2026-12-05.md)
+- [Carte du projet](./PROJECT-MAP.md)
+- [Cahier des charges CLOUD V2 — référence technique historique à aligner](./CAHIER-DES-CHARGES-CLOUD-V2.md)
