@@ -43,6 +43,9 @@ Deno.serve(async request => {
   } catch {
     return reply(400, { error: "Invalid JSON." }, headers);
   }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return reply(400, { error: "Invalid request body." }, headers);
+  }
 
   const user = createClient(url, publishable, {
     auth: { autoRefreshToken: false, persistSession: false },
