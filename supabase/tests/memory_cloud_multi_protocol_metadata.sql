@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(15);
 
 select extensions.ok(
   exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
@@ -71,5 +71,22 @@ select extensions.ok(
   'existing owner-scoped routing foreign key is preserved'
 );
 
+select extensions.ok(
+  exists (select 1 from pg_constraint where conrelid='public.memory_storage_objects'::regclass
+    and conname='memory_storage_objects_account_provider_fkey'),
+  'object provider must match its referenced storage account'
+);
+select extensions.ok(
+  exists (select 1 from pg_constraint where conrelid='public.memory_storage_audit'::regclass
+    and conname='memory_storage_audit_account_provider_fkey'),
+  'audit provider must match its referenced storage account'
+);
+select extensions.ok(
+  exists (select 1 from pg_indexes where schemaname='public'
+    and indexname='memory_storage_objects_account_object_key_key')
+  and exists (select 1 from pg_indexes where schemaname='public'
+    and indexname='memory_storage_objects_legacy_provider_object_key_key'),
+  'object uniqueness is scoped to account while preserving legacy rows'
+);
 select * from extensions.finish();
 rollback;
