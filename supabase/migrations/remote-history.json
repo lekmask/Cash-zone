@@ -3,7 +3,7 @@
   "project_name": "cash-zone",
   "captured_at": "2026-12-10",
   "source": "Live Supabase migration history read via connected project",
-  "note": "Snapshot refreshed 2026-12-10 from live project gsybqmxspsuvtypmhtwr. 68 remote versions. Explicit local_file aliases are filename mappings, not cryptographic SQL checksum proofs. Six newly applied production migrations are mapped to their reviewed source files (including the four additive orchestration/lease/category migrations, the scheduler replay ledger, and the missing-poker-wallet guard). 5 local SQL files remain intentionally pending and must not be pushed automatically: 20261203080000_owner_research_worker.sql, 20261203120000_offerwall_gg_rewards.sql, 20261204170000_owner_rpc_require_aal2.sql, 20261205280000_reconcile_agent_manifest_registry.sql, 20261206010000_ayet_chargeback_idempotency.sql.",
+  "note": "The 15 previously aliased SQL files now use the exact 14-digit versions in the live Supabase migration history, matching Supabase CLI and Preview version comparisons. Five genuinely pending local migrations remain intentionally un-applied. SQL bodies are unchanged; this is a filename/history reconciliation, not a cryptographic checksum comparison.",
   "migrations": [
     {
       "version": "20261130193623",
@@ -199,8 +199,7 @@
     },
     {
       "version": "20261205003455",
-      "name": "secure_wheel_randomness_20261205",
-      "local_file": "20261205010000_secure_wheel_randomness.sql"
+      "name": "secure_wheel_randomness_20261205"
     },
     {
       "version": "20261205004230",
@@ -212,43 +211,35 @@
     },
     {
       "version": "20261205010637",
-      "name": "blomp_multi_account_manager_20261205",
-      "local_file": "20261205020000_blomp_multi_account_manager.sql"
+      "name": "blomp_multi_account_manager_20261205"
     },
     {
       "version": "20261205020928",
-      "name": "user_assistant_quota_20261205",
-      "local_file": "20261205030000_user_assistant_quota.sql"
+      "name": "user_assistant_quota_20261205"
     },
     {
       "version": "20261205020930",
-      "name": "prediction_runs_history_20261205",
-      "local_file": "20261205030100_prediction_runs_history.sql"
+      "name": "prediction_runs_history_20261205"
     },
     {
       "version": "20261205151628",
-      "name": "complete_user_profiles_022",
-      "local_file": "20261205090000_022_complete_user_profiles.sql"
+      "name": "complete_user_profiles_022"
     },
     {
       "version": "20261205160854",
-      "name": "owner_architecture_live_config",
-      "local_file": "20261205170000_owner_architecture_live_config.sql"
+      "name": "owner_architecture_live_config"
     },
     {
       "version": "20261205161642",
-      "name": "assistant_cloud_history",
-      "local_file": "20261205170100_assistant_cloud_history.sql"
+      "name": "assistant_cloud_history"
     },
     {
       "version": "20261205162536",
-      "name": "assistant_foreman_chat",
-      "local_file": "20261205180000_assistant_foreman_chat.sql"
+      "name": "assistant_foreman_chat"
     },
     {
       "version": "20261205165504",
-      "name": "enable_rls_scoped_realtime_sync",
-      "local_file": "20261205190000_enable_rls_scoped_realtime_sync.sql"
+      "name": "enable_rls_scoped_realtime_sync"
     },
     {
       "version": "20261205234948",
@@ -265,33 +256,27 @@
     },
     {
       "version": "20261210044319",
-      "name": "guard_missing_poker_wallet_20261210",
-      "local_file": "20261205270000_guard_missing_poker_wallet.sql"
+      "name": "guard_missing_poker_wallet_20261210"
     },
     {
       "version": "20261210060816",
-      "name": "owner_agent_scheduler_run_ledger_20261210",
-      "local_file": "20261204193000_owner_agent_scheduler_run_ledger.sql"
+      "name": "owner_agent_scheduler_run_ledger_20261210"
     },
     {
       "version": "20261210060857",
-      "name": "align_owner_task_categories_20261210",
-      "local_file": "20261205200000_align_owner_task_categories.sql"
+      "name": "align_owner_task_categories_20261210"
     },
     {
       "version": "20261210060859",
-      "name": "harden_owner_agent_lease_nulls_20261210",
-      "local_file": "20261205210000_harden_owner_agent_lease_nulls.sql"
+      "name": "harden_owner_agent_lease_nulls_20261210"
     },
     {
       "version": "20261210060901",
-      "name": "owner_agent_orchestration_runtime_20261210",
-      "local_file": "20261205240000_owner_agent_orchestration_runtime.sql"
+      "name": "owner_agent_orchestration_runtime_20261210"
     },
     {
       "version": "20261210060902",
-      "name": "owner_task_transitions_20261210",
-      "local_file": "20261205250000_owner_task_transitions.sql"
+      "name": "owner_task_transitions_20261210"
     }
   ]
 }
