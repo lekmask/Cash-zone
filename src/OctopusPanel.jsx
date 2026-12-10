@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, AudioLines, Bot, ChevronDown, Mic, MicOff, RefreshCw, Send, ShieldCheck, Volume2, Wifi } from "lucide-react";
 import "./octopus-panel.css";
+import { detectVoiceCapabilities, resolveVoiceMode } from "./octopus/voice-capabilities.js";
 
 const gateway = "octopus-gateway";
 const newId = () => window.crypto?.randomUUID?.() || null;
@@ -22,8 +23,10 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
   const [memoryStatus, setMemoryStatus] = useState(null);
   const listRef = useRef(null);
   const recognitionRef = useRef(null);
-  const speechAvailable = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
-  const speechOutputAvailable = typeof window !== "undefined" && "speechSynthesis" in window;
+  const voiceCapabilities = detectVoiceCapabilities();
+  const speechAvailable = voiceCapabilities.speechInput;
+  const speechOutputAvailable = voiceCapabilities.speechOutput;
+  const resolvedVoiceMode = resolveVoiceMode(voiceMode, voiceCapabilities);
 
   const invoke = useCallback(async body => {
     if (!supabase || !session?.user?.id) throw new Error("Session OWNER indisponible.");
@@ -317,7 +320,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
           <textarea value={draft} onChange={event => setDraft(event.target.value)} placeholder="Écris à Octopus…" rows={2} maxLength={12000}/>
           <div className="octopus-composer-actions">
             <label>Voix
-              <select value={voiceMode} onChange={event => { setVoiceMode(event.target.value); setVoiceNotice(event.target.value === "advanced" ? "Mode hybride : réponses via le routeur IA gratuit autorisé et lecture vocale du navigateur. La conversation audio temps réel n’est pas encore intégrée." : event.target.value === "local" ? "Mode navigateur : dictée et lecture vocale selon les fonctions et autorisations de cet appareil." : "Mode automatique : utilisation des fonctions vocales disponibles dans le navigateur."); }}>
+              <select value={voiceMode} onChange={event => { setVoiceMode(event.target.value); const selected = resolveVoiceMode(event.target.value, voiceCapabilities); setVoiceNotice(selected.reason === "ADVANCED_TRANSPORT_NOT_CONFIGURED" ? "Voix avancée indisponible : aucun transport audio temps réel n’est configuré. Bascule vers les fonctions vocales du navigateur, sans service payant." : selected.mode === "text" ? "Aucune API vocale compatible détectée. Le chat texte reste disponible." : event.target.value === "local" ? "Mode navigateur : dictée et lecture vocale selon les fonctions et autorisations de cet appareil." : "Mode automatique : utilisation des fonctions vocales disponibles dans le navigateur."); }}>
                 <option value="auto">Automatique</option><option value="local">Voix du navigateur</option><option value="advanced">IA gratuite + voix du navigateur</option>
               </select>
             </label>
@@ -331,7 +334,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
 
       <aside className="octopus-side">
         <section><span className="octopus-side-icon"><ShieldCheck size={17}/></span><b>Gouvernance OWNER</b><p>Session vérifiée côté serveur. Les commandes sensibles restent bloquées sans approbation explicite.</p></section>
-        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Dictée et synthèse via les fonctions vocales du navigateur, selon sa compatibilité et ses autorisations. La conversation vocale temps réel reste à intégrer. Le connecteur Blomp S3 existant est consulté en lecture seule ; la cible FTP/SFTP choisie reste à intégrer, sans écriture.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
+        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Dictée et synthèse via les fonctions vocales du navigateur, selon sa compatibilité et ses autorisations. La conversation vocale temps réel reste à intégrer. Le connecteur Blomp S3 existant est consulté en lecture seule ; la cible FTP/SFTP choisie reste à intégrer, sans écriture.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"} · Mode actif : {resolvedVoiceMode.mode === "advanced" ? "avancé" : resolvedVoiceMode.mode === "local" ? "navigateur" : "texte"}</small></section>
         <section><span className="octopus-side-icon"><Bot size={17}/></span><b>Écosystème IA</b><p>Les agents internes seront raccordés via une passerelle contrôlée. Aucun accès automatique aux autres fils ChatGPT.</p></section>
       </aside>
     </div>
