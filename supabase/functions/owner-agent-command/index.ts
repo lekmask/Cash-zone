@@ -1,11 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { hasRecentAal2 } from "../_shared/owner-mfa.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 
 type Json = Record<string, unknown>;
 const CATEGORIES = new Set(["CONTENU", "APPARENCE", "ERREUR", "FONCTIONNALITE", "GENERAL"]);
-const DEVICES = new Set(["iphone-se", "iphone-13", "unknown"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const publishableKey = () => {
@@ -62,7 +61,7 @@ Deno.serve(async request => {
     .select("role").eq("id", auth.user.id).maybeSingle();
   if (profileError) return response(503, { error: "Contrôle OWNER indisponible." }, headers);
   if (profile?.role !== "OWNER") return response(403, { error: "Accès réservé à OWNER." }, headers);
-  if (!hasAal2(token)) return response(403, {
+  if (!hasRecentAal2(token)) return response(403, {
     code: "OWNER_MFA_REQUIRED", error: "Une session OWNER AAL2 récente est requise."
   }, headers);
 
@@ -77,7 +76,7 @@ Deno.serve(async request => {
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const category = typeof body.category === "string" ? body.category.toUpperCase() : "";
-    const device = DEVICES.has(body.source_device) ? body.source_device : "unknown";
+    const device = "unknown"; // Client labels are untrusted until a server-enrolled device identity exists.
     const agentKey = typeof body.agent_key === "string" ? body.agent_key : "owner-control-agent";
     if (!UUID.test(requestId) || title.length < 2 || title.length > 160
       || prompt.length < 5 || prompt.length > 5000 || !CATEGORIES.has(category)
@@ -133,14 +132,13 @@ Deno.serve(async request => {
     }
 
     const { data: queued, error: queueError } = await admin.from("owner_agent_messages")
-      .select("id,body,metadata")
+      .select("id,body,metadata,task_id")
       .eq("owner_id", ownerId)
       .eq("channel_key", "foreman")
       .eq("sender_key", "owner")
       .eq("recipient_key", "owner-control-agent")
       .eq("message_type", "TASK")
       .eq("status", "QUEUED")
-      .is("task_id", null)
       .order("created_at", { ascending: true })
       .limit(20);
     if (queueError) return response(503, { error: "La file des anciens messages est indisponible." }, headers);
@@ -148,31 +146,37 @@ Deno.serve(async request => {
     const bridged: string[] = [];
     let failed = 0;
     for (const message of queued || []) {
-      const prompt = typeof message.body === "string" ? message.body.trim() : "";
-      if (prompt.length < 5 || prompt.length > 5000) { failed++; continue; }
-      const metadata = message.metadata && typeof message.metadata === "object" ? message.metadata as Json : {};
-      const sourceDevice = typeof metadata.source_device === "string" && DEVICES.has(metadata.source_device) ? metadata.source_device : "unknown";
-      const { data, error } = await admin.rpc("owner_agent_owner_submit_task", {
-        p_owner_id: ownerId,
-        p_actor_user_id: auth.user.id,
-        p_request_id: message.id,
-        p_title: prompt.slice(0, 160),
-        p_prompt: prompt,
-        p_category: "GENERAL",
-        p_agent_key: "owner-control-agent",
-        p_source_device: sourceDevice
-      });
-      if (error) {
-        console.error("Queued OWNER message bridge failed.", error.code || "unknown");
-        failed++;
-        continue;
+      let taskId = typeof message.task_id === "string" ? message.task_id : "";
+      if (taskId) {
+        // Reconcile legacy messages already linked to a task; never create a duplicate task.
+        const { data: linkedTask, error: linkedTaskError } = await admin.from("owner_agent_tasks")
+          .select("id").eq("id", taskId).eq("owner_id", ownerId).maybeSingle();
+        if (linkedTaskError || !linkedTask?.id) { failed++; continue; }
+      } else {
+        const prompt = typeof message.body === "string" ? message.body.trim() : "";
+        if (prompt.length < 5 || prompt.length > 5000) { failed++; continue; }
+        const { data, error } = await admin.rpc("owner_agent_owner_submit_task", {
+          p_owner_id: ownerId,
+          p_actor_user_id: auth.user.id,
+          p_request_id: message.id,
+          p_title: prompt.slice(0, 160),
+          p_prompt: prompt,
+          p_category: "GENERAL",
+          p_agent_key: "owner-control-agent",
+          p_source_device: "unknown"
+        });
+        if (error) {
+          console.error("Queued OWNER message bridge failed.", error.code || "unknown");
+          failed++;
+          continue;
+        }
+        const task = Array.isArray(data) ? data[0] : data;
+        if (!task?.id) { failed++; continue; }
+        taskId = task.id;
       }
-      const task = Array.isArray(data) ? data[0] : data;
-      if (!task?.id) { failed++; continue; }
 
       const { data: updated, error: updateError } = await admin.from("owner_agent_messages")
         .update({
-          task_id: task.id,
           status: "DELIVERED",
           processed_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
@@ -180,23 +184,23 @@ Deno.serve(async request => {
         .eq("id", message.id)
         .eq("owner_id", ownerId)
         .eq("status", "QUEUED")
-        .is("task_id", null)
+        .eq("task_id", taskId)
         .select("id")
         .maybeSingle();
       if (updateError) {
-        console.error("Queued OWNER message link could not be finalized.", updateError.code || "unknown");
+        console.error("Queued OWNER message status could not be finalized.", updateError.code || "unknown");
         failed++;
         continue;
       }
       if (updated?.id) {
-        bridged.push(task.id);
+        bridged.push(taskId);
       } else {
         const { data: existing, error: verifyError } = await admin.from("owner_agent_messages")
-          .select("task_id")
+          .select("task_id,status")
           .eq("id", message.id)
           .eq("owner_id", ownerId)
           .maybeSingle();
-        if (!verifyError && existing?.task_id === task.id) bridged.push(task.id);
+        if (!verifyError && existing?.task_id === taskId && existing?.status === "DELIVERED") bridged.push(taskId);
         else failed++;
       }
     }
@@ -224,7 +228,7 @@ Deno.serve(async request => {
     const taskId = typeof body.task_id === "string" ? body.task_id : "";
     const expectedStatus = typeof body.expected_status === "string" ? body.expected_status : "";
     const nextStatus = typeof body.next_status === "string" ? body.next_status : "";
-    const device = DEVICES.has(body.source_device) ? body.source_device : "unknown";
+    const device = "unknown";
     if (!UUID.test(taskId)
       || !((expectedStatus === "REQUESTED" && nextStatus === "CANCELLED")
         || (expectedStatus === "FAILED" && nextStatus === "REQUESTED"))) {
