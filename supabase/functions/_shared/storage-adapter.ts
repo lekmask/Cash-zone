@@ -5,8 +5,8 @@
  * resolution, metadata indexing, routing and audit remain outside this interface.
  * No concrete SFTP/FTPS implementation is enabled by this contract.
  */
-export type StorageProtocol = "s3" | "sftp" | "ftps";
-export type StorageProvider = "blomp_s3" | "sftp" | "ftps";
+export type StorageProtocol = "s3" | "swift" | "sftp" | "ftps";
+export type StorageProvider = "blomp_s3" | "blomp_swift" | "sftp" | "ftps";
 
 export type StorageCapabilities = {
   read: boolean;
