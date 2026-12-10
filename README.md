@@ -1,6 +1,6 @@
 # Cash-zone
 
-**Accès actuellement pris en charge :** CASH ZONE est accessible uniquement via la Telegram Mini App `@Czfr65bot` ([ouvrir l’application](https://t.me/Czfr65bot?startapp)). Le site web autonome et les applications iOS/Android sont reportés ; les documents d’architecture multiplateforme décrivent une cible future, pas des accès actuellement publiés.
+**Décision OWNER du 10 décembre 2026 :** les deux bots Telegram `@Agent_cashbot` et `@Czfr65bot` sont retenus pour CASH ZONE. Ils doivent ouvrir la même Mini App et le même backend, sans créer de comptes, portefeuilles ou règles métier séparés. Leur configuration BotFather, leurs jetons et leur authentification multi-bot restent à valider avant activation. L'accès web autonome et les applications iOS/Android restent des livrables distincts à vérifier ; ne pas les déclarer publiés sans recette réelle.
 
 Architecture multiplateforme (Web + Telegram Mini App + iOS/Android) : [docs/MULTIPLATFORM-ARCHITECTURE.md](./docs/MULTIPLATFORM-ARCHITECTURE.md).
 
