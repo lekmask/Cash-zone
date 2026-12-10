@@ -54,7 +54,7 @@ select extensions.ok(
   'conversion RPC remains SECURITY DEFINER with a pinned search_path'
 );
 
-select * from extensions.finish();
+
 
 
 -- Runtime fixtures: one account deliberately lacks POKER; another has both wallets.
@@ -157,3 +157,5 @@ where id in (
   '00000000-0000-4000-8000-00000000a203',
   '00000000-0000-4000-8000-00000000a204'
 );
+
+select * from extensions.finish();
