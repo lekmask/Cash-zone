@@ -76,3 +76,8 @@ test("history endpoint returns the newest 200 events in chronological order", ()
   assert.match(gatewaySource, /order\("created_at", \{ ascending: false \}\)[\s\S]*?order\("id", \{ ascending: false \}\)\.limit\(200\)/);
   assert.match(gatewaySource, /items: \(data \|\| \[\]\)\.reverse\(\)/);
 });
+
+test("gateway rejects JSON null, arrays and primitive request bodies before property access", () => {
+  assert.match(gatewaySource, /if \(!body \|\| typeof body !== "object" \|\| Array\.isArray\(body\)\)/);
+  assert.match(gatewaySource, /Invalid request body/);
+});
