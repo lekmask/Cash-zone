@@ -6,6 +6,7 @@ const migration = await readFile("supabase/migrations/20261210010000_octopus_sha
 const config = await readFile("supabase/config.jsonc", "utf8");
 const gateway = await readFile("supabase/functions/octopus-gateway/index.ts", "utf8");
 const panel = await readFile("src/OctopusPanel.jsx", "utf8");
+const provider = await readFile("supabase/functions/_shared/ai-provider.js", "utf8");
 
 test("OCTOPUS schema is additive and uses a single canonical identity per owner", () => {
   assert.match(migration, /create table if not exists public\.octopus_conversations/);
@@ -35,4 +36,14 @@ test("browser UI only submits OWNER messages through the gateway", () => {
   assert.match(panel, /get_or_create/);
   assert.match(panel, /history/);
   assert.match(panel, /Le moteur de réponse IA sera raccordé/);
+});
+
+test("OCTOPUS replies use the shared free-only provider router and permission gate", () => {
+  assert.match(gateway, /generateFreeAI/);
+  assert.match(gateway, /requireAgentPermission/);
+  assert.match(gateway, /body\.action === "respond"/);
+  assert.match(provider, /AI_ZERO_SPEND_CONFIRMED/);
+  assert.match(provider, /AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED/);
+  assert.match(provider, /model\.endsWith\(":free"\)/);
+  assert.match(provider, /Aucun secours payant n'a été appelé/);
 });
