@@ -113,3 +113,24 @@ La règle produit reste **gratuit en priorité**. Les modèles payants doivent r
 12. Activer la 2FA du compte Cloudflare et décider si un domaine personnalisé doit être rattaché.
 
 Cette liste ne peut pas être cochée à la place du propriétaire : elle exige l'accès aux comptes externes, les contrats ou les confirmations du fournisseur. Elle ne contient aucune valeur secrète.
+
+## 10. Addendum — Render historique (vérification du 10 décembre 2026)
+
+Le workspace Render `Carat's workspace` contient un service web `Cash-zone` (région Frankfurt, offre Free), URL `https://cash-zone-gn32.onrender.com`, associé à `https://github.com/krs93bangbang-lab/Cash-zone`, branche `main`. Le déploiement automatique sur commit est activé.
+
+### Résultats de la réconciliation
+
+- Le dépôt Render `krs93bangbang-lab/Cash-zone` n'est pas accessible avec le compte GitHub actuellement connecté : l'API GitHub renvoie 404 et la liste des dépôts accessibles pour cet ancien propriétaire est vide. Cela ne permet pas de conclure que le dépôt a été supprimé ; il peut être privé, déplacé ou relever d'un autre compte/autorisation.
+- Le dernier déploiement Render observé est `dep-dc5jdjr3t69s73aff4e0`, état `live`, déclenché par le commit `759bd05c4d6c6741ebeeed42f87bcd1a6c758e6f` (« Delete Public/Public.html »), daté du 28 novembre 2026. Ce SHA n'existe pas dans le dépôt canonique `lekmask/Cash-zone` (la recherche de commit renvoie 422 « No commit found »).
+- Le service Render utilise `npm install` comme commande de build et `npm start` comme commande de démarrage. Le `package.json` de la branche `main` canonique consultée ne définit aucun script `start` ; il définit Vite et `npm run build`. Le dépôt canonique possède un `index.html` à la racine qui charge `/src/main.jsx`.
+- Les journaux Render précédemment inspectés signalent une erreur `ENOENT` sur `/opt/render/project/src/public/index.html`. Ce chemin ne correspond pas au point d'entrée racine du dépôt canonique.
+- Le service Render est donc une publication historique séparée, non réconciliée avec la source de vérité actuelle. Son état Render « live » ne prouve pas que son application répond correctement.
+
+### Garde-fous et actions en attente
+
+1. Ne pas fusionner, copier ou pousser du code entre l'ancien dépôt et le dépôt canonique tant que l'ancien historique n'est pas récupéré et comparé.
+2. Ne pas changer le dépôt lié, les commandes, les variables, l'auto-déploiement ou le service Render dans cette phase de lecture seule.
+3. Récupérer l'accès à l'ancien dépôt ou une archive/export fiable (avec historique Git si possible), puis comparer les arbres, commits, migrations et éventuels secrets sans jamais afficher ces derniers.
+4. Après comparaison, décider explicitement si Render doit être conservé comme environnement historique, converti en prévisualisation ou retiré. Toute modification ou désactivation d'auto-déploiement exige une procédure séparée et une validation avant exécution.
+
+Aucune modification distante Render, aucun déploiement, aucune migration, aucune modification de secret ou de configuration n'a été effectuée pendant cet audit.
