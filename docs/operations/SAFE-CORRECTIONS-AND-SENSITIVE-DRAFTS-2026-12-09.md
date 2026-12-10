@@ -640,3 +640,13 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - Plusieurs déploiements historiques `READY` sont présents, dont un rollback candidate avec métadonnées Git absentes. Aucun rollback, alias change, Git reconnect, ou déploiement ne doit être tenté sur cette base insuffisante.
 - Le périmètre accessible étant le bon, aucune action de consentement supplémentaire n'est requise pour lire les déploiements. Les tentatives sur l'autre équipe ont retourné Team not found et ne sont pas pertinentes pour le projet accessible.
 
+
+
+## Vérification de l'état réellement déployé — Telegram et CENTRAL BLUMP
+
+- Supabase CASH ZONE `telegram-auth` est toujours en version 20 et lit uniquement `TELEGRAM_BOT_TOKEN`; il ne sélectionne pas encore de token distinct par bot.
+- Supabase CASH ZONE `link-owner-telegram` est toujours en version 6 et lit également le token historique unique.
+- Le code multi-bot de la PR #393 n'est donc pas actif en production. La PR a passé Quality checks, Secret scan et build/artefact Pages; l'étape de publication Pages est SKIPPED sur son workflow. PR #393 reste brouillon/non fusionnée.
+- Le commentaire de revue sur le parcours de liaison OWNER est enregistré, mais aucune revue indépendante n'est présente et aucun fil inline n'a été ouvert.
+- CENTRAL-BLUMP : PR #12 (garde serveur AAL2), PR #22 (parcours TOTP UI) et PR #23 (tests Supabase locaux) restent toutes ouvertes, en brouillon et non fusionnées. CI de #12 et #22 SUCCESS; le workflow local de #23 SUCCESS (pgTAP 21/21 selon le job étendu validé). Aucun facteur TOTP réel ni Edge Function hébergée modifiés.
+- L'état déployé et les PR restent séparés : ne pas annoncer BOTH Telegram ou MFA CENTRAL BLUMP comme activés avant intégration, secrets/URLs configurés par OWNER et recette réelle.
