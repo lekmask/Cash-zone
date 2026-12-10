@@ -331,7 +331,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
 
       <aside className="octopus-side">
         <section><span className="octopus-side-icon"><ShieldCheck size={17}/></span><b>Gouvernance OWNER</b><p>Session vérifiée côté serveur. Les commandes sensibles restent bloquées sans approbation explicite.</p></section>
-        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Dictée et synthèse via les fonctions vocales du navigateur, selon sa compatibilité et ses autorisations. Le statut Blomp est consulté en lecture seule ; les écritures mémoire restent régies par les verrous OWNER.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
+        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Dictée et synthèse via les fonctions vocales du navigateur, selon sa compatibilité et ses autorisations. La conversation vocale temps réel reste à intégrer. Le statut Blomp est consulté en lecture seule ; les écritures mémoire restent régies par les verrous OWNER.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
         <section><span className="octopus-side-icon"><Bot size={17}/></span><b>Écosystème IA</b><p>Les agents internes seront raccordés via une passerelle contrôlée. Aucun accès automatique aux autres fils ChatGPT.</p></section>
       </aside>
     </div>
