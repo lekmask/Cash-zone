@@ -429,7 +429,6 @@ export default function OwnerStudio() {
           prompt,
           category: taskCategory,
           agent_key: "owner-control-agent",
-          source_device: "unknown"
         }
       });
       if (error) throw error;
@@ -459,7 +458,6 @@ export default function OwnerStudio() {
           task_id: task.id,
           expected_status: task.status,
           next_status: nextStatus,
-          source_device: "unknown"
         }
       });
       if (error) throw error;
