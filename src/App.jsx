@@ -257,8 +257,9 @@ const getLaunchReferralCode = () => {
 };
 
 const getTelegramBotId = () => {
-  const requestedBotId = new URLSearchParams(window.location.search).get("botId");
-  return requestedBotId === "agent_cashbot" ? "agent_cashbot" : "czfr65bot";
+  // Preserve unknown values so the server rejects them instead of silently
+  // downgrading an invalid bot selector to the legacy bot.
+  return new URLSearchParams(window.location.search).get("botId") || undefined;
 };
 
 const getReferralUrl = referralCode => {
