@@ -37,3 +37,16 @@ test("agent manifest rejects unknown fields instead of accepting hidden metadata
   assert.equal(validateAgentManifest({ ...valid, endpoint: "https://example.invalid" }).code, "UNKNOWN_MANIFEST_FIELD");
   assert.equal(validateAgentManifest({ ...valid, custom: { command: "run" } }).code, "UNKNOWN_MANIFEST_FIELD");
 });
+
+test("observe-only agents cannot declare write capabilities or scopes", () => {
+  assert.equal(validateAgentManifest({ ...valid, capabilities: ["memory_write"] }).code, "OBSERVE_ONLY_WRITE_PERMISSION_FORBIDDEN");
+  assert.equal(validateAgentManifest({ ...valid, scopes: ["repo:write"] }).code, "OBSERVE_ONLY_WRITE_PERMISSION_FORBIDDEN");
+  assert.equal(validateAgentManifest({ ...valid, scopes: ["conversation:append"] }).code, "OBSERVE_ONLY_WRITE_PERMISSION_FORBIDDEN");
+});
+
+test("inactive agents remain non-executable even when an owner later reviews write scopes", () => {
+  const result = validateAgentManifest({ ...valid, state: "INACTIVE", capabilities: ["memory_write"], scopes: ["memory:write"] });
+  assert.equal(result.ok, true);
+  assert.equal(result.value.state, "INACTIVE");
+  assert.equal(result.value.ownerApprovalRequired, true);
+});
