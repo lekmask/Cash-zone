@@ -598,3 +598,34 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 
 - La liste des équipes accessibles confirme l'équipe `krs93bangbang-8237` (ID `team_y4VErCDL5eAUwwCXARmwhmhK`).
 - Un lien de consentement valide 10 minutes a été généré pour cette équipe. L'approbation doit être faite par l'utilisateur dans le navigateur; l'accès n'est pas encore accordé et l'audit des déploiements reste en attente.
+
+
+## Audit approfondi — sécurité SQL et portefeuille (10 décembre 2026)
+
+### CASH ZONE — fonctions SECURITY DEFINER
+
+- Relecture des définitions SQL et des privilèges : les 35 fonctions `SECURITY DEFINER` exécutables par `authenticated` ont un `search_path` fixé et ne sont pas exécutables par `anon`.
+- `is_owner()` vérifie le membre OWNER actif et le claim JWT `aal2`. `configure_wheel` et `owner_adjust_wallet` appellent ce garde-fou; la vérification AAL2 est donc indirecte mais présente.
+- Les RPC de conversion FREE/POKER et d'entrée aux tables Poker ne sont pas des RPC OWNER; elles vérifient la session utilisateur. Les protections de juridiction/KYC/âge s'appliquent à l'entrée Poker réel.
+- Le contrôle des tables de portefeuille confirme une contrainte unique `(user_id,wallet_type)`, un solde non négatif et les trois types FREE/POKER/REWARD. Le trigger `handle_new_user` crée les trois portefeuilles à la création d'un compte.
+
+### Défaut fail-closed potentiel identifié — conversion FREE vers POKER
+
+- La fonction déployée verrouille FREE puis recherche POKER, mais ne vérifie pas explicitement que la ligne POKER existe avant de débiter FREE.
+- Si une ligne POKER manque (état incohérent/historique), l'UPDATE POKER peut toucher zéro ligne tandis que le journal est inséré; `transactions.balance_after` est nullable. Le trigger crée normalement cette ligne, mais le cas anormal doit échouer sans mouvement.
+- Proposition préparée dans `docs/proposals/convert-free-to-poker-fail-closed/` (README + SQL candidat). Le SQL candidat vérifie la destination avant toute écriture. Il est volontairement hors de `supabase/migrations/`.
+- La précision de conversion doit encore être décidée : `numeric(20,6)` peut arrondir la moitié d'un nombre impair de micro-unités (ex. 0.000001 FREE). Ne pas choisir un arrondi métier sans validation OWNER.
+- Tests isolés obligatoires : portefeuille cible absent, source absente, solde insuffisant, conversion valide, concurrence et montants limites. Aucune fonction appelée, aucun solde lu individuellement/modifié et aucun changement distant.
+
+### CENTRAL BLUMP — isolement du schéma privé
+
+- Lecture des privilèges de schéma : `blump_private` ne donne USAGE ni à `anon` ni à `authenticated`; le schéma `public` reste utilisable par les rôles API.
+- Les seuls droits de table directs observés pour `authenticated` concernent SELECT sur `blump_assistant_conversations` et `blump_assistant_messages`; aucune attribution directe de table à `anon` n'a été retournée.
+- Les 5 avertissements `SECURITY DEFINER` doivent rester évalués fonction par fonction; ne pas créer de policies larges sur le schéma privé.
+
+### CI du registre — nouveau head
+
+- Head PR #390 : `ff313f1b399c0ddcf193831c5fcbc201a9d622a7`.
+- Les workflows Quality checks, Secret scan, build d'artefact Pages et revue automatisée ont été déclenchés et sont encore en cours au relevé.
+- L'étape de publication Pages ne doit pas être exécutée pour cette PR documentaire.
+- PR #390 reste ouverte, en brouillon et non fusionnée.
