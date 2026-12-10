@@ -43,6 +43,7 @@ import {
   Workflow
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import { resolveTelegramBotId } from "./telegram-bot-id.js";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
@@ -256,10 +257,7 @@ const getLaunchReferralCode = () => {
   return telegramReferral?.[1] || null;
 };
 
-const getTelegramBotId = () => {
-  const requestedBotId = new URLSearchParams(window.location.search).get("botId");
-  return requestedBotId === "agent_cashbot" ? "agent_cashbot" : "czfr65bot";
-};
+const getTelegramBotId = () => resolveTelegramBotId(window.location.search);
 
 const getReferralUrl = referralCode => {
   const telegram = window.Telegram?.WebApp;
