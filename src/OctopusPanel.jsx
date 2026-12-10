@@ -256,12 +256,12 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
     status: { icon: Wifi, title: "Passerelle", detail: conversationId ? "Conversation initialisée" : "En attente" },
     memory: {
       icon: Activity,
-      title: "Mémoire Blomp",
+      title: "Blomp · connecteur existant",
       detail: memoryStatus?.unavailable ? "Statut indisponible · aucune écriture lancée"
         : memoryStatus ? (memoryStatus.blomp?.configured
-          ? `Blomp configuré · ${memoryStatus.accounts_count || 0} compte(s) actif(s) · ${memoryStatus.uploads_enabled ? "écritures autorisées" : "écritures verrouillées"}`
-          : "Aucun compte Blomp actif détecté")
-        : "Vérification du stockage…" 
+          ? `Connecteur S3 compatible · ${memoryStatus.accounts_count || 0} compte(s) actif(s) · cible FTP/SFTP à intégrer`
+          : "Aucun compte Blomp S3 actif détecté")
+        : "Lecture du connecteur S3 existant…" 
     },
     agents: { icon: Bot, title: "Agents", detail: "Inactifs · autorisation OWNER" }
   };
@@ -331,7 +331,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
 
       <aside className="octopus-side">
         <section><span className="octopus-side-icon"><ShieldCheck size={17}/></span><b>Gouvernance OWNER</b><p>Session vérifiée côté serveur. Les commandes sensibles restent bloquées sans approbation explicite.</p></section>
-        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Dictée et synthèse via les fonctions vocales du navigateur, selon sa compatibilité et ses autorisations. La conversation vocale temps réel reste à intégrer. Le statut Blomp est consulté en lecture seule ; les écritures mémoire restent régies par les verrous OWNER.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
+        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Dictée et synthèse via les fonctions vocales du navigateur, selon sa compatibilité et ses autorisations. La conversation vocale temps réel reste à intégrer. Le connecteur Blomp S3 existant est consulté en lecture seule ; la cible FTP/SFTP choisie reste à intégrer, sans écriture.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
         <section><span className="octopus-side-icon"><Bot size={17}/></span><b>Écosystème IA</b><p>Les agents internes seront raccordés via une passerelle contrôlée. Aucun accès automatique aux autres fils ChatGPT.</p></section>
       </aside>
     </div>
