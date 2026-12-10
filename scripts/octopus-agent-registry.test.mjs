@@ -31,3 +31,8 @@ test("agent manifest cannot smuggle executable endpoints or handlers", () => {
 test("agent manifest cannot activate itself", () => {
   assert.equal(validateAgentManifest({ ...valid, state: "ACTIVE" }).code, "ACTIVATION_REQUIRES_OWNER_GATE");
 });
+
+test("agent manifest rejects unknown fields instead of accepting hidden metadata", () => {
+  assert.equal(validateAgentManifest({ ...valid, endpoint: "https://example.invalid" }).code, "UNKNOWN_MANIFEST_FIELD");
+  assert.equal(validateAgentManifest({ ...valid, custom: { command: "run" } }).code, "UNKNOWN_MANIFEST_FIELD");
+});
