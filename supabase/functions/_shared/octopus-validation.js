@@ -39,3 +39,25 @@ export function validateOctopusAppend(body, authenticatedUserId) {
     }
   };
 }
+
+
+const WIDGET_KEYS = Object.freeze(["status", "memory", "agents"]);
+export function validateOctopusLayout(layout) {
+  if (!layout || typeof layout !== "object" || Array.isArray(layout)) return { ok: false, code: "INVALID_LAYOUT" };
+  if (!Array.isArray(layout.order) || layout.order.length !== WIDGET_KEYS.length
+    || new Set(layout.order).size !== WIDGET_KEYS.length
+    || !layout.order.every(key => WIDGET_KEYS.includes(key))) {
+    return { ok: false, code: "INVALID_WIDGET_ORDER" };
+  }
+  if (!layout.visible || typeof layout.visible !== "object" || Array.isArray(layout.visible)
+    || !WIDGET_KEYS.every(key => typeof layout.visible[key] === "boolean")) {
+    return { ok: false, code: "INVALID_WIDGET_VISIBILITY" };
+  }
+  return {
+    ok: true,
+    value: {
+      order: [...layout.order],
+      visible: Object.fromEntries(WIDGET_KEYS.map(key => [key, layout.visible[key]]))
+    }
+  };
+}
