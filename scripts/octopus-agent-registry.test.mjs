@@ -23,9 +23,10 @@ test("agent manifest rejects unknown scopes and capabilities", () => {
   assert.equal(validateAgentManifest({ ...valid, capabilities: ["shell"] }).code, "INVALID_CAPABILITIES");
 });
 
-test("agent manifest cannot smuggle executable endpoints or handlers", () => {
-  assert.equal(validateAgentManifest({ ...valid, endpoint: "https://example.invalid/run" }).code, "REMOTE_EXECUTION_FIELDS_FORBIDDEN");
-  assert.equal(validateAgentManifest({ ...valid, execute: "run arbitrary tool" }).code, "REMOTE_EXECUTION_FIELDS_FORBIDDEN");
+test("agent manifest rejects executable endpoints and handlers as unknown fields", () => {
+  assert.equal(validateAgentManifest({ ...valid, endpoint: "https://example.invalid/run" }).code, "UNKNOWN_MANIFEST_FIELD");
+  assert.equal(validateAgentManifest({ ...valid, execute: "run arbitrary tool" }).code, "UNKNOWN_MANIFEST_FIELD");
+  assert.equal(validateAgentManifest({ ...valid, handler: "run" }).code, "UNKNOWN_MANIFEST_FIELD");
 });
 
 test("agent manifest cannot activate itself", () => {
