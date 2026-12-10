@@ -146,7 +146,7 @@ Brancher les deux surfaces, puis effectuer les tests de sécurité, build, tests
 - Contrat d'événements et de prévalidation des actions côté client.
 - Schéma SQL additif préparé pour une conversation canonique `octopus_owner` par compte utilisateur, avec événements append-only.
 - RLS activée ; lecture limitée à la ligne du propriétaire authentifié ; écritures réservées au rôle serveur.
-- Edge Function `octopus-gateway` : vérification du JWT, du rôle OWNER, d'une MFA AAL2 récente et du compte OWNER canonique ; création/récupération de conversation, lecture d'historique et ajout idempotent de messages OWNER.
+- Edge Function `octopus-gateway` : vérification du JWT, du rôle OWNER, d'une MFA AAL2 récente et du compte OWNER canonique ; création/récupération de conversation, lecture d'historique, ajout idempotent de messages OWNER et génération de réponses via le routeur partagé `generateFreeAI` avec contrôle de permission `models.select`.
 - Les clients ne peuvent pas forger des événements assistant ou agent ; ceux-ci sont réservés à une future passerelle serveur distincte.
 - Entrées OCTOPUS ajoutées à CASH ZONE et à Owner Studio ; les deux appellent la même conversation serveur.
 - Interface initiale responsive, saisie texte, contrôles vocaux locaux conditionnels et widgets d'état configurables dans l'interface.
@@ -155,14 +155,14 @@ Brancher les deux surfaces, puis effectuer les tests de sécurité, build, tests
 - 5 tests du contrat de messages et de prévalidation : réussis.
 - 5 tests de validation des messages de la passerelle : réussis.
 - Ces tests portent sur les modules JavaScript copiés dans un environnement Node local ; ils ne constituent pas une compilation complète du dépôt ni un test Edge Function en environnement Supabase.
-- 4 tests statiques supplémentaires de schéma/RLS/passerelle ont été ajoutés au dépôt et intégrés à la CI ; ils ne sont pas encore exécutés sur GitHub.
+- 5 tests statiques supplémentaires de schéma/RLS/passerelle/routeur gratuit ont été ajoutés au dépôt et intégrés à la CI ; ils ne sont pas encore exécutés sur GitHub.
 
 ### Non réalisé / non validé
 - Migration SQL non appliquée ; schéma distant non modifié.
 - Edge Function non déployée ; aucune invocation réelle.
 - Build Vite complet et suite CI du dépôt non exécutés.
 - Conversation partagée non démontrée entre deux appareils.
-- Réponse générée par un modèle IA non raccordée : l'interface enregistre les messages, mais n'invente pas de réponse.
+- Route de réponse IA raccordée au routeur gratuit partagé (Groq avec confirmation zéro dépense, OpenRouter `:free`, Cloudflare avec garde zéro dépense, ou Ollama avec tunnel autorisé) ; aucun fallback payant. Le fonctionnement réel reste non vérifié tant que la configuration fournisseur n'a pas été auditée et la fonction déployée.
 - Mémoire longue durée Blomp/Supabase non raccordée à OCTOPUS.
 - Voix locale dépendante du navigateur/appareil ; reconnaissance vocale non garantie sur iOS. Voix avancée non configurée.
 - Widgets déplaçables/redimensionnables et persistance cross-device non encore livrés.
