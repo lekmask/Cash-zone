@@ -650,3 +650,27 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - Le commentaire de revue sur le parcours de liaison OWNER est enregistré, mais aucune revue indépendante n'est présente et aucun fil inline n'a été ouvert.
 - CENTRAL-BLUMP : PR #12 (garde serveur AAL2), PR #22 (parcours TOTP UI) et PR #23 (tests Supabase locaux) restent toutes ouvertes, en brouillon et non fusionnées. CI de #12 et #22 SUCCESS; le workflow local de #23 SUCCESS (pgTAP 21/21 selon le job étendu validé). Aucun facteur TOTP réel ni Edge Function hébergée modifiés.
 - L'état déployé et les PR restent séparés : ne pas annoncer BOTH Telegram ou MFA CENTRAL BLUMP comme activés avant intégration, secrets/URLs configurés par OWNER et recette réelle.
+
+
+## Correction de la réconciliation portefeuille — migration canonique retrouvée
+
+- Le dépôt principal contient déjà la migration locale `supabase/migrations/20261205270000_guard_missing_poker_wallet.sql`. Elle verrouille FREE et POKER, vérifie explicitement l'existence de POKER avant les UPDATE et lève une exception sinon. Elle ne touche aucune ligne de portefeuille lors de son application (remplacement de définition RPC seulement).
+- Cette migration est l'une des 11 migrations locales absentes de l'historique distant. La fonction distante lue en lecture seule ne contient pas encore le garde-fou. L'écart est donc une migration en attente, pas un correctif inexistant.
+- Le test `supabase/tests/p0_owner_security_regressions.sql` contient déjà une assertion statique pour ce garde-fou.
+- Ajout complémentaire sur la branche de PR #390 : `supabase/tests/wallet_conversion_fail_closed.sql`, test pgTAP runtime isolé couvrant POKER absent, FREE absent, solde insuffisant et conversion 2:1. Le workflow `Supabase local migration test` est déclenché par les changements sous `supabase/tests/**`.
+- L'ancien SQL candidat dans `docs/proposals/convert-free-to-poker-fail-closed/` est marqué supersédé et interdit d'application pour éviter toute duplication de migration.
+- Le ratio 2:1 sur une précision à six décimales peut arrondir les fractions de micro-unité ; aucune nouvelle règle métier n'est imposée. L'arrondi doit être explicitement revu avant évolution de la précision.
+- Aucun changement sur la base hébergée, aucun solde touché, aucune migration appliquée.
+
+## Telegram BOTH — tests croisés ajoutés
+
+- Sur la branche de PR #393, le sélecteur frontend conserve désormais les valeurs `botId` inconnues afin que le serveur les refuse au lieu de les convertir silencieusement en bot historique.
+- Ajout d'un test HMAC : initData signée par le bot A acceptée par A et rejetée par le bot B.
+- Le nouveau head PR #393 est `157290c476454be03a009a6e5022afa2a6391bd6`. Quality checks et Secret scan SUCCESS ; build de vérification Pages SUCCESS ; job Publish Pages SKIPPED. PR toujours brouillon, non fusionnée et non déployée.
+- Les secrets BotFather/Supabase et la recette sur les deux applications Telegram restent à la charge de l'OWNER ; aucun secret n'a été lu ou modifié.
+
+## Render — diagnostic complémentaire
+
+- Le service démarre bien `npm start` puis `node server.js` et journalise `CASH ZONE lancé sur le port 10000`.
+- Le déploiement actuellement live est toujours celui du 28 novembre, commit `759bd05c` (« Delete Public/Public.html »).
+- Aucun log de requête HTTP 503 ni événement d'échec n'est retourné dans la fenêtre consultée. Le dépôt Render configuré reste `krs93bangbang-lab/Cash-zone`, non retrouvé dans les dépôts accessibles à l'intégration GitHub. Ne pas reconnecter ni modifier ce service sans confirmer la propriété du dépôt.
