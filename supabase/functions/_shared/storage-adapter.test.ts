@@ -30,14 +30,14 @@ class FakeEncryptedAdapter implements EncryptedStorageAdapter {
     this.lastPut = ciphertext.slice();
     return { key, sizeBytes: ciphertext.byteLength };
   }
-  async getEncryptedObject(): Promise<Uint8Array> { return this.lastPut?.slice() ?? new Uint8Array(); }
+  async getEncryptedObject(_key: string): Promise<Uint8Array> { return this.lastPut?.slice() ?? new Uint8Array(); }
   async statObject(key: string): Promise<StorageObjectStat> {
     return { key, sizeBytes: this.lastPut?.byteLength ?? 0 };
   }
-  async listObjects(): Promise<StorageListPage> {
+  async listObjects(_prefix: string, _cursor?: string | null): Promise<StorageListPage> {
     return { objects: [], nextCursor: null };
   }
-  async deleteObject(): Promise<void> { this.lastPut = null; }
+  async deleteObject(_key: string): Promise<void> { this.lastPut = null; }
   async close(): Promise<void> { this.closed = true; }
 }
 
