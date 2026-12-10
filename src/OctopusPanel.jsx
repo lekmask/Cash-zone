@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, AudioLines, Bot, ChevronDown, Mic, MicOff, RefreshCw, Send, ShieldCheck, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { Activity, AudioLines, Bot, ChevronDown, Mic, MicOff, RefreshCw, Send, ShieldCheck, Volume2, Wifi } from "lucide-react";
 import "./octopus-panel.css";
 
 const gateway = "octopus-gateway";
