@@ -234,3 +234,36 @@ Le contrôle Git Vercel retourne :
 La cause la plus probable de `git_info_fail` est donc une liaison GitHub absente ou non autorisée dans l'équipe Vercel, et non une erreur de code de l'application. La réparation doit passer par la reconnexion/autorisation de l'intégration GitHub dans Vercel, avec accès explicite aux dépôts `lekmask/Cash-zone` et `lekmask/CENTRAL-BLUMP`, puis par un déploiement de prévisualisation contrôlé. Ne pas créer de projet Vercel doublon et ne pas promouvoir en production pour contourner ce défaut.
 
 Aucune liaison Vercel n'a été créée ou modifiée par cet audit.
+
+
+## 13. Revue des Edge Functions et des points d'entrée — 10 décembre 2026
+
+### Inventaire à jour
+
+Le relevé Supabase courant confirme :
+- CASH ZONE : 16 Edge Functions actives.
+- CENTRAL BLOMP : 3 Edge Functions actives, dont le nouveau `blomp-storage-manager` (v1), en plus de `central-assistant` et `claim-owner-invite`.
+
+Les quatre fonctions CASH ZONE avec `verify_jwt=false` ont été contrôlées dans leur code :
+- `telegram-auth` : vérifie cryptographiquement le `initData` Telegram et contrôle les associations OWNER avant de réutiliser un compte OWNER existant.
+- `link-owner-telegram` : vérifie le jeton Supabase avec `getUser`, le rôle OWNER, AAL2 et le `initData` signé par Telegram.
+- `ayet-rewards` : callback serveur GET, signature HMAC AYET, comparaison sûre, validation de l'adslot, de l'identifiant utilisateur et de l'idempotence déléguée à la RPC.
+- `owner-architecture-inspector` : accès OWNER par session vérifiée + AAL2 ; branche CI alternative par clé d'ingestion dédiée. Le flag serveur `OWNER_AGENT_ENABLED` doit être activé pour répondre.
+
+Ces quatre fonctions n'ont donc pas été classées comme vulnérables uniquement à cause de `verify_jwt=false` : elles appliquent leur propre mécanisme d'authentification/signature. Cela reste une revue de code ciblée, pas un audit de pénétration.
+
+### CENTRAL BLOMP : stockage
+
+Le nouveau `blomp-storage-manager` exige une session Supabase valide, un OWNER actif via `is_blump_owner()` et AAL2 avant les opérations de stockage. Les actions de test effectuent un aller-retour objet puis suppriment l'objet de contrôle ; elles ne doivent être lancées qu'après vérification de la configuration du compte de stockage et sur un compte/bucket de test autorisé.
+
+### IA CENTRAL BLOMP
+
+Le code `central-assistant` exige une configuration serveur indépendante `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` et limite actuellement les fournisseurs à Groq ou OpenRouter avec des modèles explicitement autorisés par la politique zéro dépense. La présence et la validité des valeurs de secrets n'ont pas été lues ni confirmées ; le code renvoie HTTP 503 si la configuration requise est absente ou non conforme. Le flux OWNER appelle `is_blump_owner()` ; la migration AAL2 préparée doit donc être testée avant toute activation de cette protection côté base.
+
+### Reconciliation migration — précision
+
+La comparaison des noms normalisés confirme, pour CASH ZONE, 63 migrations distantes : 53 correspondent exactement au couple version/nom local et 10 ont une version distante différente du fichier local correspondant. Dix fichiers locaux ne sont pas représentés par une migration distante de même nom : ils doivent être examinés séparément et ne doivent pas être appliqués automatiquement.
+
+Pour CENTRAL BLOMP, les 9 migrations distantes correspondent à 5 fichiers locaux par thème, mais avec des versions différentes ; quatre migrations distantes supplémentaires (`central_blump_indexes_and_agent_assistants_v1`, `central_blump_owner_identity_reservation`, `secure_owner_invites_server_only`, `add_atomic_owner_invite_claim`) n'ont pas de fichier local distinct correspondant. La migration locale `owner_memberships` correspond au thème distant `central_blump_owner_memberships_v1`, mais avec une version différente.
+
+La réconciliation correcte est donc basée sur le contenu SQL et l'historique, pas uniquement sur les horodatages ou le nombre de fichiers.
