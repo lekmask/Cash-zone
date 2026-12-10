@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateOctopusAppend, isUuid } from "../supabase/functions/_shared/octopus-validation.js";
+import { validateOctopusAppend, validateOctopusLayout, isUuid } from "../supabase/functions/_shared/octopus-validation.js";
 
 const userId = "a7a7a7a7-1111-4111-8111-a7a7a7a7a7a7";
 const eventId = "b8b8b8b8-2222-4222-8222-b8b8b8b8b8b8";
@@ -40,4 +40,22 @@ test("bounds metadata and rejects empty messages", () => {
   const many = Object.fromEntries(Array.from({ length: 13 }, (_, index) => ["k" + index, true]));
   assert.equal(validateOctopusAppend({ ...base, metadata: many }, userId).code, "INVALID_METADATA");
   assert.equal(validateOctopusAppend({ ...base, content: "  " }, userId).code, "INVALID_CONTENT");
+});
+
+test("validates a shared widget layout and rejects unknown widgets", () => {
+  const valid = validateOctopusLayout({
+    order: ["agents", "status", "memory"],
+    visible: { status: true, memory: false, agents: true }
+  });
+  assert.equal(valid.ok, true);
+  assert.deepEqual(valid.value.order, ["agents", "status", "memory"]);
+  assert.equal(valid.value.visible.memory, false);
+  assert.equal(validateOctopusLayout({
+    order: ["agents", "agents", "memory"],
+    visible: { status: true, memory: true, agents: true }
+  }).code, "INVALID_WIDGET_ORDER");
+  assert.equal(validateOctopusLayout({
+    order: ["agents", "status", "memory"],
+    visible: { status: true, memory: "yes", agents: true }
+  }).code, "INVALID_WIDGET_VISIBILITY");
 });
