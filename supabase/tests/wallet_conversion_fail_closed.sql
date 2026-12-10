@@ -3,7 +3,7 @@
 -- It creates and removes a synthetic Auth user; it never touches hosted balances.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(16);
+select extensions.plan(15);
 
 create temporary table wallet_conversion_test_users (
   id uuid primary key
@@ -118,7 +118,7 @@ select extensions.is(
 update public.wallets set balance = 10, updated_at = now()
 where user_id = (select id from wallet_conversion_test_users) and wallet_type = 'FREE';
 
-select lives_ok(
+select extensions.lives_ok(
   $query$ select public.convert_free_to_poker(4) $query$,
   'valid 4 FREE conversion completes'
 );
