@@ -287,9 +287,15 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
       icon: Activity,
       title: "Blomp · connecteur existant",
       detail: memoryStatus?.unavailable ? "Statut indisponible · aucune écriture lancée"
-        : memoryStatus ? (memoryStatus.blomp?.configured
-          ? `Connecteur S3 compatible · ${memoryStatus.accounts_count || 0} compte(s) actif(s) · cible FTP/SFTP à intégrer`
-          : "Aucun compte Blomp S3 actif détecté")
+        : memoryStatus ? [
+          memoryStatus.blomp?.configured
+            ? `Connecteur S3 compatible · ${memoryStatus.accounts_count || 0} compte(s) actif(s)`
+            : "Aucun compte Blomp S3 actif détecté",
+          `uploads ${memoryStatus.uploads_enabled ? "autorisés" : "verrouillés"}`,
+          `mémoire IA ${memoryStatus.ai_memory_writes_enabled ? "autorisée" : "verrouillée"}`,
+          memoryStatus.roundtrip_verified_at ? "aller-retour vérifié" : "aller-retour non vérifié",
+          "cible FTP/SFTP à intégrer"
+        ].join(" · ")
         : "Lecture du connecteur S3 existant…" 
     },
     agents: { icon: Bot, title: "Agents", detail: "Inactifs · autorisation OWNER" }
