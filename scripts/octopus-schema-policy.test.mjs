@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const migration = await readFile("supabase/migrations/20261210235959_octopus_shared_conversations.sql", "utf8");
 const config = await readFile("supabase/config.jsonc", "utf8");
 const gateway = await readFile("supabase/functions/octopus-gateway/index.ts", "utf8");
+const validation = await readFile("supabase/functions/_shared/octopus-validation.js", "utf8");
 const panel = await readFile("src/OctopusPanel.jsx", "utf8");
 const provider = await readFile("supabase/functions/_shared/ai-provider.js", "utf8");
 const storageAdapter = await readFile("supabase/functions/_shared/storage-adapter.ts", "utf8");
@@ -120,6 +121,6 @@ test("model generation is gated by server-side permission before provider invoca
 
 test("assistant and agent event types cannot be submitted through the browser append path", () => {
   assert.match(gateway, /validateOctopusAppend\(body, auth\.user\.id\)/);
-  assert.match(gateway, /event_type !== "USER_MESSAGE"/);
-  assert.match(gateway, /event_type: "USER_MESSAGE"/);
+  assert.match(validation, /body\.event_type !== "USER_MESSAGE"/);
+  assert.match(validation, /event_type: "USER_MESSAGE"/);
 });
