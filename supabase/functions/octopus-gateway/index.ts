@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasRecentAal2 } from "../_shared/owner-mfa.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
-import { validateOctopusAppend, isUuid } from "../_shared/octopus-validation.js";
+import { validateOctopusAppend, validateOctopusLayout, isUuid } from "../_shared/octopus-validation.js";
 import { generateFreeAI } from "../_shared/ai-provider.js";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 
@@ -123,6 +123,34 @@ Deno.serve(async request => {
         .eq("id", message.conversation_id).eq("owner_user_id", auth.user.id);
     }
     return reply(200, { ok: true, inserted: Boolean(data), event: data || null }, headers);
+  }
+
+  if (body.action === "layout_get") {
+    const { data, error } = await admin.from("octopus_widget_layouts")
+      .select("layout,updated_at").eq("owner_user_id", auth.user.id).maybeSingle();
+    if (error) return reply(503, { error: "Widget layout unavailable." }, headers);
+    return reply(200, {
+      ok: true,
+      layout: data?.layout || {
+        order: ["status", "memory", "agents"],
+        visible: { status: true, memory: true, agents: true }
+      },
+      updated_at: data?.updated_at || null
+    }, headers);
+  }
+
+  if (body.action === "layout_save") {
+    const checkedLayout = validateOctopusLayout(body.layout);
+    if ("code" in checkedLayout) return reply(400, { error: checkedLayout.code }, headers);
+    const { data, error } = await admin.from("octopus_widget_layouts")
+      .upsert({
+        owner_user_id: auth.user.id,
+        layout: checkedLayout.value,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "owner_user_id" })
+      .select("layout,updated_at").single();
+    if (error) return reply(503, { error: "Widget layout could not be saved." }, headers);
+    return reply(200, { ok: true, layout: data.layout, updated_at: data.updated_at }, headers);
   }
 
   if (body.action === "respond") {
