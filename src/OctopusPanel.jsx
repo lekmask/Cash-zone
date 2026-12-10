@@ -102,6 +102,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
       content, created_at: new Date().toISOString(), pending: true
     };
     setEvents(previous => [...previous, optimistic]);
+    let messageSaved = false;
     try {
       const responseEventId = newId();
       if (!responseEventId) throw new Error("Identifiant de réponse sécurisé indisponible.");
@@ -114,6 +115,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
         content,
         metadata: { client: "octopus-panel" }
       });
+      messageSaved = true;
       await loadHistory(conversationId);
       try {
         await invoke({
@@ -128,9 +130,13 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
       }
       await loadHistory(conversationId);
     } catch (reason) {
-      setEvents(previous => previous.filter(item => item.event_id !== eventId));
-      setDraft(content);
-      setError(reason?.message || "Enregistrement du message impossible.");
+      if (!messageSaved) {
+        setEvents(previous => previous.filter(item => item.event_id !== eventId));
+        setDraft(content);
+        setError(reason?.message || "Enregistrement du message impossible.");
+      } else {
+        setError("Ton message est enregistré, mais l'actualisation de la conversation a échoué : " + (reason?.message || "erreur inconnue."));
+      }
     } finally { setBusy(false); }
   };
 
