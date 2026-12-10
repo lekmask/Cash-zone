@@ -140,3 +140,10 @@ Références de remédiation Supabase :
 - Non autorisé/non réalisé : écriture Supabase distante, activation agents, configuration secrets, création de Cron, déploiement, merge, changement de `main`, transactions ou écritures mémoire.
 
 Cette fiche est un relevé de preuves à l'instant de l'audit, pas une déclaration de mise en service.
+
+### Résultat CI observé après ce relevé
+
+- Workflow Qualité #5383 sur le commit `a2f869c52847c86e6627f432362601f6a9711156` : **échec** à l'étape `test:owner-runtime`. Les contrôles précédents ont réussi, dont les tests gratuits IA, le contrôle du scheduler signé, les catégories de tâches, le registre spécialistes, la politique prédiction et l'ordre des permissions du worker.
+- Cause précise : `scripts/owner-runtime-policy-check.mjs` attendait encore un ancien Cron `*/5` dans le fichier Wrangler, alors que le Cron a été retiré intentionnellement. Le contrôle a été corrigé sur la branche pour vérifier l'absence de Cron et la présence du commentaire de gate OWNER.
+- Le test de correction n'a pas encore de run GitHub associé visible ; il ne faut donc pas le considérer comme passé.
+- Workflow de replay Supabase jetable #111 : `npm ci`, vérification du mapping des migrations et version CLI ont réussi. Le démarrage de la pile locale était encore en cours au dernier relevé ; le replay SQL et pgTAP n'avaient pas commencé.
