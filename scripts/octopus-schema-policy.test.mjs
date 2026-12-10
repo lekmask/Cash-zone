@@ -56,3 +56,21 @@ test("OCTOPUS replies use the shared free-only provider router and permission ga
   assert.match(provider, /AI_FREE_QUOTA_EXHAUSTED/);
   assert.match(provider, /Aucun secours payant n.a été appelé/);
 });
+
+
+test("shared widget layout is backed by an owner-scoped table and validated gateway actions", () => {
+  assert.match(migration, /create table if not exists public\\.octopus_widget_layouts/);
+  assert.match(migration, /octopus_widget_layouts_owner_read/);
+  assert.match(gateway, /body\\.action === "layout_get"/);
+  assert.match(gateway, /body\\.action === "layout_save"/);
+  assert.match(gateway, /validateOctopusLayout/);
+  assert.match(panel, /action: "layout_get"/);
+  assert.match(panel, /action: "layout_save"/);
+});
+
+test("voice and AI status text does not claim unsupported real-time voice", () => {
+  assert.match(panel, /IA gratuite \\+ voix du navigateur/);
+  assert.match(panel, /voix conversationnelle temps réel reste à intégrer/);
+  assert.match(panel, /routeur IA gratuit autorisé lorsque le fournisseur et ses permissions sont configurés/);
+  assert.doesNotMatch(panel, /Pas de réponse IA active à ce stade/);
+});
