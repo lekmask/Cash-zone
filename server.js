@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = fileURLToPath(new URL("./dist/", import.meta.url));
+const ROOT = resolve(fileURLToPath(new URL("./dist/", import.meta.url)));
 const INDEX = resolve(ROOT, "index.html");
 const PORT = Number.parseInt(process.env.PORT || "10000", 10);
 const HOST = "0.0.0.0";
