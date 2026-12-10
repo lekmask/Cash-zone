@@ -43,6 +43,7 @@ import {
   Workflow
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import OctopusPanel from "./OctopusPanel.jsx";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
@@ -60,7 +61,7 @@ const AI_DASHBOARD_ROUTES = Object.freeze({
   "Journaux système": "logs"
 });
 const OWNER_APP_PAGES = new Set([
-  "Espace OWNER", "AI Command Center", "Clés & accès", "Cash Zone Mail", "Pronos", "Memory Cloud", "Assistant",
+  "Espace OWNER", "AI Command Center", "OCTOPUS", "Clés & accès", "Cash Zone Mail", "Pronos", "Memory Cloud", "Assistant",
   ...Object.keys(AI_DASHBOARD_ROUTES)
 ]);
 
@@ -1112,7 +1113,7 @@ export default function App() {
       setNotice("Cet espace est réservé au compte OWNER.");
       return;
     }
-    if (["Espace OWNER", "AI Command Center", "Memory Cloud"].includes(page) && !isOwner) {
+    if (["Espace OWNER", "AI Command Center", "OCTOPUS", "Memory Cloud"].includes(page) && !isOwner) {
       setNotice("Cet espace est réservé au compte OWNER.");
       return;
     }
@@ -3844,7 +3845,7 @@ export default function App() {
       return <section className="page-section" aria-live="polite"><p>Vérification de ta session sécurisée…</p></section>;
     }
     if (!PUBLIC_PAGES.has(activePage) && !session) return renderHome();
-    if (["Espace OWNER", "AI Command Center", "Clés & accès", "Memory Cloud"].includes(activePage) && !isOwner) return renderHome();
+    if (["Espace OWNER", "AI Command Center", "OCTOPUS", "Clés & accès", "Memory Cloud"].includes(activePage) && !isOwner) return renderHome();
     if (activePage === "Assistant" && !canUseUserAssistant) return renderHome();
     if (activePage === "Accueil") return renderHome();
     if (activePage === "Portefeuille") return renderWallet();
@@ -3859,6 +3860,7 @@ export default function App() {
     if (activePage === "Casino") return renderCasino();
     if (activePage === "Parrainage") return renderReferral();
     if (activePage === "Espace OWNER") return renderOwner();
+    if (activePage === "OCTOPUS") return isOwner ? <OctopusPanel supabase={supabase} session={session} compact /> : renderHome();
     if (activePage === "Clés & accès") return <IntegrationAccessAgent />;
     if (activePage === "Memory Cloud" && !isOwner) return renderHome();
     if (activePage === "Memory Cloud") return (
@@ -3896,6 +3898,9 @@ export default function App() {
               </button>
               <button className={`owner-nav-link ai-owner-nav-link ${activePage === "AI Command Center" ? "active" : ""}`} onClick={() => navigateToPage("AI Command Center")} aria-current={activePage === "AI Command Center" ? "page" : undefined} aria-label="Ouvrir le gestionnaire IA">
                 <Cpu size={19} strokeWidth={1.8} /><span>Gestionnaire IA</span>{activePage === "AI Command Center" && <span className="nav-active-mark" />}
+              </button>
+              <button className={`owner-nav-link ${activePage === "OCTOPUS" ? "active" : ""}`} onClick={() => navigateToPage("OCTOPUS")} aria-current={activePage === "OCTOPUS" ? "page" : undefined} aria-label="Ouvrir OCTOPUS">
+                <BrainCircuit size={19} strokeWidth={1.8} /><span>OCTOPUS</span>{activePage === "OCTOPUS" && <span className="nav-active-mark" />}
               </button>
             </>
           )}
