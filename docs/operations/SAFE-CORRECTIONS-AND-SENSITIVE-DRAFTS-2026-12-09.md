@@ -914,3 +914,24 @@ Le registre `docs/integrations/README.md` est la source de statut à jour. Bolt.
 
 ### Garde-fous maintenus
 Aucune modification de service Render/Vercel/Cloudflare, aucune bascule de DNS/domaine, aucune migration distante, aucun changement ACL/RLS/Auth, aucun secret lu ou écrit, aucune fusion, aucun déploiement de production, aucun changement d'identité OWNER, portefeuille, paiement ou fournisseur de jeu.
+
+
+## Vérification ciblée des fonctions SECURITY DEFINER et CENTRAL-BLUMP — 10 décembre 2026, 03:17 UTC
+
+### CASH ZONE
+- Requête PostgreSQL en lecture seule sur les définitions et ACL : 35 fonctions `SECURITY DEFINER` exécutables par `authenticated`; les 35 contiennent un contrôle explicite de session, d'identité, de privilège ou de rôle OWNER dans leur définition.
+- Les helpers `is_owner()` et `is_owner_aal2()` exigent l'identité `auth.uid()`, le rôle OWNER dans `owner_account_members`/profiles, et le claim AAL2. `is_privileged()` délègue à `is_owner()`.
+- Exemple de fonction de configuration sensible : `configure_wheel` vérifie `is_owner()` avant toute écriture. `owner_adjust_wallet`, `owner_set_user_role` et `owner_review_withdrawal` font aussi leur garde OWNER dans le corps SQL.
+- Cette inspection explique une partie des alertes de lint : elles détectent les fonctions SECURITY DEFINER exposées à authenticated, mais ne prouvent pas à elles seules que la fonction est sans contrôle d'accès. Il reste à faire une revue sémantique complète des entrées, autorisations, effets de bord, contraintes d'idempotence et tests négatifs; aucune révocation globale n'est justifiée.
+- Protection des mots de passe compromis toujours désactivée; changement Auth distant non effectué.
+
+### CENTRAL-BLUMP — risque RPC direct identifié et correctif testé
+- Base hébergée lue sans mutation : 0 membership OWNER et 1 invitation OWNER en attente.
+- Les trois RPC assistant actuellement déployées (`append_blump_assistant_messages`, `get_blump_agent_prompt`, `get_or_create_blump_assistant_conversation`) sont exécutables par `authenticated`; leur définition appelle `is_blump_owner()`, mais ce helper ne vérifie que le membership actif, pas le claim AAL2. Ainsi, si l'invitation OWNER était activée avant déploiement du correctif, une session AAL1 pourrait satisfaire la garde SQL directe, même si l'interface et l'Edge Function bloquent déjà AAL1. Risque conditionnel confirmé par inspection des définitions, pas par exploitation.
+- PR #12 propose de vérifier explicitement le claim AAL2 dans chacune des trois RPC et de retirer l'exécution à `public/anon`, en gardant `authenticated` avec garde interne.
+- PR #23 est basée sur la branche de PR #12; log CI confirmé : migration AAL2 appliquée sur Supabase local jetable, pgTAP 1 fichier / 21 tests / PASS, stack arrêtée.
+- Commentaire technique ajouté à PR #12 pour rendre explicite le risque RPC direct et la séquence de validation. PR #12 et #23 restent ouvertes/brouillons; aucune migration distante ni activation OWNER réelle.
+- Étape suivante : revue indépendante du SQL, tests HTTP réels Edge Function sur environnement jetable, TOTP synthétique, puis seulement décision OWNER de fusion et déploiement.
+
+### CASH ZONE — replay local du head précédent
+Le workflow `Replay migrations in disposable local Supabase` du commit `b8db31d088e47c58a309855fa6c41f7ebac473cb` s'est terminé SUCCESS : démarrage, replay de toutes les migrations, assertions sécurité/schéma, vérification historique et arrêt de la stack ont réussi. Ce replay est isolé et n'a touché aucun projet hébergé. Le nouveau commit documentaire déclenche une nouvelle CI distincte.
