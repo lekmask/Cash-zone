@@ -1,0 +1,17 @@
+-- SUPERSEDED — DO NOT APPLY.
+--
+-- The canonical migration already exists in:
+-- supabase/migrations/20261205270000_guard_missing_poker_wallet.sql
+--
+-- That migration is still pending review/reconciliation against the hosted
+-- Supabase history. Do not copy this candidate into another migration and do
+-- not apply either file to the hosted database without:
+--   1. isolated replay of all pending migrations,
+--   2. review of the complete migration sequence,
+--   3. a verified restorable backup,
+--   4. explicit OWNER approval.
+--
+-- Runtime regression coverage is being added in:
+-- supabase/tests/wallet_conversion_fail_closed.sql
+--
+-- This placeholder is retained to avoid deleting prior audit work.
