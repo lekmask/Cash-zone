@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions] = await Promise.all([
+const [command, runtime, taskWorker, gateway, migration, config, worker, ownerStudio, transitions, scheduler] = await Promise.all([
   readFile("supabase/functions/owner-agent-command/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-worker/index.ts", "utf8"),
@@ -10,7 +10,8 @@ const [command, runtime, taskWorker, gateway, migration, config, worker, ownerSt
   readFile("supabase/config.jsonc", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/wrangler.toml", "utf8"),
   readFile("src/OwnerStudio.jsx", "utf8"),
-  readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8")
+  readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8"),
+  readFile("supabase/functions/owner-agent-scheduler/index.ts", "utf8")
 ]);
 
 assert.match(command, /hasRecentAal2\(token\)/);
@@ -101,6 +102,12 @@ assert.match(runtime, /source_device: task\.source_device \|\| "unknown"/, "runt
 assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|source_device.{0,100}(?:===|!==|\.eq\()/, "source-device metadata must not control runtime authorization or routing");
 assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);
 assert.match(taskWorker, /hasRecentAal2\(token\)/);
+assert.match(taskWorker, /inspection\\?\\.ok !== true/);
+assert.ok(taskWorker.indexOf("inspection?.ok !== true") < taskWorker.indexOf("owner_agent_claim_task"), "worker must reject unsuccessful inspection before claiming");
+assert.match(scheduler, /automationAgent\\.runtime_status !== "ACTIVE"/);
+assert.match(scheduler, /foremanAgent\\.runtime_status !== "ACTIVE"/);
+assert.ok(scheduler.indexOf('automationAgent.runtime_status !== "ACTIVE"') < scheduler.indexOf("owner_agent_claim_task"), "scheduler must gate automation before claim");
+assert.ok(scheduler.indexOf('foremanAgent.runtime_status !== "ACTIVE"') < scheduler.indexOf("owner_agent_claim_task"), "scheduler must gate foreman before claim");
 assert.match(taskWorker, /owner_agent_heartbeat_task/);
 assert.ok(taskWorker.indexOf('adminClient.rpc("owner_agent_heartbeat_task"') < taskWorker.indexOf('functions/v1/owner-control-agent'));
 assert.match(taskWorker, /Deno\.serve\(async request/);
