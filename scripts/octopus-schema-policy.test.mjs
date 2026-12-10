@@ -7,6 +7,7 @@ const config = await readFile("supabase/config.jsonc", "utf8");
 const gateway = await readFile("supabase/functions/octopus-gateway/index.ts", "utf8");
 const panel = await readFile("src/OctopusPanel.jsx", "utf8");
 const provider = await readFile("supabase/functions/_shared/ai-provider.js", "utf8");
+const storageAdapter = await readFile("supabase/functions/_shared/storage-adapter.ts", "utf8");
 const integrationPlan = await readFile("docs/OCTOPUS-PARALLEL-INTEGRATION-PLAN.md", "utf8");
 
 test("OCTOPUS schema is additive and uses a single canonical identity per owner", () => {
@@ -91,4 +92,11 @@ test("OCTOPUS parallel integration plan preserves zero-cost and external-operati
   assert.match(integrationPlan, /transport avancé qu'après identification d'une solution réellement gratuite/);
   assert.match(integrationPlan, /iPhone SE\/iPhone 13/);
   assert.match(integrationPlan, /ne documente pas un endpoint FTP\/SFTP natif/i);
+});
+
+
+test("storage contract distinguishes Blomp Swift from SFTP and legacy S3", () => {
+  assert.match(storageAdapter, /StorageProtocol = "s3" \| "swift" \| "sftp" \| "ftps"/);
+  assert.match(storageAdapter, /"blomp_s3" \| "blomp_swift"/);
+  assert.match(integrationPlan, /Swift n'est pas FTP\/SFTP/);
 });
