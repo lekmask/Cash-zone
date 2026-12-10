@@ -734,3 +734,16 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 
 - Aucune branche Supabase de développement n'existe actuellement pour CASH ZONE.
 - Le tarif de branche annoncé est de 0,01344 USD/heure ; aucune branche payante n'a été créée.
+
+
+## Cibles de publication et Render — vérification publique (10 décembre 2026)
+
+- Cloudflare Worker `https://cash-zone.krs93bangbang.workers.dev/` : page accessible, titre CASH ZONE, interface responsive détectée.
+- GitHub Pages `https://lekmask.github.io/Cash-zone/` : page accessible, même contenu/titre que le Worker.
+- Les deux cibles présentent encore une interface d'accueil/aperçu avec « Tes portefeuilles » et « À découvrir » ; ce contrôle HTTP ne prouve pas l'authentification, les transactions ou les intégrations métier en fonctionnement.
+- Render `https://cash-zone-gn32.onrender.com/` : toujours HTTP 503 à la vérification publique.
+- Render indique un déploiement `live` historique du 28 novembre sur commit `759bd05c4d6c6741ebeeed42f87bcd1a6c758e6f`; le service redémarre `npm start` et journalise « CASH ZONE lancé sur le port 10000 », mais l'URL renvoie encore 503.
+- Le service Render est configuré en auto-deploy sur `main`, depuis `krs93bangbang-lab/Cash-zone`, dépôt distinct du dépôt GitHub principal accessible `lekmask/Cash-zone`. Le dépôt source Render n'est pas accessible par l'intégration GitHub; ne pas reconnecter ni remplacer le dépôt sans vérifier le propriétaire et l'intention.
+- Les journaux Render filtrés ne montrent pas d'erreur exploitable; le diagnostic reste bloqué par l'absence d'accès au dépôt source et de logs applicatifs détaillés.
+- Vercel : projet consultable, mais `live=false`, dernier déploiement production `ERROR/git_info_fail`, aucun projet Git lié. Pas de rollback/reconnexion/déploiement.
+
