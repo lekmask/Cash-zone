@@ -95,9 +95,10 @@ Deno.serve(async request => {
     const { data, error } = await admin.from("octopus_events")
       .select("event_id,conversation_id,surface,event_type,actor_id,source,content,metadata,created_at")
       .eq("conversation_id", conversationId).eq("owner_user_id", auth.user.id)
-      .order("created_at", { ascending: true }).order("id", { ascending: true }).limit(200);
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(200);
     if (error) return reply(503, { error: "Conversation history unavailable." }, headers);
-    return reply(200, { ok: true, items: data || [] }, headers);
+    // Keep the newest 200 events while returning them in chronological order.
+    return reply(200, { ok: true, items: (data || []).reverse() }, headers);
   }
 
   if (body.action === "append_user_message") {
