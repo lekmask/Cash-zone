@@ -1,9 +1,9 @@
 {
   "project_ref": "gsybqmxspsuvtypmhtwr",
   "project_name": "cash-zone",
-  "captured_at": "2026-12-06",
-  "source": "Supabase read-only migration history",
-  "note": "Read-only snapshot captured 2026-12-06 from Supabase project gsybqmxspsuvtypmhtwr. Remote history contains 62 versions. Nine remote versions map to local SQL files with different timestamps (local_file aliases); these mappings are not cryptographic SQL checksum comparisons. Three previously source-missing remote versions now have recovered SQL files from the security/freeze-orchestration-structure-20261206 branch (PR #331); their source provenance is documented separately, but SQL checksums against the remote database are unavailable. The current PR branch contains 73 SQL files: 62 map to the 62 remote versions (including nine explicit filename aliases and the three recovered source files), while 11 are not represented in remote history and remain pending for isolated review/replay: 20261203080000_owner_research_worker.sql, 20261203120000_offerwall_gg_rewards.sql, 20261204170000_owner_rpc_require_aal2.sql, 20261204193000_owner_agent_scheduler_run_ledger.sql, 20261205200000_align_owner_task_categories.sql, 20261205210000_harden_owner_agent_lease_nulls.sql, 20261205240000_owner_agent_orchestration_runtime.sql, 20261205250000_owner_task_transitions.sql, 20261205270000_guard_missing_poker_wallet.sql, 20261205280000_reconcile_agent_manifest_registry.sql, 20261206010000_ayet_chargeback_idempotency.sql. Never mark these as applied or push them to production without reviewed SQL, isolated replay, backup review and explicit OWNER approval.",
+  "captured_at": "2026-12-10",
+  "source": "Live Supabase migration history read via connected project",
+  "note": "Snapshot refreshed 2026-12-10 from live project gsybqmxspsuvtypmhtwr. 68 remote versions. Explicit local_file aliases are filename mappings, not cryptographic SQL checksum proofs. Six newly applied production migrations are mapped to their reviewed source files (including the four additive orchestration/lease/category migrations, the scheduler replay ledger, and the missing-poker-wallet guard). 5 local SQL files remain intentionally pending and must not be pushed automatically: 20261203080000_owner_research_worker.sql, 20261203120000_offerwall_gg_rewards.sql, 20261204170000_owner_rpc_require_aal2.sql, 20261205280000_reconcile_agent_manifest_registry.sql, 20261206010000_ayet_chargeback_idempotency.sql.",
   "migrations": [
     {
       "version": "20261130193623",
@@ -262,6 +262,36 @@
     {
       "version": "20261206000122",
       "name": "owner_architecture_inspector_readonly"
+    },
+    {
+      "version": "20261210044319",
+      "name": "guard_missing_poker_wallet_20261210",
+      "local_file": "20261205270000_guard_missing_poker_wallet.sql"
+    },
+    {
+      "version": "20261210060816",
+      "name": "owner_agent_scheduler_run_ledger_20261210",
+      "local_file": "20261204193000_owner_agent_scheduler_run_ledger.sql"
+    },
+    {
+      "version": "20261210060857",
+      "name": "align_owner_task_categories_20261210",
+      "local_file": "20261205200000_align_owner_task_categories.sql"
+    },
+    {
+      "version": "20261210060859",
+      "name": "harden_owner_agent_lease_nulls_20261210",
+      "local_file": "20261205210000_harden_owner_agent_lease_nulls.sql"
+    },
+    {
+      "version": "20261210060901",
+      "name": "owner_agent_orchestration_runtime_20261210",
+      "local_file": "20261205240000_owner_agent_orchestration_runtime.sql"
+    },
+    {
+      "version": "20261210060902",
+      "name": "owner_task_transitions_20261210",
+      "local_file": "20261205250000_owner_task_transitions.sql"
     }
   ]
 }
