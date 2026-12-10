@@ -6,11 +6,11 @@ const [command, runtime, taskWorker, gateway, migration, config, worker, ownerSt
   readFile("supabase/functions/owner-agent-runtime/index.ts", "utf8"),
   readFile("supabase/functions/owner-agent-worker/index.ts", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/src/index.js", "utf8"),
-  readFile("supabase/migrations/20261205240000_owner_agent_orchestration_runtime.sql", "utf8"),
+  readFile("supabase/migrations/20261210060901_owner_agent_orchestration_runtime_20261210.sql", "utf8"),
   readFile("supabase/config.jsonc", "utf8"),
   readFile("cloudflare/cash-zone-owner-gateway/wrangler.toml", "utf8"),
   readFile("src/OwnerStudio.jsx", "utf8"),
-  readFile("supabase/migrations/20261205250000_owner_task_transitions.sql", "utf8"),
+  readFile("supabase/migrations/20261210060902_owner_task_transitions_20261210.sql", "utf8"),
   readFile("supabase/functions/owner-agent-scheduler/index.ts", "utf8")
 ]);
 
