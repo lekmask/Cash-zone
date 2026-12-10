@@ -1,0 +1,139 @@
+# CASH ZONE — état réel, blocages et plan d'exécution
+
+Date du relevé : 10 décembre 2026.  
+Périmètre : lecture seule de Supabase distant, lecture du dépôt GitHub et inventaire Cloudflare.  
+Branche de travail : `integration/cash-zone-finalisation`.  
+Aucune migration distante, modification de données, activation d'agent, modification de secret, fusion ou publication n'a été effectuée.
+
+## 1. Résumé exécutif
+
+CASH ZONE possède déjà des composants de backend et des fonctions déployées, mais plusieurs systèmes restent configurés sans être opérationnels de bout en bout. Le blocage principal mesuré est l'orchestration : la mission centrale est encore REQUESTED, ses deux messages restent QUEUED, et les deux agents obligatoires du worker ne sont pas ACTIVE dans le registre. Aucun déclencheur Cron Cloudflare n'est présent sur les Workers inspectés.
+
+La base de prédiction est installée mais vide. La mémoire Blomp est également vide côté index Supabase. Il ne faut donc annoncer ni historique prédictif, ni calibration, ni synchronisation mémoire effective.
+
+## 2. Contremaître, file et agents
+
+### Données observées dans Supabase
+
+- Mission `f76b445e-53e9-46dc-b3f0-492ef7f3a98d` : `REQUESTED`, tentative 0/3, aucun worker, aucun bail, aucune date de démarrage, aucun code d'erreur.
+- Deux messages liés à cette mission : tous deux `QUEUED`, sans `processed_at` et sans code d'erreur. Ils datent du 4 décembre 2026.
+- Registre : 57 entrées, dont 4 `ACTIVE`, 50 `CONFIGURED`, 3 `PLANNED`.
+- `automation` est `PLANNED`; `owner-control-agent` est `CONFIGURED`. Le worker exige que les deux soient `enabled=true` et `runtime_status='ACTIVE'` avant inspection et réservation.
+- Les quatre entrées déclarées ACTIVE dans le registre sont `ci-runner`, `pr-reviewer`, `release-validator` et `security-sentinel`. Leur présence dans le registre ne prouve pas qu'un processus travaille actuellement. Cette divergence doit être revue par OWNER avant toute activation supplémentaire.
+
+### Code et déploiement
+
+- La fonction Supabase `owner-agent-worker` est déployée ACTIVE (version 7).
+- `owner-control-agent` est déployée ACTIVE (version 26).
+- `owner-agent-scheduler` n'apparaît pas dans l'inventaire des Edge Functions déployées.
+- L'inventaire Cloudflare ne contient que les Workers `cash-zone` et `spring-forest-a369`.
+- Les schedules Cron des deux Workers sont vides.
+- Le code du scheduler exige en plus un mandat signé, les deux flags serveur d'activation, un fournisseur IA explicitement sans dépense, les permissions et les deux statuts ACTIVE. Il échoue volontairement en mode fermé si un contrôle manque.
+
+**Diagnostic :** la file n'est pas bloquée par une simple erreur isolée de message. Le circuit complet d'exécution automatique n'est pas prêt et les garde-fous empêchent correctement de consommer la mission. Ne pas modifier le statut des tâches ni activer les agents en production pour faire disparaître artificiellement les messages en attente.
+
+## 3. Base de prédiction et données de référence
+
+- La table `prediction_runs` existe et contient 0 ligne.
+- `prediction_agent_usage` contient 0 ligne.
+- Le registre TinyFish ne contient aucun dataset.
+- La fonction `prediction-agent` est déployée ACTIVE (version 20).
+- Le code actuel traite la météo via Open-Meteo et enregistre `source_data`, `prediction_text` et `citations`.
+- Le domaine Sport retourne explicitement `503 SPORT_DATA_SOURCE_NOT_CONNECTED` tant qu'une source officielle ou licenciée n'est pas raccordée.
+- Aucun `actual_outcome` n'est enregistré ; aucune mesure de précision n'est donc calculable.
+
+### Travail préparé
+
+Les fonctions pures `prediction-evaluation.ts` et `prediction-evaluation.test.ts` ont été ajoutées. Elles calculent, sur des dates réellement rapprochées, les erreurs absolues moyennes des températures minimales/maximales et le score de Brier des probabilités de précipitation. Elles ne récupèrent aucune donnée et n'écrivent rien. Les tests ont été ajoutés au workflow qualité.
+
+Ces métriques ne seront significatives qu'après collecte de prévisions datées et d'observations réelles indépendantes. Ne pas créer de fausses lignes d'entraînement, ne pas remplir artificiellement la base et ne pas afficher de taux de réussite avant évaluation suffisante.
+
+## 4. Mémoire Blomp et multi-stockage
+
+Relevé des tables de métadonnées Supabase :
+- comptes de stockage : 0 ;
+- objets : 0 ;
+- routes : 0 ;
+- enregistrements mémoire IA : 0 ;
+- journaux de comptes : 0 ;
+- réglages mémoire : aucune ligne.
+
+Les fonctions `blomp-account-manager` (v2), `memory-cloud` (v2) et `ai-memory` (v3) sont déployées ACTIVE. Cela prouve leur présence comme fonctions, pas qu'un compte Blomp est configuré, que les secrets existent, ni qu'un upload/restauration a réussi. Le contenu réel de Blomp n'a pas été inventorié dans cette opération.
+
+### Durcissement préparé sur la branche
+
+La migration multi-protocole a été renforcée pour :
+- garder Blomp S3 comme fournisseur existant ;
+- autoriser uniquement les identifiants fournisseur `blomp_s3`, `sftp` et `ftps` ;
+- exiger une empreinte de clé hôte SHA-256 pour SFTP ;
+- refuser FTP non chiffré ;
+- imposer des ports et chemins distants contrôlés ;
+- lier chaque objet et chaque entrée d'audit au compte de stockage du même fournisseur par clés étrangères composites ;
+- distinguer l'unicité des objets par compte, tout en préservant les anciennes références Blomp sans compte ;
+- conserver les secrets dans Vault (aucune colonne de mot de passe/clé privée ajoutée) et les tables de métadonnées accessibles uniquement au service côté serveur.
+
+Les tests pgTAP couvrent maintenant 15 assertions structurelles. Ils n'ont pas encore été exécutés.
+
+## 5. Sécurité et santé Supabase
+
+Dernier relevé des Advisors obtenu en lecture seule :
+- Sécurité : 27 tables RLS sans policy (niveau INFO), 35 fonctions SECURITY DEFINER exécutables par authenticated (WARN), protection contre les mots de passe compromis désactivée (WARN).
+- Performance : 13 clés étrangères sans index (INFO), 50 tables sans clé primaire (INFO), 20 index inutilisés (INFO), 17 tables avec plusieurs policies permissives (WARN).
+- Health : aucun finding renvoyé.
+
+Les tables RLS sans policy peuvent être volontairement protégées par absence de grants client ; ce finding ne prouve pas à lui seul une exposition. Les fonctions SECURITY DEFINER et les policies permissives nécessitent une revue fonction par fonction. Aucun changement de privilège n'a été effectué.
+
+Références de remédiation Supabase :
+- RLS : https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy
+- SECURITY DEFINER : https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
+- Policies permissives : https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies
+- Mots de passe compromis : https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+
+## 6. Migrations et intégration continue
+
+- L'historique Supabase distant contient 62 versions.
+- Le snapshot de parité du dépôt documente 13 migrations locales en attente avant l'ajout multi-protocole. La nouvelle migration porte le total à 14 fichiers SQL en attente de revue/replay isolé.
+- `20261204170000_owner_rpc_require_aal2.sql` reste notamment absent de l'historique distant observé.
+- Le workflow `.github/workflows/supabase-local-replay.yml` rejoue les migrations et tests pgTAP sur une pile Supabase jetable.
+- Les résultats GitHub consultés ne fournissent pas de run complet et vert pour les commits préparés. Le snapshot de migration indique qu'un replay antérieur a été annulé pendant le démarrage de la pile, avant le replay SQL et pgTAP.
+
+**Limite importante :** le fichier `20261210010000_memory_cloud_multi_protocol_metadata.sql` a été ajouté via l'API GitHub, pas créé avec `supabase migration new`. Il reste provisoire et doit être régénéré/normalisé avec la CLI dans un environnement local avant toute fusion. Aucun replay local n'a été exécuté dans cette session. Ne pas déclarer la migration validée.
+
+## 7. Plan de résolution ordonné
+
+### P0 — Stabiliser l'orchestration sans activer la production
+1. Créer une base locale jetable et rejouer les migrations en séquence ; résoudre les migrations manquantes ou divergentes avant toute nouvelle migration.
+2. Exécuter tous les tests pgTAP, tests Deno et contrôles Node de la qualité ; conserver logs et SHA des commits.
+3. Reproduire le chemin worker manuellement en test avec un agent fictif/inactif, puis tester séparément chaque refus : registre absent, statut non ACTIVE, permission manquante, AAL2 absent, inspecteur indisponible, bail expiré, doublon de requête.
+4. Revoir avec OWNER les quatre entrées ACTIVE du registre. Ne pas changer leur statut distant sans mandat explicite.
+5. Implémenter et tester le scheduler Cloudflare dans un environnement isolé ; vérifier signature, anti-rejeu, quota gratuit, absence de cron production et arrêt d'urgence. Aucun Cron ne doit être ajouté en production maintenant.
+
+### P1 — Rendre la mémoire vérifiable
+1. Faire l'inventaire des secrets par présence/absence uniquement, sans révéler leur valeur.
+2. Faire configurer un compte Blomp par OWNER, puis un test synthétique chiffré upload → readback → checksum → restore, avec audit.
+3. Ne créer aucune route primaire avant preuve de restauration et activation explicite des écritures.
+4. Tester SFTP/FTPS sur un serveur de test isolé, avec vérification de clé SSH/certificat TLS, permissions minimales, isolation owner, limites, reprise et tombstones.
+5. Brancher les adaptateurs réels seulement après validation runtime et tests de compatibilité Deno ; l'interface d'adaptateur seule n'est pas un transport.
+
+### P1 — Constituer une base de prédiction mesurable
+1. Enregistrer des prévisions météo avec date, lieu, source, horizon et données brutes.
+2. Récupérer ultérieurement des observations historiques/constatées depuis une source de référence compatible avec le budget zéro euro.
+3. Écrire `actual_outcome` uniquement après observation réelle et lier l'évaluation à l'identifiant de la prévision.
+4. Calculer MAE et Brier par horizon, zone et saison ; afficher les tailles d'échantillon et les intervalles d'incertitude.
+5. Garder les prédictions sportives désactivées tant qu'une source officielle/licenciée et ses conditions d'utilisation ne sont pas validées.
+
+### P2 — Produit et recette
+1. Vérifier les parcours Auth, profil et provisionnement des trois portefeuilles sur base isolée.
+2. Finaliser les tests Offerwall/AYET en mode callback simulé, idempotence et chargeback, sans mouvement financier réel.
+3. Vérifier le verrou de publication, la validation AAL2 et l'appairage des deux téléphones.
+4. Effectuer les recettes iPhone SE et iPhone 13 séparément avec preuves MOB horodatées.
+5. N'envisager la préproduction qu'après revue OWNER et checklist de rollback ; production reste gelée.
+
+## 8. État de livraison
+
+- Préparé sur branche : contrat stockage, tests contrat, migration provisoire, tests pgTAP, helper d'évaluation météo et tests.
+- Observé à distance : file bloquée par garde-fous, registre agents, fonctions déployées, Cron absent, bases mémoire/prédiction vides, findings Advisors.
+- Non exécuté : replay SQL complet, tests Deno/pgTAP, compilation, validation physique des deux iPhone.
+- Non autorisé/non réalisé : écriture Supabase distante, activation agents, configuration secrets, création de Cron, déploiement, merge, changement de `main`, transactions ou écritures mémoire.
+
+Cette fiche est un relevé de preuves à l'instant de l'audit, pas une déclaration de mise en service.
