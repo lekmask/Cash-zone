@@ -118,13 +118,14 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
       messageSaved = true;
       await loadHistory(conversationId);
       try {
-        await invoke({
+        const response = await invoke({
           action: "respond",
           source_event_id: eventId,
           response_event_id: responseEventId,
           conversation_id: conversationId
         });
         setVoiceNotice("Réponse OCTOPUS reçue via le routeur IA gratuit autorisé.");
+        if (response?.event?.content && speechOutputAvailable) speakText(response.event.content);
       } catch (responseError) {
         setError("Ton message est bien enregistré. Réponse IA indisponible : " + (responseError?.message || "aucun fournisseur gratuit autorisé n'est configuré."));
       }
@@ -172,6 +173,18 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
     setListening(false);
   };
 
+  const speakText = text => {
+    if (!speechOutputAvailable || !text) return false;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "fr-FR";
+    utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => { setSpeaking(false); setVoiceNotice("Lecture vocale interrompue."); };
+    window.speechSynthesis.speak(utterance);
+    return true;
+  };
+
   const speakLatest = () => {
     if (!speechOutputAvailable) {
       setVoiceNotice("La synthèse vocale locale n'est pas disponible sur cet appareil.");
@@ -182,13 +195,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
       setVoiceNotice("Aucune réponse IA à lire pour le moment.");
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(latest.content || latest.text);
-    utterance.lang = "fr-FR";
-    utterance.onstart = () => setSpeaking(true);
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => { setSpeaking(false); setVoiceNotice("Lecture vocale interrompue."); };
-    window.speechSynthesis.speak(utterance);
+    speakText(latest.content || latest.text);
   };
 
   const toggleWidget = key => setWidgets(previous => ({ ...previous, [key]: !previous[key] }));
@@ -232,11 +239,11 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
           <textarea value={draft} onChange={event => setDraft(event.target.value)} placeholder="Écris à Octopus…" rows={2} maxLength={12000}/>
           <div className="octopus-composer-actions">
             <label>Voix
-              <select value={voiceMode} onChange={event => { setVoiceMode(event.target.value); setVoiceNotice(event.target.value === "advanced" ? "Voix IA avancée non configurée : aucun fournisseur ni coût ne sera appelé. Le mode local reste disponible." : "Bascule vocale mise à jour."); }}>
-                <option value="auto">Automatique</option><option value="local">Locale</option><option value="advanced">Avancée (à configurer)</option>
+              <select value={voiceMode} onChange={event => { setVoiceMode(event.target.value); setVoiceNotice(event.target.value === "advanced" ? "Les réponses utilisent le routeur IA gratuit autorisé et la synthèse vocale locale. Aucun service vocal payant n'est appelé." : "Bascule vocale mise à jour."); }}>
+                <option value="auto">Automatique</option><option value="local">Voix locale</option><option value="advanced">IA avancée + voix locale</option>
               </select>
             </label>
-            <button type="button" onClick={listening ? stopListening : startListening} disabled={voiceMode === "advanced"} aria-label={listening ? "Arrêter le micro" : "Dicter"}>{listening ? <MicOff size={17}/> : <Mic size={17}/>}</button>
+            <button type="button" onClick={listening ? stopListening : startListening} aria-label={listening ? "Arrêter le micro" : "Dicter"}>{listening ? <MicOff size={17}/> : <Mic size={17}/>}</button>
             <button type="button" onClick={speakLatest} disabled={!speechOutputAvailable || speaking} aria-label="Lire la dernière réponse"><Volume2 size={17}/></button>
             <button type="submit" disabled={!draft.trim() || busy || !conversationId}><Send size={17}/> Envoyer</button>
           </div>
@@ -246,7 +253,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
 
       <aside className="octopus-side">
         <section><span className="octopus-side-icon"><ShieldCheck size={17}/></span><b>Gouvernance OWNER</b><p>Session vérifiée côté serveur. Les commandes sensibles restent bloquées sans approbation explicite.</p></section>
-        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Entrée et sortie locales selon les capacités du navigateur. La voix avancée reste désactivée tant que son fournisseur n'est pas validé.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
+        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Reconnaissance et synthèse vocales locales selon les capacités du navigateur ; réponses IA par le routeur gratuit autorisé. Aucun service audio payant n'est appelé.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
         <section><span className="octopus-side-icon"><Bot size={17}/></span><b>Écosystème IA</b><p>Les agents internes seront raccordés via une passerelle contrôlée. Aucun accès automatique aux autres fils ChatGPT.</p></section>
       </aside>
     </div>
