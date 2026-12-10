@@ -35,7 +35,8 @@ test("browser UI only submits OWNER messages through the gateway", () => {
   assert.match(panel, /append_user_message/);
   assert.match(panel, /get_or_create/);
   assert.match(panel, /history/);
-  assert.match(panel, /Le moteur de réponse IA sera raccordé/);
+  assert.match(panel, /action: "respond"/);
+  assert.match(panel, /routeur IA gratuit autorisé/);
 });
 
 test("OCTOPUS replies use the shared free-only provider router and permission gate", () => {
@@ -45,5 +46,7 @@ test("OCTOPUS replies use the shared free-only provider router and permission ga
   assert.match(provider, /AI_ZERO_SPEND_CONFIRMED/);
   assert.match(provider, /AI_CLOUDFLARE_ZERO_SPEND_CONFIRMED/);
   assert.match(provider, /model\.endsWith\(":free"\)/);
-  assert.match(provider, /Aucun secours payant n'a été appelé/);
+  assert.match(provider, /AI_PAID_MODEL_BLOCKED/);
+  assert.match(provider, /AI_FREE_QUOTA_EXHAUSTED/);
+  assert.match(provider, /Aucun secours payant n.a été appelé/);
 });
