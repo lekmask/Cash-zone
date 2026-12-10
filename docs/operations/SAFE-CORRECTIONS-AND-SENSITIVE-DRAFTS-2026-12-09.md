@@ -948,3 +948,26 @@ Une comparaison fraîche a été faite entre l'API Supabase distante, le snapsho
 - Fichiers locaux non présents dans l'historique distant : 11, conservés en attente de revue isolée : `20261203080000_owner_research_worker.sql`, `20261203120000_offerwall_gg_rewards.sql`, `20261204170000_owner_rpc_require_aal2.sql`, `20261204193000_owner_agent_scheduler_run_ledger.sql`, `20261205200000_align_owner_task_categories.sql`, `20261205210000_harden_owner_agent_lease_nulls.sql`, `20261205240000_owner_agent_orchestration_runtime.sql`, `20261205250000_owner_task_transitions.sql`, `20261205270000_guard_missing_poker_wallet.sql`, `20261205280000_reconcile_agent_manifest_registry.sql`, `20261206010000_ayet_chargeback_idempotency.sql`.
 
 La validation CI de noms/versions et le replay complet des 73 fichiers sur Supabase local jetable sont réussis. Cela ne compare pas le contenu SQL local à la définition réellement appliquée sur l'hébergé et ne rend pas les 11 migrations « appliquées ». Les alias et sources récupérées nécessitent encore une comparaison SQL sémantique; les 11 fichiers en attente nécessitent revue indépendante, sauvegarde vérifiable et approbation OWNER avant toute action distante. Aucun `db push` ni migration hébergée effectué.
+
+
+## Recontrôle transversal — 10 décembre 2026, 22:00 UTC
+
+### CI et branches
+- Le head du registre d48ae2278ed983f4079cf8e33466974c6d7c7f14 a terminé ses workflows : Quality checks SUCCESS, Secret scan SUCCESS, Supabase local migration test SUCCESS et workflow de préparation GitHub Pages SUCCESS. Le job de publication Pages est distinct et reste SKIPPED : aucune publication Pages n'est revendiquée.
+- CASH ZONE PR #393 reste ouverte, en brouillon et non fusionnée; son head a Quality checks et Secret scan SUCCESS. PR #399 reste ouverte, en brouillon et non fusionnée; Secret scan PR SUCCESS. La vérification push de son head est suivie séparément.
+- CENTRAL-BLUMP PR #12 et #22 restent ouvertes, en brouillon et non fusionnées; CI SUCCESS. PR #23 conserve le replay local isolé avec 21 tests pgTAP PASS.
+- L'installation GitHub du connecteur est présente sur le compte utilisateur et sélectionne tous les dépôts. Cela ne prouve pas une connexion Git Vercel. La liste des espaces GitHub exposés par Vercel est vide dans le contexte consulté; les deux projets Vercel existent mais restent live=false, avec dernier déploiement de production ERROR (git_info_fail). La reconnexion Git Vercel doit donc être faite depuis le tableau de bord; ne pas créer un projet Vercel parallèle ni déclencher un déploiement pour contourner ce blocage.
+
+### Supabase — état hébergé relu en lecture seule
+- Les deux projets sont ACTIVE_HEALTHY en région eu-west-3.
+- CASH ZONE : 62 migrations hébergées, 16 Edge Functions actives. Les 11 migrations locales hors historique distant restent non appliquées et en attente de revue.
+- CENTRAL-BLUMP : 9 migrations hébergées, 3 Edge Functions actives. Les tables OWNER sont dans le schéma privé blump_private : 0 membership OWNER et 1 invitation avec statut pending au contrôle. Ne pas réclamer l'invitation avant validation complète de AAL2/TOTP.
+- Security Advisor CASH ZONE : avertissements (pas de finding critique remonté) pour protection des mots de passe compromis désactivée (1), fonctions SECURITY DEFINER appelables par authenticated (35) et politiques permissives multiples (17 tables/actions). CENTRAL-BLUMP : 5 fonctions SECURITY DEFINER appelables par authenticated. Ces alertes ne démontrent pas à elles seules une exploitation; chaque fonction doit être évaluée selon son garde-fou et son usage. Pas de révocation globale.
+- L'Edge Function Telegram hébergée telegram-auth est toujours en version 20 et son code référence le secret serveur TELEGRAM_BOT_TOKEN unique. Le routage strict des deux bots reste candidat dans les PR #393/#399, non fusionnées. Donc le mode produit both n'est pas encore confirmé en production.
+- ayet-rewards est active (version 15). Les valeurs des secrets n'ont pas été lues. L'intégration Offerwall.GG n'apparaît pas dans les Edge Functions hébergées; elle n'est pas déployée sur ce projet au contrôle. Les callbacks et comptes partenaires restent à confirmer.
+
+### Hébergement
+- Render CASH ZONE reste un service Node relié au dépôt historique krs93bangbang-lab/Cash-zone, avec npm install / npm start; ce n'est pas le dépôt Vite canonique lekmask/Cash-zone. Ne pas modifier le service actuel en place; une cible Static Site séparée doit être préparée et contrôlée avant tout basculement.
+- Cloudflare Worker cash-zone : les commentaires CI attestent de previews de branches réussies; ce ne sont pas des validations fonctionnelles de bout en bout ni des changements de production.
+
+Aucune fusion, publication, migration distante, modification de secret, rôle, invitation OWNER, portefeuille, paiement ou configuration de production n'a été exécutée durant ce recontrôle.
