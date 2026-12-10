@@ -119,6 +119,8 @@ assert.ok(app.includes('supabase.auth.mfa.enroll({') && app.includes('supabase.a
 assert.ok(app.includes("setPendingFactorIds") && app.includes("restartEnrollment"), "Incomplete MFA enrollment must require an explicit restart action");
 
 
+assert.ok(app.includes("withdrawalInFlightRef.current") && app.includes("setWithdrawalBusy(true)") && app.includes("setWithdrawalBusy(false)"), "Withdrawal submissions must use a synchronous in-flight guard and clear it in finally");
+assert.ok(app.includes('<button type="submit" disabled={withdrawalBusy}>') && app.includes('withdrawalBusy ? "Envoi…" : "Demander"'), "Withdrawal submit control must disable and show progress while the request is in flight");
 assert.ok(app.includes('callRpc("submit_mission"'), "Mission submissions must be handled by the secured database function");
 assert.ok(app.includes('callRpc("convert_free_to_poker"'), "Wallet conversion must use the database function, not client-side balance writes");
 assert.ok(app.includes('callRpc("simulate_poker_deposit"'), "Demo poker credits must use the database function");
