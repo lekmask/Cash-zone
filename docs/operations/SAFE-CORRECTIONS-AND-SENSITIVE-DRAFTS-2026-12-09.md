@@ -457,3 +457,58 @@ Les tests SQL sont uniquement locaux avec identités synthétiques. Le parcours 
 ## Correction de la suite pgTAP étendue — 9 décembre 2026
 
 La revue statique des 21 assertions supplémentaires de CENTRAL-BLUMP PR #23 a repéré une délimitation dollar-quote incorrecte dans quatre nouveaux cas avant validation. Elle a été corrigée dans le commit `511835d438002efe2afc328faa1a1f847cd94928`. Le résultat 14/14 du jeu initial reste valide. La nouvelle suite de 21 assertions doit encore passer le workflow local; aucun succès n'est revendiqué pour ce nouveau jeu avant résultat CI.
+
+
+## Actualisation factuelle — 10 décembre 2026
+
+Cette section complète le relevé du 9 décembre. Contrôles effectués en lecture seule; aucune publication, migration, modification de secret, changement de rôle, portefeuille ou donnée utilisateur.
+
+### GitHub et CI
+
+- Dépôt canonique : `lekmask/Cash-zone`; le commit récent observé sur `main` est `03f06322b3e2a4c1dc3d09e9865936a956f1e0c7` (9 décembre).
+- Contrôle qualité du commit filtré : SUCCESS (build Vite, tests OWNER/AAL2, garde-fous IA, portefeuille, UX et audit des dépendances).
+- Secret scan : SUCCESS.
+- Des exécutions qualité ultérieures sont CANCELLED; elles ne remplacent pas le résultat SUCCESS précédent.
+- La PR #393 « Supporter les deux bots Telegram CASH ZONE » est ouverte en brouillon, sans revue enregistrée. Elle ajoute le résolveur strict de tokens, ses tests et la prise en charge de `@Agent_cashbot` + `@Czfr65bot`. Elle n'est ni fusionnée ni déployée. Les tests de cette PR et sa CI restent à confirmer.
+
+### Publication et hébergement
+
+- Cloudflare Worker `cash-zone` : version 184 observée, publiée le 9 décembre à 04:00 UTC, avec 100 % du trafic dirigé vers cette version. Le Worker contient des assets statiques, aucun binding déclaré et aucun domaine personnalisé attaché. L'URL `https://cash-zone.krs93bangbang.workers.dev/` rend la page CASH ZONE.
+- GitHub Pages `https://lekmask.github.io/Cash-zone/` rend la même page. Les deux environnements sont accessibles; cette vérification de contenu ne valide pas les parcours authentifiés ou financiers.
+- Vercel : projet `cash-zone` toujours `live=false`; aucun projet Git lié dans le contexte Vercel consulté. Le dernier déploiement connu utilise un commit du 5 décembre, échoue avec `git_info_fail`, et l'URL de déploiement affiche « Deployment has failed ». Aucun build, alias, rollback ou reconnexion n'a été tenté.
+- Render : service `Cash-zone` répond HTTP 503. Il pointe vers `krs93bangbang-lab/Cash-zone`, dépôt non retrouvé dans les dépôts accessibles à l'intégration GitHub; son dernier déploiement « live » observé date du 28 novembre. Ne pas reconnecter ni remplacer le dépôt sans vérifier sa propriété.
+- Railway : aucun projet accessible dans le compte connecté.
+- Le compte Cloudflare consulté n'impose pas le 2FA au niveau du compte (`enforce_twofactor=false`). Aucun réglage de sécurité n'a été changé.
+
+### Telegram — décision BOTH
+
+- Les pages publiques des deux bots existent : `@Agent_cashbot` et `@Czfr65bot`.
+- La fonction Supabase actuellement déployée `telegram-auth` v20 lit encore le seul secret historique `TELEGRAM_BOT_TOKEN`; `link-owner-telegram` v6 utilise également ce token unique.
+- La PR #393 prépare le routage séparé vers `TELEGRAM_BOT_TOKEN_AGENT_CASHBOT` et `TELEGRAM_BOT_TOKEN_CZFR65BOT`, avec fallback historique limité à `czfr65bot`. Les secrets et les URLs Mini App BotFather ne sont pas vérifiés et ne doivent pas être lus ou affichés dans les journaux.
+- Tant que la PR n'est pas validée/fusionnée, les deux bots ne doivent pas être déclarés opérationnels ensemble.
+
+### Supabase CASH ZONE — migrations et alertes
+
+- L'historique distant courant retourne 62 migrations.
+- Le snapshot de réconciliation du 6 décembre décrit 11 fichiers SQL locaux non représentés dans l'historique distant. Ils restent à examiner et à rejouer sur une base isolée; aucun push distant n'est autorisé.
+- Les contrôles Supabase actuels ne remontent aucune finding CRITICAL. Les avertissements observés comprennent 35 fonctions `SECURITY DEFINER` exécutables par `authenticated`, 17 cas de policies permissives multiples et la protection contre les mots de passe compromis désactivée.
+- Plusieurs RPC sensibles consultées utilisent `is_owner()`, qui vérifie le rôle OWNER, l'appartenance au compte OWNER et le claim AAL2. Cela confirme qu'un avertissement de grant ne suffit pas à prouver une vulnérabilité; poursuivre la revue fonction par fonction. Aucun `REVOKE` global et aucune modification Auth/RLS/ACL.
+
+### CENTRAL BLUMP
+
+- Le projet Supabase indépendant `central-blump` est `ACTIVE_HEALTHY`; neuf migrations distantes et trois Edge Functions actives ont été observées. Le dépôt GitHub reste distinct de CASH ZONE.
+- La PR #23 contient le test AAL2 sur Supabase local éphémère. Le run #12 est SUCCESS : migrations locales rejouées, pgTAP 21/21 PASS, stack arrêtée. Aucune base hébergée n'a été ciblée.
+- La PR #23 reste en brouillon et non fusionnée; la recette HTTP réelle des Edge Functions et la recette manuelle TOTP restent séparées.
+
+### Archivage des conversations CASH ZONE
+
+- La fonction `conversation-archive-guarded` v2 est déployée. Elle archive une conversation OWNER/Contremaître à la fois, exige une session OWNER AAL2 et `memory_storage_settings.writes_enabled=true`, puis chiffre le fichier avant stockage dans l'espace Blomp `DATA_ARCHIVES`.
+- Elle ne supprime pas les messages source. Elle n'offre pas d'archivage global de toutes les conversations en une seule opération.
+- Les tables de configuration/comptes/objets Blomp observées sont vides; la configuration de stockage n'est donc pas démontrée. Aucun archivage n'a été exécuté. Cette fonction concerne les conversations CASH ZONE, pas les conversations ChatGPT.
+
+### Décisions de sécurité conservées
+
+- Aucun déploiement en production, aucune migration distante, aucun changement de secret ou de compte, aucun mouvement de portefeuille et aucune suppression.
+- Conserver Cloudflare Worker et GitHub Pages comme environnements accessibles; traiter Vercel et Render comme des environnements défaillants/anciens tant que leur rôle n'est pas clarifié.
+- Garder la PR #393 en brouillon jusqu'à validation CI, secrets par présence seulement, configuration BotFather et recette d'identité commune.
+- Garder les migrations locales en attente jusqu'au replay isolé, sauvegarde restaurable et approbation OWNER.
