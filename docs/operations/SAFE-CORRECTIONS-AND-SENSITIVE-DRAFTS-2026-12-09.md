@@ -883,3 +883,34 @@ Pas de fusion de PR, suppression, modification de branche principale, déploieme
 
 ### Garde-fous
 Toutes les PR restent des propositions de revue. Pas de fusion, modification de production, déploiement, rollback, migration distante, changement de secrets, changement OWNER/MFA réel, solde, portefeuille, paiement ou fournisseur de poker.
+
+
+## Suite de contrôle — 10 décembre 2026, 03:16 UTC
+
+### Statut des PR et contrôles
+- PR #393 (deux bots) : Verify/build SUCCESS, build/smoke SUCCESS, secret scan SUCCESS, preview Cloudflare Worker SUCCESS. GitHub Pages publication SKIPPED et Supabase Preview SKIPPED. Toujours brouillon/non fusionnée.
+- PR #399 (routage strict) : build/smoke SUCCESS, secret scan SUCCESS, preview Worker SUCCESS; Supabase Preview SKIPPED. Toujours brouillon/non fusionnée.
+- PR #390 (ce registre) sur head `b8db31d088e47c58a309855fa6c41f7ebac473cb` : Verify/build SUCCESS, build/smoke SUCCESS, secret scan SUCCESS, Worker preview SUCCESS; Pages publication et Supabase Preview SKIPPED. Le replay local Supabase du nouveau head est encore IN_PROGRESS au dernier contrôle. Le replay précédent a terminé avec 19 fichiers pgTAP / 215 tests / PASS; ne pas attribuer ce résultat au nouveau head avant fin de son job.
+- Aucune PR n'a été fusionnée. Les previews Worker sont des environnements de branche, pas la production.
+
+### Vercel — cause précise
+Les deux déploiements de production les plus récents ont le code d'erreur explicite `git_info_fail` :
+- CASH ZONE : `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP`, commit `57b621b470c776ba66cacc00302eefe2ea4d4242`, projet framework Vite.
+- CENTRAL-BLUMP : `dpl_J8ZjmQtBXL7GrNt7EnDPny1Vrt1S`, commit `1b350f3f677ffd6dcf03a2db65d29810579ff199`, projet framework Vite.
+Le code d'erreur indique un échec d'obtention des informations Git avant une publication exploitable; ce n'est pas un défaut prouvé du code Vite. Conserver les anciens déploiements READY. Reconnexion/autorisation de l'intégration Git à effectuer dans les paramètres Vercel, puis lancer une preview seulement après confirmation. Aucune reconnexion ni redéploiement effectué.
+
+### Render — panne toujours reproductible
+La configuration distante est encore un Web Service Node sur le dépôt `krs93bangbang-lab/Cash-zone`, branche `main`, build `npm install`, start `npm start`, URL `https://cash-zone-gn32.onrender.com`. Les logs les plus récents montrent de nouveau `node server.js`, puis `ENOENT: no such file or directory, stat '/opt/render/project/src/public/index.html'`. Le message « CASH ZONE lancé sur le port 10000 » n'est donc pas une preuve de santé HTTP. Le dépôt canonique `lekmask/Cash-zone` est une app Vite sans serveur Node `server.js` ni script `start`; un simple changement de dépôt n'est pas une correction valide.
+Option recommandée à préparer (pas à exécuter) : nouveau service Render Static Site séparé, lié au dépôt canonique, build `npm ci && npm run build`, répertoire publié `dist`, fallback SPA `/* -> /index.html`. Vérifier le lockfile et les variables Vite publiques avant création; ne pas recopier de secret côté navigateur. Conserver l'ancien service jusqu'à recette du nouveau et décision OWNER. Aucun service créé, modifié ou supprimé.
+
+### Sécurité Supabase — alertes à traiter sans correction aveugle
+- CASH ZONE : alertes Auth sur la protection contre les mots de passe compromis désactivée; 35 fonctions `SECURITY DEFINER` exécutables par `authenticated`.
+- CENTRAL-BLUMP : 5 fonctions `SECURITY DEFINER` exécutables par `authenticated`.
+Ces alertes de lint ne prouvent pas à elles seules une vulnérabilité exploitable : certaines fonctions sont conçues pour l'usage authentifié et doivent vérifier explicitement `auth.uid()`, le rôle OWNER, AAL2, les droits sur la ressource et les paramètres. Étape sûre suivante : inventorier signature, définition, ACL, appels frontend/Edge Function et tests de chaque fonction; classer « intended / overbroad / unsafe »; préparer des révocations ciblées et tests négatifs sur Supabase local. Ne pas révoquer en masse.
+- La protection des mots de passe compromis doit être activée dans Auth après vérification des conséquences pour l'inscription et la réinitialisation, avec plan de retour arrière. Aucun paramètre Auth distant modifié.
+
+### Prestataires historiques et intégrations — clarification
+Le registre `docs/integrations/README.md` est la source de statut à jour. Bolt.new est bien conservé comme ancien environnement de développement, mais sa connexion de compte et ses autorisations ne sont pas confirmées. Google Cloud n'a que du code Terraform/workflows à ce stade. AYET a une fonction distante, mais aucun callback de test réel ni événement crédité; la logique de chargeback a un reliquat non reporté. Offerwall.GG, Monetag, AdsGram, Telegram Ads, WhiteCasino, Blomp/Memory Cloud, les fournisseurs cartes cadeaux, paiement/virement et poker restent non recettés/non opérationnels ou à choisir. Les noms de fournisseurs IA supplémentaires (OpenRouter, Groq, Cerebras, Gemini, Anthropic, Mistral, DeepSeek, Together AI, Workers AI) restent une proposition non fusionnée; OpenAI côté serveur est le seul fournisseur courant déclaré dans le registre. Aucun prestataire ne doit être qualifié d'actif sur la seule présence de code.
+
+### Garde-fous maintenus
+Aucune modification de service Render/Vercel/Cloudflare, aucune bascule de DNS/domaine, aucune migration distante, aucun changement ACL/RLS/Auth, aucun secret lu ou écrit, aucune fusion, aucun déploiement de production, aucun changement d'identité OWNER, portefeuille, paiement ou fournisseur de jeu.
