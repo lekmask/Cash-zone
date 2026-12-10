@@ -195,7 +195,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
   const startListening = () => {
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) {
-      setVoiceNotice("La reconnaissance vocale locale n'est pas prise en charge par ce navigateur. Tu peux continuer en texte.");
+      setVoiceNotice("La reconnaissance vocale n'est pas prise en charge par ce navigateur. Tu peux continuer en texte.");
       return;
     }
     try {
@@ -212,7 +212,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
       recognitionRef.current = recognition;
       recognition.start();
       setListening(true);
-      setVoiceNotice("Écoute locale activée.");
+      setVoiceNotice("Écoute via l'API vocale du navigateur activée.");
     } catch {
       setListening(false);
       setVoiceNotice("Impossible d'activer le micro. Vérifie les autorisations du navigateur.");
@@ -238,7 +238,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
 
   const speakLatest = () => {
     if (!speechOutputAvailable) {
-      setVoiceNotice("La synthèse vocale locale n'est pas disponible sur cet appareil.");
+      setVoiceNotice("La synthèse vocale du navigateur n'est pas disponible sur cet appareil.");
       return;
     }
     const latest = [...events].reverse().find(item => item.event_type === "ASSISTANT_MESSAGE" || item.role === "assistant");
