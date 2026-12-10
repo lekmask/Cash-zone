@@ -629,3 +629,14 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - Les workflows Quality checks, Secret scan, build d'artefact Pages et revue automatisée ont été déclenchés et sont encore en cours au relevé.
 - L'étape de publication Pages ne doit pas être exécutée pour cette PR documentaire.
 - PR #390 reste ouverte, en brouillon et non fusionnée.
+
+
+## Vercel — accès rétabli au bon périmètre et cause confirmée (10 décembre 2026)
+
+- Le projet `cash-zone` est accessible dans l'équipe `krs93bangbang-8237` (ID `team_y4VErCDL5eAUwwCXARmwhmhK`). L'erreur 403 précédente venait d'une requête sur un autre scope (`cashzone1` / équipe différente); aucun changement de permission n'a été nécessaire pour consulter le bon projet.
+- Le projet est Vite, `live=false`, et le dernier déploiement production `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP` est en `ERROR`, code `git_info_fail`, sur le commit ancien `57b621b470c776ba66cacc00302eefe2ea4d4242`.
+- Les événements de build disponibles pour ce déploiement sont vides; la cause technique détaillée n'est pas fournie par les logs accessibles.
+- Le contexte Vercel confirme `linkedProjects=[]` pour l'équipe : aucun projet Git lié n'est enregistré actuellement.
+- Plusieurs déploiements historiques `READY` sont présents, dont un rollback candidate avec métadonnées Git absentes. Aucun rollback, alias change, Git reconnect, ou déploiement ne doit être tenté sur cette base insuffisante.
+- Le périmètre accessible étant le bon, aucune action de consentement supplémentaire n'est requise pour lire les déploiements. Les tentatives sur l'autre équipe ont retourné Team not found et ne sont pas pertinentes pour le projet accessible.
+
