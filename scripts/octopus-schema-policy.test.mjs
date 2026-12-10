@@ -75,6 +75,9 @@ test("OCTOPUS memory widget reads Blomp status without enabling storage writes",
   assert.ok(panel.includes("Aucun compte Blomp S3 actif détecté"));
   assert.ok(panel.includes("cible FTP/SFTP à intégrer"));
   assert.ok(panel.includes("aucune écriture lancée"));
+  assert.ok(panel.includes("uploads ${memoryStatus.uploads_enabled ? \"autorisés\" : \"verrouillés\"}"));
+  assert.ok(panel.includes("mémoire IA ${memoryStatus.ai_memory_writes_enabled ? \"autorisée\" : \"verrouillée\"}"));
+  assert.ok(panel.includes("aller-retour non vérifié"));
 });
 
 test("voice and AI status text does not claim unsupported real-time voice", () => {
