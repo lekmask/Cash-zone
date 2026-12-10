@@ -43,7 +43,7 @@ Le fichier SQL adjacent est conservé uniquement pour l'historique de l'analyse.
 
 ## Résultat de recette isolée — 10 décembre 2026
 
-<badge>CI locale réussie</badge>
+**CI locale réussie**
 
 Le job GitHub `Replay migrations in disposable local Supabase` (run `48455778518`) a :
 - vérifié 62 migrations distantes et 9 alias de noms locaux ;
