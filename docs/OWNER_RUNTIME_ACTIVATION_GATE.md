@@ -27,7 +27,7 @@ No production data, migration, secret, registry status, function deployment, or 
 - Both the manual worker and signed scheduler require Automation and Contremaître registry states to be explicitly `ACTIVE` before inspection/claim. The scheduler checks this before inserting its invocation ledger.
 - iPhone SE / iPhone 13 labels are accepted only as client-declared audit metadata. They are not authentication, authorization, routing or proof of device identity.
 
-The integration branch remains divergent from `main`. Latest compare: 83 commits ahead and 37 behind, status `diverged`. Do not merge or rebase automatically; a file-level conflict and semantic review is required.
+The integration branch comparison is tracked separately from this historical snapshot. On 2026-12-10, the current compare was 159 commits ahead and 0 behind `main` (status `ahead`). Recheck before any release decision; do not merge or rebase automatically.
 
 ## Mobile data-access boundary
 
@@ -68,3 +68,16 @@ Canary and two-phone acceptance matrix: `docs/OWNER_FOREMAN_CANARY_TEST_PLAN.md`
 ## Current decision
 
 **BLOCKED — preparation only.** Source changes and local migration tests are not production readiness. The current scope does not authorize migrations, function/Worker deployments, Cron activation, secret changes, agent activation or production queue writes.
+
+
+## Follow-up source review — 2026-12-10
+
+Read-only review of the current integration-branch sources confirms:
+
+- `owner-agent-worker` checks the server-side OWNER enable flag, authenticated OWNER identity, recent AAL2, canonical OWNER workspace, then requires both `automation` and `owner-control-agent` registry rows to be enabled and explicitly `ACTIVE` before permission checks, architecture inspection and task claim.
+- `owner-agent-worker` renews the task lease before calling the Contremaître and refuses agent execution if heartbeat renewal fails.
+- `owner-agent-scheduler` verifies the signed scheduler request and server enable flags, rejects unverified/non-zero-spend provider configurations, checks both agent registry states before inserting the anti-replay scheduler ledger, and checks queue state before inspection and claim.
+- The scheduler policy test asserts signed authentication, active-state gates before ledger/claim, and absence of Cron triggers in both Wrangler configurations. The runtime activation readiness test asserts the same ordering and the production authorization boundary.
+- These are source-level observations only. This review did not execute the tests, contact production, inspect secret values, activate agents, create schedules, or change any runtime state. Existing CI evidence remains tied to its recorded commit SHA and must not be generalized to later commits.
+
+Current disposition remains **BLOCKED — preparation only**. No production authorization is implied by this follow-up.
