@@ -30,3 +30,10 @@ test("automatic mode uses browser voice or text, never an assumed advanced servi
 test("advanced mode is selected only when an explicit transport capability is true", () => {
   assert.equal(resolveVoiceMode("advanced", { advancedTransport: true }).mode, "advanced");
 });
+
+test("browser speech capabilities are not labeled as on-device local inference", async () => {
+  const panel = await (await import("node:fs/promises")).readFile(new URL("../src/OctopusPanel.jsx", import.meta.url), "utf8");
+  assert.ok(panel.includes("Écoute via l'API vocale du navigateur activée."));
+  assert.ok(!panel.includes("Écoute locale activée."));
+  assert.ok(!panel.includes("reconnaissance vocale locale"));
+});
