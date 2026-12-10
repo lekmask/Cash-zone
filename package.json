@@ -30,7 +30,8 @@
     "test:owner-gateway": "node --test cloudflare/cash-zone-owner-gateway/signature.test.mjs",
     "test:prediction-agent-policy": "node scripts/prediction-agent-policy-check.mjs",
     "test:owner-runtime-readiness": "node --test scripts/owner-runtime-activation-readiness.test.mjs",
-    "test:octopus-contract": "node --test scripts/octopus-contract.test.mjs",\n    "test:octopus-gateway": "node --test scripts/octopus-gateway.test.mjs",
+    "test:octopus-contract": "node --test scripts/octopus-contract.test.mjs",
+    "test:octopus-gateway": "node --test scripts/octopus-gateway.test.mjs",
     "test:octopus-schema": "node --test scripts/octopus-schema-policy.test.mjs"
   },
   "dependencies": {
