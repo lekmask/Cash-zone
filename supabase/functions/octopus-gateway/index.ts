@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hasRecentAal2 } from "../_shared/owner-mfa.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
-import { validateOctopusAppend } from "../_shared/octopus-validation.ts";
+import { validateOctopusAppend } from "../_shared/octopus-validation.js";
 
 const allowedOrigins = new Set([
   "https://lekmask.github.io",
