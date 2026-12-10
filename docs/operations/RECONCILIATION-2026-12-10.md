@@ -399,3 +399,41 @@ Les URL Render et Vercel n'ont pas pu être ouvertes par le navigateur de contr�
 ### Limites d'action des connecteurs
 
 L'outil Render connecté ne fournit pas de mutation du dépôt, de la branche, du build command, du start command ou du health-check path. L'outil Vercel de création de déploiement est actuellement bloqué par la limite API 429. Les prochaines actions sont donc conditionnées à la réouverture des permissions/API ou à une session Work avec les accès UI nécessaires. Les secrets ne doivent jamais être copiés dans un dépôt ni dans les journaux.
+
+
+## 16. Passe de vérification supplémentaire — 10 décembre 2026, 06:18 CET
+
+### CI du dernier commit documentaire
+
+Pour le commit `77e5602c1dcd640f7e51a3d2a1c5d49ce094fab8`, les trois workflows rapportés sont terminés avec succès :
+- Secret scan.
+- CASH ZONE - Serialized Task Queue Agent.
+- CASH ZONE - Quality checks.
+
+### Vercel — connexion GitHub absente
+
+`get_git_deployment_context` confirme que l'équipe Vercel `krs93bangbang-8237` ne présente aucun projet lié à Git (`linkedProjects: []`). Deux tentatives de création de projets Git-linked distincts, à partir de `lekmask/Cash-zone` et `lekmask/CENTRAL-BLUMP`, ont été rejetées en HTTP 400 : `You need to add a Login Connection to your GitHub account first`.
+
+Aucun projet supplémentaire n'a donc été créé. La prochaine étape exige une connexion GitHub dans Vercel (Login Connection) ; ne pas multiplier les tentatives API avant cette connexion.
+
+### Render — configuration inchangée
+
+Lecture directe du service `srv-dc5i0u56e07s73ars7i0` confirme toujours :
+- `repo=https://github.com/krs93bangbang-lab/Cash-zone`
+- `branch=main`
+- `buildCommand=npm install`
+- `startCommand=npm start`
+- `healthCheckPath=""`
+- `autoDeploy=yes`.
+
+Le connecteur Render actuellement disponible ne permet pas de modifier ces paramètres de service. Ne pas déclencher de déploiement manuel tant que le dépôt est erroné.
+
+### Supabase — nouveaux constats du Security Advisor
+
+CASH ZONE : le Security Advisor signale 27 tables RLS sans policy. Ces tables comprennent plusieurs registres OWNER, d'audit, de mémoire et de gestion des permissions. Il s'agit d'un signal INFO à interpréter avec les privilèges SQL et les schémas exposés ; ne pas ajouter de policies permissives en bloc.
+
+CENTRAL BLOMP : 15 tables RLS sans policy dans le schéma privé `blump_private` (signal INFO) et 5 fonctions SECURITY DEFINER exécutables par `authenticated` (signal WARN). Les fonctions signalées incluent notamment `append_blump_assistant_messages`, `get_blump_agent_prompt`, `get_or_create_blump_assistant_conversation` et `is_blump_owner`. Avant tout REVOKE, inspecter les appels applicatifs, les contrôles internes des fonctions et les grants attendus ; une révocation hâtive peut casser l'assistant et les contrôles OWNER. Aucun grant ni privilège n'a été modifié pendant cette passe.
+
+### État d'action
+
+Aucune migration SQL, modification de privilège, création de service Render, création de projet Vercel ou déploiement n'a été déclenché dans cette passe. Les blocages et les erreurs exactes sont documentés pour éviter les tentatives répétées sans correction de prérequis.
