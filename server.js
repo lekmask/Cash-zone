@@ -52,6 +52,15 @@ const server = createServer(async (req, res) => {
   }
 
   if (pathname === "/healthz") {
+    try {
+      const indexInfo = await stat(INDEX);
+      if (!indexInfo.isFile()) throw new Error("Build index is not a file");
+    } catch {
+      send(res, 503, JSON.stringify({ status: "unavailable", service: "cash-zone", reason: "build_missing" }), "application/json; charset=utf-8", {
+        "Cache-Control": "no-store"
+      });
+      return;
+    }
     send(res, 200, JSON.stringify({ status: "ok", service: "cash-zone" }), "application/json; charset=utf-8", {
       "Cache-Control": "no-store"
     });
