@@ -4,7 +4,7 @@
 -- Real browser MFA enrollment and authenticated-session acceptance remain separate.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(22);
+select extensions.plan(24);
 
 -- Runtime JWT-claim fixtures are created only in the disposable local test database.
 -- The auth.users trigger creates the matching profile and wallets.
@@ -17,6 +17,21 @@ insert into auth.users (
   ('00000000-0000-4000-8000-00000000a202','authenticated','authenticated',
    'cashzone-aal2-user-fixture@example.invalid','',now(),'{}'::jsonb,'{}'::jsonb,now(),now())
 on conflict (id) do nothing;
+
+select extensions.is(
+  (select count(*)::integer from public.wallets
+   where user_id='00000000-0000-4000-8000-00000000a201'),
+  3,
+  'new auth signup creates exactly three wallets'
+);
+
+select extensions.is(
+  (select count(*)::integer from public.wallets
+   where user_id='00000000-0000-4000-8000-00000000a201'
+     and wallet_type in ('FREE','POKER','REWARD') and balance <> 0),
+  0,
+  'new signup wallets are created with zero balances'
+);
 
 update public.profiles
 set role='OWNER'
