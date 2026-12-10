@@ -19,6 +19,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
   const [showWidgets, setShowWidgets] = useState(true);
   const [widgets, setWidgets] = useState({ status: true, memory: true, agents: true });
   const [widgetOrder, setWidgetOrder] = useState(["status", "memory", "agents"]);
+  const [memoryStatus, setMemoryStatus] = useState(null);
   const listRef = useRef(null);
   const recognitionRef = useRef(null);
   const speechAvailable = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
@@ -42,6 +43,14 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
     const data = await invoke({ action: "history", conversation_id: id });
     setEvents(Array.isArray(data.items) ? data.items : []);
   }, [invoke]);
+
+  const refreshMemoryStatus = useCallback(async () => {
+    if (!supabase || !session?.user?.id) throw new Error("Session OWNER indisponible.");
+    const { data, error: statusError } = await supabase.functions.invoke("memory-cloud", { body: { action: "status" } });
+    if (statusError || data?.error) throw new Error(data?.error || statusError?.message || "Statut Memory Cloud indisponible.");
+    setMemoryStatus(data);
+    return data;
+  }, [supabase, session?.user?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -70,6 +79,8 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
         } catch {
           if (alive) setVoiceNotice("La synchronisation des widgets sera disponible après activation du schéma OCTOPUS.");
         }
+        try { await refreshMemoryStatus(); }
+        catch { if (alive) setMemoryStatus({ unavailable: true }); }
       } catch (reason) {
         if (alive) setError(reason?.message || "Initialisation OCTOPUS impossible.");
       } finally {
@@ -77,7 +88,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
       }
     })();
     return () => { alive = false; };
-  }, [invoke, session?.user?.id, supabase]);
+  }, [invoke, refreshMemoryStatus, session?.user?.id, supabase]);
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -92,8 +103,9 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
     if (!conversationId || busy) return;
     setLoading(true);
     setError("");
-    try { await loadHistory(conversationId); }
-    catch (reason) { setError(reason?.message || "Actualisation impossible."); }
+    try {
+      await Promise.all([loadHistory(conversationId), refreshMemoryStatus().catch(() => setMemoryStatus({ unavailable: true }))]);
+    } catch (reason) { setError(reason?.message || "Actualisation impossible."); }
     finally { setLoading(false); }
   };
 
@@ -242,7 +254,15 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
 
   const widgetContent = {
     status: { icon: Wifi, title: "Passerelle", detail: conversationId ? "Conversation initialisée" : "En attente" },
-    memory: { icon: Activity, title: "Mémoire", detail: "Index central en préparation" },
+    memory: {
+      icon: Activity,
+      title: "Mémoire Blomp",
+      detail: memoryStatus?.unavailable ? "Statut indisponible · aucune écriture lancée"
+        : memoryStatus ? (memoryStatus.blomp?.configured
+          ? `Blomp configuré · ${memoryStatus.accounts_count || 0} compte(s) actif(s) · ${memoryStatus.uploads_enabled ? "écritures autorisées" : "écritures verrouillées"}`
+          : "Aucun compte Blomp actif détecté")
+        : "Vérification du stockage…" 
+    },
     agents: { icon: Bot, title: "Agents", detail: "Inactifs · autorisation OWNER" }
   };
 
@@ -311,7 +331,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
 
       <aside className="octopus-side">
         <section><span className="octopus-side-icon"><ShieldCheck size={17}/></span><b>Gouvernance OWNER</b><p>Session vérifiée côté serveur. Les commandes sensibles restent bloquées sans approbation explicite.</p></section>
-        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Dictée et synthèse via les fonctions vocales du navigateur, selon sa compatibilité et ses autorisations. Les réponses utilisent le routeur IA gratuit autorisé ; la voix conversationnelle temps réel reste à intégrer.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
+        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Dictée et synthèse via les fonctions vocales du navigateur, selon sa compatibilité et ses autorisations. Le statut Blomp est consulté en lecture seule ; les écritures mémoire restent régies par les verrous OWNER.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
         <section><span className="octopus-side-icon"><Bot size={17}/></span><b>Écosystème IA</b><p>Les agents internes seront raccordés via une passerelle contrôlée. Aucun accès automatique aux autres fils ChatGPT.</p></section>
       </aside>
     </div>
