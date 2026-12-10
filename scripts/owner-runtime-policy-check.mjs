@@ -93,7 +93,8 @@ assert.match(migration, /revoke all on table public\.owner_agent_runtime_runs fr
 assert.doesNotMatch(migration, /wallets|transactions|withdrawals|delete from/i);
 assert.match(config, /"owner-agent-runtime":\s*\{\s*"verify_jwt": false\s*\}/);
 assert.match(config, /"owner-agent-command":\s*\{\s*"verify_jwt": true\s*\}/);
-assert.match(worker, /\["\*\/5 \* \* \* \*"/);
+assert.doesNotMatch(worker, /\["\*\/5 \* \* \* \*"/, "gateway Cron triggers must remain absent until explicit OWNER approval");
+assert.match(worker, /Intentionally no \[triggers\] \/ crons block/);
 assert.match(ownerStudio, /owner-agent-command/);
 assert.doesNotMatch(ownerStudio, /supabase\.(?:from|rpc|channel)\(/, "OWNER Studio must route data access through Edge Functions");
 assert.match(ownerStudio, /action: "identity"/);
