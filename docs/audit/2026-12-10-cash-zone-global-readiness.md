@@ -221,3 +221,24 @@ Elles prouvent que le contrôle qualité automatisé et le replay complet des mi
 ### Garde-fous inchangés
 
 Aucune écriture Supabase distante, migration de production, activation d'agent, création de Cron, configuration de secret, opération financière, déploiement, fusion ou modification de `main` n'a été effectuée. La branche d'intégration reste non publiée. Toute activation ou opération sensible continue d'exiger une autorisation OWNER explicite.
+
+
+## 11. Contrôle de suivi en lecture seule — 10 décembre 2026
+
+Contrôle complémentaire effectué après les validations CI #5399 et replay SQL #123. Les observations suivantes ont été relues directement sur le projet Supabase `cash-zone` (projet actif, région eu-west-3) :
+
+- La mission `f76b445e-53e9-46dc-b3f0-492ef7f3a98d` est toujours `REQUESTED`, tentative 0/3, sans verrou, expiration de bail, date de démarrage ni code d'erreur.
+- Les deux messages associés sont toujours `QUEUED`, sans traitement ni code d'erreur.
+- Le registre reste à 57 entrées : 4 `ACTIVE`, 50 `CONFIGURED`, 3 `PLANNED`.
+- Les deux gates sont toujours non activées dans le registre : `automation` est `PLANNED` et `owner-control-agent` est `CONFIGURED` (les deux lignes ont `enabled=true`, ce qui ne remplace pas le statut runtime ACTIVE).
+- Les tables d'index mémoire restent vides : 0 compte, 0 objet, 0 route et 0 enregistrement mémoire.
+- L'inventaire des Edge Functions compte 16 fonctions actives. `owner-agent-worker` est toujours v7 ; `owner-agent-scheduler`, `owner-agent-command` et `owner-agent-runtime` ne figurent toujours pas dans cet inventaire. `owner-architecture-config` apparaît maintenant en v1.
+- Le code de la branche pour `owner-agent-worker` contrôle les statuts des deux gates et leurs permissions avant l'inspection, puis renouvelle le bail avant l'appel agent. Le code distant v7 ne contient pas cette même séquence de garde-fous. Aucun déploiement n'a été tenté.
+- Les logs Edge consultés sur la fenêtre par défaut des dernières 24 heures ne montrent aucun HTTP 503. Cette absence récente ne démontre pas que les 503 historiques sont résolus ; elle ne remplace pas une reproduction contrôlée.
+- Un appel GET 404 à `/functions/v1/offerwall-rewards` est apparu dans l'échantillon de logs. Il n'est pas attribué à un utilisateur ni traité comme incident applicatif sans corrélation supplémentaire.
+
+### Décision opérationnelle
+
+Les validations de code locales sont vertes, mais le blocage P0 d'orchestration demeure. Le worker ne doit pas être activé pour « vider » la file : les deux agents requis ne sont pas actifs, et aucune approbation OWNER de mise en service n'a été donnée. La suite sûre est de préparer un test d'intégration isolé qui simule les gates fermées, les refus de permissions, l'inspection, la perte de bail et l'idempotence, puis de faire une revue OWNER avant tout changement de statut ou déploiement.
+
+Aucune écriture distante, aucun changement de statut d'agent/tâche/message, aucune configuration de secret, aucun Cron, aucune opération financière, aucun déploiement ni merge n'a été effectué pendant ce contrôle.
