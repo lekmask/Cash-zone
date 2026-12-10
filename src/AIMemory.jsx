@@ -23,6 +23,7 @@ export default function AIMemory({ onNotice }) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [type, setType] = useState("fact");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const invoke = useCallback(async (action, payload = {}) => {
     const { data, error: invokeError } = await supabase.functions.invoke("ai-memory", {
@@ -73,6 +74,17 @@ export default function AIMemory({ onNotice }) {
   }, [invoke]);
 
   useEffect(() => { if (agentsLoaded) refresh(); }, [agentsLoaded, refresh]);
+
+  const search = async event => {
+    event.preventDefault();
+    if (searchQuery.trim().length < 2) { await refresh(); return; }
+    setLoading(true); setError("");
+    try {
+      const result = await invoke("search", { query: searchQuery, limit: 20 });
+      setMemories(Array.isArray(result.memories) ? result.memories : []);
+    } catch (err) { setError(err?.message || "Recherche mémoire impossible."); }
+    finally { setLoading(false); }
+  };
 
   const save = async event => {
     event.preventDefault();
@@ -145,6 +157,12 @@ export default function AIMemory({ onNotice }) {
         <div><h3>Souvenirs de {currentAgent?.display_name || agent}</h3><p>{memories.length} élément(s) indexé(s) · affichage limité aux espaces autorisés</p></div>
         <ShieldCheck size={19}/>
       </div>
+      <form className="ai-memory-search" onSubmit={search}>
+        <label>Rechercher dans les souvenirs privés
+          <input value={searchQuery} onChange={event => setSearchQuery(event.target.value)} maxLength={100} placeholder="Titre ou résumé…" />
+        </label>
+        <button type="submit" disabled={loading || searchQuery.trim().length < 2}>Rechercher</button>
+      </form>
       {loading ? <p>Chargement de la mémoire…</p> : memories.length ? memories.map(item =>
         <article className="ai-memory-item" key={item.id}>
           <div><strong>{item.title}</strong><small>{item.memory_type} · {item.scope} · {new Date(item.updated_at || item.created_at).toLocaleString("fr-FR")}</small><p>{item.content || item.summary}</p></div>

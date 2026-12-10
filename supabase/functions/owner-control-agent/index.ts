@@ -4,6 +4,7 @@ import { hasAal2 } from "../_shared/owner-mfa.ts";
 import { requireAgentPermission } from "../_shared/ai-permissions.ts";
 import { resolveOwnerAccountId } from "../_shared/owner-account.ts";
 import { eligibleSpecialists } from "../_shared/owner-specialist-roster.js";
+import { normalizeOwnerChatSettings, ownerChatHistoryLimit, ownerChatPromptGuidance } from "../_shared/owner-chat-settings.ts";
 
 type Json = Record<string, unknown>;
 type AgentResult = { role: string; task: string; text: string; ok: boolean };
@@ -302,8 +303,10 @@ Deno.serve(async request => {
   let conversationId = "";
   let requestId = "";
   let conversationContext = "";
+  let chatSettings = normalizeOwnerChatSettings(null);
   try {
     const body = await request.json();
+    chatSettings = normalizeOwnerChatSettings(body?.chat_settings);
     rawPrompt = body?.message;
     if (body?.trigger_source === "queue_worker") triggerSource = "queue_worker";
     if (triggerSource === "owner_action") {
@@ -334,7 +337,7 @@ Deno.serve(async request => {
       .select("role, content")
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
-      .limit(10);
+      .limit(ownerChatHistoryLimit(chatSettings));
     if (historyError) return json(503, { error: "Impossible de charger l’historique du contremaître." });
     conversationContext = (history || []).reverse()
       .map(item => `${item.role === "user" ? "OWNER" : "CONTREMAÎTRE"} : ${item.content}`)
@@ -446,7 +449,7 @@ Deno.serve(async request => {
       `## Métier ${agent.role} — rapport\n${agent.text}`
     ).join("\n\n");
     const finalText = await askModel(
-      apiKey, model, FOREMAN_RULES,
+      apiKey, model, `${FOREMAN_RULES} ${triggerSource === "owner_action" ? ownerChatPromptGuidance(chatSettings) : ""}`,
       `Demande OWNER :\n${prompt.trim()}\n\nRapport obligatoire de l'agent Architecte-Inspecteur :\n${architectureReport}\n\nRapport consolidé des équipes :\n${teamContext}\n\nRapport consolidé des métiers :\n${specialistContext}\n\nProduis une synthèse opérationnelle : priorités P0/P1/P2, preuves, dépendances, conflits, critères d'acceptation et prochaine action sûre. Indique explicitement ce qui n'a pas été exécuté.`,
       1000, controller.signal, requestSemaphore, authToken
     );
@@ -463,6 +466,30 @@ Deno.serve(async request => {
       }
     }
 
+    let archiveStatus = "not_requested";
+    if (triggerSource === "owner_action") {
+      archiveStatus = "pending";
+      try {
+        const archiveResponse = await fetch(`${url}/functions/v1/ai-memory`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            apikey: anon,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            action: "archive_conversation",
+            agent_key: "owner-control-agent",
+            conversation_id: conversationId
+          }),
+          signal: AbortSignal.timeout(10000)
+        });
+        const archiveResult = await archiveResponse.json().catch(() => ({}));
+        archiveStatus = archiveResponse.ok && archiveResult?.ok === true ? "archived" : "pending";
+      } catch {
+        console.warn("OWNER foreman thread archive remains pending; Supabase history is retained.");
+      }
+    }
     const successfulAgents = teamReports.reduce((count, team) =>
       count + team.agents.filter(agent => agent.ok).length, 0)
       + specialistReports.filter(agent => agent.ok).length;
@@ -487,6 +514,7 @@ Deno.serve(async request => {
         completedSubagents: successfulAgents,
         totalSubagents: 2 + specialistReports.length
       },
+      archive_status: archiveStatus,
       createdAt: new Date().toISOString()
     });
   } catch (error) {
