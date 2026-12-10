@@ -155,6 +155,7 @@ Brancher les deux surfaces, puis effectuer les tests de sécurité, build, tests
 - 5 tests du contrat de messages et de prévalidation : réussis.
 - 5 tests de validation des messages de la passerelle : réussis.
 - Ces tests portent sur les modules JavaScript copiés dans un environnement Node local ; ils ne constituent pas une compilation complète du dépôt ni un test Edge Function en environnement Supabase.
+- 4 tests statiques supplémentaires de schéma/RLS/passerelle ont été ajoutés au dépôt et intégrés à la CI ; ils ne sont pas encore exécutés sur GitHub.
 
 ### Non réalisé / non validé
 - Migration SQL non appliquée ; schéma distant non modifié.
