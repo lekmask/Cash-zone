@@ -747,3 +747,37 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - Les journaux Render filtrés ne montrent pas d'erreur exploitable; le diagnostic reste bloqué par l'absence d'accès au dépôt source et de logs applicatifs détaillés.
 - Vercel : projet consultable, mais `live=false`, dernier déploiement production `ERROR/git_info_fail`, aucun projet Git lié. Pas de rollback/reconnexion/déploiement.
 
+
+
+## Analyse financière ciblée — AYET et Offerwall.GG (10 décembre 2026)
+
+### AYET — écart entre Edge Function active et RPC SQL hébergée
+
+- Edge Function `ayet-rewards` est ACTIVE, version 15. Elle vérifie une signature HMAC, l'UUID du compte, les adslots autorisés et appelle `public.apply_ayet_reward(...)`.
+- La fonction SQL actuellement hébergée a été lue en lecture seule. Elle utilise encore `ON CONFLICT (transaction_id) DO NOTHING` et calcule le nouveau solde avec `greatest(0, balance + p_amount)`.
+- Conséquence : une rétrofacturation utilisant le même `transaction_id` que la conversion initiale peut être traitée comme doublon ; si le solde est insuffisant, le débit est limité au solde disponible et le reliquat n'est pas conservé comme dette à récupérer.
+- La migration locale en attente `20261206010000_ayet_chargeback_idempotency.sql` introduit une clé primaire composite `(transaction_id, callback_type)`, les champs `recovery_due` / `recovered_amount` et une récupération progressive sur les conversions suivantes.
+- Cette migration contient un UPDATE de lignes historiques `ayet_reward_events` pour recalculer `recovery_due`. Elle ne modifie pas directement les soldes lors de son application, mais modifie le registre financier historique.
+- Les chargebacks déjà rejetés par l'ancienne clé primaire ne peuvent pas être reconstruits par SQL seul : rapprochement obligatoire avec les rapports fournisseur AYET avant correction des événements manquants.
+- La fonction SQL en production et la migration candidate ont la même signature d'appel, mais leur sémantique de chargeback diffère. Ne pas annoncer la protection corrigée tant que la migration n'est pas réconciliée et appliquée avec sauvegarde restaurable et approbation OWNER.
+- Les secrets et le volume de callbacks réels n'ont pas été lus ; l'activité effective du partenaire n'est donc pas établie.
+
+### Offerwall.GG — intégration partielle, pas de backend hébergé confirmé
+
+- Le frontend et le code source Edge Function `offerwall-gg-rewards` existent dans le dépôt principal.
+- L'appel `get_edge_function` sur Supabase hébergé retourne NotFound pour `offerwall-gg-rewards`.
+- La RPC SQL `apply_offerwall_gg_reward(...)` n'existe pas dans la base hébergée au contrôle en lecture seule.
+- Les tables et RPC sont préparées dans la migration locale `20261203120000_offerwall_gg_rewards.sql`, parmi les 11 migrations en attente.
+- Les tests de CI valident le code et les garde-fous de signature HMAC, le mode test sans crédit, l'idempotence et les récupérations ; cela ne signifie pas que le fournisseur est connecté ou que le callback est opérationnel.
+- Ne pas configurer le partenaire, publier l'Edge Function ni appliquer cette migration avant confirmation du compte éditeur, du secret côté coffre, de l'URL de callback et d'une recette sandbox.
+
+### Classement des 11 migrations en attente
+
+- **Changements de sécurité OWNER** : `20261204170000_owner_rpc_require_aal2.sql` remplace les contrôles de 16 RPC sensibles et les politiques OWNER ; tests locaux réussis, mais recette réelle AAL2 toujours nécessaire.
+- **Écritures de configuration IA** : `20261205280000_reconcile_agent_manifest_registry.sql` insère six rôles, leurs permissions et liens d'assistant pour le compte OWNER, avec statut CONFIGURED et permissions prévues en lecture seule. Cela reste une mutation de configuration et nécessite une approbation explicite.
+- **Registre financier AYET** : `20261206010000_ayet_chargeback_idempotency.sql` modifie la clé primaire et les champs/valeurs historiques de suivi de rétrofacturation ; rapprochement fournisseur requis.
+- **Nouvelles fonctions de récompenses** : `20261203120000_offerwall_gg_rewards.sql` crée les tables et RPC de crédits/retours FREE ; intégration backend non déployée.
+- **Orchestration OWNER** : les migrations research worker, scheduler ledger, catégories, leases, runtime et transitions créent des tables/RPC et modifient des contrats de tâches ; replay local réussi, vérifier les consommateurs et droits de rôle avant toute application.
+- **Correction portefeuille** : `20261205270000_guard_missing_poker_wallet.sql` est testée en runtime dans la stack jetable ; ne pas isoler son application du reste de l'historique.
+
+**Décision de sécurité :** les 11 migrations restent en attente. Le replay local complet prouve la cohérence de la séquence sur une base vierge ; il ne prouve pas l'absence de conflit avec les données et objets déjà présents sur Supabase hébergé. Exiger sauvegarde restaurable, comparaison objet par objet, rapprochement AYET et approbation OWNER explicite avant tout `db push`.
