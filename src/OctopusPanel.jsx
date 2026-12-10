@@ -103,6 +103,8 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
     };
     setEvents(previous => [...previous, optimistic]);
     try {
+      const responseEventId = newId();
+      if (!responseEventId) throw new Error("Identifiant de réponse sécurisé indisponible.");
       await invoke({
         action: "append_user_message",
         event_id: eventId,
@@ -113,7 +115,18 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
         metadata: { client: "octopus-panel" }
       });
       await loadHistory(conversationId);
-      setVoiceNotice("Message enregistré dans la conversation commune. Le moteur de réponse IA sera raccordé dans le lot suivant.");
+      try {
+        await invoke({
+          action: "respond",
+          source_event_id: eventId,
+          response_event_id: responseEventId,
+          conversation_id: conversationId
+        });
+        setVoiceNotice("Réponse OCTOPUS reçue via le routeur IA gratuit autorisé.");
+      } catch (responseError) {
+        setError("Ton message est bien enregistré. Réponse IA indisponible : " + (responseError?.message || "aucun fournisseur gratuit autorisé n'est configuré."));
+      }
+      await loadHistory(conversationId);
     } catch (reason) {
       setEvents(previous => previous.filter(item => item.event_id !== eventId));
       setDraft(content);
