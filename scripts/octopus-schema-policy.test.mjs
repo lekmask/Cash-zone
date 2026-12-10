@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const migration = await readFile("supabase/migrations/20261210010000_octopus_shared_conversations.sql", "utf8");
+const config = await readFile("supabase/config.jsonc", "utf8");
+const gateway = await readFile("supabase/functions/octopus-gateway/index.ts", "utf8");
+const panel = await readFile("src/OctopusPanel.jsx", "utf8");
+
+test("OCTOPUS schema is additive and uses a single canonical identity per owner", () => {
+  assert.match(migration, /create table if not exists public\.octopus_conversations/);
+  assert.match(migration, /unique \(owner_user_id, identity_key\)/);
+  assert.match(migration, /identity_key = 'octopus_owner'/);
+  assert.match(migration, /create table if not exists public\.octopus_events/);
+});
+
+test("RLS permits owner reads and reserves writes to service role", () => {
+  assert.match(migration, /enable row level security/);
+  assert.match(migration, /owner_user_id = \(select auth\.uid\(\)\)/);
+  assert.match(migration, /revoke all on table public\.octopus_events from public, anon, authenticated/);
+  assert.match(migration, /grant all on table public\.octopus_events to service_role/);
+  assert.match(migration, /grant all on table public\.octopus_conversations to service_role/);
+});
+
+test("gateway is JWT-protected and validates OWNER plus recent MFA", () => {
+  assert.match(config, /"octopus-gateway": \{\s*"verify_jwt": true\s*\}/);
+  assert.match(gateway, /auth\.getUser\(token\)/);
+  assert.match(gateway, /profile\?\.role !== "OWNER"/);
+  assert.match(gateway, /hasRecentAal2\(token\)/);
+  assert.match(gateway, /SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test("browser UI only submits OWNER messages through the gateway", () => {
+  assert.match(panel, /append_user_message/);
+  assert.match(panel, /get_or_create/);
+  assert.match(panel, /history/);
+  assert.match(panel, /Le moteur de réponse IA sera raccordé/);
+});
