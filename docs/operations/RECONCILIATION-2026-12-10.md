@@ -358,3 +358,44 @@ Les derniers commits documentaires et de réalignement des migrations ont décle
 - CENTRAL BLOMP : CI et workflow GitHub Pages en cours.
 
 Le workflow GitHub Pages de CENTRAL BLOMP a été déclenché automatiquement par le commit sur `main`. Son résultat final reste à confirmer ; aucun déploiement Vercel ou Render n'a été déclenché dans ce passage.
+
+
+## 15. État de référence actualisé — 10 décembre 2026, 06:17 CET
+
+### Branches principales et migrations distantes
+
+Les branches principales actuellement observées :
+- CASH ZONE `main`: `cb33725820e552e5c9d3fd826720b64fdbec4c59`.
+- CENTRAL BLOMP `main`: `6cb027a05d2fb41e2de77e05b2741ca5d65ea074`.
+
+Le relevé Supabase courant renvoie 63 migrations CASH ZONE et 10 migrations CENTRAL BLOMP. Le dépôt CASH ZONE contient 73 fichiers SQL locaux ; CENTRAL BLOMP en contient 6 au relevé actuel (et non 5 comme dans l'inventaire antérieur). Cette différence de comptage est importante : les noms et versions seuls ne suffisent pas à autoriser une réconciliation. Aucun `migration repair`, `migration up` ou SQL de migration n'a été exécuté pendant cette vérification.
+
+Dans CENTRAL BLOMP, les migrations distantes comprennent notamment `central_blump_indexes_and_agent_assistants_v1`, `central_blump_owner_identity_reservation`, `secure_owner_invites_server_only` et `add_atomic_owner_invite_claim`, sans fichiers locaux distincts portant ces noms. Le fichier local `20261205020000_owner_memberships` ne reproduit pas le nom/version distant `20261205014702_central_blump_owner_memberships_v1`. Une comparaison des contenus SQL et du schéma réel est obligatoire avant toute réparation d'historique.
+
+### CENTRAL BLOMP — MFA AAL2
+
+La migration distante `20261210051635_require_owner_aal2` est visible dans l'historique Supabase CENTRAL BLOMP. Elle apparaît donc comme déjà enregistrée côté base. La PR de sécurité #24 a été fusionnée auparavant ; le dépôt a depuis reçu un commit de nettoyage de nom de migration. La vérification fonctionnelle des parcours OWNER MFA (enrôlement, challenge, récupération, refus des sessions AAL1) reste à exécuter avec un compte de test OWNER.
+
+### Render — blocage persistant
+
+L'état Render lu à 06:17 CET confirme toujours :
+- dépôt configuré : `https://github.com/krs93bangbang-lab/Cash-zone` ;
+- branche : `main` ;
+- build : `npm install` ;
+- start : `npm start` ;
+- health check : vide ;
+- dernier déploiement : ancien commit `759bd05c4d6c6741ebeeed42f87bcd1a6c758e6f`, statut `live`.
+
+Les deux variables publiques Supabase de build ont été ajoutées sans déploiement. Le service reste cependant attaché à l'ancien dépôt ; les variables ne rendent pas le code corrigé actif. L'intégration Render disponible dans cette session expose la lecture du service et la gestion des variables, mais pas de fonction de mise à jour du dépôt/commande de build/start. Ne pas créer un deuxième service ni redéployer l'ancien dépôt comme contournement.
+
+### Vercel — blocage API GitHub
+
+Les projets Vercel existent et leurs derniers déploiements de production sont en erreur. Deux demandes de déploiement Preview sur les SHAs actuels des dépôts ont été tentées ; les deux ont été rejetées par Vercel avec HTTP 429 `rate_limited` (limite GitHub API). Aucun nouveau déploiement n'a donc été créé. Réessayer après expiration de la limite ; ne pas prétendre que le raccordement Git est réparé.
+
+### Contrôles de production
+
+Les URL Render et Vercel n'ont pas pu être ouvertes par le navigateur de contrôle pendant cette passe. Le statut `live` de l'ancien déploiement Render signifie seulement que Render le considère actif, pas que l'application répond correctement. Les routes `/` et `/healthz` doivent être contrôlées depuis un client HTTP opérationnel après correction du raccordement.
+
+### Limites d'action des connecteurs
+
+L'outil Render connecté ne fournit pas de mutation du dépôt, de la branche, du build command, du start command ou du health-check path. L'outil Vercel de création de déploiement est actuellement bloqué par la limite API 429. Les prochaines actions sont donc conditionnées à la réouverture des permissions/API ou à une session Work avec les accès UI nécessaires. Les secrets ne doivent jamais être copiés dans un dépôt ni dans les journaux.
