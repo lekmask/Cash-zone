@@ -147,3 +147,21 @@ Cette fiche est un relevé de preuves à l'instant de l'audit, pas une déclarat
 - Cause précise : `scripts/owner-runtime-policy-check.mjs` attendait encore un ancien Cron `*/5` dans le fichier Wrangler, alors que le Cron a été retiré intentionnellement. Le contrôle a été corrigé sur la branche pour vérifier l'absence de Cron et la présence du commentaire de gate OWNER.
 - Le test de correction n'a pas encore de run GitHub associé visible ; il ne faut donc pas le considérer comme passé.
 - Workflow de replay Supabase jetable #111 : `npm ci`, vérification du mapping des migrations et version CLI ont réussi. Le démarrage de la pile locale était encore en cours au dernier relevé ; le replay SQL et pgTAP n'avaient pas commencé.
+
+## 9. Portefeuilles — second blocage métier P0
+
+Relevé Supabase agrégé, sans exposer d'identifiant ni de solde :
+- 2 profils : 1 OWNER possède exactement les trois portefeuilles `FREE`, `POKER`, `REWARD` ; 1 USER ne possède aucun portefeuille.
+- Les deux profils et comptes Auth ont été créés le même jour (1er et 2 décembre 2026).
+- Le trigger `auth.users.on_auth_user_created` pointe actuellement vers `public.handle_new_user`. Sa définition distante actuelle crée le profil puis les trois portefeuilles à zéro avec `ON CONFLICT DO NOTHING`.
+- La migration de réparation historique `017_repair_existing_accounts` insérait également les portefeuilles manquants à son exécution, mais elle ne constitue pas un mécanisme de réparation continu pour un profil créé ultérieurement ou inséré hors du trigger.
+- Cause exacte de l'absence sur ce profil : non établie. La requête de logs Supabase a échoué côté service de logs ; aucune cause n'est inventée.
+- La RPC distante `convert_free_to_poker` vérifie déjà que le portefeuille POKER existe avant la première mise à jour ; `owner_adjust_wallet` refuse également un portefeuille absent. Le risque de débit sans portefeuille crédité est donc protégé par les définitions observées.
+
+### Correction préparée
+
+Le test pgTAP `supabase/tests/owner_rpc_aal2.sql` passe de 22 à 24 assertions et vérifie maintenant qu'un nouvel utilisateur Auth reçoit exactement les trois portefeuilles à solde zéro. Le test s'exécute dans la base locale jetable uniquement.
+
+### Réparation existante — interdite à ce stade
+
+Ne pas créer automatiquement les trois lignes pour le profil existant. Préparer d'abord une prévisualisation OWNER AAL2, puis un parcours de réparation idempotent et audité, qui n'insère que les types manquants à zéro, exclut les comptes protégés, ne modifie aucun solde ni transaction et exige un motif. Cette opération attend une autorisation OWNER explicite et un replay isolé réussi.
