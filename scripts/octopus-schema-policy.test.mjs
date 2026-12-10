@@ -88,7 +88,7 @@ test("OCTOPUS parallel integration plan preserves zero-cost and external-operati
   assert.match(integrationPlan, /Aucun merge, changement de `main`, déploiement, migration distante/);
   assert.match(integrationPlan, /Les agents restent inactifs par défaut/);
   assert.match(integrationPlan, /aucune écriture mémoire distante ne doit être activée/);
-  assert.match(integrationPlan, /un transport audio avancé qu'après identification d'une solution réellement gratuite/);
+  assert.match(integrationPlan, /transport avancé qu'après identification d'une solution réellement gratuite/);
   assert.match(integrationPlan, /tests physiques sur iPhone SE et iPhone 13/);
   assert.match(integrationPlan, /ne documente pas un endpoint FTP\/SFTP natif/i);
 });
