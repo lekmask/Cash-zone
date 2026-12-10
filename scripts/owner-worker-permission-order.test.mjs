@@ -19,7 +19,7 @@ test("manual OWNER worker checks both runtime states and permissions before insp
   const foremanActive = source.indexOf('foremanAgent.runtime_status !== "ACTIVE"');
   const workflowPermission = source.indexOf('await requireAgentPermission(adminClient, canonicalOwnerId, "automation", "workflow.run")');
   const foremanPermission = source.indexOf('await requireAgentPermission(adminClient, canonicalOwnerId, "owner-control-agent", "models.select")');
-  const inspector = source.indexOf("owner-architecture-inspector");
+  const inspector = source.indexOf('const inspectionResponse = await fetch(`${supabaseUrl}/functions/v1/owner-architecture-inspector`');
   const claim = source.indexOf('adminClient.rpc("owner_agent_claim_task"');
   for (const [label, position] of Object.entries({ automationActive, foremanActive, workflowPermission, foremanPermission, inspector, claim })) assert.notEqual(position, -1, label + " must exist");
   assert.ok(automationActive < inspector && foremanActive < inspector);
