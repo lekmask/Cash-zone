@@ -297,8 +297,8 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
           <textarea value={draft} onChange={event => setDraft(event.target.value)} placeholder="Écris à Octopus…" rows={2} maxLength={12000}/>
           <div className="octopus-composer-actions">
             <label>Voix
-              <select value={voiceMode} onChange={event => { setVoiceMode(event.target.value); setVoiceNotice(event.target.value === "advanced" ? "Les réponses utilisent le routeur IA gratuit autorisé et la synthèse vocale locale. Aucun service vocal payant n'est appelé." : "Bascule vocale mise à jour."); }}>
-                <option value="auto">Automatique</option><option value="local">Voix locale</option><option value="advanced">IA avancée + voix locale</option>
+              <select value={voiceMode} onChange={event => { setVoiceMode(event.target.value); setVoiceNotice(event.target.value === "advanced" ? "Mode hybride : réponses via le routeur IA gratuit autorisé et lecture vocale du navigateur. La conversation audio temps réel n’est pas encore intégrée." : event.target.value === "local" ? "Mode navigateur : dictée et lecture vocale selon les fonctions et autorisations de cet appareil." : "Mode automatique : utilisation des fonctions vocales disponibles dans le navigateur."); }}>
+                <option value="auto">Automatique</option><option value="local">Voix du navigateur</option><option value="advanced">IA gratuite + voix du navigateur</option>
               </select>
             </label>
             <button type="button" onClick={listening ? stopListening : startListening} aria-label={listening ? "Arrêter le micro" : "Dicter"}>{listening ? <MicOff size={17}/> : <Mic size={17}/>}</button>
@@ -306,12 +306,12 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
             <button type="submit" disabled={!draft.trim() || busy || !conversationId}><Send size={17}/> Envoyer</button>
           </div>
         </form>
-        <footer className="octopus-footnote"><WifiOff size={12}/> Pas de réponse IA active à ce stade : la passerelle enregistre les messages ; le routeur de modèles sera livré après les contrôles fournisseurs et permissions.</footer>
+        <footer className="octopus-footnote"><Wifi size={12}/> Les réponses passent par le routeur IA gratuit autorisé lorsque le fournisseur et ses permissions sont configurés. Si le quota gratuit est indisponible, OCTOPUS signale l’erreur sans basculer vers un service payant.</footer>
       </section>
 
       <aside className="octopus-side">
         <section><span className="octopus-side-icon"><ShieldCheck size={17}/></span><b>Gouvernance OWNER</b><p>Session vérifiée côté serveur. Les commandes sensibles restent bloquées sans approbation explicite.</p></section>
-        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Reconnaissance et synthèse vocales locales selon les capacités du navigateur ; réponses IA par le routeur gratuit autorisé. Aucun service audio payant n'est appelé.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
+        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Dictée et synthèse via les fonctions vocales du navigateur, selon sa compatibilité et ses autorisations. Les réponses utilisent le routeur IA gratuit autorisé ; la voix conversationnelle temps réel reste à intégrer.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
         <section><span className="octopus-side-icon"><Bot size={17}/></span><b>Écosystème IA</b><p>Les agents internes seront raccordés via une passerelle contrôlée. Aucun accès automatique aux autres fils ChatGPT.</p></section>
       </aside>
     </div>
