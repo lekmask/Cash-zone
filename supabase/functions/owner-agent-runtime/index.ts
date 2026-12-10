@@ -364,13 +364,21 @@ Deno.serve(async request => {
     await markRun("FAILED", task.id, "AGENT_NOT_ACTIVE");
     return json(423, { error: "Agent désactivé ou non activé dans le registre; aucune exécution simulée.", task_id: task.id }, "AGENT_NOT_ACTIVE");
   }
-  const permission = agent.agent_type === "AUTOMATION" ? "tools.invoke.read" : "models.select";
+  const requiredPermissions = agent.agent_type === "AUTOMATION"
+    ? ["workflow.run", "tools.invoke.read"]
+    : ["models.select"];
+  let checkedPermission = requiredPermissions[0];
   try {
-    await requireAgentPermission(admin, ownerId, agentKey, permission);
+    for (const requiredPermission of requiredPermissions) {
+      checkedPermission = requiredPermission;
+      await requireAgentPermission(admin, ownerId, agentKey, requiredPermission);
+    }
   } catch (error) {
     const denied = error instanceof Error && error.message === "AGENT_PERMISSION_DENIED";
     const code = denied ? "AGENT_PERMISSION_DENIED" : "AGENT_PERMISSION_CHECK_FAILED";
-    await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", { code, agent_key: agentKey, permission });
+    await event("AGENT_BLOCKED", "WORKER", "owner-agent-runtime", {
+      code, agent_key: agentKey, permission: checkedPermission
+    });
     await finish("FAILED", null, code, null, false);
     await markRun("FAILED", task.id, code);
     return json(denied ? 403 : 503, { error: "Permission métier absente ou contrôle indisponible.", task_id: task.id }, code);
