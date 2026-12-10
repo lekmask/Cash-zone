@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateOctopusAppend, isUuid } from "../supabase/functions/_shared/octopus-validation.ts";
+import { validateOctopusAppend, isUuid } from "../supabase/functions/_shared/octopus-validation.js";
 
 const userId = "a7a7a7a7-1111-4111-8111-a7a7a7a7a7a7";
 const eventId = "b8b8b8b8-2222-4222-8222-b8b8b8b8b8b8";
