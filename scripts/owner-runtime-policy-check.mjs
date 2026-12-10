@@ -15,7 +15,7 @@ const [command, runtime, taskWorker, gateway, migration, config, worker, ownerSt
   readFile("supabase/functions/owner-agent-scheduler/index.ts", "utf8")
 ]);
 
-assert.match(command, /hasAal2\(token\)/);
+assert.match(command, /hasRecentAal2\(token\)/);
 assert.match(command, /resolveOwnerAccountId/);
 assert.match(command, /owner_agent_tasks/);
 assert.match(command, /owner_agent_task_events/);
@@ -27,7 +27,7 @@ assert.match(command, /owner_agent_owner_submit_task/);
 assert.match(command, /body\?\.action === "bridge_messages"/);
 assert.match(command, /\.eq\("message_type", "TASK"\)/);
 assert.match(command, /\.eq\("status", "QUEUED"\)/);
-assert.match(command, /\.is\("task_id", null\)/);
+assert.match(command, /\.select\("id,body,metadata,task_id"\)/);\nassert.match(command, /if \(taskId\)/);\nassert.match(command, /\.eq\("task_id", taskId\)/);
 assert.match(command, /p_request_id: message\.id/);
 assert.match(command, /status: "DELIVERED"/);
 assert.ok(command.indexOf('admin.rpc("owner_agent_owner_submit_task"') < command.indexOf('status: "DELIVERED"'));
@@ -92,7 +92,7 @@ assert.match(command, /source_device: device/);
 assert.doesNotMatch(runtime, /iphone-se|iphone-13/, "runtime must not route work based on phone model");
 assert.match(runtime, /source_device: task\.source_device \|\| "unknown"/, "runtime may retain the source-device label as audit metadata only");
 assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|source_device.{0,100}(?:===|!==|\.eq\()/, "source-device metadata must not control runtime authorization or routing");
-assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);
+assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);\nassert.match(taskWorker, /hasRecentAal2\\(token\\)/);\nassert.match(taskWorker, /requireAgentPermission\\(adminClient, canonicalOwnerId, "automation", "workflow.run"\\)/);\nassert.ok(taskWorker.indexOf("automation", "workflow.run") < taskWorker.indexOf("adminClient.rpc(\\\"owner_agent_claim_task\\\")"));
 assert.match(taskWorker, /Deno\.serve\(async request/);
 assert.doesNotMatch(worker, /iphone-se|iphone-13/);
 
