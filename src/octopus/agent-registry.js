@@ -18,6 +18,13 @@ export function validateAgentManifest(manifest) {
   if (manifest.state !== undefined && manifest.state !== "INACTIVE" && manifest.state !== "OBSERVE_ONLY") {
     return { ok: false, code: "ACTIVATION_REQUIRES_OWNER_GATE" };
   }
+  const state = manifest.state || "INACTIVE";
+  const writeCapabilities = new Set(["memory_write"]);
+  const writeScopes = new Set(["conversation:append", "memory:write", "repo:write"]);
+  if (state === "OBSERVE_ONLY" && (
+    manifest.capabilities.some(value => writeCapabilities.has(value))
+    || manifest.scopes.some(value => writeScopes.has(value))
+  )) return { ok: false, code: "OBSERVE_ONLY_WRITE_PERMISSION_FORBIDDEN" };
   return {
     ok: true,
     value: Object.freeze({
@@ -26,7 +33,7 @@ export function validateAgentManifest(manifest) {
       capabilities: [...new Set(manifest.capabilities)],
       scopes: [...new Set(manifest.scopes)],
       protocols: [...new Set(manifest.protocols)],
-      state: manifest.state || "INACTIVE",
+      state,
       ownerApprovalRequired: true
     })
   };
