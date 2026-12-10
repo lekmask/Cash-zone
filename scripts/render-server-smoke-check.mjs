@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
+import { rename } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 const reservation = createServer();
 await new Promise((resolve, reject) => {
@@ -51,6 +53,19 @@ try {
 
   const method = await fetch(base, { method: "POST" });
   assert.equal(method.status, 405);
+
+  const distPath = fileURLToPath(new URL("../dist/", import.meta.url));
+  const backupPath = `${distPath}.health-check-backup`;
+  await rename(distPath, backupPath);
+  try {
+    const unavailableHealth = await fetch(`${base}/healthz`);
+    assert.equal(unavailableHealth.status, 503);
+    assert.deepEqual(await unavailableHealth.json(), {
+      status: "unavailable", service: "cash-zone", reason: "build_missing"
+    });
+  } finally {
+    await rename(backupPath, distPath);
+  }
 
   console.log("Render static host smoke test passed.");
 } finally {
