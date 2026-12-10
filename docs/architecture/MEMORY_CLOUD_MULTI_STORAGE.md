@@ -169,3 +169,24 @@ La migration de préparation a été renforcée pour éviter qu'un objet marqué
 Le test pgTAP est passé à 15 assertions structurelles. Ces assertions restent non exécutées tant que le replay local n'a pas été réalisé.
 
 **Statut migration : provisoire.** Le fichier SQL a été ajouté via GitHub API et non via `supabase migration new`; il doit être recréé/normalisé avec la CLI dans un environnement local avant toute fusion. Aucun déploiement ou replay distant n'a été réalisé.
+
+
+## Source audit update — 2026-12-10
+
+Read-only review of the current branch confirms the following implementation boundary:
+
+- `storage-adapter.ts` currently defines only the shared encrypted-transport interface and protocol/capability types. Its own source comment explicitly states that no concrete SFTP/FTPS implementation is enabled by this contract.
+- `storage-adapter.test.ts` uses a fake SFTP adapter to test the interface, ciphertext pass-through, pagination shape and close behavior. This is a contract test, not a connection to a real SFTP server.
+- `blomp-storage-runtime.ts` contains a concrete Blomp S3 client path, server-side Vault secret lookup, AES-256-GCM encryption/decryption, and account/object binding through authenticated additional data. The corresponding tests exercise round-trip, cross-account/object rejection and tamper detection using generated test keys.
+- The reviewed files do not establish that a real Blomp account is configured, that any object has been uploaded, or that restore has been tested against a live provider.
+- No concrete SFTP or FTPS transport, host-key/certificate handshake, external server connection, provider account, replication route or scheduled sync was verified in this source review.
+
+Therefore the honest status is: **Blomp S3 code path present with local cryptographic tests; real-account readiness unverified; SFTP/FTPS are interface/design only, not operational adapters.** No provider credentials were read, no external connection was attempted, no files were transferred, and no storage route or production data was changed.
+
+## Remaining acceptance gates
+
+1. Implement SFTP transport with strict pinned host-key verification and tests for changed/unknown host keys, path traversal, timeout, cancellation, and ciphertext-only I/O.
+2. Implement FTPS only if required, with certificate validation and explicit TLS mode; reject plaintext fallback.
+3. Add integration tests against a disposable server or an OWNER-provided server only after explicit endpoint authorization; never assume a free public server is trustworthy or permanently free.
+4. Verify backup, restore, checksum and version-conflict handling before enabling writes or replication.
+5. Keep all provider accounts, routes and credentials inactive/unconfigured until OWNER separately approves the specific provider and endpoint.
