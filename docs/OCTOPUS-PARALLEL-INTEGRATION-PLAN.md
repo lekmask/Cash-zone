@@ -23,7 +23,7 @@ Branche de travail autorisée : `feature/octopus-central-interface`
 
 ## Vérification fournisseur — Blomp
 
-La page officielle Blomp consultée le 10 décembre 2026 décrit les interfaces de stockage S3 et OpenStack Swift. Elle ne documente pas un endpoint FTP/SFTP natif pour le compte Blomp. Elle cite SFTPGo parmi les logiciels de serveur de fichiers pouvant utiliser Blomp comme backend S3 : cela décrit une couche serveur intermédiaire, pas un service SFTP fourni directement par Blomp.
+La page officielle Blomp consultée le 10 décembre 2026 décrit les interfaces de stockage S3 et OpenStack Swift. Elle ne documente pas un endpoint FTP/SFTP natif pour le compte Blomp. OpenStack Swift est une API de stockage objet distincte : Swift n'est pas FTP/SFTP et ne vaut pas validation de la cible demandée. Elle cite SFTPGo parmi les logiciels de serveur de fichiers pouvant utiliser Blomp comme backend S3 : cela décrit une couche serveur intermédiaire, pas un service SFTP fourni directement par Blomp.
 
 Conséquences :
 - Ne pas coder ni afficher « Blomp FTP/SFTP connecté » sur la seule base du choix d'architecture.
