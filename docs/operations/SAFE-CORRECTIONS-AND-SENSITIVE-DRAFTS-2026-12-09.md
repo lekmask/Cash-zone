@@ -781,3 +781,46 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - **Correction portefeuille** : `20261205270000_guard_missing_poker_wallet.sql` est testée en runtime dans la stack jetable ; ne pas isoler son application du reste de l'historique.
 
 **Décision de sécurité :** les 11 migrations restent en attente. Le replay local complet prouve la cohérence de la séquence sur une base vierge ; il ne prouve pas l'absence de conflit avec les données et objets déjà présents sur Supabase hébergé. Exiger sauvegarde restaurable, comparaison objet par objet, rapprochement AYET et approbation OWNER explicite avant tout `db push`.
+
+
+## Réconciliation inter-prestataires — 10 décembre 2026 (lecture seule)
+
+### Dépôts, CI et publication
+
+- Dépôts canoniques accessibles : `lekmask/Cash-zone` et `lekmask/CENTRAL-BLUMP`. Les deux restent séparés ; CASH ZONE utilise son projet Supabase et CENTRAL-BLUMP son propre projet Supabase.
+- Vercel expose deux projets homonymes (`cash-zone`, `central-blump`). Les deux sont `live=false`; leur dernier déploiement de production est en `ERROR` avec `git_info_fail`. Des déploiements antérieurs sont `READY`, mais aucun rollback, rattachement Git ou nouveau déploiement n'a été tenté.
+- La CI de la PR documentaire #390 sur le head `3e5902f` est terminée : Quality checks, Secret scan, build/artefact Pages et test local des migrations SUCCESS. L'événement est `pull_request`; le job de publication Pages est conditionné à un lancement manuel sur `main`, donc cette exécution n'a pas publié le site.
+- Cloudflare : le Worker `cash-zone` existe. Le relevé de déploiement le plus récent est daté du 9 décembre et affecte 100 % du trafic à une version. Aucun domaine personnalisé n'est attaché dans la carte projet ; les réglages Worker lus ne montrent pas d'observabilité/logpush configurée.
+- Le compte Cloudflare indique toujours que l'obligation 2FA n'est pas activée. À faire par le propriétaire dans les paramètres de sécurité avant les opérations d'administration sensibles ; aucun réglage de compte n'a été modifié ici.
+
+### Render — cause de panne plus précise
+
+- Le service `Cash-zone` est configuré en auto-déploiement sur `main`, mais pointe vers `krs93bangbang-lab/Cash-zone`, distinct du dépôt canonique `lekmask/Cash-zone`.
+- La lecture GitHub de ce dépôt configuré retourne `404 Not Found` avec l'identité GitHub connectée.
+- Les journaux Render du 10 décembre montrent que `npm start` démarre le serveur sur le port 10000, puis échoue à répétition sur `ENOENT: no such file or directory, stat '/opt/render/project/src/public/index.html'`.
+- Ne pas remplacer le dépôt, changer le root directory, ni déclencher un nouveau déploiement avant d'avoir confirmé l'origine voulue et comparé les fichiers. Le service n'a pas été modifié.
+
+### Supabase CASH ZONE — relevé distant actualisé
+
+- Projet `cash-zone` : `ACTIVE_HEALTHY`, région `eu-west-3`.
+- Schéma `public` : 61 tables ; historique distant : 62 migrations ; 16 Edge Functions en état ACTIVE.
+- Le snapshot `supabase/migrations/remote-history.json` décrit 73 fichiers SQL locaux : 62 reliés aux 62 versions distantes (dont neuf alias de nommage et trois sources récupérées), et **11 migrations locales en attente**. La comparaison par simple préfixe de nom produit de faux écarts pour les alias ; utiliser le snapshot et ses correspondances, pas une comparaison naïve des timestamps.
+- Contrôles Supabase : protection contre les mots de passe compromis désactivée ; 35 fonctions `SECURITY DEFINER` appelables par `authenticated` ; 17 alertes de politiques RLS permissives multiples. Les avertissements SECURITY DEFINER nécessitent une revue fonction par fonction : plusieurs fonctions sensibles échantillonnées contiennent déjà des contrôles OWNER ou une restriction à `auth.uid()`. Ne pas révoquer en bloc les droits.
+- Les 11 migrations en attente restent gelées. Aucun `db push`, aucune migration distante, aucun changement de solde, de profil, de rôle, d'ACL ou de secret n'a été exécuté.
+
+### Supabase CENTRAL-BLUMP et MFA OWNER
+
+- Projet `central-blump` : `ACTIVE_HEALTHY`, région `eu-west-3`, neuf migrations applicatives distantes.
+- Le schéma privé contient neuf agents et sept assistants planifiés ; `owner_memberships` ne contient aucun membre OWNER actif et `owner_invites` contient une invitation en attente au relevé.
+- Les PR #12 (garde serveur AAL2), #22 (parcours TOTP UI) et #23 (tests PostgreSQL local isolé) restent ouvertes et en brouillon. Le workflow local de la PR #23 a terminé avec succès sur une stack éphémère, migrations rejouées puis pgTAP exécuté ; cela ne valide pas les appels HTTP Edge Functions ni l'enrôlement TOTP réel.
+- Ne pas réclamer l'invitation réelle, enrôler un facteur MFA sur le compte réel, fusionner les PR en bloc ou toucher à la base hébergée pendant la recette.
+
+### Telegram — décision OWNER « both »
+
+- La PR #393 porte la décision de prendre en charge les deux bots `@Agent_cashbot` et `@Czfr65bot` pour une seule application et les mêmes comptes/portefeuilles. Elle reste en brouillon et non fusionnée.
+- La PR #399 contient le correctif de routage strict basé sur la branche de #393 ; la PR #398 est une variante antérieure du même chantier. Ne pas fusionner plusieurs variantes sans comparaison finale des diffs.
+- Les secrets serveur des deux bots et les deux URLs Mini App BotFather restent à configurer et tester manuellement par OWNER. Aucun token, webhook, secret Supabase ou paramètre BotFather n'a été lu ou modifié.
+
+### Actions expressément non exécutées
+
+Aucune fusion de PR, fermeture de branche, suppression de ressource, reconnexion Vercel/Render, modification de secret, changement de compte, migration distante, activation de fournisseur de récompenses/paiement/poker, ni publication en production. Ce relevé met à jour le diagnostic et les preuves ; il ne transforme pas les intégrations préparées en intégrations actives.
