@@ -1,0 +1,296 @@
+# CASH ZONE — Rapport de réconciliation technique
+
+**Date du relevé :** 10 décembre 2026  
+**Branche source :** `main`  
+**Branche de travail :** `audit/reconciliation-2026-12-10`  
+**Portée :** contrôles en lecture seule des connexions GitHub, Vercel, Render, Cloudflare et Supabase.  
+**Règle :** aucun déploiement, aucune migration, aucun changement de données ou de secret n'a été effectué pendant cet audit.
+
+## 1. Nommage et périmètre
+
+Le nom produit confirmé par OWNER est **CENTRAL BLOMP**. Les dépôts, projets Vercel, identifiants Supabase, fonctions et schémas portent encore des identifiants historiques en `BLUMP` / `blump`. Ces identifiants techniques ne doivent pas être renommés en masse : ils peuvent être référencés par les déploiements, secrets, URLs, migrations et appels interservices. Une migration de nom doit être préparée avec inventaire des dépendances, alias de compatibilité et plan de retour arrière.
+
+CENTRAL BLOMP fait partie du périmètre global CASH ZONE en tant que composante centrale de stockage, mémoire et coordination. Cela ne signifie pas fusionner les deux bases ou les identités : CASH ZONE conserve ses données produit et financières ; CENTRAL BLOMP conserve ses données internes, agents et stockage. La communication reste limitée à une passerelle serveur authentifiée, autorisée et auditée.
+
+Ne pas confondre CENTRAL BLOMP avec le fournisseur de stockage Blomp FTP/S3 : ce sont deux éléments distincts.
+
+## 2. GitHub
+
+- Dépôt canonique CASH ZONE : [lekmask/Cash-zone](https://github.com/lekmask/Cash-zone), branche `main`.
+- Dépôt historique de la composante centrale : [lekmask/CENTRAL-BLUMP](https://github.com/lekmask/CENTRAL-BLUMP). Son nom technique reste historique en attendant la revue des dépendances.
+- Le dépôt référencé par Render, `krs93bangbang-lab/Cash-zone`, renvoie 404 avec la connexion GitHub utilisée pendant ce contrôle. Il peut être privé, supprimé ou inaccessible à cette connexion ; son état exact n'est pas établi.
+- Les contrôles GitHub observés sur le dernier commit vérifié de CASH ZONE ont réussi pour qualité, scan de secrets et file de tâches. Cela ne remplace pas un contrôle complet de chaque pipeline ni une recette fonctionnelle.
+
+## 3. Vercel — anomalie de publication
+
+Deux projets sont présents dans l'équipe :
+
+| Projet | Dernier déploiement de production | État | Erreur |
+|---|---|---|---|
+| `cash-zone` | `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP` | ERROR | `git_info_fail` |
+| `central-blump` (nom historique) | `dpl_J8ZjmQtBXL7GrNt7EnDPny1Vrt1S` | ERROR | `git_info_fail` |
+
+Les métadonnées des déploiements pointent vers les dépôts `lekmask/Cash-zone` et `lekmask/CENTRAL-BLUMP`, branche `main`. Des déploiements antérieurs READY existent. Les derniers déploiements ne doivent donc pas être présentés comme une livraison réussie.
+
+**Action préparatoire :** vérifier l'installation GitHub de Vercel, les autorisations de l'application sur les deux dépôts, l'accès à la branche et les paramètres de projet. Puis relancer un déploiement de prévisualisation contrôlé, pas une promotion en production. Les journaux de build récupérés par l'API ne contenaient pas d'événements ; l'erreur `git_info_fail` est le signal exploitable actuel.
+
+## 4. Render — dépôt source incohérent
+
+Le service Render `Cash-zone` est configuré ainsi :
+
+- Dépôt : `https://github.com/krs93bangbang-lab/Cash-zone`
+- Branche : `main`
+- Déploiement automatique sur commit : activé
+- URL Render : `https://cash-zone-gn32.onrender.com`
+- Service non suspendu.
+
+Le dépôt configuré ne correspond pas au dépôt canonique actuellement accessible, `lekmask/Cash-zone`. Comme le dépôt source Render n'est pas accessible avec la connexion GitHub courante, ne pas basculer le service avant d'avoir confirmé l'accès, comparé les branches/commits et vérifié les variables d'environnement sans afficher leurs valeurs. Préparer d'abord une modification contrôlée du dépôt source et une prévisualisation.
+
+## 5. Cloudflare
+
+Le compte contient le Worker `cash-zone`. Son dernier déploiement observé date du 10 décembre 2026 à 04:43:42 UTC et distribue une version à 100 % du trafic. Le sous-domaine Workers est activé.
+
+Les réglages consultés indiquent :
+- aucun binding déclaré dans les paramètres retournés ;
+- aucun domaine personnalisé attaché dans les informations consultées ;
+- un autre Worker `spring-forest-a369` est également présent.
+
+La présence du Worker ne prouve pas que le parcours applicatif complet, les variables publiques attendues, Telegram, l'authentification et les fonctions métier sont validés sur son URL. Ne pas remplacer le Worker par GitHub Pages ou inversement sans décision d'architecture et test de bout en bout.
+
+## 6. Supabase — état et sécurité
+
+Les deux projets sont actifs et leurs migrations distantes ont été listées :
+
+| Projet | Identifiant technique | Migrations distantes | Edge Functions actives observées |
+|---|---|---:|---:|
+| CASH ZONE | `gsybqmxspsuvtypmhtwr` | 63 | 16 |
+| CENTRAL BLOMP (slug historique `central-blump`) | `mudinaanjnmzsnqeqfvo` | 9 | 3 |
+
+### Avis de sécurité — CASH ZONE
+
+Le contrôle Supabase du 10 décembre remonte :
+- 27 tables avec RLS activé mais sans politique explicite ;
+- 35 fonctions `SECURITY DEFINER` exécutables par le rôle `authenticated` ;
+- protection contre les mots de passe compromis désactivée.
+
+Ces constats ne prouvent pas tous une vulnérabilité exploitable : certaines tables peuvent être volontairement réservées au serveur. Chaque fonction et table doit être examinée selon son usage réel, ses grants, son schéma, son appelant et ses contrôles internes. **Ne pas révoquer les droits en bloc et ne pas désactiver les fonctions en masse.**
+
+### Avis de sécurité — CENTRAL BLOMP
+
+Le contrôle Supabase remonte :
+- 15 tables du schéma privé `blump_private` avec RLS activé mais sans politique explicite ;
+- 5 fonctions `SECURITY DEFINER` accessibles à `authenticated`.
+
+Le caractère privé du schéma et les privilèges SQL doivent être vérifiés avant toute conclusion. Garder les données et les secrets inaccessibles au navigateur.
+
+### Performance
+
+- CASH ZONE : 13 clés étrangères signalées sans index couvrant. Le linter signale également des tables d'archives sans clé primaire ; ne pas ajouter ou supprimer des clés sans vérifier le rôle de ces archives.
+- CENTRAL BLOMP : 3 clés étrangères sans index couvrant et 10 index signalés comme inutilisés. Un index « inutilisé » peut simplement ne pas avoir encore été sollicité ; ne pas le supprimer sans mesures.
+
+### Verrou migrations
+
+Ne pas pousser de migration, réinitialiser une base, rejouer une version ou modifier l'historique pour faire disparaître un écart. Faire correspondre chaque migration distante à son fichier source, examiner les SQL et tester toute correction sur une base isolée avec sauvegarde restaurable.
+
+## 7. Agents et intégrations
+
+### Fonctions serveur observées
+
+CASH ZONE : `owner-control-agent`, `owner-agent-worker`, `integration-control-agent`, `ai-permission-control`, `owner-architecture-config`, `owner-architecture-inspector`, `private-chat`, `user-assistant`, `prediction-agent`, `ai-memory`, `memory-cloud`, `blomp-account-manager`, `telegram-auth`, `link-owner-telegram`, `ayet-rewards` et `conversation-archive-guarded`.
+
+CENTRAL BLOMP : `central-assistant`, `blomp-storage-manager` et `claim-owner-invite`.
+
+Une fonction ACTIVE n'est pas la preuve que les secrets fournisseurs, comptes, quotas, approbations OWNER ou parcours bout en bout sont configurés. La séparation des permissions et des données doit être testée.
+
+### Registre des prestataires à conserver
+
+- Plateforme et développement : GitHub, Bolt.new, Vercel, Render, Cloudflare, Railway.
+- Backend : Supabase (deux projets séparés).
+- Récompenses : AYET Studios (fonction présente, compte/événements non confirmés), Offerwall.GG (fonction distante absente, désactivé).
+- Publicité / acquisition : Monetag, AdsGram et Telegram Ads restent des candidats, sans intégration active confirmée.
+- IA : OpenAI côté serveur dans le code courant ; routeur multi-fournisseurs proposé dans une PR non fusionnée (OpenRouter, Groq, Cerebras, Gemini, Anthropic, Mistral, DeepSeek, Together AI, Cloudflare Workers AI) — ne pas les déclarer connectés.
+- Poker : adaptateur non configuré, sandbox ; argent réel désactivé. WhiteCasino reste un candidat non contracté.
+- Paiements et virements : aucun prestataire confirmé.
+- Stockage : Blomp FTP/S3 à distinguer de CENTRAL BLOMP ; comptes et tests aller-retour à confirmer.
+- Telegram : la documentation de projet cite `@Czfr65bot`, tandis qu'un besoin antérieur cite `@Agent_cashbot`. Le bot officiel et l'URL BotFather doivent être confirmés avant changement de configuration.
+
+## 8. Plan de correction sans risque
+
+1. Rétablir l'accès GitHub/Vercel aux dépôts canoniques et comprendre `git_info_fail`.
+2. Réconcilier le dépôt source Render ; vérifier l'équivalence des commits et variables avant toute bascule.
+3. Auditer les fonctions `SECURITY DEFINER` et les tables RLS sans politique, une par une, sans changement global.
+4. Comparer les 63 et 9 migrations distantes aux sources Git ; tester les écarts sur des bases isolées.
+5. Formaliser la passerelle CASH ZONE ↔ CENTRAL BLOMP, ses permissions, son audit et la gestion des secrets ; ne pas fusionner les bases.
+6. Tester les agents OWNER et assistants avec des tâches non financières et sans accès inutile aux secrets.
+7. Réactiver les partenaires uniquement après validation des comptes, contrats, callbacks signés, tests sans crédit réel et rapprochement.
+8. Tester missions, vidéos, roue, portefeuilles, parrainages, retraits et parcours Telegram avec comptes de test.
+9. Maintenir poker en argent réel, retraits monétaires et autres jeux d'argent désactivés tant que les conditions juridiques, contractuelles, KYC/AML et territoriales ne sont pas réunies.
+
+## 9. État de cette livraison documentaire
+
+Ce rapport est une photographie d'audit en lecture seule. Il ne modifie aucun service, aucun secret, aucune donnée utilisateur, aucun solde, aucune transaction, aucun rôle OWNER, aucune migration et aucun déploiement. Les corrections opérationnelles nécessitent une PR dédiée, une revue, des tests isolés et une approbation explicite avant toute action de production.
+
+
+## 10. Vérifications approfondies — 10 décembre 2026
+
+### Résultats CI de la PR documentaire
+
+La PR #406 a déclenché :
+- scan Gitleaks : succès ;
+- qualité/build : succès, dont build npm, tests de navigation OWNER, contrôles des callbacks partenaires sans écriture de portefeuille, contrôle du worker OWNER, protections Telegram et contrôle des migrations ;
+- préparation de l'artefact GitHub Pages : succès ;
+- publication GitHub Pages : **skipped**. Aucun déploiement Pages de production n'a été exécuté par ce workflow.
+
+La PR reste une proposition documentaire non fusionnée.
+
+### RLS et privilèges — CASH ZONE
+
+Le relevé SQL détaillé confirme 61 tables dans `public`, 58 politiques, et 27 tables RLS sans politique. Pour les 27 tables sans politique, les privilèges directs SELECT/INSERT/UPDATE/DELETE sont absents à la fois pour `anon` et `authenticated`. Elles sont donc fermées aux accès directs de ces rôles dans le relevé réalisé ; le compteur Supabase Advisor ne doit pas être interprété comme 27 fuites de données.
+
+Les 35 fonctions `SECURITY DEFINER` exécutables par `authenticated` ne sont pas automatiquement des vulnérabilités. L'échantillon de fonctions critiques contrôlé montre des vérifications explicites :
+- `is_owner()` vérifie le membre OWNER et le niveau AAL2 dans le JWT ;
+- `owner_adjust_wallet`, `owner_review_withdrawal`, `owner_review_mission`, `owner_list_users`, `owner_list_withdrawals`, `owner_delete_mission` et `owner_delete_gift_card` appellent `is_owner()` ;
+- `convert_free_to_poker` agit uniquement sur les portefeuilles de l'utilisateur authentifié, verrouille les deux lignes, applique le ratio 2 FREE pour 1 POKER et journalise les deux mouvements ;
+- `join_poker_table` vérifie les paramètres de conformité de la juridiction avant de permettre une table en mode réel.
+
+Cela constitue un contrôle statique ciblé, pas un test d'intrusion ni une validation exhaustive des 35 fonctions. Le reste des fonctions doit être revu par lots, en priorité celles qui modifient les portefeuilles, les retraits, les paramètres OWNER, les missions et les accès.
+
+### RLS et privilèges — CENTRAL BLOMP
+
+Le schéma `blump_private` contient 15 tables RLS sans politique. Le contrôle SQL montre que `anon` et `authenticated` n'ont pas USAGE sur ce schéma et aucun accès SELECT direct sur ces tables ; `service_role` ne dispose lui-même que des grants de lecture observés sur certaines tables. Le schéma privé n'est donc pas directement exposé aux clients dans l'état relevé.
+
+Les cinq fonctions `SECURITY DEFINER` accessibles à `authenticated` sont dans le schéma `public`, pas dans `blump_private` :
+- `append_blump_assistant_messages`
+- `get_blump_agent_prompt`
+- `get_or_create_blump_assistant_conversation`
+- `is_blump_owner`
+- `request_blump_owner_access`
+
+Les trois fonctions assistant vérifient l'appartenance OWNER active avant d'accéder aux instructions privées ou d'écrire l'historique. `request_blump_owner_access` crée une demande au statut `invited`, pas un accès actif. **Point de durcissement à examiner :** `is_blump_owner()` vérifie actuellement le statut actif et le rôle OWNER, mais ne vérifie pas le claim AAL2, contrairement à `is_owner()` dans CASH ZONE. Ajouter une exigence AAL2 aux opérations OWNER de CENTRAL BLOMP doit être préparé comme migration/test distinct, sans changement direct en production.
+
+### Priorités opérationnelles confirmées
+
+1. Vercel : diagnostiquer `git_info_fail` et vérifier l'installation GitHub/permissions pour les deux projets. Des déploiements READY antérieurs existent ; le dernier de chaque projet est ERROR.
+2. Render : le service en ligne pointe vers un dépôt inaccessible dans la connexion GitHub actuelle. Son dernier déploiement live est ancien (commit du 28 novembre) et l'auto-deploy reste activé. Ne pas basculer le dépôt avant comparaison des commits et vérification des variables.
+3. CENTRAL BLOMP : durcir l'authentification OWNER AAL2, puis tester le flux d'invitation, la passerelle, les messages d'assistant et le stockage.
+4. CASH ZONE : terminer la revue des fonctions SECURITY DEFINER restantes et tester les rôles et parcours en environnement isolé.
+5. Les validations GitHub réussies ne certifient pas les connexions fournisseurs, les secrets, les comptes partenaires ou les tests utilisateur de bout en bout.
+
+
+## 11. Résultats de réparation préparatoire — 10 décembre 2026
+
+### Render : cause racine et correctif préparé
+
+La configuration actuelle du service Render a été relue :
+- dépôt configuré : `krs93bangbang-lab/Cash-zone` ;
+- commande de build : `npm install` ;
+- commande de démarrage : `npm start` ;
+- health check : aucun ;
+- auto-deploy : activé sur `main`.
+
+Les journaux contiennent des erreurs répétées `ENOENT` pour `/opt/render/project/src/public/index.html`. Le dépôt canonique `lekmask/Cash-zone` est une application Vite : `index.html` se trouve à la racine, le build produit `dist/index.html`, il n'existe pas de `public/index.html` et le `package.json` d'origine n'avait pas de script `start`.
+
+Le service Render expose les noms de variables `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL` et `TELEGRAM_BOT_TOKEN`. Seuls les noms ont été lus ; aucune valeur n'a été récupérée.
+
+Un correctif est préparé dans [PR #407](https://github.com/lekmask/Cash-zone/pull/407) :
+- serveur Node minimal pour servir `dist/`, routes SPA et endpoint `/healthz` ;
+- ajout de `npm start` ;
+- test de fumée du serveur ajouté à la CI.
+
+La première exécution CI a révélé un défaut de normalisation du chemin racine ; il a été corrigé. La dernière exécution qualité #48476085289 est passée, y compris le nouveau test Render.
+
+**Configuration Render à appliquer ultérieurement, après revue/approbation :** dépôt `lekmask/Cash-zone`, branche `main`, build `npm ci && npm run build`, start `npm start`, health check `/healthz`. Rien n'a été modifié dans Render et aucun déploiement n'a été déclenché.
+
+### CASH ZONE : écart de versions des migrations
+
+Le dépôt canonique contient 73 fichiers SQL locaux ; l'historique distant du projet Supabase CASH ZONE contient 63 versions. La comparaison par numéro de version révèle :
+- 10 migrations distantes ont un numéro de version différent de leur fichier local correspondant (les noms sont proches ou identiques, mais les horodatages divergent) ;
+- 10 fichiers locaux supplémentaires ne figurent pas dans l'historique distant : `owner_research_worker`, `offerwall_gg_rewards`, `owner_rpc_require_aal2`, `owner_agent_scheduler_run_ledger`, `align_owner_task_categories`, `harden_owner_agent_lease_nulls`, `owner_agent_orchestration_runtime`, `owner_task_transitions`, `reconcile_agent_manifest_registry` et `ayet_chargeback_idempotency`.
+
+Cet écart interdit tout `db push` automatique ou toute réinitialisation. Il faut comparer le contenu SQL et l'historique distant migration par migration, identifier les migrations équivalentes et les migrations réellement en attente, puis construire un baseline/reconcile validé sur une copie restaurable. Les 10 fichiers locaux ne doivent pas être appliqués aveuglément.
+
+### CENTRAL BLOMP : écart de versions des migrations
+
+Le dépôt contient 5 fichiers SQL locaux alors que l'historique distant compte 9 versions. Les numéros de version locaux ne correspondent pas aux versions distantes ; quatre entrées distantes ne sont pas représentées comme fichiers autonomes dans le dépôt courant : `central_blump_indexes_and_agent_assistants_v1`, `central_blump_owner_identity_reservation`, `secure_owner_invites_server_only` et `add_atomic_owner_invite_claim`.
+
+La migration AAL2 proposée dans [PR #24](https://github.com/lekmask/CENTRAL-BLUMP/pull/24) est une proposition de sécurité uniquement. Sa CI est passée. Ne pas l'appliquer avant la réconciliation des 9 versions distantes et la confirmation que le compte OWNER obtient effectivement un JWT AAL2.
+
+### État des PR et de la production
+
+- [PR #406](https://github.com/lekmask/Cash-zone/pull/406) : rapport de réconciliation documentaire, ouvert en brouillon.
+- [PR #407](https://github.com/lekmask/Cash-zone/pull/407) : correctif serveur Render préparé, CI qualité passée, ouvert en brouillon.
+- [PR #24 CENTRAL BLOMP](https://github.com/lekmask/CENTRAL-BLUMP/pull/24) : durcissement OWNER AAL2 préparé, CI passée, ouvert en brouillon.
+
+Aucune PR n'a été fusionnée. Aucune migration n'a été appliquée. Aucun réglage Render/Vercel/Cloudflare n'a été modifié et aucun déploiement de production n'a été lancé.
+
+
+## 12. Vercel — cause de liaison Git confirmée
+
+Le contrôle Git Vercel retourne :
+- aucun namespace GitHub disponible pour l'équipe ;
+- aucun projet Git-linked dans le contexte de déploiement ;
+- les deux projets Vercel existent mais leurs métadonnées indiquent `live: false` et leurs derniers déploiements de production sont en `ERROR`.
+
+La cause la plus probable de `git_info_fail` est donc une liaison GitHub absente ou non autorisée dans l'équipe Vercel, et non une erreur de code de l'application. La réparation doit passer par la reconnexion/autorisation de l'intégration GitHub dans Vercel, avec accès explicite aux dépôts `lekmask/Cash-zone` et `lekmask/CENTRAL-BLUMP`, puis par un déploiement de prévisualisation contrôlé. Ne pas créer de projet Vercel doublon et ne pas promouvoir en production pour contourner ce défaut.
+
+Aucune liaison Vercel n'a été créée ou modifiée par cet audit.
+
+
+## 13. Revue des Edge Functions et des points d'entrée — 10 décembre 2026
+
+### Inventaire à jour
+
+Le relevé Supabase courant confirme :
+- CASH ZONE : 16 Edge Functions actives.
+- CENTRAL BLOMP : 3 Edge Functions actives, dont le nouveau `blomp-storage-manager` (v1), en plus de `central-assistant` et `claim-owner-invite`.
+
+Les quatre fonctions CASH ZONE avec `verify_jwt=false` ont été contrôlées dans leur code :
+- `telegram-auth` : vérifie cryptographiquement le `initData` Telegram et contrôle les associations OWNER avant de réutiliser un compte OWNER existant.
+- `link-owner-telegram` : vérifie le jeton Supabase avec `getUser`, le rôle OWNER, AAL2 et le `initData` signé par Telegram.
+- `ayet-rewards` : callback serveur GET, signature HMAC AYET, comparaison sûre, validation de l'adslot, de l'identifiant utilisateur et de l'idempotence déléguée à la RPC.
+- `owner-architecture-inspector` : accès OWNER par session vérifiée + AAL2 ; branche CI alternative par clé d'ingestion dédiée. Le flag serveur `OWNER_AGENT_ENABLED` doit être activé pour répondre.
+
+Ces quatre fonctions n'ont donc pas été classées comme vulnérables uniquement à cause de `verify_jwt=false` : elles appliquent leur propre mécanisme d'authentification/signature. Cela reste une revue de code ciblée, pas un audit de pénétration.
+
+### CENTRAL BLOMP : stockage
+
+Le nouveau `blomp-storage-manager` exige une session Supabase valide, un OWNER actif via `is_blump_owner()` et AAL2 avant les opérations de stockage. Les actions de test effectuent un aller-retour objet puis suppriment l'objet de contrôle ; elles ne doivent être lancées qu'après vérification de la configuration du compte de stockage et sur un compte/bucket de test autorisé.
+
+### IA CENTRAL BLOMP
+
+Le code `central-assistant` exige une configuration serveur indépendante `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` et limite actuellement les fournisseurs à Groq ou OpenRouter avec des modèles explicitement autorisés par la politique zéro dépense. La présence et la validité des valeurs de secrets n'ont pas été lues ni confirmées ; le code renvoie HTTP 503 si la configuration requise est absente ou non conforme. Le flux OWNER appelle `is_blump_owner()` ; la migration AAL2 préparée doit donc être testée avant toute activation de cette protection côté base.
+
+### Reconciliation migration — précision
+
+La comparaison des noms normalisés confirme, pour CASH ZONE, 63 migrations distantes : 53 correspondent exactement au couple version/nom local et 10 ont une version distante différente du fichier local correspondant. Dix fichiers locaux ne sont pas représentés par une migration distante de même nom : ils doivent être examinés séparément et ne doivent pas être appliqués automatiquement.
+
+Pour CENTRAL BLOMP, les 9 migrations distantes correspondent à 5 fichiers locaux par thème, mais avec des versions différentes ; quatre migrations distantes supplémentaires (`central_blump_indexes_and_agent_assistants_v1`, `central_blump_owner_identity_reservation`, `secure_owner_invites_server_only`, `add_atomic_owner_invite_claim`) n'ont pas de fichier local distinct correspondant. La migration locale `owner_memberships` correspond au thème distant `central_blump_owner_memberships_v1`, mais avec une version différente.
+
+La réconciliation correcte est donc basée sur le contenu SQL et l'historique, pas uniquement sur les horodatages ou le nombre de fichiers.
+
+
+## 14. Correctifs de configuration sans déploiement — 10 décembre 2026
+
+### Vercel — variables publiques Supabase
+
+Les variables publiques du projet CENTRAL BLOMP étaient absentes. Elles ont été ajoutées aux environnements Production, Preview et Development :
+- `VITE_SUPABASE_URL` vers le projet Supabase CENTRAL BLOMP dédié.
+- `VITE_SUPABASE_ANON_KEY` avec une clé publishable Supabase.
+
+Pour CASH ZONE, l'URL Supabase publique manquait uniquement dans Development ; elle a été ajoutée. Les valeurs Production et Preview existantes n'ont pas été remplacées.
+
+Les valeurs ajoutées sont des variables publiques destinées au navigateur. Aucun secret serveur n'a été ajouté.
+
+### Render — variables publiques de build
+
+Les deux variables publiques de build Vite ont été ajoutées au service Render CASH ZONE :
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+L'opération a été enregistrée avec `deploy=false`. Vérification suivante : les deux noms apparaissent bien dans l'inventaire Render aux côtés des variables serveur déjà présentes. Aucune valeur secrète n'a été lue, remplacée ou supprimée.
+
+**Important :** cette préparation ne corrige pas à elle seule le déploiement Render. Le service utilise toujours l'ancien dépôt/configuration relevé dans la section précédente ; le correctif du serveur Vite reste dans la PR #407, non fusionnée. Les variables Render ne seront prises en compte qu'au prochain déploiement.
+
+### Dépôts GitHub accessibles
+
+La liste des dépôts accessibles sous le compte GitHub connecté expose actuellement deux dépôts : `lekmask/Cash-zone` et `lekmask/CENTRAL-BLUMP`. Le dépôt historique `krs93bangbang-lab/Cash-zone` est toujours référencé par la configuration Render, mais n'apparaît pas dans la liste des dépôts du compte connecté. Son statut de propriété/accès doit être clarifié avant de modifier la liaison Render.
