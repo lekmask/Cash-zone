@@ -21,7 +21,7 @@
 ### Code et publication
 
 - Dépôt : `https://github.com/lekmask/Cash-zone`.
-- Accès Telegram documenté : `https://t.me/Czfr65bot?startapp`.
+- Accès Telegram retenus : `@Agent_cashbot` et `@Czfr65bot`, deux portes d'entrée vers la même Mini App CASH ZONE ; aucun bot n'est désigné principal. Le bot historique `@Czfr65bot` reste le défaut de compatibilité des anciens liens.
 - Publication de secours : `https://lekmask.github.io/Cash-zone/`.
 - Cible Cloudflare Worker documentée : `https://cash-zone.krs93bangbang.workers.dev`, recette et bascule du domaine à valider.
 - Le README de la branche principale indique que Telegram Mini App est l'accès actuellement pris en charge ; site autonome et apps iOS/Android ne sont pas déclarés comme accès de production.
