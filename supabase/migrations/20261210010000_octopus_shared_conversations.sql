@@ -3,7 +3,7 @@
 create table if not exists public.octopus_conversations (
   id uuid primary key default gen_random_uuid(),
   owner_user_id uuid not null references auth.users(id) on delete cascade,
-  owner_account_id uuid not null references auth.users(id) on delete cascade,
+  owner_account_id uuid not null,
   identity_key text not null default 'octopus_owner'
     check (identity_key = 'octopus_owner'),
   title text not null default 'OCTOPUS',
