@@ -68,6 +68,12 @@ test("shared widget layout is backed by an owner-scoped table and validated gate
   assert.ok(panel.includes('action: "layout_save"'));
 });
 
+test("OCTOPUS memory widget reads Blomp status without enabling storage writes", () => {
+  assert.ok(panel.includes('functions.invoke("memory-cloud", { body: { action: "status" } })'));
+  assert.ok(panel.includes("Aucun compte Blomp actif détecté"));
+  assert.ok(panel.includes("aucune écriture lancée"));
+});
+
 test("voice and AI status text does not claim unsupported real-time voice", () => {
   assert.ok(panel.includes("IA gratuite + voix du navigateur"));
   assert.ok(panel.includes("voix conversationnelle temps réel reste à intégrer"));
