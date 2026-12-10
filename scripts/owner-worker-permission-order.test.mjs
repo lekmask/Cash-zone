@@ -36,3 +36,24 @@ test("manual OWNER worker renews the lease and fails closed before invoking the 
   assert.ok(heartbeat < heartbeatFailure && heartbeatFailure < agentCall);
   assert.match(source, /OWNER_TASK_LEASE_LOST/);
 });
+
+test("manual OWNER worker fails closed when either registry entry is missing, disabled, or not ACTIVE", async () => {
+  const source = await readFile(new URL("../supabase/functions/owner-agent-worker/index.ts", import.meta.url), "utf8");
+  const checks = [
+    'if (automationRegistryError || !automationAgent)',
+    'if (!automationAgent.enabled || automationAgent.runtime_status !== "ACTIVE")',
+    'if (foremanRegistryError || !foremanAgent)',
+    'if (!foremanAgent.enabled || foremanAgent.runtime_status !== "ACTIVE")'
+  ];
+  const inspector = source.indexOf("owner-architecture-inspector");
+  const claim = source.indexOf('adminClient.rpc("owner_agent_claim_task"');
+  assert.notEqual(inspector, -1, "architecture inspector call must exist");
+  assert.notEqual(claim, -1, "task claim call must exist");
+  for (const check of checks) {
+    const position = source.indexOf(check);
+    assert.notEqual(position, -1, check + " must exist");
+    assert.ok(position < inspector, check + " must run before inspection");
+    assert.ok(position < claim, check + " must run before task claim");
+  }
+  assert.ok(inspector < claim, "inspection must still precede claim");
+});
