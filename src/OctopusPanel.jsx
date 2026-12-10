@@ -18,6 +18,7 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
   const [voiceNotice, setVoiceNotice] = useState("");
   const [showWidgets, setShowWidgets] = useState(true);
   const [widgets, setWidgets] = useState({ status: true, memory: true, agents: true });
+  const [widgetOrder, setWidgetOrder] = useState(["status", "memory", "agents"]);
   const listRef = useRef(null);
   const recognitionRef = useRef(null);
   const speechAvailable = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
@@ -60,6 +61,15 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
         setConversationId(id);
         const history = await invoke({ action: "history", conversation_id: id });
         if (alive) setEvents(Array.isArray(history.items) ? history.items : []);
+        try {
+          const savedLayout = await invoke({ action: "layout_get" });
+          if (alive && Array.isArray(savedLayout?.layout?.order) && savedLayout?.layout?.visible) {
+            setWidgetOrder(savedLayout.layout.order);
+            setWidgets(savedLayout.layout.visible);
+          }
+        } catch {
+          if (alive) setVoiceNotice("La synchronisation des widgets sera disponible après activation du schéma OCTOPUS.");
+        }
       } catch (reason) {
         if (alive) setError(reason?.message || "Initialisation OCTOPUS impossible.");
       } finally {
@@ -198,7 +208,43 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
     speakText(latest.content || latest.text);
   };
 
-  const toggleWidget = key => setWidgets(previous => ({ ...previous, [key]: !previous[key] }));
+  const persistWidgetLayout = async (order, visible) => {
+    setWidgetOrder(order);
+    setWidgets(visible);
+    try {
+      await invoke({ action: "layout_save", layout: { order, visible } });
+    } catch (reason) {
+      setVoiceNotice("Disposition modifiée sur cet écran, synchronisation serveur en attente : " + (reason?.message || "indisponible."));
+    }
+  };
+
+  const toggleWidget = key => {
+    const nextVisible = { ...widgets, [key]: !widgets[key] };
+    void persistWidgetLayout(widgetOrder, nextVisible);
+  };
+
+  const reorderWidgets = (source, target) => {
+    if (!source || !target || source === target || !widgetOrder.includes(source) || !widgetOrder.includes(target)) return;
+    const nextOrder = [...widgetOrder];
+    nextOrder.splice(nextOrder.indexOf(source), 1);
+    nextOrder.splice(nextOrder.indexOf(target), 0, source);
+    void persistWidgetLayout(nextOrder, widgets);
+  };
+
+  const moveWidget = (key, direction) => {
+    const index = widgetOrder.indexOf(key);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= widgetOrder.length) return;
+    const nextOrder = [...widgetOrder];
+    [nextOrder[index], nextOrder[target]] = [nextOrder[target], nextOrder[index]];
+    void persistWidgetLayout(nextOrder, widgets);
+  };
+
+  const widgetContent = {
+    status: { icon: Wifi, title: "Passerelle", detail: conversationId ? "Conversation initialisée" : "En attente" },
+    memory: { icon: Activity, title: "Mémoire", detail: "Index central en préparation" },
+    agents: { icon: Bot, title: "Agents", detail: "Inactifs · autorisation OWNER" }
+  };
 
   return <main className={`octopus-shell ${compact ? "octopus-compact" : ""}`}>
     <header className="octopus-header">
@@ -217,12 +263,24 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
           <button type="button" onClick={() => setShowWidgets(value => !value)}><Activity size={15}/> Widgets <ChevronDown size={14}/></button>
         </div>
         {showWidgets && <div className="octopus-widget-strip">
-          {widgets.status && <div className="octopus-widget"><Wifi size={15}/><span><b>Passerelle</b><small>{conversationId ? "Conversation initialisée" : "En attente"}</small></span></div>}
-          {widgets.memory && <div className="octopus-widget"><Activity size={15}/><span><b>Mémoire</b><small>Index central en préparation</small></span></div>}
-          {widgets.agents && <div className="octopus-widget"><Bot size={15}/><span><b>Agents</b><small>Inactifs · autorisation OWNER</small></span></div>}
-          <button type="button" className="octopus-widget-settings" onClick={() => toggleWidget("agents")}>Agents</button>
-          <button type="button" className="octopus-widget-settings" onClick={() => toggleWidget("memory")}>Mémoire</button>
-          <button type="button" className="octopus-widget-settings" onClick={() => toggleWidget("status")}>État</button>
+          {widgetOrder.filter(key => widgets[key]).map(key => {
+            const item = widgetContent[key];
+            const WidgetIcon = item.icon;
+            return <div className="octopus-widget" key={key} draggable
+              onDragStart={event => event.dataTransfer.setData("text/plain", key)}
+              onDragOver={event => event.preventDefault()}
+              onDrop={event => { event.preventDefault(); reorderWidgets(event.dataTransfer.getData("text/plain"), key); }}>
+              <WidgetIcon size={15}/>
+              <span><b>{item.title}</b><small>{item.detail}</small></span>
+              <button type="button" className="octopus-widget-move" onClick={() => moveWidget(key, -1)} aria-label={"Déplacer " + item.title + " vers le haut"}>↑</button>
+              <button type="button" className="octopus-widget-move" onClick={() => moveWidget(key, 1)} aria-label={"Déplacer " + item.title + " vers le bas"}>↓</button>
+            </div>;
+          })}
+          <div className="octopus-widget-toggles">
+            <button type="button" className="octopus-widget-settings" onClick={() => toggleWidget("agents")}>{widgets.agents ? "Masquer" : "Afficher"} agents</button>
+            <button type="button" className="octopus-widget-settings" onClick={() => toggleWidget("memory")}>{widgets.memory ? "Masquer" : "Afficher"} mémoire</button>
+            <button type="button" className="octopus-widget-settings" onClick={() => toggleWidget("status")}>{widgets.status ? "Masquer" : "Afficher"} état</button>
+          </div>
         </div>}
         <div className="octopus-events" ref={listRef} aria-live="polite">
           {loading && <p className="octopus-empty">Chargement de la conversation commune…</p>}
