@@ -100,15 +100,16 @@ Deno.serve(async request => {
 
   if (body.action === "append_user_message") {
     const checked = validateOctopusAppend(body, auth.user.id);
-    if (!checked.ok) return reply(400, { error: checked.code }, headers);
+    if ("code" in checked) return reply(400, { error: checked.code }, headers);
+    const message = checked.value;
     const { data: conversation, error: conversationError } = await admin.from("octopus_conversations")
-      .select("id").eq("id", checked.value.conversation_id)
+      .select("id").eq("id", message.conversation_id)
       .eq("owner_user_id", auth.user.id).maybeSingle();
     if (conversationError) return reply(503, { error: "Conversation access check failed." }, headers);
     if (!conversation) return reply(404, { error: "Conversation not found." }, headers);
     const { data, error } = await admin.from("octopus_events")
       .upsert({
-        ...checked.value,
+        ...message,
         owner_user_id: auth.user.id
       }, { onConflict: "owner_user_id,event_id", ignoreDuplicates: true })
       .select("event_id,conversation_id,surface,event_type,actor_id,source,content,metadata,created_at")
@@ -117,7 +118,7 @@ Deno.serve(async request => {
     if (data) {
       await admin.from("octopus_conversations")
         .update({ updated_at: new Date().toISOString() })
-        .eq("id", checked.value.conversation_id).eq("owner_user_id", auth.user.id);
+        .eq("id", message.conversation_id).eq("owner_user_id", auth.user.id);
     }
     return reply(200, { ok: true, inserted: Boolean(data), event: data || null }, headers);
   }
