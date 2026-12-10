@@ -824,3 +824,18 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 ### Actions expressément non exécutées
 
 Aucune fusion de PR, fermeture de branche, suppression de ressource, reconnexion Vercel/Render, modification de secret, changement de compte, migration distante, activation de fournisseur de récompenses/paiement/poker, ni publication en production. Ce relevé met à jour le diagnostic et les preuves ; il ne transforme pas les intégrations préparées en intégrations actives.
+
+
+## Contrôle de suivi — 10 décembre 2026, 03:10 UTC
+
+- Le commit documentaire `0da2f6c30a4b02b6644d83314feb5ecb3ab76ae8` a passé le workflow CASH ZONE Quality checks : SUCCESS. Le Secret scan et le build Pages du même commit ont également été vérifiés SUCCESS. Le job Pages de publication est SKIPPED : aucun site n'a été publié. La PR #390 reste ouverte, en brouillon et non fusionnée.
+- Render : le service `Cash-zone` et son dernier déploiement `dep-dc5jdjr3t69s73aff4e0` sont déclarés `live` par l'API Render. Cela corrige le diagnostic précédent qui présentait le service comme simplement cassé. En revanche, la configuration du service pointe toujours sur `krs93bangbang-lab/Cash-zone`, et non sur le dépôt canonique `lekmask/Cash-zone`. Le journal antérieur indiquait une erreur ENOENT sur `src/public/index.html`; il ne suffit pas à prouver que le déploiement live actuel est fonctionnel. URL Render connue : https://cash-zone-gn32.onrender.com. Vérification HTTP et choix de la source canonique restent à faire avant toute modification.
+- Vercel : les deux projets ont encore un déploiement de production le plus récent en état ERROR (CASH ZONE : `dpl_7rNSviTkLgDKikYU7RQQadXwZLZP`; CENTRAL-BLUMP : `dpl_J8ZjmQtBXL7GrNt7EnDPny1Vrt1S`). Des déploiements antérieurs sont READY. Aucun rollback, reconnexion Git ou redéploiement effectué.
+- Supabase CASH ZONE : la liste actuelle de l'API renvoie 61 migrations distantes, versions de `20261130193623` à `20261206000122`. Les anciens totaux de 62/73 doivent être considérés comme un relevé antérieur et ne pas servir de référence actuelle sans réconciliation des alias et du snapshot. Aucune migration distante exécutée.
+- Les checks de statut simples pour les commits des PR Telegram #393 et #399 ne renvoient pas de statuts classiques attachés (0 status). Cela ne signifie pas que les workflows GitHub Actions sont passés ; il faut consulter les runs Actions par SHA avant revue.
+- Les PR #393 et #399 restent des brouillons séparés; #399 cible la branche de #393. Ne pas fusionner dans `main` ni configurer BotFather/secrets à distance.
+- Les PR CENTRAL-BLUMP #12, #22 et #23 restent des brouillons. La réussite de tests locaux SQL n'autorise pas une migration distante ni l'activation d'un OWNER réel.
+
+### Garde-fous inchangés
+
+Pas de fusion de PR, suppression, modification de branche principale, déploiement, rollback, migration Supabase distante, changement de secret, changement de rôle/ACL, modification de portefeuille, ni activation de paiement/poker. Les actions restantes qui nécessitent un choix de source, une authentification réelle ou une approbation de production sont conservées comme étapes manuelles explicites.
