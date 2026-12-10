@@ -262,7 +262,14 @@ const getTelegramBotId = () => resolveTelegramBotId(window.location.search);
 const getReferralUrl = referralCode => {
   const telegram = window.Telegram?.WebApp;
   if (telegram?.initData && telegram?.initDataUnsafe?.user?.id) {
-    const botUsername = getTelegramBotId() === "agent_cashbot" ? "Agent_cashbot" : "Czfr65bot";
+    let botId;
+    try {
+      botId = getTelegramBotId();
+    } catch {
+      // Invalid selectors must not crash rendering of the referral panel.
+      return null;
+    }
+    const botUsername = botId === "agent_cashbot" ? "Agent_cashbot" : "Czfr65bot";
     return `https://t.me/${botUsername}?startapp=ref_${encodeURIComponent(referralCode)}`;
   }
 
@@ -2069,6 +2076,10 @@ export default function App() {
       return;
     }
     const referralUrl = getReferralUrl(profile.referral_code);
+    if (!referralUrl) {
+      setNotice("Identifiant de bot Telegram invalide : le lien de parrainage n’est pas disponible.");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(referralUrl);
       setNotice("Lien de parrainage copié.");
