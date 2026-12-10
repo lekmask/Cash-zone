@@ -59,3 +59,20 @@ test("validates a shared widget layout and rejects unknown widgets", () => {
     visible: { status: true, memory: "yes", agents: true }
   }).code, "INVALID_WIDGET_VISIBILITY");
 });
+
+import { readFileSync } from "node:fs";
+
+const gatewaySource = readFileSync(new URL("../supabase/functions/octopus-gateway/index.ts", import.meta.url), "utf8");
+const panelSource = readFileSync(new URL("../src/OctopusPanel.jsx", import.meta.url), "utf8");
+
+test("shared history polling stays behind the owner-scoped gateway", () => {
+  assert.match(panelSource, /setInterval\(pollHistory, 4000\)/);
+  assert.match(panelSource, /clearInterval\(timer\)/);
+  assert.match(panelSource, /invoke\(\{ action: "history", conversation_id: conversationId \}\)/);
+  assert.doesNotMatch(panelSource, /from\(["']octopus_events["']\)/);
+});
+
+test("history endpoint returns the newest 200 events in chronological order", () => {
+  assert.match(gatewaySource, /order\("created_at", \{ ascending: false \}\)[\s\S]*?order\("id", \{ ascending: false \}\)\.limit\(200\)/);
+  assert.match(gatewaySource, /items: \(data \|\| \[\]\)\.reverse\(\)/);
+});
