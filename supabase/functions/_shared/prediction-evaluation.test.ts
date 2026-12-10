@@ -1,5 +1,17 @@
-import { assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { evaluateWeatherForecast } from "./prediction-evaluation.ts";
+
+function assertEquals(actual: unknown, expected: unknown): void {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
+  }
+}
+function assertThrows(run: () => unknown, expected: new (...args: never[]) => Error): void {
+  try { run(); } catch (error) {
+    if (error instanceof expected) return;
+    throw new Error(`Expected ${expected.name}, received ${String(error)}`);
+  }
+  throw new Error(`Expected ${expected.name} to be thrown`);
+}
 
 Deno.test("weather evaluation computes MAE and Brier score from matched actual days", () => {
   const result = evaluateWeatherForecast([
@@ -30,10 +42,13 @@ Deno.test("weather evaluation returns null metrics when no actual outcomes match
   assertEquals(result.precipitationBrierScore, null);
 });
 
-Deno.test("weather evaluation rejects duplicate dates and impossible probabilities", () => {
+Deno.test("weather evaluation rejects duplicate and impossible dates and probabilities", () => {
   assertThrows(() => evaluateWeatherForecast([
     { date: "2026-12-01", minC: 4, maxC: 10, precipitationProbability: 50 },
     { date: "2026-12-01", minC: 4, maxC: 10, precipitationProbability: 50 }
+  ], []), TypeError);
+  assertThrows(() => evaluateWeatherForecast([
+    { date: "2026-02-31", minC: 4, maxC: 10, precipitationProbability: 50 }
   ], []), TypeError);
   assertThrows(() => evaluateWeatherForecast([
     { date: "2026-12-01", minC: 4, maxC: 10, precipitationProbability: 101 }
