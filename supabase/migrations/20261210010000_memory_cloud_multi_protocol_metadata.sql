@@ -86,6 +86,30 @@ alter table public.memory_storage_accounts
       )
     );
 
+-- Provider identity is part of the account reference. This prevents an object
+-- labelled SFTP/FTPS from silently pointing at a Blomp account (or vice versa).
+alter table public.memory_storage_accounts
+  add constraint memory_storage_accounts_owner_id_id_provider_key
+    unique (owner_id, id, provider);
+
+alter table public.memory_storage_objects
+  drop constraint if exists memory_storage_objects_owner_id_provider_object_key_key,
+  drop constraint if exists memory_storage_objects_provider_account_check,
+  drop constraint if exists memory_storage_objects_account_provider_fkey;
+create unique index if not exists memory_storage_objects_account_object_key_key
+  on public.memory_storage_objects(owner_id, storage_account_id, object_key)
+  where storage_account_id is not null;
+create unique index if not exists memory_storage_objects_legacy_provider_object_key_key
+  on public.memory_storage_objects(owner_id, provider, object_key)
+  where storage_account_id is null;
+alter table public.memory_storage_objects
+  add constraint memory_storage_objects_provider_account_check
+    check (provider = 'blomp_s3' or storage_account_id is not null),
+  add constraint memory_storage_objects_account_provider_fkey
+    foreign key (owner_id, storage_account_id, provider)
+    references public.memory_storage_accounts(owner_id, id, provider)
+    on delete restrict;
+
 alter table public.memory_storage_objects
   drop constraint if exists memory_storage_objects_provider_check;
 alter table public.memory_storage_objects
@@ -96,7 +120,13 @@ alter table public.memory_storage_audit
   drop constraint if exists memory_storage_audit_provider_check;
 alter table public.memory_storage_audit
   add constraint memory_storage_audit_provider_check
-    check (provider in ('blomp_s3','sftp','ftps'));
+    check (provider in ('blomp_s3','sftp','ftps')),
+  add constraint memory_storage_audit_provider_account_check
+    check (provider = 'blomp_s3' or storage_account_id is not null),
+  add constraint memory_storage_audit_account_provider_fkey
+    foreign key (owner_id, storage_account_id, provider)
+    references public.memory_storage_accounts(owner_id, id, provider)
+    on delete restrict;
 
 -- Keep these registries private: service_role is the only supported DB access path.
 alter table public.memory_storage_accounts enable row level security;
