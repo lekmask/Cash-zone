@@ -137,6 +137,8 @@ jobs:
       - name: Audit npm dependency vulnerabilities
         run: npm run audit:dependencies
       - run: npm run build
+      - name: Smoke-test Render production static server
+        run: npm run test:render-server
       - name: Verify OWNER dashboard and AI console navigation
         run: node scripts/owner-ui-smoke-check.mjs
       - name: Verify UX navigation and accessibility guardrails
