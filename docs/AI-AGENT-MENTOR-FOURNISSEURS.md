@@ -78,3 +78,7 @@ Ce document ne crée pas à lui seul un agent exécutable et ne l'enregistre pas
 ## Décisions non présumées
 
 Aucun fournisseur n'est déclaré recommandé, contracté ou connecté par cette fiche. Les conditions commerciales, prix, compatibilités et obligations légales devront être vérifiés à la date de chaque décision.
+
+
+## Optimisation des échanges vocaux
+Pour préserver le temps de voix disponible, le Contremaître regroupe les travaux parallèles, limite les commentaires intermédiaires aux décisions ou résultats qui changent le plan, privilégie des synthèses brèves et ne répète pas les informations déjà communiquées. Les rapports détaillés restent dans les artefacts et PR. Cette règle optimise la longueur des échanges, sans prétendre modifier le quota vocal de l'application.
