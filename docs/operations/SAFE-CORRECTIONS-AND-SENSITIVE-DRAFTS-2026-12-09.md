@@ -684,3 +684,13 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - Le workflow qualité est SUCCESS ; le scan des secrets est SUCCESS ; la vérification/build GitHub Pages est SUCCESS et le job de publication reste SKIPPED.
 - PR #390 reste ouverte, en brouillon et non fusionnée. Le test valide le code/migrations locaux de la branche, pas la base Supabase hébergée.
 - La migration `20261205270000_guard_missing_poker_wallet.sql` reste en attente de réconciliation distante. Aucun déploiement SQL n'a été exécuté.
+
+
+## Préflight de données — 11 migrations en attente (lecture seule)
+
+- `owner_agent_tasks` contient actuellement 1 ligne et sa catégorie est `FONCTIONNALITE`, valeur autorisée par la migration d'alignement. La colonne `source_device` n'existe pas encore dans la base hébergée ; la table `owner_agent_task_events`, les tables de recherche/ordonnancement/runtime et les tables Offerwall.GG visées par les migrations en attente n'existent pas encore. Leurs créations sont donc des ajouts de schéma, pas des modifications de données existantes dans l'état observé.
+- `ayet_reward_events` contient actuellement 0 ligne ; sa clé primaire distante est encore `(transaction_id)`, et les colonnes `recovery_due` / `recovered_amount` sont absentes. Le backfill de dette AYET de la migration `20261206010000_ayet_chargeback_idempotency.sql` porterait sur zéro ligne à la date du contrôle. La modification de clé primaire et les nouvelles colonnes restent néanmoins des changements de schéma à valider avec une sauvegarde.
+- Un seul profil OWNER existe dans le projet hébergé. Les six rôles ajoutés par `20261205280000_reconcile_agent_manifest_registry.sql` ne sont pas encore présents. La migration les insère en `CONFIGURED` (et `enabled=true`), mais la RPC `owner_can_agent_perform` exige explicitement le statut `ACTIVE` avant exécution. Ne pas interpréter leur insertion comme une activation.
+- Le test local de migration complet reste SUCCESS (73 migrations, 19 fichiers pgTAP, 215 assertions PASS). Ce succès n'applique aucune migration à la base distante.
+- Aucun préflight n'a écrit de donnée ; les requêtes ont été limitées aux métadonnées et agrégats.
+
