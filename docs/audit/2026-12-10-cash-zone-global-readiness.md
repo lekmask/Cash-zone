@@ -242,3 +242,22 @@ Contrôle complémentaire effectué après les validations CI #5399 et replay SQ
 Les validations de code locales sont vertes, mais le blocage P0 d'orchestration demeure. Le worker ne doit pas être activé pour « vider » la file : les deux agents requis ne sont pas actifs, et aucune approbation OWNER de mise en service n'a été donnée. La suite sûre est de préparer un test d'intégration isolé qui simule les gates fermées, les refus de permissions, l'inspection, la perte de bail et l'idempotence, puis de faire une revue OWNER avant tout changement de statut ou déploiement.
 
 Aucune écriture distante, aucun changement de statut d'agent/tâche/message, aucune configuration de secret, aucun Cron, aucune opération financière, aucun déploiement ni merge n'a été effectué pendant ce contrôle.
+
+
+## 12. Validation complémentaire du commit de référence — 10 décembre 2026
+
+Le commit `ed2109612db4ff608a7d7d7835ba27d678aaa5b2` a ensuite reçu les résultats suivants :
+
+- Workflow Qualité #5402 : **SUCCESS**.
+- Replay SQL jetable #126 : **SUCCESS**. Les étapes observées sont terminées : démarrage de la pile locale jetable, replay des migrations, assertions SQL/pgTAP, vérification de l'historique et nettoyage de l'environnement.
+- Ces deux exécutions sont associées au commit `ed21096...`, et non au commit documentaire ultérieur `3d34507...`.
+- Après le commit documentaire `3d34507eb2bfc5528fa8dd926d682759fcff17f7`, la comparaison actuelle de la branche donne **161 commits ahead, 0 behind** par rapport à `main`. Aucun merge n'a été effectué.
+- Le commit `3d34507...` documente les limites réellement observées du multi-stockage : Blomp S3 possède un chemin de code avec AES-256-GCM et tests cryptographiques ; le contrat SFTP et son faux adaptateur ne constituent pas un transport SFTP réel ; aucun adaptateur FTPS réel n'a été confirmé.
+
+Liens de preuve :
+- Qualité #5402 : https://github.com/lekmask/Cash-zone/actions/runs/48438607224
+- Replay SQL #126 : https://github.com/lekmask/Cash-zone/actions/runs/48438607223
+- Commit testé : https://github.com/lekmask/Cash-zone/commit/ed2109612db4ff608a7d7d7835ba27d678aaa5b2
+- Addendum stockage : https://github.com/lekmask/Cash-zone/commit/3d34507eb2bfc5528fa8dd926d682759fcff17f7
+
+Ces résultats valident le code et les migrations du commit indiqué sur CI et base jetable. Ils ne valident ni la divergence du runtime Supabase distant, ni l'activation du Contremaître/scheduler, ni un transfert/restauration chez un fournisseur réel, ni les recettes iPhone. La décision reste **BLOCKED — preparation only**.
