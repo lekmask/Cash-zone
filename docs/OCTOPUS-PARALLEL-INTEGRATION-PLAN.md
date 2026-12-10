@@ -21,6 +21,19 @@ Branche de travail autorisée : `feature/octopus-central-interface`
 - Le connecteur Memory Cloud existant utilise l'API S3-compatible de Blomp. Il ne constitue pas un client FTP/SFTP.
 - Le dépôt ne fournit pas de preuve d'un compte Blomp configuré, d'un test FTP/SFTP, d'une écriture mémoire réelle ou d'une recette physique sur iPhone SE/iPhone 13.
 
+## Vérification fournisseur — Blomp
+
+La page officielle Blomp consultée le 10 décembre 2026 décrit les interfaces de stockage S3 et OpenStack Swift. Elle ne documente pas un endpoint FTP/SFTP natif pour le compte Blomp. Elle cite SFTPGo parmi les logiciels de serveur de fichiers pouvant utiliser Blomp comme backend S3 : cela décrit une couche serveur intermédiaire, pas un service SFTP fourni directement par Blomp.
+
+Conséquences :
+- Ne pas coder ni afficher « Blomp FTP/SFTP connecté » sur la seule base du choix d'architecture.
+- Garder le connecteur S3 actuel identifié comme legacy/présent, sans l'activer comme cible mémoire finale sans décision explicite.
+- Une voie SFTPGo impliquerait d'héberger et sécuriser un serveur supplémentaire, de gérer son coût, ses mises à jour et ses secrets. Elle n'est donc pas automatiquement compatible avec la contrainte zéro euro.
+- La compatibilité et les conditions du compte Blomp doivent être confirmées auprès du support avant toute implémentation de transport.
+- En attendant, l'index Supabase et les contrats abstraits peuvent être préparés, mais aucune écriture mémoire distante ne doit être activée.
+
+Source fournisseur : https://www.blomp.com/ — pages « Why Blomp? », « Use Blomp your way » et « Servers and self-hosting » (consultées le 10 décembre 2026).
+
 ## Volets à faire avancer en parallèle
 
 ### A. Mémoire Blomp FTP/SFTP
