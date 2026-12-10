@@ -267,3 +267,30 @@ La comparaison des noms normalisés confirme, pour CASH ZONE, 63 migrations dist
 Pour CENTRAL BLOMP, les 9 migrations distantes correspondent à 5 fichiers locaux par thème, mais avec des versions différentes ; quatre migrations distantes supplémentaires (`central_blump_indexes_and_agent_assistants_v1`, `central_blump_owner_identity_reservation`, `secure_owner_invites_server_only`, `add_atomic_owner_invite_claim`) n'ont pas de fichier local distinct correspondant. La migration locale `owner_memberships` correspond au thème distant `central_blump_owner_memberships_v1`, mais avec une version différente.
 
 La réconciliation correcte est donc basée sur le contenu SQL et l'historique, pas uniquement sur les horodatages ou le nombre de fichiers.
+
+
+## 14. Correctifs de configuration sans déploiement — 10 décembre 2026
+
+### Vercel — variables publiques Supabase
+
+Les variables publiques du projet CENTRAL BLOMP étaient absentes. Elles ont été ajoutées aux environnements Production, Preview et Development :
+- `VITE_SUPABASE_URL` vers le projet Supabase CENTRAL BLOMP dédié.
+- `VITE_SUPABASE_ANON_KEY` avec une clé publishable Supabase.
+
+Pour CASH ZONE, l'URL Supabase publique manquait uniquement dans Development ; elle a été ajoutée. Les valeurs Production et Preview existantes n'ont pas été remplacées.
+
+Les valeurs ajoutées sont des variables publiques destinées au navigateur. Aucun secret serveur n'a été ajouté.
+
+### Render — variables publiques de build
+
+Les deux variables publiques de build Vite ont été ajoutées au service Render CASH ZONE :
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+L'opération a été enregistrée avec `deploy=false`. Vérification suivante : les deux noms apparaissent bien dans l'inventaire Render aux côtés des variables serveur déjà présentes. Aucune valeur secrète n'a été lue, remplacée ou supprimée.
+
+**Important :** cette préparation ne corrige pas à elle seule le déploiement Render. Le service utilise toujours l'ancien dépôt/configuration relevé dans la section précédente ; le correctif du serveur Vite reste dans la PR #407, non fusionnée. Les variables Render ne seront prises en compte qu'au prochain déploiement.
+
+### Dépôts GitHub accessibles
+
+La liste des dépôts accessibles sous le compte GitHub connecté expose actuellement deux dépôts : `lekmask/Cash-zone` et `lekmask/CENTRAL-BLUMP`. Le dépôt historique `krs93bangbang-lab/Cash-zone` est toujours référencé par la configuration Render, mais n'apparaît pas dans la liste des dépôts du compte connecté. Son statut de propriété/accès doit être clarifié avant de modifier la liaison Render.
