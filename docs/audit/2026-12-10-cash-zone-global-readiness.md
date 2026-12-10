@@ -179,3 +179,9 @@ Corrections préparées sur la branche :
 Ces corrections ne sont pas encore rejouées ; les deux tests ne sont donc pas déclarés verts. Le replay a bien validé la syntaxe/application de la migration, mais pas la suite pgTAP entière.
 
 Le test d'inscription `owner_rpc_aal2.sql` a aussi été étendu à 24 assertions pour vérifier les trois portefeuilles à zéro lors d'une nouvelle inscription ; cette version étendue n'a pas encore été exécutée.
+
+### Résultat qualité #5396 et correction suivante
+
+Le contrôle qualité a dépassé les tests Node, le test de politique du worker, le contrôle du scheduler dormant et le type-check des Edge Functions. Il a ensuite échoué pendant le type-check des tests Deno : le faux adaptateur de `storage-adapter.test.ts` déclarait `getEncryptedObject()` et `listObjects()` sans les paramètres exigés par l'interface, alors que les tests les appelaient avec des arguments.
+
+Correction préparée dans `storage-adapter.test.ts` : les signatures du faux adaptateur acceptent maintenant `_key`, `_prefix` et le curseur optionnel. Cette correction n'a pas encore de run CI vert associé. Les tests Deno du helper de prédiction n'ont pas été exécutés dans ce run, car l'erreur de type a arrêté la commande avant leur exécution.
