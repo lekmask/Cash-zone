@@ -75,6 +75,17 @@ Source fournisseur : https://www.blomp.com/ — pages « Why Blomp? », « Use B
 4. Les agents restent en mode `OBSERVE_ONLY` / inactif. La découverte d'un outil ne vaut jamais permission de l'exécuter.
 5. Toute activation, action externe ou écriture requiert une autorisation OWNER distincte et vérifiable.
 
+
+## Implémentations ajoutées dans cette branche
+
+- `src/octopus/voice-capabilities.js` détecte les API vocales réellement présentes et résout le mode demandé vers voix navigateur ou texte. Le mode avancé reste indisponible tant qu'un vrai transport n'est pas configuré.
+- `src/OctopusPanel.jsx` utilise ce résolveur et affiche le mode effectivement disponible au lieu de laisser croire qu'une conversation audio temps réel existe.
+- `src/octopus/agent-registry.js` valide les manifests déclaratifs MCP/A2A, limite les capacités et scopes à une liste autorisée, rejette les champs inconnus et force l'état initial à INACTIVE. Ce registre ne lance aucun agent.
+- `supabase/functions/_shared/storage-adapter.ts` distingue désormais S3, Swift, SFTP et FTPS dans le contrat de transport. Cette déclaration ne fournit pas un adaptateur réseau concret et n'active aucun protocole.
+- Les suites `test:octopus-capabilities` sont ajoutées au script de contrôle complet et au workflow qualité GitHub.
+
+Ces éléments sont du code préparatoire et des tests automatisables. Leur réussite doit être confirmée par un run CI terminé sur le dernier commit.
+
 ## Blocages externes qui ne peuvent pas être levés par du code seul
 
 - Confirmation des paramètres FTP/SFTP réellement disponibles sur le compte Blomp.
