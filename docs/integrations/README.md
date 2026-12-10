@@ -44,12 +44,14 @@ Les deux projets Vercel sont déjà configurés côté build, mais l'API Vercel 
 
 | Projet | État distant |
 |---|---|
-| CASH ZONE | Projet `gsybqmxspsuvtypmhtwr`, région `eu-west-3`, PostgreSQL 17, 35 migrations distantes au dernier relevé. |
+| CASH ZONE | Projet `gsybqmxspsuvtypmhtwr`, région `eu-west-3`, PostgreSQL 17, 68 migrations distantes au relevé du 10/12. 73 fichiers SQL locaux : 68 versions alignées et 5 migrations locales en attente de revue ; aucune version distante manquante côté production. |
 | CENTRAL BLUMP | Projet `mudinaanjnmzsnqeqfvo`, région `eu-west-3`, PostgreSQL 17, 11 migrations distantes au dernier relevé. |
 
 ### CASH ZONE
 
 - Les tables `owner_account_members`, `owner_telegram_links` et `telegram_accounts` contiennent chacune un enregistrement au dernier relevé. Cela ne remplace pas un test de connexion OWNER de bout en bout.
+- Le contrôle Supabase Preview du commit principal `a055d6554ea2a3f72f5511f7e444a4012ba9f2b0` a échoué avec `Remote migration versions not found in local migrations directory`. Il cible le projet Preview `fgcceegdnrtdgskvwjlr`, dont l'accès est refusé à la connexion actuelle. Ne pas confondre ce contrôle avec l'historique du projet de production ci-dessus et ne pas réécrire un historique distant sans l'inspecter.
+- Cinq migrations locales restent en attente et n'ont pas été appliquées : `20261203080000_owner_research_worker.sql`, `20261203120000_offerwall_gg_rewards.sql`, `20261204170000_owner_rpc_require_aal2.sql`, `20261205280000_reconcile_agent_manifest_registry.sql` et `20261206010000_ayet_chargeback_idempotency.sql`. Les deux migrations de récompenses/chargebacks exigent une revue comptable et des tests isolés avant toute application.
 - Les fonctions financières sensibles ont été examinées en lecture seule. La fonction `credit_free` n'est pas directement exécutable par le rôle `authenticated` ; l'alerte initiale de crédit arbitraire n'a donc pas été confirmée.
 - Les fonctions de récompense doivent continuer à être appelées par les circuits serveur validés. Aucun solde ni aucune transaction n'a été modifié pendant cet audit.
 
@@ -97,7 +99,7 @@ Le périmètre de référence est le document du 5 décembre 2026. Les décision
 | Pronostics IA | Module conservé : sources fiables/licenciées, probabilités, explications, horodatage et mesure de précision ; aucune garantie de résultat. |
 | Application Web autonome | En attente d'une nouvelle décision ; l'hébergement web nécessaire à la Mini App reste maintenu. |
 
-Aucun fournisseur de paiement entrant ou de virement bancaire n'a été confirmé comme connecté et recetté. Le budget projet communiqué est inférieur à 10 000 € ; les choix futurs doivent privilégier les options gratuites ou à coût variable et éviter les frais fixes non autorisés.
+Aucun fournisseur de paiement entrant ou de virement bancaire n'a été confirmé comme connecté et recetté. Mandat financier : **zéro dépense**. Aucun achat, abonnement, upgrade, création de ressource payante ou service facturé sans autorisation explicite distincte. Privilégier les quotas gratuits existants et ne pas créer de projet ou de branche Supabase susceptible d'entraîner des frais.
 
 ## 6. Fournisseurs IA et agents
 
