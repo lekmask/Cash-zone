@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateOctopusAppend, isUuid } from "../supabase/functions/_shared/octopus-validation.ts";
+
+const userId = "a7a7a7a7-1111-4111-8111-a7a7a7a7a7a7";
+const eventId = "b8b8b8b8-2222-4222-8222-b8b8b8b8b8b8";
+const conversationId = "c9c9c9c9-3333-4333-8333-c9c9c9c9c9c9";
+const base = {
+  event_id: eventId, conversation_id: conversationId,
+  surface: "cash_zone", event_type: "USER_MESSAGE",
+  content: "Bonjour Octopus", metadata: { client_version: "test" }
+};
+
+test("accepts a user message and derives actor identity from the verified session", () => {
+  const result = validateOctopusAppend(base, userId);
+  assert.equal(result.ok, true);
+  assert.equal(result.value.actor_id, userId);
+  assert.equal(result.value.source, "octopus_ui");
+  assert.equal(result.value.content, "Bonjour Octopus");
+});
+
+test("rejects malformed identifiers and unsupported surfaces", () => {
+  assert.equal(isUuid(userId), true);
+  assert.equal(isUuid("invalid"), false);
+  assert.equal(validateOctopusAppend({ ...base, event_id: "invalid" }, userId).code, "INVALID_ID");
+  assert.equal(validateOctopusAppend({ ...base, surface: "unknown" }, userId).code, "INVALID_SURFACE");
+});
+
+test("browser cannot forge assistant or agent events", () => {
+  assert.equal(validateOctopusAppend({ ...base, event_type: "AGENT_REPORT" }, userId).code, "EVENT_TYPE_FORBIDDEN");
+  assert.equal(validateOctopusAppend({ ...base, event_type: "ASSISTANT_MESSAGE" }, userId).code, "EVENT_TYPE_FORBIDDEN");
+});
+
+test("rejects oversized content and invalid actors", () => {
+  assert.equal(validateOctopusAppend({ ...base, content: "x".repeat(12001) }, userId).code, "INVALID_CONTENT");
+  assert.equal(validateOctopusAppend(base, "not-a-user-id").code, "INVALID_ACTOR");
+});
+
+test("bounds metadata and rejects empty messages", () => {
+  const many = Object.fromEntries(Array.from({ length: 13 }, (_, index) => ["k" + index, true]));
+  assert.equal(validateOctopusAppend({ ...base, metadata: many }, userId).code, "INVALID_METADATA");
+  assert.equal(validateOctopusAppend({ ...base, content: "  " }, userId).code, "INVALID_CONTENT");
+});
