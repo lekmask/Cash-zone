@@ -584,3 +584,17 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 
 - Le service `Cash-zone` existe et est configuré en auto-deploy sur `main`, mais son dépôt source déclaré est `krs93bangbang-lab/Cash-zone`, différent du dépôt GitHub connecté et audité `lekmask/Cash-zone`.
 - Ne pas changer le dépôt ni déclencher un déploiement tant que la propriété et l'intention de cette configuration ne sont pas confirmées. Le service reste en HTTP 503 au dernier test connu.
+
+
+## Vérification SQL ciblée des fonctions sensibles — lecture seule
+
+- Requête catalogues PostgreSQL sur les 35 fonctions `SECURITY DEFINER` exécutables par `authenticated` : les 35 ont un `search_path` explicitement fixé et aucune n'est exécutable par le rôle `anon`.
+- Les RPC OWNER contrôlées dans cette passe (`is_owner`, `is_owner_aal2`, `configure_wheel`, `owner_adjust_wallet`) vérifient l'identité OWNER et le claim AAL2 avant l'opération privilégiée. `owner_adjust_wallet` refuse les comptes OWNER/ADMIN/SYSTEM, les corrections du portefeuille OWNER et les soldes négatifs, et écrit une trace transactionnelle/audit.
+- `convert_free_to_poker` vérifie l'identité, le montant et le solde FREE, applique le ratio 2:1, verrouille les deux lignes de portefeuille et écrit les transactions correspondantes. Vérifier encore sur base jetable le cas d'un portefeuille POKER absent avant de considérer la recette complète.
+- `join_poker_table` vérifie la juridiction, le drapeau `real_money_poker_enabled`, `legal_review_required`, l'autorisation de la table, et les vérifications d'âge/KYC lorsqu'elles sont requises par la configuration. Cela ne démontre pas à lui seul l'existence d'une licence/autorisation du partenaire, d'un contrat ni d'une validation juridique française. Le poker réel reste désactivé tant que ces preuves et les contrôles d'intégration ne sont pas établis.
+- Ces vérifications sont des lectures de définitions/catalogues SQL uniquement. Aucun appel de fonction financière, aucune écriture wallet, aucune modification SQL ou Auth n'a été exécutée.
+
+### Vercel — consentement d'équipe prêt
+
+- La liste des équipes accessibles confirme l'équipe `krs93bangbang-8237` (ID `team_y4VErCDL5eAUwwCXARmwhmhK`).
+- Un lien de consentement valide 10 minutes a été généré pour cette équipe. L'approbation doit être faite par l'utilisateur dans le navigateur; l'accès n'est pas encore accordé et l'audit des déploiements reste en attente.
