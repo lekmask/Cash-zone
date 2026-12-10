@@ -694,3 +694,14 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - Le test local de migration complet reste SUCCESS (73 migrations, 19 fichiers pgTAP, 215 assertions PASS). Ce succès n'applique aucune migration à la base distante.
 - Aucun préflight n'a écrit de donnée ; les requêtes ont été limitées aux métadonnées et agrégats.
 
+
+
+## CENTRAL BLUMP — écart AAL2 confirmé sur les fonctions hébergées
+
+- La base Supabase CENTRAL BLUMP conserve 9 migrations ; la migration AAL2 de la PR #23 n'est pas appliquée.
+- L'Edge Function hébergée `central-assistant v3` valide le JWT avec `auth.getUser` et appelle `is_blump_owner`, mais son code déployé ne lit pas le claim `aal2`.
+- L'Edge Function hébergée `claim-owner-invite v3` valide l'utilisateur et l'e-mail confirmé, mais ne vérifie pas AAL2 avant l'appel RPC service_role.
+- Les PR #12 (Edge Functions + SQL de revue), #22 (garde UI) et #23 (migration + tests DB locaux) sont toutes brouillon/non fusionnées. CI #12/#22 SUCCESS et pgTAP #23 21/21 PASS.
+- Les commentaires de revue ont été ajoutés aux PR #12 et #23 pour signaler cet écart hébergé. Pas d'activation, de migration, d'invitation ou de facteur TOTP réel.
+- Tant que ces PR ne sont pas validées et déployées dans le bon ordre, CENTRAL BLUMP ne doit pas être présenté comme protégé AAL2 en production.
+
