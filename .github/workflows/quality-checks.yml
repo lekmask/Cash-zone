@@ -74,7 +74,7 @@ jobs:
           text = re.sub(r",\s*([}\]])", r"\1", text)
           config = json.loads(text)
           assert config["project_id"] == "cash-zone"
-          expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "owner-agent-worker": True, "owner-architecture-inspector": False, "owner-architecture-config": True, "owner-agent-scheduler": False, "integration-control-agent": True, "memory-cloud": True, "ai-memory": True, "blomp-account-manager": True}
+          expected = {"telegram-auth": False, "ayet-rewards": False, "prediction-agent": True, "private-chat": True, "owner-control-agent": True, "octopus-gateway": True, "owner-agent-worker": True, "owner-architecture-inspector": False, "owner-architecture-config": True, "owner-agent-scheduler": False, "integration-control-agent": True, "memory-cloud": True, "ai-memory": True, "blomp-account-manager": True}
           for name, verify_jwt in expected.items():
               assert config["functions"][name]["verify_jwt"] is verify_jwt, name
           print("Active Supabase JSONC config and JWT settings are valid.")
