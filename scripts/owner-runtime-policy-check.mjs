@@ -102,10 +102,10 @@ assert.match(runtime, /source_device: task\.source_device \|\| "unknown"/, "runt
 assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|source_device.{0,100}(?:===|!==|\.eq\()/, "source-device metadata must not control runtime authorization or routing");
 assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);
 assert.match(taskWorker, /hasRecentAal2\(token\)/);
-assert.match(taskWorker, /inspection\\?\\.ok !== true/);
+assert.ok(taskWorker.includes("inspection?.ok !== true"), "worker must require successful inspection");
 assert.ok(taskWorker.indexOf("inspection?.ok !== true") < taskWorker.indexOf("owner_agent_claim_task"), "worker must reject unsuccessful inspection before claiming");
-assert.match(scheduler, /automationAgent\\.runtime_status !== "ACTIVE"/);
-assert.match(scheduler, /foremanAgent\\.runtime_status !== "ACTIVE"/);
+assert.ok(scheduler.includes('automationAgent.runtime_status !== "ACTIVE"'), "scheduler must require active automation");
+assert.ok(scheduler.includes('foremanAgent.runtime_status !== "ACTIVE"'), "scheduler must require active foreman");
 assert.ok(scheduler.indexOf('automationAgent.runtime_status !== "ACTIVE"') < scheduler.indexOf("owner_agent_claim_task"), "scheduler must gate automation before claim");
 assert.ok(scheduler.indexOf('foremanAgent.runtime_status !== "ACTIVE"') < scheduler.indexOf("owner_agent_claim_task"), "scheduler must gate foreman before claim");
 assert.match(taskWorker, /owner_agent_heartbeat_task/);
