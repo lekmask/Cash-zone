@@ -839,3 +839,9 @@ Aucune fusion de PR, fermeture de branche, suppression de ressource, reconnexion
 ### Garde-fous inchangés
 
 Pas de fusion de PR, suppression, modification de branche principale, déploiement, rollback, migration Supabase distante, changement de secret, changement de rôle/ACL, modification de portefeuille, ni activation de paiement/poker. Les actions restantes qui nécessitent un choix de source, une authentification réelle ou une approbation de production sont conservées comme étapes manuelles explicites.
+
+
+## Vérification HTTP Render — 10 décembre 2026, 03:11 UTC
+
+- L'URL publique du service Render `https://cash-zone-gn32.onrender.com` a été interrogée sans authentification ni interaction : réponse HTTP **503**. Le déploiement est donc marqué `live` dans les métadonnées Render mais le point d'entrée public ne sert pas actuellement une réponse exploitable.
+- Cause probable à confirmer dans les logs/runtime : mauvais dépôt configuré (`krs93bangbang-lab/Cash-zone`) et erreur antérieure `ENOENT src/public/index.html`. La correction sûre consiste à comparer le dépôt configuré avec le dépôt canonique et préparer un correctif isolé ; ne pas changer le dépôt lié ni déclencher un nouveau déploiement sans approbation explicite.
