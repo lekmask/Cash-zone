@@ -1,6 +1,6 @@
 # CASH ZONE — Registre unique des partenaires et prestataires
 
-Dernière vérification technique : **4 décembre 2026**  
+Dernière vérification technique : **10 décembre 2026**  
 Périmètre produit : [décision validée du 5 décembre 2026](../PERIMETRE-VALIDÉ-2026-12-05.md) — les catalogues cadeaux sont sortis du périmètre ; leurs tables et dépendances restent préservées jusqu'à audit complet.  
 Source de vérité : branche `main` du dépôt `lekmask/Cash-zone` et relevés en lecture seule du projet Supabase / Cloudflare.
 
@@ -21,8 +21,8 @@ Un fournisseur ne devient pas « actif » simplement parce que son nom apparaît
 | Bolt.new | Environnement de développement assisté ; connecteur GitHub complémentaire | Interface et procédure OWNER documentées ; compte Bolt et autorisations à vérifier | Préparé, connexion réelle non confirmée |
 | GitHub | Code, branches, PR, CI | Dépôt public `lekmask/Cash-zone`, branche `main` | Référence canonique |
 | GitHub Pages | Publication web de secours | Workflow `deploy-pages.yml` et publication de `main` | Déployé ; recette utilisateur complète à poursuivre |
-| Cloudflare Workers | Hébergement cible | Worker `cash-zone` présent ; sous-domaine Workers activé ; déploiement du 4 décembre | Déployé, mais pas de domaine personnalisé |
-| Supabase | Auth, PostgreSQL, fonctions serveur | Projet `cash-zone` actif, `eu-west-3`, PostgreSQL 17 | Déployé ; 35 migrations distantes |
+| Cloudflare Workers | Hébergement cible et previews de branches | Worker `cash-zone` présent ; dernier relevé de production à 100 % sur une version ; previews PR #393/#399 construites avec succès | Déployé ; previews CI OK ; pas de domaine personnalisé ni recette utilisateur complète |
+| Supabase | Auth, PostgreSQL, fonctions serveur | Projet `cash-zone` actif, `eu-west-3`, PostgreSQL 17 ; relevé du 10 décembre : 61 migrations distantes, 61 tables `public`, 16 Edge Functions actives | Déployé ; replay local jetable des migrations et 215 tests pgTAP réussis sur le commit d'audit précédent ; aucun push distant |
 | Google Cloud | Infrastructure potentielle | Terraform et workflows d'audit dans `infra/google-cloud/` | Code IaC présent ; ressources et IAM réels non confirmés |
 
 Cloudflare n'a actuellement aucun domaine personnalisé attaché au Worker. Le réglage du compte indique que l'exigence 2FA au niveau du compte n'est pas activée. La configuration des variables de build et la recette de connexion sur le Worker restent à faire.
@@ -80,7 +80,7 @@ La règle produit reste **gratuit en priorité**. Les modèles payants doivent r
 
 | Service | État observé |
 |---|---|
-| Telegram `@Czfr65bot` | `telegram-auth` v14 et `link-owner-telegram` v1 actifs ; configuration BotFather / Main Mini App à confirmer |
+| Telegram `@Czfr65bot` | Fonctions existantes `telegram-auth` et `link-owner-telegram` actives ; configuration BotFather / Main Mini App à confirmer. Le support de `@Agent_cashbot` et le routage strict sont préparés dans les PR brouillon #393/#399, avec CI et previews Worker réussies, mais pas encore fusionnés ni déployés |
 | Liaison OWNER Telegram | Table `owner_telegram_links` présente mais zéro liaison ; le propriétaire doit terminer l'association depuis une session authentifiée |
 | Google OAuth | Bouton conditionné à `VITE_AUTH_GOOGLE_ENABLED` ; fournisseur et identifiants non confirmés |
 | Apple OAuth | Bouton conditionné à `VITE_AUTH_APPLE_ENABLED` ; fournisseur et identifiants non confirmés |
@@ -113,3 +113,17 @@ La règle produit reste **gratuit en priorité**. Les modèles payants doivent r
 12. Activer la 2FA du compte Cloudflare et décider si un domaine personnalisé doit être rattaché.
 
 Cette liste ne peut pas être cochée à la place du propriétaire : elle exige l'accès aux comptes externes, les contrats ou les confirmations du fournisseur. Elle ne contient aucune valeur secrète.
+
+
+## 10. Vérifications d'hébergement — 10 décembre 2026
+
+| Prestataire | État observé | Action sûre restante |
+|---|---|---|
+| Vercel CASH ZONE | Projet Vite présent ; dernier déploiement de production ERROR (`git_info_fail`) ; projet signalé `live=false` ; deux anciens déploiements READY conservés | Reconnecter le dépôt Git dans le tableau de bord puis lancer une preview/recette contrôlée. Aucun rollback ou déploiement effectué. |
+| Vercel CENTRAL-BLUMP | Projet Vite présent ; dernier déploiement de production ERROR ; projet `live=false` ; ancien déploiement READY conservé ; protection SSO activée pour les previews | Vérifier le lien Git et la configuration Node/build dans le tableau de bord. Aucun changement effectué. |
+| Render CASH ZONE | Service Node existant, mais dépôt configuré `krs93bangbang-lab/Cash-zone` différent du dépôt canonique. Le dépôt canonique Vite n'a ni `server.js` ni script npm `start`; l'URL publique a renvoyé 404 au dernier contrôle | Ne pas simplement remplacer le dépôt : décider entre une configuration Static Site avec `dist` et variables Vite publiques, ou un autre hébergement. Modification du service et redéploiement non autorisés à ce stade. |
+| GitHub Pages | Publication de secours configurée sur `main`; les builds des PR n'ont pas publié le site | Conserver comme secours ; aucune publication de PR. |
+
+Le replay complet des migrations CASH ZONE a réussi sur une base Supabase locale jetable au commit d'audit précédent : 19 fichiers pgTAP, 215 tests, résultat PASS; la stack locale a été arrêtée. Ce test prouve la cohérence du schéma/migrations dans cet environnement isolé, pas l'alignement automatique avec l'historique hébergé. Les 61 migrations distantes et les alias du snapshot doivent toujours être rapprochés avant toute opération distante.
+
+Les PR #390, #393 et #399 restent des brouillons. Les previews Cloudflare réussies sont des previews de branches, pas des déploiements de production. Aucun secret Telegram n'a été lu ou modifié.
