@@ -60,3 +60,25 @@ comment on table public.octopus_conversations is
   'OCTOPUS canonical conversation identity shared by CASH ZONE and Owner Workspace. Service role writes; owner reads own row.';
 comment on table public.octopus_events is
   'OCTOPUS append-only conversation event stream. Service role writes; owner reads own events. No direct client writes.';
+
+
+-- Per-owner widget layout shared between the two OCTOPUS surfaces and devices.
+create table if not exists public.octopus_widget_layouts (
+  owner_user_id uuid primary key references auth.users(id) on delete cascade,
+  layout jsonb not null default
+    '{"order":["status","memory","agents"],"visible":{"status":true,"memory":true,"agents":true}}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.octopus_widget_layouts enable row level security;
+drop policy if exists octopus_widget_layouts_owner_read on public.octopus_widget_layouts;
+create policy octopus_widget_layouts_owner_read
+  on public.octopus_widget_layouts for select to authenticated
+  using (owner_user_id = (select auth.uid()));
+
+revoke all on table public.octopus_widget_layouts from public, anon, authenticated;
+grant select on table public.octopus_widget_layouts to authenticated;
+grant all on table public.octopus_widget_layouts to service_role;
+
+comment on table public.octopus_widget_layouts is
+  'Owner-scoped OCTOPUS widget order and visibility shared across the two UI surfaces. Service role writes; owner reads own layout.';
