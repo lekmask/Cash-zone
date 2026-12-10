@@ -32,7 +32,8 @@
     "test:owner-runtime-readiness": "node --test scripts/owner-runtime-activation-readiness.test.mjs",
     "test:octopus-contract": "node --test scripts/octopus-contract.test.mjs",
     "test:octopus-gateway": "node --test scripts/octopus-gateway.test.mjs",
-    "test:octopus-schema": "node --test scripts/octopus-schema-policy.test.mjs"
+    "test:octopus-schema": "node --test scripts/octopus-schema-policy.test.mjs",
+    "test:octopus-capabilities": "node --test scripts/octopus-voice-capabilities.test.mjs scripts/octopus-agent-registry.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
