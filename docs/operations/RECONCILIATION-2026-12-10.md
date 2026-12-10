@@ -222,3 +222,15 @@ La migration AAL2 proposée dans [PR #24](https://github.com/lekmask/CENTRAL-BLU
 - [PR #24 CENTRAL BLOMP](https://github.com/lekmask/CENTRAL-BLUMP/pull/24) : durcissement OWNER AAL2 préparé, CI passée, ouvert en brouillon.
 
 Aucune PR n'a été fusionnée. Aucune migration n'a été appliquée. Aucun réglage Render/Vercel/Cloudflare n'a été modifié et aucun déploiement de production n'a été lancé.
+
+
+## 12. Vercel — cause de liaison Git confirmée
+
+Le contrôle Git Vercel retourne :
+- aucun namespace GitHub disponible pour l'équipe ;
+- aucun projet Git-linked dans le contexte de déploiement ;
+- les deux projets Vercel existent mais leurs métadonnées indiquent `live: false` et leurs derniers déploiements de production sont en `ERROR`.
+
+La cause la plus probable de `git_info_fail` est donc une liaison GitHub absente ou non autorisée dans l'équipe Vercel, et non une erreur de code de l'application. La réparation doit passer par la reconnexion/autorisation de l'intégration GitHub dans Vercel, avec accès explicite aux dépôts `lekmask/Cash-zone` et `lekmask/CENTRAL-BLUMP`, puis par un déploiement de prévisualisation contrôlé. Ne pas créer de projet Vercel doublon et ne pas promouvoir en production pour contourner ce défaut.
+
+Aucune liaison Vercel n'a été créée ou modifiée par cet audit.
