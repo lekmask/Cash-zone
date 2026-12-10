@@ -39,3 +39,18 @@ Les portefeuilles et transactions sont en `numeric(20,6)`. La moitié d'un nombr
 ## Ancien SQL candidat
 
 Le fichier SQL adjacent est conservé uniquement pour l'historique de l'analyse. Il est **supersédé** par la migration canonique déjà présente et ne doit pas être appliqué ni copié dans une nouvelle migration.
+
+
+## Résultat de recette isolée — 10 décembre 2026
+
+<badge>CI locale réussie</badge>
+
+Le job GitHub `Replay migrations in disposable local Supabase` (run `48455778518`) a :
+- vérifié 62 migrations distantes et 9 alias de noms locaux ;
+- identifié 73 fichiers SQL locaux, dont 11 migrations en attente ;
+- rejoué l'ensemble de la séquence locale sur une stack Supabase jetable ;
+- exécuté les 19 fichiers pgTAP, soit 215 assertions ;
+- confirmé `wallet_conversion_fail_closed.sql ... ok` et `Result: PASS` ;
+- arrêté la stack locale.
+
+Le garde-fou et les cas runtime sont donc validés dans l'environnement jetable. **Aucune des 11 migrations en attente n'a été appliquée à Supabase hébergé.** La migration du portefeuille reste dans la liste des 11 en attente, à réconcilier avec la séquence complète, une sauvegarde restaurable et une approbation OWNER explicite.
