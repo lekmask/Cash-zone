@@ -935,3 +935,16 @@ Aucune modification de service Render/Vercel/Cloudflare, aucune bascule de DNS/d
 
 ### CASH ZONE — replay local du head précédent
 Le workflow `Replay migrations in disposable local Supabase` du commit `b8db31d088e47c58a309855fa6c41f7ebac473cb` s'est terminé SUCCESS : démarrage, replay de toutes les migrations, assertions sécurité/schéma, vérification historique et arrêt de la stack ont réussi. Ce replay est isolé et n'a touché aucun projet hébergé. Le nouveau commit documentaire déclenche une nouvelle CI distincte.
+
+
+## Réconciliation exacte de l'historique des migrations — 10 décembre 2026, 03:18 UTC
+
+Une comparaison fraîche a été faite entre l'API Supabase distante, le snapshot `supabase/migrations/remote-history.json` et les noms des fichiers locaux :
+- Historique distant actuel : 62 versions.
+- Snapshot versionné : 62 versions.
+- Différence entre les ensembles de versions distantes et snapshot : aucune.
+- Fichiers SQL locaux : 73.
+- Correspondances attendues : 62 versions distantes, dont neuf alias explicites de nom/timestamp; trois sources SQL historiques avaient été récupérées depuis une branche antérieure et leur checksum distant n'est pas disponible.
+- Fichiers locaux non présents dans l'historique distant : 11, conservés en attente de revue isolée : `20261203080000_owner_research_worker.sql`, `20261203120000_offerwall_gg_rewards.sql`, `20261204170000_owner_rpc_require_aal2.sql`, `20261204193000_owner_agent_scheduler_run_ledger.sql`, `20261205200000_align_owner_task_categories.sql`, `20261205210000_harden_owner_agent_lease_nulls.sql`, `20261205240000_owner_agent_orchestration_runtime.sql`, `20261205250000_owner_task_transitions.sql`, `20261205270000_guard_missing_poker_wallet.sql`, `20261205280000_reconcile_agent_manifest_registry.sql`, `20261206010000_ayet_chargeback_idempotency.sql`.
+
+La validation CI de noms/versions et le replay complet des 73 fichiers sur Supabase local jetable sont réussis. Cela ne compare pas le contenu SQL local à la définition réellement appliquée sur l'hébergé et ne rend pas les 11 migrations « appliquées ». Les alias et sources récupérées nécessitent encore une comparaison SQL sémantique; les 11 fichiers en attente nécessitent revue indépendante, sauvegarde vérifiable et approbation OWNER avant toute action distante. Aucun `db push` ni migration hébergée effectué.
