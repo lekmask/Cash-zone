@@ -28,9 +28,11 @@ La base de prédiction est installée mais vide. La mémoire Blomp est égalemen
 - `owner-agent-scheduler` n'apparaît pas dans l'inventaire des Edge Functions déployées.
 - L'inventaire Cloudflare ne contient que les Workers `cash-zone` et `spring-forest-a369`.
 - Les schedules Cron des deux Workers sont vides.
-- Le code du scheduler exige en plus un mandat signé, les deux flags serveur d'activation, un fournisseur IA explicitement sans dépense, les permissions et les deux statuts ACTIVE. Il échoue volontairement en mode fermé si un contrôle manque.
+- La version déployée du worker (`owner-agent-worker` v7) n'est pas alignée sur le code de la branche. La version distante utilise `hasAal2`, n'inclut pas les contrôles de statut `automation` et `owner-control-agent`, ne renouvelle pas le bail avec `owner_agent_heartbeat_task`, et appelle l'inspecteur avant son contrôle de permission Automation. Le code de la branche ajoute ces contrôles et les exécute avant inspection/réservation.
+- Les Edge Functions `owner-agent-command`, `owner-agent-runtime` et `owner-agent-scheduler` existent dans la branche, mais ne sont pas présentes dans l'inventaire des fonctions déployées.
+- Le code source du scheduler exige un mandat signé, les deux flags serveur d'activation, un fournisseur IA explicitement sans dépense, les permissions et les deux statuts ACTIVE. Il échoue volontairement en mode fermé si un contrôle manque.
 
-**Diagnostic :** la file n'est pas bloquée par une simple erreur isolée de message. Le circuit complet d'exécution automatique n'est pas prêt et les garde-fous empêchent correctement de consommer la mission. Ne pas modifier le statut des tâches ni activer les agents en production pour faire disparaître artificiellement les messages en attente.
+**Diagnostic :** la file n'est pas bloquée par une simple erreur isolée de message. Il existe une dérive de parité entre code local et code déployé, et le scheduler n'est pas raccordé à un déclencheur Cloudflare. La version distante du worker ne contient pas encore tous les garde-fous présents sur la branche. Ne pas déployer cette correction en production sans les gates OWNER, mais traiter cette dérive comme un P0 de préparation et de validation isolée. Ne pas modifier le statut des tâches ni activer les agents en production pour faire disparaître artificiellement les messages en attente.
 
 ## 3. Base de prédiction et données de référence
 
@@ -95,7 +97,7 @@ Références de remédiation Supabase :
 - Le snapshot de parité du dépôt documente 13 migrations locales en attente avant l'ajout multi-protocole. La nouvelle migration porte le total à 14 fichiers SQL en attente de revue/replay isolé.
 - `20261204170000_owner_rpc_require_aal2.sql` reste notamment absent de l'historique distant observé.
 - Le workflow `.github/workflows/supabase-local-replay.yml` rejoue les migrations et tests pgTAP sur une pile Supabase jetable.
-- Les résultats GitHub consultés ne fournissent pas de run complet et vert pour les commits préparés. Le snapshot de migration indique qu'un replay antérieur a été annulé pendant le démarrage de la pile, avant le replay SQL et pgTAP.
+- Le workflow Qualité #5383 a été créé pour le dernier commit de cette préparation et était encore en file d'attente au dernier contrôle ; aucune conclusion verte n'est disponible. Aucun replay SQL complet récent n'est visible. Le snapshot de migration indique qu'un replay antérieur a été annulé pendant le démarrage de la pile, avant le replay SQL et pgTAP.
 
 **Limite importante :** le fichier `20261210010000_memory_cloud_multi_protocol_metadata.sql` a été ajouté via l'API GitHub, pas créé avec `supabase migration new`. Il reste provisoire et doit être régénéré/normalisé avec la CLI dans un environnement local avant toute fusion. Aucun replay local n'a été exécuté dans cette session. Ne pas déclarer la migration validée.
 
@@ -104,7 +106,8 @@ Références de remédiation Supabase :
 ### P0 — Stabiliser l'orchestration sans activer la production
 1. Créer une base locale jetable et rejouer les migrations en séquence ; résoudre les migrations manquantes ou divergentes avant toute nouvelle migration.
 2. Exécuter tous les tests pgTAP, tests Deno et contrôles Node de la qualité ; conserver logs et SHA des commits.
-3. Reproduire le chemin worker manuellement en test avec un agent fictif/inactif, puis tester séparément chaque refus : registre absent, statut non ACTIVE, permission manquante, AAL2 absent, inspecteur indisponible, bail expiré, doublon de requête.
+3. Comparer intégralement les sources déployées et celles de la branche pour `owner-agent-worker`, `owner-control-agent`, l'inspecteur et les fonctions de commande/runtime ; vérifier l'ordre exact des gates AAL2, permission, statut, inspection, claim et heartbeat.
+4. Reproduire le chemin worker manuellement en test avec un agent fictif/inactif, puis tester séparément chaque refus : registre absent, statut non ACTIVE, permission manquante, AAL2 absent, inspecteur indisponible, bail expiré, doublon de requête.
 4. Revoir avec OWNER les quatre entrées ACTIVE du registre. Ne pas changer leur statut distant sans mandat explicite.
 5. Implémenter et tester le scheduler Cloudflare dans un environnement isolé ; vérifier signature, anti-rejeu, quota gratuit, absence de cron production et arrêt d'urgence. Aucun Cron ne doit être ajouté en production maintenant.
 
