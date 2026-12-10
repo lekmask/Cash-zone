@@ -5,7 +5,7 @@ Décision : prendre en charge **les deux bots** :
 - `@Agent_cashbot` — accès Mini App CASH ZONE.
 - `@Czfr65bot` — accès Mini App CASH ZONE et compatibilité des liens existants.
 
-Aucun bot n'est désigné comme principal dans cette décision. Les deux sont traités comme des portes d'entrée vers le même produit.
+@Agent_cashbot est le bot principal pour les nouveaux accès ; @Czfr65bot reste le bot secondaire de continuité et de compatibilité. Les deux sont des portes d'entrée vers la même application, le même compte et les mêmes portefeuilles.
 
 ## Architecture retenue
 
