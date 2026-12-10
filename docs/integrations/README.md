@@ -45,7 +45,7 @@ Les deux projets Vercel sont déjà configurés côté build, mais l'API Vercel 
 | Projet | État distant |
 |---|---|
 | CASH ZONE | Projet `gsybqmxspsuvtypmhtwr`, région `eu-west-3`, PostgreSQL 17, 68 migrations distantes au relevé du 10/12. 73 fichiers SQL locaux : 68 versions alignées et 5 migrations locales en attente de revue ; aucune version distante manquante côté production. |
-| CENTRAL BLUMP | Projet `mudinaanjnmzsnqeqfvo`, région `eu-west-3`, PostgreSQL 17, 11 migrations distantes au dernier relevé. |
+| CENTRAL BLUMP | Projet `mudinaanjnmzsnqeqfvo`, région `eu-west-3`, PostgreSQL 17, 12 migrations distantes après application contrôlée de `20261210070749`. Le dépôt `main` contient 8 fichiers SQL : 3 versions correspondent exactement et 9 versions distantes / 5 fichiers locaux restent sans correspondance exacte de numéro, avec des regroupements historiques documentés dans le dépôt CENTRAL-BLUMP. Aucune réparation globale de l'historique n'a été effectuée. |
 
 ### CASH ZONE
 
