@@ -7,6 +7,7 @@ const config = await readFile("supabase/config.jsonc", "utf8");
 const gateway = await readFile("supabase/functions/octopus-gateway/index.ts", "utf8");
 const panel = await readFile("src/OctopusPanel.jsx", "utf8");
 const provider = await readFile("supabase/functions/_shared/ai-provider.js", "utf8");
+const integrationPlan = await readFile("docs/OCTOPUS-PARALLEL-INTEGRATION-PLAN.md", "utf8");
 
 test("OCTOPUS schema is additive and uses a single canonical identity per owner", () => {
   assert.match(migration, /create table if not exists public\.octopus_conversations/);
@@ -80,4 +81,14 @@ test("voice and AI status text does not claim unsupported real-time voice", () =
   assert.ok(panel.includes("conversation vocale temps réel reste à intégrer"));
   assert.ok(panel.includes("routeur IA gratuit autorisé lorsque le fournisseur et ses permissions sont configurés"));
   assert.ok(!panel.includes("Pas de réponse IA active à ce stade"));
+});
+
+
+test("OCTOPUS parallel integration plan preserves zero-cost and external-operation gates", () => {
+  assert.match(integrationPlan, /Aucun merge, changement de `main`, déploiement, migration distante/);
+  assert.match(integrationPlan, /Les agents restent inactifs par défaut/);
+  assert.match(integrationPlan, /aucune écriture mémoire distante ne doit être activée/);
+  assert.match(integrationPlan, /un transport audio avancé qu'après identification d'une solution réellement gratuite/);
+  assert.match(integrationPlan, /tests physiques sur iPhone SE et iPhone 13/);
+  assert.match(integrationPlan, /Blomp ne documente pas un endpoint FTP\/SFTP natif/i);
 });
