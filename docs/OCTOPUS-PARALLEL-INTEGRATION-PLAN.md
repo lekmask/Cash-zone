@@ -54,8 +54,9 @@ Source fournisseur : https://www.blomp.com/ — pages « Why Blomp? », « Use B
 1. Garder la voix navigateur comme mode local de secours, avec détection des capacités et gestion des permissions micro.
 2. Définir un contrat indépendant du fournisseur : capture audio, état de session, transcription, réponse, lecture audio, annulation et bascule vers texte.
 3. Ne pas présenter Web Speech API comme conversation vocale temps réel.
-4. N'ajouter un transport avancé qu'après identification d'une solution réellement gratuite, accessible depuis l'environnement retenu, sans clé payante ni fallback payant.
-5. Ajouter des tests de machine d'état et de permissions avec APIs audio simulées ; le microphone et les haut-parleurs réels nécessitent une recette sur appareil.
+4. Piste locale étudiée : le projet open source Hugging Face `speech-to-speech` (licence Apache 2.0) fournit une chaîne VAD/STT/LLM/TTS locale et un serveur compatible WebRTC/WebSocket, sans API cloud obligatoire. Sa configuration recommandée demande toutefois environ 16 Go de mémoire unifiée sur Mac Apple Silicon ou 24 Go de VRAM sur une machine NVIDIA ; sur CPU, les réponses sont annoncées comme lentes. Ce n'est donc pas déployable directement sur les iPhone SE/iPhone 13 et ce n'est pas retenu tant qu'une machine hôte gratuite et disponible n'est pas confirmée.
+5. N'ajouter ce transport avancé qu'après validation de la machine hôte, des performances, de la sécurité réseau et de l'absence de coût récurrent. Aucun serveur public, tunnel payant ou TURN payant ne doit être ajouté.
+6. Ajouter des tests de machine d'état et de permissions avec APIs audio simulées ; le microphone et les haut-parleurs réels nécessitent une recette sur appareil.
 
 **Critère de sortie :** flux audio bidirectionnel effectivement implémenté et testé, latence/erreurs mesurées, mode texte/local de secours fonctionnel. Tant que ce critère n'est pas atteint, l'interface doit afficher clairement « voix navigateur ».
 
