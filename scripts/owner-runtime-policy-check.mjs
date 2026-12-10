@@ -96,8 +96,8 @@ assert.doesNotMatch(runtime, /iphone-se|iphone-13/, "runtime must not route work
 assert.match(runtime, /source_device: task\.source_device \|\| "unknown"/, "runtime may retain the source-device label as audit metadata only");
 assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|source_device.{0,100}(?:===|!==|\.eq\()/, "source-device metadata must not control runtime authorization or routing");
 assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);
-assert.match(taskWorker, /hasRecentAal2\\(token\\)/);
-assert.match(taskWorker, /requireAgentPermission\\(adminClient, canonicalOwnerId, "automation", "workflow.run"\\)/);
+assert.match(taskWorker, /hasRecentAal2\(token\)/);
+assert.match(taskWorker, /requireAgentPermission\(adminClient, canonicalOwnerId, "automation", "workflow.run"\)/);
 assert.ok(taskWorker.indexOf('"automation", "workflow.run"') < taskWorker.indexOf('adminClient.rpc("owner_agent_claim_task")'));
 assert.match(taskWorker, /Deno\.serve\(async request/);
 assert.doesNotMatch(worker, /iphone-se|iphone-13/);
