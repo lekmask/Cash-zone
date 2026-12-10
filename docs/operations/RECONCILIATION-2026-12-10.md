@@ -294,3 +294,49 @@ L'opération a été enregistrée avec `deploy=false`. Vérification suivante : 
 ### Dépôts GitHub accessibles
 
 La liste des dépôts accessibles sous le compte GitHub connecté expose actuellement deux dépôts : `lekmask/Cash-zone` et `lekmask/CENTRAL-BLUMP`. Le dépôt historique `krs93bangbang-lab/Cash-zone` est toujours référencé par la configuration Render, mais n'apparaît pas dans la liste des dépôts du compte connecté. Son statut de propriété/accès doit être clarifié avant de modifier la liaison Render.
+
+
+## 15. État d'exécution actualisé — 10 décembre 2026, 06:15 CET
+
+### Pull requests fusionnées
+
+Les PR #407 (serveur Render), #406 (rapport général) et CENTRAL-BLUMP #24 (contrôle OWNER AAL2) sont fermées et fusionnées dans leurs branches `main`.
+
+### CENTRAL BLOMP — migration AAL2 appliquée et vérifiée
+
+La migration de fonction `public.is_blump_owner()` a été appliquée directement à Supabase CENTRAL BLOMP via `apply_migration`. La définition SQL relue après application confirme :
+- session utilisateur obligatoire (`auth.uid()`);
+- assurance MFA `aal2` obligatoire ;
+- adhésion active et rôle `owner` requis ;
+- `EXECUTE` retiré à `public` et `anon`, conservé pour `authenticated`.
+
+L'historique Supabase a enregistré la version `20261210051635_require_owner_aal2`. Le dépôt GitHub a été synchronisé sur la même version : le fichier local antérieur `20261210010000_require_owner_aal2.sql` a été remplacé par `20261210051635_require_owner_aal2.sql`, sans rejouer la migration.
+
+**Constat bloquant :** la table `blump_private.owner_memberships` ne contient actuellement aucun OWNER actif (0 ligne active avec rôle OWNER). La règle MFA est appliquée, mais le parcours d'activation/réservation du premier OWNER doit être validé avant de déclarer l'espace OWNER opérationnel. Ne pas créer une adhésion OWNER arbitraire.
+
+### Conseillers de sécurité Supabase
+
+Le relevé courant conserve des alertes `SECURITY DEFINER` exécutables par `authenticated` (5 fonctions exposées sur CENTRAL BLOMP et 35 sur CASH ZONE) et des tables RLS sans policy. Ces alertes ne justifient pas une révocation globale automatique : plusieurs RPC sont des points d'entrée applicatifs intentionnels, mais chacune doit être revue avec ses contrôles internes, ses droits d'exécution et son schéma d'exposition. Aucun privilège global n'a été modifié dans ce passage.
+
+### Render — blocage de liaison inchangé
+
+Le service Render `Cash-zone` utilise toujours :
+- dépôt `krs93bangbang-lab/Cash-zone` ;
+- branche `main` ;
+- build `npm install` ;
+- start `npm start` ;
+- aucun health check.
+
+Le correctif #407 est fusionné dans `lekmask/Cash-zone`, mais l'outil Render actuellement disponible ne permet pas de modifier le dépôt source/les commandes du service existant. Les variables publiques de build ont été enregistrées avec `deploy=false`, sans déclencher de nouveau déploiement. Ne pas déclencher un déploiement de l'ancien dépôt.
+
+### Vercel — statut réel
+
+Les projets Vercel `cash-zone` et `central-blump` existent toujours, mais leurs derniers déploiements de production relevés sont en état `ERROR`. Leurs domaines de projet sont conservés. Les tentatives de prévisualisation ont été refusées par une limitation de requêtes GitHub (HTTP 429). Les connexions Git ne sont pas réparées par la simple création des variables d'environnement ; aucun changement de liaison Git n'a été confirmé.
+
+### Actions suivantes
+
+1. Restaurer l'accès GitHub/Vercel ou attendre la levée de la limitation avant de relancer des builds de prévisualisation.
+2. Corriger la source Git et les commandes du service Render existant ; ne pas créer un doublon de service.
+3. Vérifier le parcours d'inscription/activation du premier OWNER CENTRAL BLOMP et son enrôlement MFA avant toute opération OWNER.
+4. Revoir individuellement les RPC SECURITY DEFINER et les tables RLS sans policy.
+5. Continuer la réconciliation des migrations CASH ZONE ; aucune migration CASH ZONE supplémentaire n'a été appliquée dans ce passage.
