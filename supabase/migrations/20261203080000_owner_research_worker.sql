@@ -65,7 +65,7 @@ as $function$
 declare
   v_task public.owner_agent_tasks%rowtype;
 begin
-  if current_setting('request.jwt.claim.role', true) <> 'service_role' then
+  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
     raise exception 'Service role required' using errcode = '42501';
   end if;
   if p_owner_id is null
@@ -153,7 +153,7 @@ set search_path = ''
 as $function$
 declare v_result jsonb;
 begin
-  if current_setting('request.jwt.claim.role', true) <> 'service_role' then
+  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
     raise exception 'Service role required' using errcode = '42501';
   end if;
   if not exists (
@@ -189,7 +189,7 @@ set search_path = ''
 as $function$
 declare v_report_id uuid;
 begin
-  if current_setting('request.jwt.claim.role', true) <> 'service_role' then
+  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
     raise exception 'Service role required' using errcode = '42501';
   end if;
   if p_worker_id is null or left(p_worker_id, 26) <> 'revenue-web-researcher-v1:'
