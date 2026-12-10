@@ -852,3 +852,34 @@ Pas de fusion de PR, suppression, modification de branche principale, déploieme
 - Une nouvelle interrogation de l'URL Render a renvoyé HTTP **404** (la vérification précédente, avant le redémarrage de l'instance, avait renvoyé 503). Le journal le plus récent montre un nouveau processus `npm start -> node server.js` qui annonce son écoute sur le port 10000 à 03:09:32 UTC; aucun message d'erreur n'est présent dans l'extrait postérieur à ce redémarrage.
 - Les erreurs `ENOENT /opt/render/project/src/public/index.html` sont confirmées sur l'instance précédente (02:45–02:46 UTC). L'état exact est donc : service Render déclaré live, nouvelle instance démarrée, endpoint public non validé (404), et configuration de dépôt toujours incohérente. Ne pas conclure à une réparation ni lancer un déploiement.
 - Pour réparer proprement, comparer l'ancienne source Render et le dépôt canonique, puis choisir explicitement une seule stratégie : soit restaurer le dépôt attendu par le service, soit préparer un nouveau service depuis le dépôt canonique avec commandes Vite adaptées. Aucune des deux opérations n'est faite.
+
+
+## Vérification parallèle des PR et de la CI — 10 décembre 2026, 03:15 UTC
+
+### CASH ZONE — double bot Telegram
+- PR #393 head `8e30903aeb7b563f3743b3dda8bbbbf80c89e767` : job qualité SUCCESS (installation, tests de politique, type-check Deno, tests Telegram, audit dépendances, build, smoke tests navigation/accessibilité). Le contrôle Cloudflare Worker de preview est SUCCESS; scan de secrets SUCCESS. Publication GitHub Pages SKIPPED et Supabase Preview SKIPPED. Aucun déploiement de production ni migration distante.
+- PR #399 head `31fd8ead072b31502230c4e3f11cc10b58b8f976` : job qualité SUCCESS, y compris le nouveau test Node de routage strict; scan de secrets SUCCESS; Cloudflare Worker preview SUCCESS. Les deux PR restent ouvertes, brouillon et non fusionnées.
+- La revue des fichiers confirme que le sélecteur `botId` est une indication de routage publique seulement; le serveur choisit un token secret propre au bot et vérifie HMAC de `initData`. Le token historique ne sert de repli que pour `czfr65bot`; `agent_cashbot` exige son token dédié. La recette BotFather et la présence des secrets restent manuelles.
+
+### CENTRAL-BLUMP — MFA OWNER
+- PR #12 : head `70509aae9b43af55ff94a086f4751d656028d532`, CI complète SUCCESS (tests Node, type-check Deno, build).
+- PR #22 : head `3975ce54b40ba78d2cbb8b39559a967e64acc144`, CI SUCCESS (tests UI MFA, type-check Edge Functions, build). La revue du diff confirme que l'initialisation et l'affichage du chat sont bloqués tant que le niveau MFA n'est pas vérifié.
+- PR #23 : head `961d7659ede98e1c3dab34d7238576e183a98787`, job PostgreSQL local éphémère SUCCESS : stack démarrée, migrations rejouées, pgTAP exécuté, stack arrêtée. Aucune base distante utilisée. Le nombre précis de tests doit être lu dans le log détaillé avant d'être revendiqué; la CI confirme le succès du job.
+- Les trois PR restent brouillons/non fusionnées. Le parcours TOTP réel et la recette HTTP Edge Functions ne sont pas validés.
+
+### CASH ZONE — réconciliation des migrations
+- Sur le head documentaire `0a020bb3cba13ddf3949502f6363368f2aeebda9`, les jobs Build/Smoke, Quality, Secret scan, et build/artefact Pages sont SUCCESS. Publication Pages et Supabase Preview sont SKIPPED. Le Worker Cloudflare de preview est SUCCESS.
+- Un nouveau job de replay des migrations sur Supabase local jetable a été ajouté à la CI; au dernier relevé, il est encore `in_progress` après validation du snapshot de migration. Les étapes de démarrage, replay complet, assertions de sécurité, historique et arrêt ne sont pas encore terminées. Aucun résultat de migration ne doit être annoncé avant la fin du job.
+- Aucun `db push`, aucune migration distante ni modification des deux projets Supabase actifs.
+
+### Render — source canonique et incompatibilité de démarrage
+- Le dépôt Render configuré `krs93bangbang-lab/Cash-zone` est distinct du dépôt canonique et son URL GitHub ne se résout pas sous l'identité connectée.
+- Le dépôt canonique `lekmask/Cash-zone` ne contient pas `server.js` et son `package.json` ne définit pas de script `start`; il s'agit d'une application Vite (scripts `dev`, `build`, `preview`). Le service Render actuel est configuré en Node avec `npm install` puis `npm start`. Changer simplement le dépôt ne suffirait donc pas et risquerait un déploiement cassé.
+- Une migration vers un hébergement statique Render nécessiterait une modification du type/configuration du service, les variables de build publiques Supabase (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` ou `VITE_SUPABASE_ANON_KEY`) et une règle SPA. Ces valeurs doivent être configurées via le tableau de bord; ne pas les copier dans ce dépôt.
+- Aucune configuration Render modifiée et aucun nouveau service créé. Décision d'hébergement et approbation de changement requises avant toute modification.
+
+### Vercel
+- Les déploiements de production les plus récents des projets CASH ZONE et CENTRAL-BLUMP restent ERROR; les anciens déploiements READY sont conservés. Le rattachement Git et les logs de build nécessitent une correction dans le tableau de bord Vercel; aucune action de déploiement/rollback effectuée.
+
+### Garde-fous
+Toutes les PR restent des propositions de revue. Pas de fusion, modification de production, déploiement, rollback, migration distante, changement de secrets, changement OWNER/MFA réel, solde, portefeuille, paiement ou fournisseur de poker.
