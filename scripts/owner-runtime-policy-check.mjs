@@ -27,7 +27,9 @@ assert.match(command, /owner_agent_owner_submit_task/);
 assert.match(command, /body\?\.action === "bridge_messages"/);
 assert.match(command, /\.eq\("message_type", "TASK"\)/);
 assert.match(command, /\.eq\("status", "QUEUED"\)/);
-assert.match(command, /\.select\("id,body,metadata,task_id"\)/);\nassert.match(command, /if \(taskId\)/);\nassert.match(command, /\.eq\("task_id", taskId\)/);
+assert.match(command, /\.select\("id,body,metadata,task_id"\)/);
+assert.match(command, /if \(taskId\)/);
+assert.match(command, /\.eq\("task_id", taskId\)/);
 assert.match(command, /p_request_id: message\.id/);
 assert.match(command, /status: "DELIVERED"/);
 assert.ok(command.indexOf('admin.rpc("owner_agent_owner_submit_task"') < command.indexOf('status: "DELIVERED"'));
@@ -87,12 +89,16 @@ assert.match(retryFix, /retry_due_idx/);
 assert.match(scheduler, /next_attempt_at\.is\.null,next_attempt_at\.lte\.\$\{now\}/);
 
 // Phones are remote command clients only; runtime execution must not depend on either device.
-assert.match(command, /const DEVICES = new Set\(\["iphone-se", "iphone-13", "unknown"\]\)/);
-assert.match(command, /source_device: device/);
+assert.match(command, /const device = "unknown"/);
+assert.match(command, /p_source_device: "unknown"/);
+assert.doesNotMatch(command, /DEVICES\.has\(body\.source_device\)/);
 assert.doesNotMatch(runtime, /iphone-se|iphone-13/, "runtime must not route work based on phone model");
 assert.match(runtime, /source_device: task\.source_device \|\| "unknown"/, "runtime may retain the source-device label as audit metadata only");
 assert.doesNotMatch(runtime, /(?:if|switch|filter|\.eq\().{0,100}source_device|source_device.{0,100}(?:===|!==|\.eq\()/, "source-device metadata must not control runtime authorization or routing");
-assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);\nassert.match(taskWorker, /hasRecentAal2\\(token\\)/);\nassert.match(taskWorker, /requireAgentPermission\\(adminClient, canonicalOwnerId, "automation", "workflow.run"\\)/);\nassert.ok(taskWorker.indexOf("automation", "workflow.run") < taskWorker.indexOf("adminClient.rpc(\\\"owner_agent_claim_task\\\")"));
+assert.doesNotMatch(taskWorker, /iphone-se|iphone-13/);
+assert.match(taskWorker, /hasRecentAal2\\(token\\)/);
+assert.match(taskWorker, /requireAgentPermission\\(adminClient, canonicalOwnerId, "automation", "workflow.run"\\)/);
+assert.ok(taskWorker.indexOf('"automation", "workflow.run"') < taskWorker.indexOf('adminClient.rpc("owner_agent_claim_task")'));
 assert.match(taskWorker, /Deno\.serve\(async request/);
 assert.doesNotMatch(worker, /iphone-se|iphone-13/);
 
