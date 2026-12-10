@@ -129,3 +129,49 @@ Une fonction ACTIVE n'est pas la preuve que les secrets fournisseurs, comptes, q
 ## 9. État de cette livraison documentaire
 
 Ce rapport est une photographie d'audit en lecture seule. Il ne modifie aucun service, aucun secret, aucune donnée utilisateur, aucun solde, aucune transaction, aucun rôle OWNER, aucune migration et aucun déploiement. Les corrections opérationnelles nécessitent une PR dédiée, une revue, des tests isolés et une approbation explicite avant toute action de production.
+
+
+## 10. Vérifications approfondies — 10 décembre 2026
+
+### Résultats CI de la PR documentaire
+
+La PR #406 a déclenché :
+- scan Gitleaks : succès ;
+- qualité/build : succès, dont build npm, tests de navigation OWNER, contrôles des callbacks partenaires sans écriture de portefeuille, contrôle du worker OWNER, protections Telegram et contrôle des migrations ;
+- préparation de l'artefact GitHub Pages : succès ;
+- publication GitHub Pages : **skipped**. Aucun déploiement Pages de production n'a été exécuté par ce workflow.
+
+La PR reste une proposition documentaire non fusionnée.
+
+### RLS et privilèges — CASH ZONE
+
+Le relevé SQL détaillé confirme 61 tables dans `public`, 58 politiques, et 27 tables RLS sans politique. Pour les 27 tables sans politique, les privilèges directs SELECT/INSERT/UPDATE/DELETE sont absents à la fois pour `anon` et `authenticated`. Elles sont donc fermées aux accès directs de ces rôles dans le relevé réalisé ; le compteur Supabase Advisor ne doit pas être interprété comme 27 fuites de données.
+
+Les 35 fonctions `SECURITY DEFINER` exécutables par `authenticated` ne sont pas automatiquement des vulnérabilités. L'échantillon de fonctions critiques contrôlé montre des vérifications explicites :
+- `is_owner()` vérifie le membre OWNER et le niveau AAL2 dans le JWT ;
+- `owner_adjust_wallet`, `owner_review_withdrawal`, `owner_review_mission`, `owner_list_users`, `owner_list_withdrawals`, `owner_delete_mission` et `owner_delete_gift_card` appellent `is_owner()` ;
+- `convert_free_to_poker` agit uniquement sur les portefeuilles de l'utilisateur authentifié, verrouille les deux lignes, applique le ratio 2 FREE pour 1 POKER et journalise les deux mouvements ;
+- `join_poker_table` vérifie les paramètres de conformité de la juridiction avant de permettre une table en mode réel.
+
+Cela constitue un contrôle statique ciblé, pas un test d'intrusion ni une validation exhaustive des 35 fonctions. Le reste des fonctions doit être revu par lots, en priorité celles qui modifient les portefeuilles, les retraits, les paramètres OWNER, les missions et les accès.
+
+### RLS et privilèges — CENTRAL BLOMP
+
+Le schéma `blump_private` contient 15 tables RLS sans politique. Le contrôle SQL montre que `anon` et `authenticated` n'ont pas USAGE sur ce schéma et aucun accès SELECT direct sur ces tables ; `service_role` ne dispose lui-même que des grants de lecture observés sur certaines tables. Le schéma privé n'est donc pas directement exposé aux clients dans l'état relevé.
+
+Les cinq fonctions `SECURITY DEFINER` accessibles à `authenticated` sont dans le schéma `public`, pas dans `blump_private` :
+- `append_blump_assistant_messages`
+- `get_blump_agent_prompt`
+- `get_or_create_blump_assistant_conversation`
+- `is_blump_owner`
+- `request_blump_owner_access`
+
+Les trois fonctions assistant vérifient l'appartenance OWNER active avant d'accéder aux instructions privées ou d'écrire l'historique. `request_blump_owner_access` crée une demande au statut `invited`, pas un accès actif. **Point de durcissement à examiner :** `is_blump_owner()` vérifie actuellement le statut actif et le rôle OWNER, mais ne vérifie pas le claim AAL2, contrairement à `is_owner()` dans CASH ZONE. Ajouter une exigence AAL2 aux opérations OWNER de CENTRAL BLOMP doit être préparé comme migration/test distinct, sans changement direct en production.
+
+### Priorités opérationnelles confirmées
+
+1. Vercel : diagnostiquer `git_info_fail` et vérifier l'installation GitHub/permissions pour les deux projets. Des déploiements READY antérieurs existent ; le dernier de chaque projet est ERROR.
+2. Render : le service en ligne pointe vers un dépôt inaccessible dans la connexion GitHub actuelle. Son dernier déploiement live est ancien (commit du 28 novembre) et l'auto-deploy reste activé. Ne pas basculer le dépôt avant comparaison des commits et vérification des variables.
+3. CENTRAL BLOMP : durcir l'authentification OWNER AAL2, puis tester le flux d'invitation, la passerelle, les messages d'assistant et le stockage.
+4. CASH ZONE : terminer la revue des fonctions SECURITY DEFINER restantes et tester les rôles et parcours en environnement isolé.
+5. Les validations GitHub réussies ne certifient pas les connexions fournisseurs, les secrets, les comptes partenaires ou les tests utilisateur de bout en bout.
