@@ -705,3 +705,32 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - Les commentaires de revue ont été ajoutés aux PR #12 et #23 pour signaler cet écart hébergé. Pas d'activation, de migration, d'invitation ou de facteur TOTP réel.
 - Tant que ces PR ne sont pas validées et déployées dans le bon ordre, CENTRAL BLUMP ne doit pas être présenté comme protégé AAL2 en production.
 
+
+
+## Résultats CI consolidés — 10 décembre 2026 (dernier relevé)
+
+### CASH ZONE — PR #390
+
+- Head au relevé initial de cette recette : `e704c9dbd34d012d886e46ad66c67956f363c445`.
+- Quality checks : SUCCESS.
+- Secret scan : SUCCESS.
+- Build/UX/Pages artifact : SUCCESS ; job `Publish to GitHub Pages` : SKIPPED.
+- Supabase local : SUCCESS — job `Replay migrations in disposable local Supabase`.
+- Le log confirme 62 migrations distantes, 9 alias, 73 fichiers SQL locaux et 11 migrations en attente.
+- Les 73 fichiers SQL locaux ont été rejoués dans une stack Supabase jetable.
+- 19 fichiers pgTAP et 215 assertions : `Result: PASS`, incluant le test runtime `wallet_conversion_fail_closed.sql`.
+- La stack jetable a été arrêtée. Aucune migration n'a été appliquée à la base hébergée.
+- La migration `20261205270000_guard_missing_poker_wallet.sql` reste l'une des 11 migrations en attente de réconciliation distante.
+
+### CASH ZONE — PR #393 Telegram BOTH
+
+- Test croisé ajouté : initData signée par bot A acceptée par token A et refusée par token B.
+- Les deux Edge Functions n'écrivent plus l'objet d'exception de validation dans les journaux ; elles n'émettent qu'un message fixe.
+- Les tests CI du head précédent étaient verts ; les changements de journalisation viennent d'être commités sur la branche et leur nouvelle CI est en cours.
+- Le document OWNER confirme que la liaison Telegram OWNER est une action séparée à auditer, distincte du login général ; aucun appel UI à `link-owner-telegram` n'est attendu dans le parcours d'authentification standard.
+- PR #393 reste brouillon, non fusionnée. Secrets BotFather/Supabase et recette réelle restent bloquants.
+
+### Environnements de test
+
+- Aucune branche Supabase de développement n'existe actuellement pour CASH ZONE.
+- Le tarif de branche annoncé est de 0,01344 USD/heure ; aucune branche payante n'a été créée.
