@@ -1,0 +1,235 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Activity, AudioLines, Bot, ChevronDown, Mic, MicOff, RefreshCw, Send, ShieldCheck, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import "./octopus-panel.css";
+
+const gateway = "octopus-gateway";
+const newId = () => window.crypto?.randomUUID?.() || null;
+
+export default function OctopusPanel({ supabase, session, compact = false }) {
+  const [conversationId, setConversationId] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [voiceMode, setVoiceMode] = useState("auto");
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState("");
+  const [showWidgets, setShowWidgets] = useState(true);
+  const [widgets, setWidgets] = useState({ status: true, memory: true, agents: true });
+  const listRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const speechAvailable = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
+  const speechOutputAvailable = typeof window !== "undefined" && "speechSynthesis" in window;
+
+  const invoke = useCallback(async body => {
+    if (!supabase || !session?.user?.id) throw new Error("Session OWNER indisponible.");
+    const { data, error: invokeError } = await supabase.functions.invoke(gateway, { body });
+    if (invokeError) {
+      let message = invokeError.message || "Passerelle OCTOPUS indisponible.";
+      if (invokeError.context instanceof Response) {
+        try { const detail = await invokeError.context.json(); if (detail?.error) message = detail.error; } catch {}
+      }
+      throw new Error(message);
+    }
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }, [supabase, session?.user?.id]);
+
+  const loadHistory = useCallback(async id => {
+    const data = await invoke({ action: "history", conversation_id: id });
+    setEvents(Array.isArray(data.items) ? data.items : []);
+  }, [invoke]);
+
+  useEffect(() => {
+    let alive = true;
+    if (!session?.user?.id || !supabase) {
+      setLoading(false);
+      setError("Connecte-toi avec le compte OWNER pour ouvrir OCTOPUS.");
+      return undefined;
+    }
+    setLoading(true);
+    setError("");
+    (async () => {
+      try {
+        const initialized = await invoke({ action: "get_or_create" });
+        if (!alive) return;
+        const id = initialized?.conversation?.id;
+        if (!id) throw new Error("Identifiant de conversation manquant.");
+        setConversationId(id);
+        const history = await invoke({ action: "history", conversation_id: id });
+        if (alive) setEvents(Array.isArray(history.items) ? history.items : []);
+      } catch (reason) {
+        if (alive) setError(reason?.message || "Initialisation OCTOPUS impossible.");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [invoke, session?.user?.id, supabase]);
+
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [events]);
+
+  useEffect(() => () => {
+    recognitionRef.current?.stop?.();
+    if (speechOutputAvailable) window.speechSynthesis.cancel();
+  }, [speechOutputAvailable]);
+
+  const refresh = async () => {
+    if (!conversationId || busy) return;
+    setLoading(true);
+    setError("");
+    try { await loadHistory(conversationId); }
+    catch (reason) { setError(reason?.message || "Actualisation impossible."); }
+    finally { setLoading(false); }
+  };
+
+  const send = async event => {
+    event?.preventDefault?.();
+    const content = draft.trim();
+    if (!content || !conversationId || busy) return;
+    const eventId = newId();
+    if (!eventId) { setError("Identifiant sécurisé indisponible sur cet appareil."); return; }
+    setBusy(true);
+    setError("");
+    setDraft("");
+    const optimistic = {
+      event_id: eventId, conversation_id: conversationId, event_type: "USER_MESSAGE",
+      actor_id: session.user.id, surface: compact ? "cash_zone" : "owner_workspace",
+      content, created_at: new Date().toISOString(), pending: true
+    };
+    setEvents(previous => [...previous, optimistic]);
+    try {
+      await invoke({
+        action: "append_user_message",
+        event_id: eventId,
+        conversation_id: conversationId,
+        surface: compact ? "cash_zone" : "owner_workspace",
+        event_type: "USER_MESSAGE",
+        content,
+        metadata: { client: "octopus-panel" }
+      });
+      await loadHistory(conversationId);
+      setVoiceNotice("Message enregistré dans la conversation commune. Le moteur de réponse IA sera raccordé dans le lot suivant.");
+    } catch (reason) {
+      setEvents(previous => previous.filter(item => item.event_id !== eventId));
+      setDraft(content);
+      setError(reason?.message || "Enregistrement du message impossible.");
+    } finally { setBusy(false); }
+  };
+
+  const startListening = () => {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceNotice("La reconnaissance vocale locale n'est pas prise en charge par ce navigateur. Tu peux continuer en texte.");
+      return;
+    }
+    try {
+      const recognition = new Recognition();
+      recognition.lang = "fr-FR";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onresult = event => {
+        const transcript = event.results?.[0]?.[0]?.transcript;
+        if (transcript) setDraft(previous => previous ? previous + " " + transcript : transcript);
+      };
+      recognition.onerror = event => setVoiceNotice("Micro : " + (event.error || "indisponible") + ". Le chat texte reste disponible.");
+      recognition.onend = () => setListening(false);
+      recognitionRef.current = recognition;
+      recognition.start();
+      setListening(true);
+      setVoiceNotice("Écoute locale activée.");
+    } catch {
+      setListening(false);
+      setVoiceNotice("Impossible d'activer le micro. Vérifie les autorisations du navigateur.");
+    }
+  };
+
+  const stopListening = () => {
+    recognitionRef.current?.stop?.();
+    setListening(false);
+  };
+
+  const speakLatest = () => {
+    if (!speechOutputAvailable) {
+      setVoiceNotice("La synthèse vocale locale n'est pas disponible sur cet appareil.");
+      return;
+    }
+    const latest = [...events].reverse().find(item => item.event_type === "ASSISTANT_MESSAGE" || item.role === "assistant");
+    if (!latest?.content && !latest?.text) {
+      setVoiceNotice("Aucune réponse IA à lire pour le moment.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(latest.content || latest.text);
+    utterance.lang = "fr-FR";
+    utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => { setSpeaking(false); setVoiceNotice("Lecture vocale interrompue."); };
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const toggleWidget = key => setWidgets(previous => ({ ...previous, [key]: !previous[key] }));
+
+  return <main className={`octopus-shell ${compact ? "octopus-compact" : ""}`}>
+    <header className="octopus-header">
+      <div className="octopus-brand-mark"><Bot size={23}/></div>
+      <div className="octopus-heading"><span>INTERFACE CENTRALE OWNER</span><h2>OCTOPUS</h2><p>Une identité · Une conversation · Deux espaces</p></div>
+      <div className="octopus-header-actions">
+        <span className="octopus-secure"><ShieldCheck size={13}/> OWNER</span>
+        <button type="button" onClick={refresh} disabled={loading || busy} aria-label="Actualiser"><RefreshCw size={16}/></button>
+      </div>
+    </header>
+
+    <div className="octopus-layout">
+      <section className="octopus-chat-card">
+        <div className="octopus-chat-top">
+          <div><b>Conversation centrale</b><small>{conversationId ? "Identité octopus_owner · synchronisation serveur" : "Initialisation…"}</small></div>
+          <button type="button" onClick={() => setShowWidgets(value => !value)}><Activity size={15}/> Widgets <ChevronDown size={14}/></button>
+        </div>
+        {showWidgets && <div className="octopus-widget-strip">
+          {widgets.status && <div className="octopus-widget"><Wifi size={15}/><span><b>Passerelle</b><small>{conversationId ? "Conversation initialisée" : "En attente"}</small></span></div>}
+          {widgets.memory && <div className="octopus-widget"><Activity size={15}/><span><b>Mémoire</b><small>Index central en préparation</small></span></div>}
+          {widgets.agents && <div className="octopus-widget"><Bot size={15}/><span><b>Agents</b><small>Inactifs · autorisation OWNER</small></span></div>}
+          <button type="button" className="octopus-widget-settings" onClick={() => toggleWidget("agents")}>Agents</button>
+          <button type="button" className="octopus-widget-settings" onClick={() => toggleWidget("memory")}>Mémoire</button>
+          <button type="button" className="octopus-widget-settings" onClick={() => toggleWidget("status")}>État</button>
+        </div>}
+        <div className="octopus-events" ref={listRef} aria-live="polite">
+          {loading && <p className="octopus-empty">Chargement de la conversation commune…</p>}
+          {!loading && events.length === 0 && <div className="octopus-empty"><Bot size={28}/><b>Bonjour, je suis OCTOPUS.</b><span>Le canal central est initialisé. Envoie un premier message pour vérifier son enregistrement partagé.</span></div>}
+          {events.map(item => <article className={`octopus-message ${item.event_type === "USER_MESSAGE" ? "from-owner" : "from-system"}`} key={item.event_id || item.id}>
+            <small>{item.event_type === "USER_MESSAGE" ? "OWNER" : item.event_type || item.role || "SYSTÈME"} · {item.surface || "central"}</small>
+            <p>{item.content || item.text}</p>
+            {item.pending && <em>Enregistrement…</em>}
+          </article>)}
+        </div>
+        {error && <p className="octopus-error" role="alert">{error}</p>}
+        {voiceNotice && <p className="octopus-voice-notice" aria-live="polite">{voiceNotice}</p>}
+        <form className="octopus-composer" onSubmit={send}>
+          <textarea value={draft} onChange={event => setDraft(event.target.value)} placeholder="Écris à Octopus…" rows={2} maxLength={12000}/>
+          <div className="octopus-composer-actions">
+            <label>Voix
+              <select value={voiceMode} onChange={event => { setVoiceMode(event.target.value); setVoiceNotice(event.target.value === "advanced" ? "Voix IA avancée non configurée : aucun fournisseur ni coût ne sera appelé. Le mode local reste disponible." : "Bascule vocale mise à jour."); }}>
+                <option value="auto">Automatique</option><option value="local">Locale</option><option value="advanced">Avancée (à configurer)</option>
+              </select>
+            </label>
+            <button type="button" onClick={listening ? stopListening : startListening} disabled={voiceMode === "advanced"} aria-label={listening ? "Arrêter le micro" : "Dicter"}>{listening ? <MicOff size={17}/> : <Mic size={17}/>}</button>
+            <button type="button" onClick={speakLatest} disabled={!speechOutputAvailable || speaking} aria-label="Lire la dernière réponse"><Volume2 size={17}/></button>
+            <button type="submit" disabled={!draft.trim() || busy || !conversationId}><Send size={17}/> Envoyer</button>
+          </div>
+        </form>
+        <footer className="octopus-footnote"><WifiOff size={12}/> Pas de réponse IA active à ce stade : la passerelle enregistre les messages ; le routeur de modèles sera livré après les contrôles fournisseurs et permissions.</footer>
+      </section>
+
+      <aside className="octopus-side">
+        <section><span className="octopus-side-icon"><ShieldCheck size={17}/></span><b>Gouvernance OWNER</b><p>Session vérifiée côté serveur. Les commandes sensibles restent bloquées sans approbation explicite.</p></section>
+        <section><span className="octopus-side-icon"><AudioLines size={17}/></span><b>Voix hybride</b><p>Entrée et sortie locales selon les capacités du navigateur. La voix avancée reste désactivée tant que son fournisseur n'est pas validé.</p><small>{speechAvailable ? "Reconnaissance vocale détectée" : "Reconnaissance vocale non détectée"}</small></section>
+        <section><span className="octopus-side-icon"><Bot size={17}/></span><b>Écosystème IA</b><p>Les agents internes seront raccordés via une passerelle contrôlée. Aucun accès automatique aux autres fils ChatGPT.</p></section>
+      </aside>
+    </div>
+  </main>;
+}
