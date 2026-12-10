@@ -22,7 +22,7 @@ Un fournisseur ne devient pas « actif » simplement parce que son nom apparaît
 | GitHub | Code, branches, PR, CI | Dépôt public `lekmask/Cash-zone`, branche `main` | Référence canonique |
 | GitHub Pages | Publication web de secours | Workflow `deploy-pages.yml` et publication de `main` | Déployé ; recette utilisateur complète à poursuivre |
 | Cloudflare Workers | Hébergement cible et previews de branches | Worker `cash-zone` présent ; dernier relevé de production à 100 % sur une version ; previews PR #393/#399 construites avec succès | Déployé ; previews CI OK ; pas de domaine personnalisé ni recette utilisateur complète |
-| Supabase | Auth, PostgreSQL, fonctions serveur | Projet `cash-zone` actif, `eu-west-3`, PostgreSQL 17 ; relevé du 10 décembre : 61 migrations distantes, 61 tables `public`, 16 Edge Functions actives | Déployé ; replay local jetable des migrations et 215 tests pgTAP réussis sur le commit d'audit précédent ; aucun push distant |
+| Supabase | Auth, PostgreSQL, fonctions serveur | Projet `cash-zone` actif, `eu-west-3`, PostgreSQL 17 ; relevé du 10 décembre : 62 migrations distantes, 61 tables `public`, 16 Edge Functions actives | Déployé ; replay local jetable des migrations et 215 tests pgTAP réussis sur le commit d'audit précédent ; aucun push distant |
 | Google Cloud | Infrastructure potentielle | Terraform et workflows d'audit dans `infra/google-cloud/` | Code IaC présent ; ressources et IAM réels non confirmés |
 
 Cloudflare n'a actuellement aucun domaine personnalisé attaché au Worker. Le réglage du compte indique que l'exigence 2FA au niveau du compte n'est pas activée. La configuration des variables de build et la recette de connexion sur le Worker restent à faire.
