@@ -68,7 +68,7 @@ Deno.serve(async request => {
   let telegramData;
   try { telegramData = await validateTelegramInitData(initData, botResolution.token); }
   catch (error) {
-    console.error("Telegram initData verification failed.", error);
+    console.error("Telegram initData verification failed.");
     return respond(401, { error: "Impossible de vérifier l’identité Telegram." });
   }
   if (!telegramData?.user?.id) return respond(401, { error: "Données Telegram invalides ou expirées." });
