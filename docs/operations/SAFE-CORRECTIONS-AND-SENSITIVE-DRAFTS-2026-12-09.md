@@ -512,3 +512,40 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - Conserver Cloudflare Worker et GitHub Pages comme environnements accessibles; traiter Vercel et Render comme des environnements défaillants/anciens tant que leur rôle n'est pas clarifié.
 - Garder la PR #393 en brouillon jusqu'à validation CI, secrets par présence seulement, configuration BotFather et recette d'identité commune.
 - Garder les migrations locales en attente jusqu'au replay isolé, sauvegarde restaurable et approbation OWNER.
+
+
+## Vérification parallèle — résultats CI et dépendances (10 décembre 2026)
+
+### CASH ZONE PR #393 — Telegram BOTH
+
+- Head contrôlé : `ae6d95552faa7eed3879a56a41e592e552ab0e2d`.
+- Quality checks : SUCCESS; les étapes Deno type-check, tests OWNER/AAL2/Telegram, audits, build Vite, UX et contrôles d'intégration sont réussies.
+- Secret scan Gitleaks : SUCCESS.
+- Build GitHub Pages et smoke checks : SUCCESS; artefact préparé.
+- Job « Publish to GitHub Pages » : SKIPPED. Aucun déploiement.
+- Revue automatisée : SKIPPED; aucun avis/review GitHub indépendant.
+- PR #393 toujours ouverte, brouillon, non fusionnée. Pas de revue demandée/enregistrée.
+- Revue statique du diff : le frontend transmet `botId` à `telegram-auth`; le résolveur refuse les identifiants inconnus et n'autorise le fallback historique que pour `czfr65bot`; `agent_cashbot` exige son token dédié. Les tests unitaires couvrent ces cas.
+- La fonction de liaison OWNER conserve la vérification de session, rôle OWNER et AAL2. Le parcours UI de liaison n'est pas ajouté à cette PR.
+- Bloquants avant activation : présence des deux secrets vérifiée sans lecture de leurs valeurs, URLs BotFather, propriété des bots, tests réels de signature par bot, compte commun/portefeuilles identiques, liens de parrainage, iOS/Android et inspection des logs. Aucun de ces réglages n'a été changé.
+
+### CENTRAL BLUMP — tests AAL2
+
+- PR #23 head `961d7659ede98e1c3dab34d7238576e183a98787`; workflow local isolé #12 : SUCCESS.
+- Logs du job : Supabase CLI 3.4.0, stack locale éphémère, migrations de la branche rejouées sur `127.0.0.1:54322`, pgTAP `Files=1, Tests=21`, `Result: PASS`, puis arrêt de la stack.
+- Aucun projet hébergé ni aucune base distante utilisés.
+- PR #23 reste en brouillon et non fusionnée. La recette HTTP des Edge Functions et le TOTP réel au navigateur ne sont pas couverts par ce test.
+- PR #12 (garde AAL2 côté serveur) reste ouverte et en brouillon; PR #22 (parcours TOTP UI) dépend explicitement de #12. La CI de #22 est SUCCESS, mais ne suffit pas à autoriser sa fusion/activation. Conserver l'ordre #12 -> tests d'intégration -> #22 et la recette manuelle.
+
+### CASH ZONE — migrations : état clarifié
+
+- La réconciliation fusionnée via PR #337 confirme 62 versions distantes, 9 alias conservés et 73 fichiers SQL locaux.
+- Les 11 migrations en attente de revue ont déjà été rejouées avec succès sur une stack Supabase locale jetable, avec l'ensemble des 73 fichiers : 17 fichiers pgTAP, 191 assertions, 0 échec.
+- Cette validation locale n'est pas une autorisation d'appliquer les 11 migrations à la base hébergée. Garder la base distante inchangée jusqu'à comparaison de chaque migration, sauvegarde restaurable et approbation OWNER explicite.
+
+### Registre documentaire
+
+- Commit du présent registre : `63ee521cb732e3e105be895ef221b6759b15c411`.
+- Workflow Quality checks : SUCCESS.
+- Ce commit reste sur la branche documentaire de PR #390; PR #390 reste ouverte, en brouillon et non fusionnée.
+- Aucun workflow de publication ne doit être déclenché depuis cette PR.
