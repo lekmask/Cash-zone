@@ -149,13 +149,13 @@ Brancher les deux surfaces, puis effectuer les tests de sécurité, build, tests
 - Edge Function `octopus-gateway` : vérification du JWT, du rôle OWNER, d'une MFA AAL2 récente et du compte OWNER canonique ; création/récupération de conversation, lecture d'historique, ajout idempotent de messages OWNER et génération de réponses via le routeur partagé `generateFreeAI` avec contrôle de permission `models.select`.
 - Les clients ne peuvent pas forger des événements assistant ou agent ; ceux-ci sont réservés à une future passerelle serveur distincte.
 - Entrées OCTOPUS ajoutées à CASH ZONE et à Owner Studio ; les deux appellent la même conversation serveur.
-- Interface initiale responsive, saisie texte, contrôles vocaux locaux conditionnels et widgets d'état configurables dans l'interface.
+- Interface responsive, saisie texte, contrôles vocaux locaux conditionnels et widgets d'état configurables. Ordre des widgets réorganisable par glisser-déposer ou contrôles tactiles, visibilité réglable et disposition enregistrée côté serveur pour les deux espaces et appareils.
 
 ### Tests exécutés localement
 - 5 tests du contrat de messages et de prévalidation : réussis.
-- 5 tests de validation des messages de la passerelle : réussis.
+- 5 tests de validation des messages de la passerelle : réussis avant l'ajout du test de disposition ; le nouveau test de disposition est intégré à la CI mais pas encore exécuté.
 - Ces tests portent sur les modules JavaScript copiés dans un environnement Node local ; ils ne constituent pas une compilation complète du dépôt ni un test Edge Function en environnement Supabase.
-- 5 tests statiques supplémentaires de schéma/RLS/passerelle/routeur gratuit ont été ajoutés au dépôt et intégrés à la CI ; ils ne sont pas encore exécutés sur GitHub.
+- 5 tests statiques supplémentaires de schéma/RLS/passerelle/routeur gratuit ont été ajoutés au dépôt et intégrés à la CI. Une première exécution a validé ces tests après correction de deux assertions obsolètes ; la vérification globale s'est ensuite arrêtée sur une collision de version de migration, corrigée depuis. Nouvelle exécution en attente.
 
 ### Non réalisé / non validé
 - Migration SQL non appliquée ; schéma distant non modifié.
@@ -165,7 +165,7 @@ Brancher les deux surfaces, puis effectuer les tests de sécurité, build, tests
 - Route de réponse IA raccordée au routeur gratuit partagé (Groq avec confirmation zéro dépense, OpenRouter `:free`, Cloudflare avec garde zéro dépense, ou Ollama avec tunnel autorisé) ; aucun fallback payant. Le fonctionnement réel reste non vérifié tant que la configuration fournisseur n'a pas été auditée et la fonction déployée.
 - Mémoire longue durée Blomp/Supabase non raccordée à OCTOPUS.
 - Voix locale dépendante du navigateur/appareil ; reconnaissance vocale non garantie sur iOS. Voix avancée non configurée.
-- Widgets déplaçables/redimensionnables et persistance cross-device non encore livrés.
+- Réorganisation et visibilité des widgets préparées avec persistance serveur, mais pas encore validées en exécution. Redimensionnement, minimisation, épinglage, catalogue complet et personnalisation avancée restent à livrer.
 - Registre de fournisseurs, MCP/A2A, rapports des agents, recherche transversale et résumés non encore raccordés.
 
 ### Ordre des prochains lots
