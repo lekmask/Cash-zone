@@ -1,11 +1,23 @@
 -- pgTAP checks for the dedicated SHARED-only research worker.
 -- Executed only against the disposable local Supabase database.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(7);
+select extensions.plan(8);
 
 select extensions.ok(
   to_regprocedure('public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)') is not null,
   'research report writer exists'
+);
+
+select extensions.ok(
+  (select count(*) = 3
+   from pg_proc
+   where oid in (
+     'public.owner_agent_claim_research_task(uuid,text,integer)'::regprocedure,
+     'public.owner_agent_get_shared_research_idea(uuid,uuid,text,uuid)'::regprocedure,
+     'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
+   )
+   and position('COALESCE(CURRENT_SETTING(' in upper(pg_get_functiondef(oid))) > 0),
+  'all service-role-only RPCs reject a missing role claim instead of allowing SQL NULL to bypass the guard'
 );
 
 select extensions.ok(
