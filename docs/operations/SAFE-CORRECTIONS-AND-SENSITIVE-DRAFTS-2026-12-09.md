@@ -549,3 +549,38 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - Workflow Quality checks : SUCCESS.
 - Ce commit reste sur la branche documentaire de PR #390; PR #390 reste ouverte, en brouillon et non fusionnée.
 - Aucun workflow de publication ne doit être déclenché depuis cette PR.
+
+
+## Nouvelle passe d'audit — 10 décembre 2026 (contrôles en lecture seule)
+
+### Supabase CASH ZONE — advisories actuels
+
+- Le contrôle complet des problèmes critiques renvoie zéro finding CRITICAL; les checks sécurité, performance et santé sont marqués complets.
+- Le contrôle sécurité remonte toujours 35 fonctions `SECURITY DEFINER` exécutables par `authenticated` et la protection des mots de passe compromis désactivée.
+- Exemples présents dans les 35 fonctions : `owner_adjust_wallet`, `configure_wheel`, `owner_delete_mission`, `owner_delete_gift_card`, `is_owner`, `is_owner_aal2`, `convert_free_to_poker`, `join_poker_table`, `open_free_poker_session`, `append_assistant_messages`.
+- Ces éléments sont des avertissements de linter, pas la preuve d'une exploitation. Plusieurs RPC sont conçues pour être appelées par les utilisateurs authentifiés et/ou contiennent des contrôles OWNER/AAL2. Aucune révocation globale, modification de fonction, de policy ou de paramètre Auth n'a été effectuée.
+- Étape suivante obligatoire : examiner les 35 définitions SQL et leurs privilèges individuellement, classer les RPC en utilisateur, OWNER/AAL2 et service-only, puis tester le refus/autorisation sur une base jetable avant toute migration.
+
+### CENTRAL BLUMP — advisories actuels
+
+- Le contrôle sécurité remonte 5 fonctions `SECURITY DEFINER` exposées à `authenticated` : `append_blump_assistant_messages`, `get_blump_agent_prompt`, `get_or_create_blump_assistant_conversation`, `is_blump_owner`, `request_blump_owner_access`.
+- 15 tables du schéma privé `blump_private` ont RLS activé sans policy explicite. Ce schéma privé sans policy peut être intentionnel et bloquant par défaut; confirmer les privilèges et l'accès API plutôt que créer des policies larges.
+- Aucune modification de privilèges, policy, rôle ou migration sur la base hébergée.
+
+### Telegram BOTH — revue technique additionnelle
+
+- Une revue GitHub COMMENT a été déposée sur la PR #393 (review ID `6272557226`).
+- Point à résoudre : les deux fonctions serveur acceptent désormais un `botId`, mais la PR ne contient pas de changement du parcours d'association OWNER qui appelle `link-owner-telegram`. Le parcours OWNER peut donc rester sur le bot historique par défaut tant que son appelant ne transmet pas le bot choisi.
+- Demande complémentaire : test d'intégration croisé (initData bot A refusée avec bot B), contrôle des logs sans initData/token, et confirmation du périmètre de la liaison OWNER.
+- Aucun changement de code/production déclenché par cette revue.
+
+### Vercel — accès équipe à réautoriser
+
+- Le projet `cash-zone` est listé, mais les appels de détail et d'historique de déploiement échouent en 403 sur le scope `cashzone1`.
+- La création du lien de consentement pour l'équipe retournée par l'erreur a échoué en 404 « Team not found ». L'accès Vercel n'est donc pas réparé; ne pas basculer vers un autre scope ni reconnecter un dépôt au hasard.
+- Vercel reste non canonique tant que Cloudflare Worker + GitHub Pages constituent les cibles officielles; aucune modification de projet ou déploiement effectué.
+
+### Render — propriété Git à clarifier
+
+- Le service `Cash-zone` existe et est configuré en auto-deploy sur `main`, mais son dépôt source déclaré est `krs93bangbang-lab/Cash-zone`, différent du dépôt GitHub connecté et audité `lekmask/Cash-zone`.
+- Ne pas changer le dépôt ni déclencher un déploiement tant que la propriété et l'intention de cette configuration ne sont pas confirmées. Le service reste en HTTP 503 au dernier test connu.
