@@ -136,7 +136,10 @@ Deno.serve(async request => {
       .select("event_id,conversation_id,surface,event_type,actor_id,source,content,metadata,created_at")
       .eq("owner_user_id", auth.user.id).eq("event_id", responseEventId).maybeSingle();
     if (existingError) return reply(503, { error: "Response idempotency check unavailable." }, headers);
-    if (existingResponse) return reply(200, { ok: true, reused: true, event: existingResponse }, headers);
+    if (existingResponse) {
+      if (existingResponse.conversation_id !== conversationId) return reply(409, { error: "Response identifier already used." }, headers);
+      return reply(200, { ok: true, reused: true, event: existingResponse }, headers);
+    }
 
     const { data: sourceEvent, error: sourceError } = await admin.from("octopus_events")
       .select("event_id,conversation_id,surface,event_type,content")
