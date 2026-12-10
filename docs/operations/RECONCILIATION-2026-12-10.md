@@ -340,3 +340,21 @@ Les projets Vercel `cash-zone` et `central-blump` existent toujours, mais leurs 
 3. Vérifier le parcours d'inscription/activation du premier OWNER CENTRAL BLOMP et son enrôlement MFA avant toute opération OWNER.
 4. Revoir individuellement les RPC SECURITY DEFINER et les tables RLS sans policy.
 5. Continuer la réconciliation des migrations CASH ZONE ; aucune migration CASH ZONE supplémentaire n'a été appliquée dans ce passage.
+
+
+### CENTRAL BLOMP — état de l'invitation OWNER
+
+Après application AAL2, le contrôle agrégé confirme :
+- 0 adhésion OWNER active ;
+- 1 invitation OWNER en attente ;
+- 1 enregistrement de paramètres OWNER.
+
+L'invitation existante est préservée et n'a pas été consommée automatiquement. L'activation du premier OWNER doit passer par le parcours sécurisé de revendication d'invitation, puis l'enrôlement MFA ; aucune identité n'a été créée ou modifiée par ce chantier.
+
+### Contrôles CI après synchronisation
+
+Les derniers commits documentaires et de réalignement des migrations ont déclenché des workflows GitHub :
+- CASH ZONE : quality checks en cours ; secret scan terminé avec succès.
+- CENTRAL BLOMP : CI et workflow GitHub Pages en cours.
+
+Le workflow GitHub Pages de CENTRAL BLOMP a été déclenché automatiquement par le commit sur `main`. Son résultat final reste à confirmer ; aucun déploiement Vercel ou Render n'a été déclenché dans ce passage.
