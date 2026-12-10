@@ -43,6 +43,7 @@ import {
   Workflow
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import { resolveTelegramBotId } from "./telegram-bot-id.js";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
@@ -256,16 +257,18 @@ const getLaunchReferralCode = () => {
   return telegramReferral?.[1] || null;
 };
 
-const getTelegramBotId = () => {
-  // Preserve unknown values so the server rejects them instead of silently
-  // downgrading an invalid bot selector to the legacy bot.
-  return new URLSearchParams(window.location.search).get("botId") || undefined;
-};
+const getTelegramBotId = () => resolveTelegramBotId(window.location.search);
 
 const getReferralUrl = referralCode => {
   const telegram = window.Telegram?.WebApp;
   if (telegram?.initData && telegram?.initDataUnsafe?.user?.id) {
-    const botUsername = getTelegramBotId() === "agent_cashbot" ? "Agent_cashbot" : "Czfr65bot";
+    let botId;
+    try {
+      botId = getTelegramBotId();
+    } catch {
+      return null;
+    }
+    const botUsername = botId === "agent_cashbot" ? "Agent_cashbot" : "Czfr65bot";
     return `https://t.me/${botUsername}?startapp=ref_${encodeURIComponent(referralCode)}`;
   }
 
@@ -2072,6 +2075,10 @@ export default function App() {
       return;
     }
     const referralUrl = getReferralUrl(profile.referral_code);
+    if (!referralUrl) {
+      setNotice("Identifiant de bot Telegram invalide : le lien de parrainage n’est pas disponible.");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(referralUrl);
       setNotice("Lien de parrainage copié.");
