@@ -13,7 +13,7 @@ Branche de production : `main`
 | Base, Auth et fonctions serveur | Supabase `cash-zone`, `gsybqmxspsuvtypmhtwr`, région `eu-west-3` | `ACTIVE_HEALTHY`, PostgreSQL 17 |
 | Publication de secours | [GitHub Pages](https://lekmask.github.io/Cash-zone/) | Workflow de publication configuré |
 | Worker | [Cloudflare Worker](https://cash-zone.krs93bangbang.workers.dev) | Script `cash-zone` présent, sous-domaine Workers activé, déploiement enregistré le 4 décembre |
-| Telegram | [@Czfr65bot](https://t.me/Czfr65bot) | Fonctions Telegram déployées ; configuration BotFather et liaison OWNER à confirmer |
+| Telegram | `@Agent_cashbot` et `@Czfr65bot` | Deux portes d’entrée vers la même Mini App et le même compte ; aucun bot principal désigné. BotFather, tokens distincts et recette réelle à confirmer |
 | Partenaires et prestataires | [Registre des intégrations](./integrations/README.md) | Source de vérité des fournisseurs et de leurs états |
 
 Les anciennes URL Bolt, les branches Git et les archives ZIP ne sont pas des environnements de production supplémentaires. Ne pas créer de deuxième base ou de deuxième dépôt pour contourner une erreur.
