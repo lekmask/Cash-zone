@@ -73,8 +73,9 @@ select extensions.ok(
 select extensions.ok(
   exists (select 1 from pg_constraint where conrelid='public.memory_storage_audit'::regclass and conname='memory_storage_audit_action_check')
   and exists (select 1 from pg_constraint where conrelid='public.memory_storage_audit'::regclass and conname='memory_storage_audit_outcome_check')
-  and exists (select 1 from pg_constraint where conrelid='public.memory_storage_objects'::regclass and contype='u'),
-  'audit action/outcome allowlists and object uniqueness constraints exist'
+  and exists (select 1 from pg_indexes where schemaname='public' and indexname='memory_storage_objects_account_object_key_key')
+  and exists (select 1 from pg_indexes where schemaname='public' and indexname='memory_storage_objects_legacy_provider_object_key_key'),
+  'audit action/outcome allowlists and account-scoped object uniqueness indexes exist'
 );
 
 select extensions.ok(
