@@ -1,115 +1,146 @@
 # CASH ZONE — Registre unique des partenaires et prestataires
 
-Dernière vérification technique : **4 décembre 2026**  
-Périmètre produit : [décision validée du 5 décembre 2026](../PERIMETRE-VALIDÉ-2026-12-05.md) — les catalogues cadeaux sont sortis du périmètre ; leurs tables et dépendances restent préservées jusqu'à audit complet.  
-Source de vérité : branche `main` du dépôt `lekmask/Cash-zone` et relevés en lecture seule du projet Supabase / Cloudflare.
+Dernière vérification technique : **10 décembre 2026**  
+Dépôt de référence : `lekmask/Cash-zone`, branche `main`.  
+Projet lié : **La Central Blomp** — composant du même chantier global, avec dépôt, base et secrets techniquement distincts.  
+Périmètre produit : [décision validée du 5 décembre 2026](../PERIMETRE-VALIDÉ-2026-12-05.md).
 
-## 1. Règle de statut
+Ce registre distingue systématiquement le code présent, le service distant, la configuration, les tests de bout en bout et l'activité réelle. Un fournisseur cité ou une fonction déployée n'est pas automatiquement un partenaire opérationnel.
 
-- **Dans le code** : composants, adaptateurs ou migrations présents dans Git.
-- **Déployé** : fonction ou Worker présent dans le compte distant.
-- **Configuré** : compte partenaire, identifiants et paramètres vérifiés sans exposer leurs valeurs.
-- **Recetté** : scénario réel de bout en bout testé avec un compte de test.
-- **Actif** : les étapes précédentes sont validées, les conditions contractuelles et réglementaires sont acceptées et le rapprochement fonctionne.
+## 1. Statuts
 
-Un fournisseur ne devient pas « actif » simplement parce que son nom apparaît dans une page ou dans une variable attendue. Aucune valeur secrète ne doit être inscrite dans ce registre.
+- **Dans le code** : composants, adaptateurs, migrations ou workflows présents dans Git.
+- **Déployé** : service ou fonction visible dans le compte distant.
+- **Configuré** : paramètres et identifiants présents, sans jamais lire ni publier les valeurs secrètes.
+- **Recetté** : scénario réel de bout en bout validé avec un compte et des événements de test.
+- **Actif** : contrat et conformité validés, configuration vérifiée, recette réussie et rapprochement comptable opérationnel.
+- **Bloqué / à confirmer** : une ou plusieurs preuves indispensables manquent.
 
-## 2. Plateforme et hébergement
+## 2. Dépôts, CI et hébergement
 
-| Prestataire | Rôle | Preuve vérifiée | État |
-|---|---|---|---|
-| Bolt.new | Environnement de développement assisté ; connecteur GitHub complémentaire | Interface et procédure OWNER documentées ; compte Bolt et autorisations à vérifier | Préparé, connexion réelle non confirmée |
-| GitHub | Code, branches, PR, CI | Dépôt public `lekmask/Cash-zone`, branche `main` | Référence canonique |
-| GitHub Pages | Publication web de secours | Workflow `deploy-pages.yml` et publication de `main` | Déployé ; recette utilisateur complète à poursuivre |
-| Cloudflare Workers | Hébergement cible | Worker `cash-zone` présent ; sous-domaine Workers activé ; déploiement du 4 décembre | Déployé, mais pas de domaine personnalisé |
-| Supabase | Auth, PostgreSQL, fonctions serveur | Projet `cash-zone` actif, `eu-west-3`, PostgreSQL 17 | Déployé ; 35 migrations distantes |
-| Google Cloud | Infrastructure potentielle | Terraform et workflows d'audit dans `infra/google-cloud/` | Code IaC présent ; ressources et IAM réels non confirmés |
-
-Cloudflare n'a actuellement aucun domaine personnalisé attaché au Worker. Le réglage du compte indique que l'exigence 2FA au niveau du compte n'est pas activée. La configuration des variables de build et la recette de connexion sur le Worker restent à faire.
-
-## 3. Partenaires de récompenses, publicité et missions
-
-| Partenaire | Usage envisagé | Présence vérifiée | État et blocage |
-|---|---|---|---|
-| AYET Studios | Offerwall / vidéos récompensées | Edge Function `ayet-rewards` v11 active ; table `ayet_reward_events` présente ; callback HMAC et garde-fous statiques vérifiés | Compte éditeur, clé, adslots et test callback non confirmés ; zéro événement observé. Attention : les chargebacks AYET sont plafonnés au solde FREE disponible ; le reliquat n'est pas encore reporté sur les récompenses futures. Ne pas activer les reversal callbacks avant correction comptable et test. |
-| Offerwall.GG | Missions externes et récompenses FREE | `src/OfferwallGG.jsx`, `supabase/functions/offerwall-gg-rewards/index.ts`, migration locale `20261203120000_offerwall_gg_rewards.sql`, vérification CI présentes | Fonction distante `offerwall-gg-rewards` absente des 10 fonctions actives ; migration non enregistrée à distance ; clé de placement et approbation du domaine non confirmées. **Désactivé / non opérationnel** |
-| Monetag | Publicité / monétisation | Mentionné comme candidat dans le cahier des charges | Aucun compte, placement ou callback confirmé |
-| AdsGram | Publicité Telegram | Mentionné comme candidat dans le cahier des charges | Aucun compte, placement ou callback confirmé |
-| Telegram Ads | Acquisition / publicité | Mentionné comme candidat | Aucun compte de campagne ni intégration de revenu confirmé |
-
-La fonction AYET active ne prouve pas que le compte éditeur est configuré. Le compteur d'événements AYET observé est à zéro. Les publicités statiques de l'interface sont explicitement désactivées et ne génèrent aucun revenu.
-
-## 4. Cartes cadeaux, paiements et retraits
-
-| Domaine | État observé | Action nécessaire |
+| Prestataire | État vérifié au 10/12/2026 | Suite |
 |---|---|---|
-| Catalogues cadeaux | Tables présentes ; zéro catalogue et zéro carte enregistrés | Choisir le fournisseur, le contrat, le catalogue et le mode de livraison ; conserver les deux catalogues distincts souhaités |
-| Commandes cadeaux | Structure SQL et parcours OWNER présents | Tester le stock, l'idempotence, la livraison et les remboursements avec un fournisseur de test |
-| Paiements entrants | Aucun prestataire de paiement confirmé dans le code courant | Choisir un prestataire autorisé, étudier ses frais, sa disponibilité en France et ses exigences KYC |
-| Retraits / virements | Modèle de demandes et contrôle de conformité présents ; pas de prestataire de virement confirmé | Définir les modalités, les seuils, les preuves, la réconciliation et les contrôles antifraude |
-| Bonus OWNER / commissions | Tables de revenus et bonus présentes | La règle souhaitée de 30 % sur les revenus bruts éligibles doit être validée par une recette comptable ; le taux parrain reste à définir |
+| GitHub | Dépôts canoniques `lekmask/Cash-zone` et `lekmask/CENTRAL-BLUMP`, branche `main`. L'installation GitHub connectée voit les deux dépôts avec droits admin/push. Instructions Copilot présentes dans les deux dépôts. | Continuer la revue des PR ; ne pas fusionner automatiquement les branches de test. |
+| CASH ZONE — GitHub Actions | PR #405 fusionnée : le workflow Pages vérifie désormais chaque push sur `main`. Build, smoke tests, analyse des dépendances et scan de secrets réussis sur le commit de fusion. Le job de publication Pages est resté **skipped** : aucun déploiement n'a été lancé. | Conserver la publication manuelle tant que l'URL de référence et le contenu ne sont pas validés. |
+| CENTRAL BLUMP — GitHub Actions | PR #27 fusionnée : publication Pages manuelle uniquement. Le dépôt a précédemment échoué à publier car GitHub Pages n'était pas activé/configuré pour ce dépôt. | Ne pas activer la publication sans décision de mise en ligne. |
+| Render — CASH ZONE | Service `cash-zone` actif, région Frankfurt, URL `https://cash-zone-gn32.onrender.com`. Il pointe encore vers **`krs93bangbang-lab/Cash-zone`**, pas le dépôt canonique. Branche `main`, auto-deploy sur commit. Commandes actuelles : `npm install` puis `npm start`. | Changer la source vers `https://github.com/lekmask/Cash-zone`, runtime Node, build `npm ci && npm run build`, start `npm start`. Le changement de source déclenche un déploiement Render : vérifier la fenêtre et le résultat avant de l'effectuer. |
+| Vercel — CASH ZONE | Projet `cash-zone` existant ; paramètres de build corrigés : Vite, Node 22.x, `npm ci`, `npm run build`, sortie `dist`. Dernier déploiement observé en erreur `git_info_fail`. Aucun namespace GitHub n'est visible depuis l'intégration Vercel connectée. | Autoriser l'application GitHub de Vercel sur le compte `lekmask`, puis relier le dépôt existant dans Settings → Git. Ne pas créer un doublon de projet. |
+| Vercel — CENTRAL BLUMP | Projet `central-blump` existant ; mêmes paramètres Vite/Node 22/build/dist configurés. Déploiement en erreur `git_info_fail`, aucun namespace GitHub visible. | Même autorisation GitHub puis relier `lekmask/CENTRAL-BLUMP`. |
+| Cloudflare Workers | Worker `cash-zone` déployé et sous-domaine Workers activé ; aucun domaine personnalisé ni binding/secret binding déclaré au relevé. Un second Worker `spring-forest-a369` existe mais son rôle n'est pas confirmé. Aucun projet Cloudflare Pages actif n'a été confirmé. | Identifier le second Worker, vérifier le code et les connexions, choisir le domaine cible et effectuer la recette avant tout changement. |
+| Google Cloud | Terraform et workflows d'audit présents dans Git. | Ressources, IAM et facturation réels non confirmés ; ne pas présenter comme connecté. |
+| Bolt.new / Blink / Replit / Codespaces | Outils utilisés ou évalués au cours du développement. | Historique de développement, pas source de vérité ni hébergement de production confirmé. |
 
-Aucun paiement automatique ne doit être annoncé ou déclenché sans prestataire contractuellement connecté, rapprochement et validation réglementaire. Les tables de revenus et de commandes observées sont vides ; cela ne prouve pas l'absence de code, mais confirme l'absence d'activité enregistrée au moment du relevé.
+### Paramètres Render attendus
 
-## 5. Poker et jeux
+Le dépôt canonique possède un script `build: vite build`, un script `start: node server.js` et le serveur attend `dist/index.html`. Il faut donc compiler avant le démarrage. Le service Render actuel ne lance pas cette compilation, ce qui explique le risque de réponse `build_missing` / écran vide.
 
-| Élément | État observé |
+Le connecteur Render disponible ici ne permet pas de modifier la source Git d'un service existant. La modification doit être faite dans le Dashboard Render, Settings → Build → Source → Edit. Render déclenche alors automatiquement un déploiement ; ne pas modifier la source pendant une période où une interruption serait problématique.
+
+### Liaison Vercel attendue
+
+Les deux projets Vercel sont déjà configurés côté build, mais l'API Vercel ne voit aucun namespace GitHub. Le connecteur GitHub de ChatGPT et l'intégration GitHub de Vercel sont deux autorisations différentes. L'installation GitHub visible dans le connecteur ChatGPT ne répare pas la liaison Vercel. Il faut connecter GitHub dans Vercel puis sélectionner le dépôt existant dans Settings → Git.
+
+## 3. Supabase et sécurité OWNER
+
+| Projet | État distant |
 |---|---|
-| Adaptateur frontend | `src/pokerProvider.js` indique `provider: not_configured` |
-| Paramètres Supabase | `provider_name=not_configured`, environnement `sandbox` |
-| Jeu gratuit | Le réglage de base permet le mode FREE, mais aucun fournisseur réel n'est configuré dans l'adaptateur |
-| Argent réel | `real_money_enabled=false` |
-| KYC et wallet réel | `kyc_enabled=false`, `wallet_enabled=false` |
-| WhiteCasino | Candidat nommé dans le code, aucun contrat ou branchement confirmé |
+| CASH ZONE | Projet `gsybqmxspsuvtypmhtwr`, région `eu-west-3`, PostgreSQL 17, 68 migrations distantes au relevé du 10/12. 73 fichiers SQL locaux : 68 versions alignées et 5 migrations locales en attente de revue ; aucune version distante manquante côté production. |
+| CENTRAL BLUMP | Projet `mudinaanjnmzsnqeqfvo`, région `eu-west-3`, PostgreSQL 17, 11 migrations distantes au dernier relevé. |
 
-Le poker en argent réel reste désactivé. Il faut un opérateur légalement autorisé, un avis juridique français, la géolocalisation, le KYC/AML, le jeu responsable et un prestataire de paiement compatible avant toute activation.
+### CASH ZONE
 
-## 6. Fournisseurs IA
+- Les tables `owner_account_members`, `owner_telegram_links` et `telegram_accounts` contiennent chacune un enregistrement au dernier relevé. Cela ne remplace pas un test de connexion OWNER de bout en bout.
+- Le contrôle Supabase Preview du commit principal `a055d6554ea2a3f72f5511f7e444a4012ba9f2b0` a échoué avec `Remote migration versions not found in local migrations directory`. Il cible le projet Preview `fgcceegdnrtdgskvwjlr`, dont l'accès est refusé à la connexion actuelle. Ne pas confondre ce contrôle avec l'historique du projet de production ci-dessus et ne pas réécrire un historique distant sans l'inspecter.
+- Cinq migrations locales restent en attente et n'ont pas été appliquées : `20261203080000_owner_research_worker.sql`, `20261203120000_offerwall_gg_rewards.sql`, `20261204170000_owner_rpc_require_aal2.sql`, `20261205280000_reconcile_agent_manifest_registry.sql` et `20261206010000_ayet_chargeback_idempotency.sql`. Les deux migrations de récompenses/chargebacks exigent une revue comptable et des tests isolés avant toute application.
+- Les fonctions financières sensibles ont été examinées en lecture seule. La fonction `credit_free` n'est pas directement exécutable par le rôle `authenticated` ; l'alerte initiale de crédit arbitraire n'a donc pas été confirmée.
+- Les fonctions de récompense doivent continuer à être appelées par les circuits serveur validés. Aucun solde ni aucune transaction n'a été modifié pendant cet audit.
 
-### Dans la version principale
+### CENTRAL BLUMP
 
-Les fonctions `owner-control-agent`, `private-chat` et `prediction-agent` sont déployées. Le code courant utilise la configuration OpenAI côté serveur. La présence d'une fonction ne confirme ni la présence de la clé, ni le quota, ni le modèle disponible : ces valeurs ne sont pas exposées ni vérifiées ici.
+- Fonctions Edge actives : `central-assistant` v4, `claim-owner-invite` v4 et `blomp-storage-manager` v1.
+- Les fonctions déployées `central-assistant` et `claim-owner-invite` vérifient la session, l'e-mail confirmé pour la réclamation d'invitation et le niveau MFA AAL2 avant l'opération OWNER privilégiée.
+- La fonction SQL `is_blump_owner()` exige une identité authentifiée, `aal2` et une adhésion OWNER active.
+- Les trois RPC de l'assistant vérifiées (`append_blump_assistant_messages`, `get_blump_agent_prompt`, `get_or_create_blump_assistant_conversation`) contiennent également le contrôle AAL2 et des ACL qui retirent l'accès à `public` et `anon`.
+- Une invitation OWNER est en attente ; aucun membre OWNER actif n'est enregistré. Le compte invité doit confirmer son e-mail, enrôler MFA et obtenir AAL2, puis réclamer l'invitation.
+- **Dérive d'historique à réconcilier :** la base distante enregistre la migration `20261210060506` pour la protection AAL2 des RPC, tandis que le dépôt `main` contient le fichier équivalent sous le numéro `20261210062000`. Les fonctions distantes ont été inspectées et les gardes AAL2 sont présentes. Ne pas rejouer le fichier local ni réécrire l'historique distant avant comparaison exacte des migrations et validation du schéma.
 
-### Propositions non fusionnées
+Les requêtes effectuées pendant cet audit étaient en lecture seule. Aucune migration distante, adhésion OWNER, invitation, solde ou donnée utilisateur n'a été modifiée.
 
-Le PR #108 propose un routeur multi-fournisseurs et un catalogue comprenant OpenAI, OpenRouter, Groq, Cerebras, Google Gemini, Anthropic, Mistral, DeepSeek, Together AI et Cloudflare Workers AI. Ce PR a un conflit de fusion et n'est pas dans `main`. Son Edge Function `ai-gateway` n'est pas dans la liste des fonctions Supabase actives. Aucun de ces fournisseurs supplémentaires ne doit être affiché comme connecté ou opérationnel.
+## 4. Missions, publicité et récompenses
 
-La règle produit reste **gratuit en priorité**. Les modèles payants doivent rester désactivés par défaut et nécessiter une autorisation OWNER explicite, un plafond de dépense et une journalisation.
+| Partenaire | Présence / état vérifié | Blocage |
+|---|---|---|
+| AYET Studios | Edge Function `ayet-rewards` v11 active ; table d'événements présente ; garde HMAC et protections de callback dans le code. | Compte éditeur, clé, adslots et callback signé réel non confirmés ; aucun événement de récompense observé. Les chargebacks sont plafonnés au FREE disponible et le reliquat n'est pas reporté : ne pas activer les callbacks de reversal avant correction comptable et test. |
+| Offerwall.GG | Composant, Edge Function locale, migration locale et contrôle CI présents. | Fonction distante absente de la liste des fonctions actives ; migration non confirmée à distance ; clé de placement et approbation de domaine non confirmées. Désactivé / non opérationnel. |
+| Monetag | Candidat cité dans les documents. | Aucun compte, placement ou callback confirmé. |
+| AdsGram | Candidat cité pour Telegram. | Aucun compte, placement ou callback confirmé. |
+| Telegram Ads | Piste d'acquisition/publicité. | Aucun compte de campagne ni revenu intégré confirmé. |
 
-## 7. Identité, messagerie et stockage
+Les événements de test des partenaires ne doivent jamais créditer les portefeuilles réels. Les récompenses ne sont dues qu'après validation serveur d'un événement signé, idempotent et rapproché.
 
-| Service | État observé |
+## 5. Périmètre produit et paiements
+
+Le périmètre de référence est le document du 5 décembre 2026. Les décisions ultérieures ne doivent pas être déduites d'anciens écrans ou de tables SQL.
+
+| Domaine | Décision / état |
 |---|---|
-| Telegram `@Czfr65bot` | `telegram-auth` v14 et `link-owner-telegram` v1 actifs ; configuration BotFather / Main Mini App à confirmer |
-| Liaison OWNER Telegram | Table `owner_telegram_links` présente mais zéro liaison ; le propriétaire doit terminer l'association depuis une session authentifiée |
-| Google OAuth | Bouton conditionné à `VITE_AUTH_GOOGLE_ENABLED` ; fournisseur et identifiants non confirmés |
-| Apple OAuth | Bouton conditionné à `VITE_AUTH_APPLE_ENABLED` ; fournisseur et identifiants non confirmés |
-| E-mail transactionnel | CASH ZONE Mail est une messagerie interne ; SMTP, domaine d'envoi et délivrabilité non confirmés |
-| Mémoire Cloud | `MemoryCloud.jsx` existe mais le service distant n'est pas déployé ; migrations locales en attente |
-| Stockage de fichiers | Contradiction documentaire entre Blomp S3 et le choix FTP/SFTP. Le choix final et le serveur ne sont pas confirmés ; aucun stockage mémoire ne doit être activé |
+| Telegram Mini App | Produit principal ; responsive iPhone/Android. Le bot indiqué dans la décision de périmètre est `@Czfr65bot`. Une ancienne référence `@Agent_cashbot` existe : confirmer le bot exact dans BotFather avant toute bascule. |
+| Missions et vidéos | À garder ; récompense uniquement après validation serveur et confirmation partenaire. |
+| Portefeuilles | FREE, POKER et REWARD séparés ; grand livre traçable. Aucune modification de solde lors de l'audit. |
+| Roue | Tirage et crédit côté serveur, probabilités totalisant 100 %, protection contre le rejeu. |
+| Parrainage | Commission uniquement sur revenu éligible vérifié, attribué et non annulé ; taux exact encore à confirmer. |
+| Bonus OWNER | 30 % des revenus bruts éligibles effectivement encaissés et rapprochés. Définition comptable, remboursements, taxes et frais à verrouiller avant activation. |
+| Conversion FREE/POKER | Facteur décidé : 2. Sens, unités et limites doivent être explicités dans les paramètres OWNER ; les jetons gratuits restent sans valeur monétaire. |
+| Retraits | Parcours de demande et contrôles présents ; aucun prestataire de virement confirmé. Aucun paiement réel ne doit être simulé. |
+| Cartes cadeaux | Les deux catalogues sortent du périmètre utilisateur et OWNER selon la décision du 5 décembre. Tables, migrations, historiques et dépendances restent préservés jusqu'à audit complet ; aucune suppression n'est autorisée par cette décision seule. |
+| Poker gratuit | Objectif conservé, jetons fictifs séparés de toute valeur monétaire ; fournisseur multijoueur non confirmé. |
+| Poker argent réel | `real_money_enabled=false`, `kyc_enabled=false`, `wallet_enabled=false` dans le relevé précédent. Reste désactivé jusqu'à opérateur autorisé en France, avis juridique, géolocalisation, KYC/AML, jeu responsable et paiements compatibles. |
+| Autres jeux casino | Hors activation tant que chaque jeu, fournisseur et territoire n'a pas passé une validation juridique spécifique. |
+| Pronostics IA | Module conservé : sources fiables/licenciées, probabilités, explications, horodatage et mesure de précision ; aucune garantie de résultat. |
+| Application Web autonome | En attente d'une nouvelle décision ; l'hébergement web nécessaire à la Mini App reste maintenu. |
 
-## 8. Sécurité et approbations requises
+Aucun fournisseur de paiement entrant ou de virement bancaire n'a été confirmé comme connecté et recetté. Mandat financier : **zéro dépense**. Aucun achat, abonnement, upgrade, création de ressource payante ou service facturé sans autorisation explicite distincte. Privilégier les quotas gratuits existants et ne pas créer de projet ou de branche Supabase susceptible d'entraîner des frais.
 
-- Les secrets API, jetons Telegram, clés Supabase privilégiées et clés fournisseurs restent côté serveur. Le frontend ne reçoit que des clés explicitement publiques.
-- Le gestionnaire d'intégrations impose un rôle OWNER, une session récente et MFA AAL2 pour les opérations sensibles. Les secrets ne sont pas affichés en clair.
-- Le compte Cloudflare doit activer l'authentification à deux facteurs au niveau du compte.
-- Les comptes partenaires doivent être au nom de l'entité opératrice, leurs contrats et règles de trafic relus, les traitements RGPD et transferts internationaux évalués.
-- Les tests de callback doivent commencer avec des événements `test` qui ne créditent jamais les portefeuilles.
-- Les paiements, retraits monétaires et jeux d'argent restent verrouillés tant que les validations légales et contractuelles ne sont pas réunies.
+## 6. Fournisseurs IA et agents
 
-## 9. Liste des confirmations externes à effectuer par le propriétaire
+- Les fonctions IA côté serveur présentes dans CASH ZONE incluent notamment `owner-control-agent`, `private-chat` et `prediction-agent`. Leur présence ne prouve pas qu'une clé, un quota ou un modèle fonctionne ; les valeurs secrètes n'ont pas été lues.
+- CENTRAL BLUMP utilise une fonction indépendante `central-assistant` et une configuration serveur propre. Le code autorise une politique de modèles gratuits : Groq sur une liste restreinte avec garde de dépense zéro, ou OpenRouter uniquement avec un modèle suffixé `:free`. La configuration effective et les quotas restent à tester.
+- Le PR #108 CASH ZONE propose un routeur multi-fournisseurs (OpenAI, OpenRouter, Groq, Cerebras, Gemini, Anthropic, Mistral, DeepSeek, Together AI, Cloudflare Workers AI), mais il n'est pas fusionné et comporte un conflit. Ne pas présenter ces fournisseurs comme connectés.
+- Politique : gratuit en priorité ; modèles payants désactivés par défaut ; toute dépense doit être autorisée par OWNER, plafonnée et journalisée.
+- Les clés API et appels fournisseurs restent côté serveur. Aucune clé secrète ne doit être mise dans une variable `VITE_*` ou dans le navigateur.
 
-1. Confirmer la configuration du bot et de la Main Mini App dans BotFather.
-2. Terminer l'association Telegram du compte OWNER après connexion e-mail et authentification forte.
-3. Confirmer le compte AYET, les adslots, la clé éditeur et un callback de test signé.
-4. Obtenir l'approbation écrite Offerwall.GG du domaine et du placement, puis configurer la clé publique et le secret dans les emplacements prévus.
-5. Choisir les partenaires publicitaires éventuels et obtenir les contrats / placements.
-6. Choisir le fournisseur de cartes cadeaux et obtenir les catalogues, API et règles de livraison.
-7. Choisir les prestataires de paiement et de virement, après validation juridique et des frais.
-8. Ne sélectionner un fournisseur poker qu'après avis juridique et preuve d'autorisation adaptée à la France.
-9. Décider définitivement entre FTP/SFTP et stockage objet pour Memory Cloud ; le choix doit être unique.
-10. Confirmer les fournisseurs Google / Apple OAuth et le prestataire SMTP.
-11. Confirmer les clés IA côté serveur, les quotas gratuits et les plafonds ; toute dépense doit être explicitement autorisée.
-12. Activer la 2FA du compte Cloudflare et décider si un domaine personnalisé doit être rattaché.
+## 7. Identité, stockage, messagerie et autres intégrations
 
-Cette liste ne peut pas être cochée à la place du propriétaire : elle exige l'accès aux comptes externes, les contrats ou les confirmations du fournisseur. Elle ne contient aucune valeur secrète.
+| Service | État vérifié | Action |
+|---|---|---|
+| Telegram | `telegram-auth` et `link-owner-telegram` sont déployées côté CASH ZONE ; une liaison OWNER et un compte Telegram sont présents dans les tables au dernier relevé. | Confirmer le bot cible et les paramètres BotFather / Mini App ; tester l'authentification réelle. |
+| Google OAuth | Bouton conditionné par une variable `VITE_AUTH_GOOGLE_ENABLED`. | Fournisseur et identifiants non confirmés. |
+| Apple OAuth | Bouton conditionné par une variable `VITE_AUTH_APPLE_ENABLED`. | Fournisseur et identifiants non confirmés. |
+| E-mail transactionnel | CASH ZONE Mail est documenté. | SMTP, domaine d'envoi et délivrabilité non confirmés. |
+| Memory Cloud | Composants et migrations présents. | Service distant et stockage non recettés ; ne pas activer avant choix du fournisseur. |
+| Blomp stockage | `blomp-storage-manager` actif côté CENTRAL BLUMP. | Compte, API, politique de sauvegarde et restauration à recetter ; ne pas confondre avec la messagerie Blomp. |
+| Stockage objet / FTP / SFTP | Documentation historique contradictoire. | Décider d'un seul modèle cible avant activation de la mémoire ou du stockage distant. |
+
+## 8. Sécurité, conformité et règles de changement
+
+- Les secrets API, jetons Telegram et clés Supabase privilégiées restent côté serveur. Le frontend ne reçoit que des clés explicitement publiques.
+- Ne jamais afficher ni recopier les valeurs des variables d'environnement ; seuls les noms de variables ont été contrôlés dans Render.
+- Les tests de callback utilisent des événements sans écriture de solde.
+- Aucun changement de portefeuille, transaction, compte utilisateur, invitation OWNER, migration distante ou déploiement de production ne doit être effectué sans contrôle préalable, sauvegarde lorsque nécessaire et autorisation explicite.
+- Le poker argent réel, les paiements et retraits monétaires restent désactivés tant que les validations réglementaires, contractuelles, KYC/AML et de rapprochement ne sont pas complètes.
+- Le compte Cloudflare doit renforcer sa sécurité avec MFA/2FA ; cette option n'a pas été modifiée pendant l'audit.
+
+## 9. Actions restantes — ordre de priorité
+
+1. **Render :** dans Settings → Build → Source → Edit, remplacer l'ancien dépôt par `lekmask/Cash-zone`, puis confirmer Node 22, build `npm ci && npm run build`, start `npm start`. Ce changement déclenche un déploiement ; le surveiller jusqu'au health check `/healthz`.
+2. **Vercel :** connecter le compte GitHub `lekmask` à Vercel, autoriser les deux dépôts et relier les projets existants depuis Settings → Git. Ne pas créer de projets doublons.
+3. **CENTRAL BLUMP OWNER :** terminer la confirmation d'e-mail et l'enrôlement MFA/TOTP du compte invité, puis réclamer l'invitation et tester l'accès AAL2.
+4. **Supabase CENTRAL BLUMP :** réconcilier la version distante `20261210060506` et le fichier local `20261210062000` sans rejouer une migration équivalente.
+5. **Cloudflare :** identifier le Worker secondaire, vérifier les routes, domaines et bindings, puis exécuter une recette HTTP sans secret exposé.
+6. **Partenaires :** AYET callback signé de test ; corriger le reliquat de chargeback ; obtenir approbation et configuration Offerwall.GG ; garder les autres régies au statut candidat tant que les contrats et tests ne sont pas faits.
+7. **Telegram :** vérifier le bot exact dans BotFather et tester la Mini App sur iPhone et Android.
+8. **Finances :** définir la comptabilité des revenus bruts éligibles, le taux de parrainage, les seuils de retrait et le prestataire de virement avant toute activation.
+9. **Poker et jeux :** obtenir les validations légales et le partenaire autorisé avant tout mode argent réel.
+10. **Stockage / IA / OAuth / e-mail :** confirmer les fournisseurs, quotas, sauvegardes, restauration et délivrabilité.
+
+Cette liste ne peut pas être cochée à la place du propriétaire lorsqu'elle nécessite une authentification dans un compte externe, une confirmation MFA, un contrat ou un choix réglementaire. Les éléments non confirmés restent explicitement marqués comme tels.
