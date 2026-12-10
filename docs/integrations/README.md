@@ -80,7 +80,7 @@ La règle produit reste **gratuit en priorité**. Les modèles payants doivent r
 
 | Service | État observé |
 |---|---|
-| Telegram `@Czfr65bot` | `telegram-auth` v14 et `link-owner-telegram` v1 actifs ; configuration BotFather / Main Mini App à confirmer |
+| Telegram `@Agent_cashbot` + `@Czfr65bot` | Deux portes d’entrée vers la même Mini App et le même compte ; aucun principal désigné. Tokens distincts, URLs BotFather, liaison OWNER et tests réels restent à confirmer |
 | Liaison OWNER Telegram | Table `owner_telegram_links` présente mais zéro liaison ; le propriétaire doit terminer l'association depuis une session authentifiée |
 | Google OAuth | Bouton conditionné à `VITE_AUTH_GOOGLE_ENABLED` ; fournisseur et identifiants non confirmés |
 | Apple OAuth | Bouton conditionné à `VITE_AUTH_APPLE_ENABLED` ; fournisseur et identifiants non confirmés |
