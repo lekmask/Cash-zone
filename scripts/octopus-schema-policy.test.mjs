@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migration = await readFile("supabase/migrations/20261210010000_octopus_shared_conversations.sql", "utf8");
+const migration = await readFile("supabase/migrations/20261210235959_octopus_shared_conversations.sql", "utf8");
 const config = await readFile("supabase/config.jsonc", "utf8");
 const gateway = await readFile("supabase/functions/octopus-gateway/index.ts", "utf8");
 const panel = await readFile("src/OctopusPanel.jsx", "utf8");
