@@ -1,6 +1,9 @@
 name: Supabase local migration test
 
 on:
+  push:
+    branches:
+      - fix/runtime-permission-claim-alignment-2026-12-10
   pull_request:
     branches: [main]
     paths:

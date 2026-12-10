@@ -81,6 +81,21 @@ begin
             when agent.agent_type = 'AUTOMATION' then 'workflow.run'
             else 'models.select'
           end
+          -- AUTOMATION also needs the read-tool grant checked by owner-agent-runtime.
+          -- Do not reserve a task that will be rejected immediately after claim.
+          and (
+            agent.agent_type is distinct from 'AUTOMATION'
+            or exists (
+              select 1
+              from public.ai_agent_permission_grants as tool_grant
+              join public.ai_permission_catalog as tool_permission
+                on tool_permission.code = tool_grant.permission_code
+               and tool_permission.active
+              where tool_grant.owner_id = agent.owner_id
+                and tool_grant.agent_id = agent.id
+                and tool_grant.permission_code = 'tools.invoke.read'
+            )
+          )
       )
       and (
         task.status = 'REQUESTED'
