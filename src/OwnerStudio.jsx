@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowRight, Bot, Cable, CheckCircle2, ChevronRight, CircleAlert, Grid2X2,
+  Activity, ArrowRight, Bot, BrainCircuit, Cable, CheckCircle2, ChevronRight, CircleAlert, Grid2X2,
   Cloud, Code2, Crown, Database, GitBranch, GitPullRequest, LayoutDashboard,
   LockKeyhole, LogOut, MessageSquare, Plus, RefreshCw, Send, ShieldCheck,
   Search, Sparkles, Terminal, Workflow, X
@@ -8,6 +8,7 @@ import {
 import { supabase, supabaseConfigured } from "./supabase";
 import "./owner-studio.css";
 import "./cash-zone-experience-refresh.css";
+import OctopusPanel from "./OctopusPanel.jsx";
 
 const REPO = "https://github.com/lekmask/Cash-zone";
 const SUPABASE_DASHBOARD = "https://supabase.com/dashboard/project/gsybqmxspsuvtypmhtwr";
@@ -24,10 +25,11 @@ const NAV = [
   ["Tâches", Workflow],
   ["Services", Cloud],
   ["Sécurité", ShieldCheck],
-  ["Assistant OWNER", MessageSquare]
+  ["Assistant OWNER", MessageSquare],
+  ["OCTOPUS", BrainCircuit]
 ];
 
-const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
+const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER", "OCTOPUS"]);
 const OWNER_DASHBOARDS = [
   { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
   { id: "manager", label: "Manager avancé", description: "Vue générale du poste de pilotage et des équipes", section: "Vue générale", icon: Crown },
@@ -510,6 +512,8 @@ export default function OwnerStudio() {
         <span><small>SESSION OWNER AUTHENTIFIÉE</small><strong>{profile?.display_name || "Propriétaire"}</strong><em>{session?.user?.email || "Identité confirmée par Supabase"}</em></span>
         <span className="om-identity-level">AAL2 · VÉRIFIÉ</span>
       </section>
+
+      {section === "OCTOPUS" && <OctopusPanel supabase={supabase} session={session} />}
 
       {section === "Tableaux de bord" && <div className="om-page">
         <section className="om-dashboard-hub">
