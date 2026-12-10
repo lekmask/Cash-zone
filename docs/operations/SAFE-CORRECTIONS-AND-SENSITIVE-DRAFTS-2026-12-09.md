@@ -845,3 +845,10 @@ Pas de fusion de PR, suppression, modification de branche principale, déploieme
 
 - L'URL publique du service Render `https://cash-zone-gn32.onrender.com` a été interrogée sans authentification ni interaction : réponse HTTP **503**. Le déploiement est donc marqué `live` dans les métadonnées Render mais le point d'entrée public ne sert pas actuellement une réponse exploitable.
 - Cause probable à confirmer dans les logs/runtime : mauvais dépôt configuré (`krs93bangbang-lab/Cash-zone`) et erreur antérieure `ENOENT src/public/index.html`. La correction sûre consiste à comparer le dépôt configuré avec le dépôt canonique et préparer un correctif isolé ; ne pas changer le dépôt lié ni déclencher un nouveau déploiement sans approbation explicite.
+
+
+## Mise à jour du diagnostic Render après redémarrage — 10 décembre 2026, 03:12 UTC
+
+- Une nouvelle interrogation de l'URL Render a renvoyé HTTP **404** (la vérification précédente, avant le redémarrage de l'instance, avait renvoyé 503). Le journal le plus récent montre un nouveau processus `npm start -> node server.js` qui annonce son écoute sur le port 10000 à 03:09:32 UTC; aucun message d'erreur n'est présent dans l'extrait postérieur à ce redémarrage.
+- Les erreurs `ENOENT /opt/render/project/src/public/index.html` sont confirmées sur l'instance précédente (02:45–02:46 UTC). L'état exact est donc : service Render déclaré live, nouvelle instance démarrée, endpoint public non validé (404), et configuration de dépôt toujours incohérente. Ne pas conclure à une réparation ni lancer un déploiement.
+- Pour réparer proprement, comparer l'ancienne source Render et le dépôt canonique, puis choisir explicitement une seule stratégie : soit restaurer le dépôt attendu par le service, soit préparer un nouveau service depuis le dépôt canonique avec commandes Vite adaptées. Aucune des deux opérations n'est faite.
