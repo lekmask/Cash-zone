@@ -32,3 +32,20 @@ for (const [name, wrangler] of [["scheduler", schedulerWrangler], ["gateway", ga
   assert.doesNotMatch(wrangler, /^\s*crons\s*=/m, `${name} Wrangler config must not schedule background execution`);
 }
 console.log("Owner scheduler policy verified: signed service-to-service auth, allowlisted read-only AI, permission gates, no embedded secrets, and dormant Cron configs.");
+
+// Fail-closed ordering: authorization and registry state must be established before
+// the scheduler writes its replay ledger, inspects the queue, or reserves a task.
+const workflowPermission = source.indexOf('await requireAgentPermission(admin, ownerId, "automation", "workflow.run")');
+const foremanPermission = source.indexOf('await requireAgentPermission(admin, ownerId, "owner-control-agent", "models.select")');
+const automationActive = source.indexOf('automationResult.data.runtime_status !== "ACTIVE"');
+const foremanActive = source.indexOf('foremanResult.data.runtime_status !== "ACTIVE"');
+const replayLedger = source.indexOf('admin.from("owner_agent_scheduler_runs").insert(');
+const queueRead = source.indexOf('admin.from("owner_agent_tasks").select("id")');
+const inspection = source.indexOf('const inspector = await fetch(');
+const claim = source.indexOf('admin.rpc("owner_agent_claim_task"');
+for (const [label, position] of Object.entries({ workflowPermission, foremanPermission, automationActive, foremanActive, replayLedger, queueRead, inspection, claim })) {
+  assert.notEqual(position, -1, `${label} must exist`);
+}
+assert.ok(workflowPermission < replayLedger && foremanPermission < replayLedger, "permissions must precede replay ledger writes");
+assert.ok(automationActive < replayLedger && foremanActive < replayLedger, "both ACTIVE gates must precede replay ledger writes");
+assert.ok(replayLedger < queueRead && queueRead < inspection && inspection < claim, "ledger, queue check, inspection, and claim must remain ordered");
