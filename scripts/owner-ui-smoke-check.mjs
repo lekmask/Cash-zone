@@ -1,5 +1,22 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { parseForemanMessage, FOREMAN_FALLBACK_ACTIONS } from "../src/foreman-message.js";
+
+
+const completeActions = parseForemanMessage("Réponse\n[[ACTION_2: Vérifier :: prompt 2]]\n[[ACTION_1: Continuer :: prompt 1]]");
+assert.equal(completeActions.text, "Réponse", "Structured action markers must not appear in the rendered answer");
+assert.deepEqual(completeActions.actions.map(action => action.number), [1, 2], "Actions must always be ordered and numbered 1 then 2");
+assert.deepEqual(completeActions.actions.map(action => action.label), ["Continuer", "Vérifier"], "Out-of-order action markers must be normalized");
+
+const partialActions = parseForemanMessage("Réponse\n[[ACTION_2: Vérifier :: prompt 2]]");
+assert.equal(partialActions.actions.length, 2, "A response with one action marker must still expose exactly two actions");
+assert.equal(partialActions.actions[0].label, FOREMAN_FALLBACK_ACTIONS[0].label, "A missing first action must receive its safe fallback");
+assert.equal(partialActions.actions[1].label, "Vérifier", "A supplied second action must be preserved");
+
+const duplicateActions = parseForemanMessage("[[ACTION_1: Premier :: prompt 1]]\n[[ACTION_1: Doublon :: prompt duplicate]]");
+assert.equal(duplicateActions.actions.length, 2, "Duplicate markers must not reduce the action count");
+assert.equal(duplicateActions.actions[0].label, "Premier", "The first valid action marker must be preserved");
+assert.equal(duplicateActions.actions[1].label, FOREMAN_FALLBACK_ACTIONS[1].label, "A duplicated first marker must not replace the missing second action");
 
 const [ai, aiCss, owner, ownerCss, app, main, governor] = await Promise.all([
   readFile(new URL("../src/AICommandCenter.jsx", import.meta.url), "utf8"),
@@ -43,5 +60,24 @@ assert.match(governor, /owner-governor-device/, "Governor UI must let each phone
 assert.match(governor, /task\.source_device/, "the task history must display the originating phone");
 assert.match(governor, /source_device: sourceDeviceLabel/, "the selected phone label must be sent to the server event log");
 assert.match(governor, /cash-zone-owner-device-label/, "the phone label may persist locally without storing credentials");
+const foreman = await readFile(new URL("../supabase/functions/owner-control-agent/index.ts", import.meta.url), "utf8");
+assert.match(foreman, /RÈGLE D’OR DES RÉPONSES/, "Foreman prompts must require the golden response rule");
+assert.match(foreman, /PRÉDICTIONS/, "Foreman prompts must require explicit predictions");
+assert.match(foreman, /ACTION_1[\s\S]*ACTION_2/, "Foreman prompts must require exactly two structured follow-up actions");
+const foremanParser = await readFile(new URL("../src/foreman-message.js", import.meta.url), "utf8");
+assert.match(owner, /import \{ parseForemanMessage \} from "\.\/foreman-message\.js"/, "OWNER chat must use the tested structured-action parser");
+assert.match(foremanParser, /FOREMAN_FALLBACK_ACTIONS/, "Older messages without action markers must still expose two useful follow-ups");
+assert.match(foremanParser, /actionsByNumber[\s\S]*\[1, 2\]\.map/, "The parser must normalize exactly action 1 and action 2");
+assert.match(owner, /actions\.slice\(0,2\)\.map/, "OWNER chat must render at most two clickable follow-up actions");
+assert.doesNotMatch(owner, /index===chat\.length-1/, "Every assistant message in the OWNER chat history must retain its two follow-up actions");
+assert.doesNotMatch(owner, /item\.role===\"assistant\"&&!chatBusy/, "Historical follow-up actions must remain visible while the next response is loading");
+assert.match(owner, /disabled=\{chatBusy\}/, "Visible follow-up actions must be disabled while the OWNER agent is busy");
+assert.match(owner, /Quelle mission doit-on organiser\s*\?[\s\S]*?Continuer[\s\S]*?Appliquer la solution/, "The empty OWNER chat state must offer its two follow-up actions");
+assert.doesNotMatch(owner, /Autre solution/, "The OWNER chat must not render a third follow-up action");
+assert.match(ownerCss, /min-height:48px[\s\S]*@media\(max-width:620px\)/, "Follow-up actions must be touch-friendly on both iPhones");
+assert.match(ownerCss, /nth-child\(2\)[\s\S]*color:#ffe49a/, "The second follow-up action must use the CASH ZONE gold contrast");
+assert.match(ai, /RÈGLE D’OR · PRÉDICTIONS & ACTIONS/, "AI Command Center must expose the golden rule");
+assert.match(ai, /onClick=\{\(\)=>setTab\("workflows"\)\}/, "Golden-rule automation action must navigate to workflows");
+assert.match(ai, /onClick=\{\(\)=>setTab\("architecture"\)\}/, "Golden-rule architecture action must navigate to architecture");
 
 console.log("OWNER UI smoke checks passed: route initialization, all AI sections, mobile navigation, identity and dashboard layout.");
