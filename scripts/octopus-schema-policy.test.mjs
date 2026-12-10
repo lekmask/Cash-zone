@@ -103,3 +103,23 @@ test("storage contract distinguishes Blomp Swift from SFTP and legacy S3", () =>
   assert.match(storageAdapter, /"blomp_s3" \| "blomp_swift"/);
   assert.match(integrationPlan, /Swift n'est pas FTP\/SFTP/);
 });
+
+
+test("gateway enforces OWNER AAL2 before privileged service-role access", () => {
+  const ownerCheck = gateway.indexOf('profile?.role !== "OWNER"');
+  const aal2Check = gateway.indexOf("hasRecentAal2(token)");
+  const serviceClient = gateway.indexOf("createClient(url, serviceKey");
+  assert.ok(ownerCheck >= 0 && aal2Check > ownerCheck && serviceClient > aal2Check);
+});
+
+test("model generation is gated by server-side permission before provider invocation", () => {
+  const permissionGate = gateway.indexOf('requireAgentPermission(admin, ownerAccountId, "owner-control-agent", "models.select")');
+  const providerCall = gateway.indexOf("generateFreeAI({");
+  assert.ok(permissionGate >= 0 && providerCall > permissionGate);
+});
+
+test("assistant and agent event types cannot be submitted through the browser append path", () => {
+  assert.match(gateway, /validateOctopusAppend\(body, auth\.user\.id\)/);
+  assert.match(gateway, /event_type !== "USER_MESSAGE"/);
+  assert.match(gateway, /event_type: "USER_MESSAGE"/);
+});
