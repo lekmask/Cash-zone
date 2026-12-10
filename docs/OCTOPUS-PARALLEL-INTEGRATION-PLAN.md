@@ -64,8 +64,10 @@ Source fournisseur : https://www.blomp.com/ — pages « Why Blomp? », « Use B
 1. Conserver `octopus_owner` comme identité canonique et les surfaces `cash_zone` / `owner_workspace`.
 2. Garder l'historique, les événements, les rapports et la disposition des widgets sous contrôle serveur OWNER.
 3. Vérifier que les deux points d'entrée montent le même composant et utilisent la même session Supabase, sans créer une conversation secondaire.
-4. Tester les conflits de messages, l'idempotence, l'ordre temporel et le rafraîchissement entre deux clients simulés.
-5. Effectuer ensuite une recette réelle sur iPhone SE et iPhone 13 ; aucun résultat de simulation ne vaut validation physique.
+4. Le panneau interroge la passerelle propriétaire toutes les 4 secondes pour rafraîchir l'historique sur l'autre surface/appareil, sans accès direct du navigateur aux tables.
+5. L'API d'historique renvoie les 200 événements les plus récents, présentés dans l'ordre chronologique.
+6. Tester les conflits de messages, l'idempotence, l'ordre temporel et le rafraîchissement entre deux clients simulés.
+7. Effectuer ensuite une recette réelle sur iPhone SE et iPhone 13 ; aucun résultat de simulation ne vaut validation physique.
 
 ### D. Agents, MCP et A2A
 
