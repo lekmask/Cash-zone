@@ -21,15 +21,25 @@ Deno.test("weather evaluation computes MAE and Brier score from matched actual d
     { date: "2026-12-01", minC: 6, maxC: 12, precipitationOccurred: true },
     { date: "2026-12-02", minC: 5, maxC: 14, precipitationOccurred: false }
   ]);
-  assertEquals(result, {
+  assertEquals({
+    matchedDays: result.matchedDays,
+    minTemperatureSamples: result.minTemperatureSamples,
+    maxTemperatureSamples: result.maxTemperatureSamples,
+    precipitationSamples: result.precipitationSamples,
+    minTemperatureMaeC: result.minTemperatureMaeC,
+    maxTemperatureMaeC: result.maxTemperatureMaeC
+  }, {
     matchedDays: 2,
     minTemperatureSamples: 2,
     maxTemperatureSamples: 2,
     precipitationSamples: 2,
     minTemperatureMaeC: 1,
-    maxTemperatureMaeC: 2,
-    precipitationBrierScore: 0.04
+    maxTemperatureMaeC: 2
   });
+  if (result.precipitationBrierScore === null
+      || Math.abs(result.precipitationBrierScore - 0.04) > 1e-12) {
+    throw new Error(`Expected Brier score near 0.04, received ${result.precipitationBrierScore}`);
+  }
 });
 
 Deno.test("weather evaluation returns null metrics when no actual outcomes match", () => {
