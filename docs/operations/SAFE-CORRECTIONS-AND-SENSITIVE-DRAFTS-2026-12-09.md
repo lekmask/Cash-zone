@@ -674,3 +674,13 @@ Cette section complète le relevé du 9 décembre. Contrôles effectués en lect
 - Le service démarre bien `npm start` puis `node server.js` et journalise `CASH ZONE lancé sur le port 10000`.
 - Le déploiement actuellement live est toujours celui du 28 novembre, commit `759bd05c` (« Delete Public/Public.html »).
 - Aucun log de requête HTTP 503 ni événement d'échec n'est retourné dans la fenêtre consultée. Le dépôt Render configuré reste `krs93bangbang-lab/Cash-zone`, non retrouvé dans les dépôts accessibles à l'intégration GitHub. Ne pas reconnecter ni modifier ce service sans confirmer la propriété du dépôt.
+
+
+## CI finale — test runtime portefeuille validé (10 décembre 2026)
+
+- La PR #390 a ajouté `supabase/tests/wallet_conversion_fail_closed.sql`.
+- Le workflow `Supabase local migration test` a rejoué les migrations dans une stack Supabase jetable et exécuté tous les tests pgTAP.
+- Journal GitHub : `Files=19, Tests=215, Result: PASS`. Le nouveau fichier `wallet_conversion_fail_closed.sql` est listé `ok`.
+- Le workflow qualité est SUCCESS ; le scan des secrets est SUCCESS ; la vérification/build GitHub Pages est SUCCESS et le job de publication reste SKIPPED.
+- PR #390 reste ouverte, en brouillon et non fusionnée. Le test valide le code/migrations locaux de la branche, pas la base Supabase hébergée.
+- La migration `20261205270000_guard_missing_poker_wallet.sql` reste en attente de réconciliation distante. Aucun déploiement SQL n'a été exécuté.
