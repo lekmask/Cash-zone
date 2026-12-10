@@ -97,6 +97,32 @@ export default function OctopusPanel({ supabase, session, compact = false }) {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [events]);
 
+  // Poll the owner-scoped gateway so the same conversation appears on both
+  // surfaces/devices without exposing direct table access to browser clients.
+  useEffect(() => {
+    if (!conversationId || loading) return undefined;
+    let active = true;
+    let inFlight = false;
+    const pollHistory = async () => {
+      if (inFlight || busy) return;
+      inFlight = true;
+      try {
+        const data = await invoke({ action: "history", conversation_id: conversationId });
+        if (active && Array.isArray(data.items)) setEvents(data.items);
+      } catch {
+        // Keep the last known conversation visible during temporary network loss.
+      } finally {
+        inFlight = false;
+      }
+    };
+    const timer = window.setInterval(pollHistory, 4000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [conversationId, loading, busy, invoke]);
+
+
   useEffect(() => () => {
     recognitionRef.current?.stop?.();
     if (speechOutputAvailable) window.speechSynthesis.cancel();
