@@ -54,7 +54,7 @@ try {
   const method = await fetch(base, { method: "POST" });
   assert.equal(method.status, 405);
 
-  const distPath = fileURLToPath(new URL("../dist/", import.meta.url));
+  const distPath = fileURLToPath(new URL("../dist", import.meta.url));
   const backupPath = `${distPath}.health-check-backup`;
   await rename(distPath, backupPath);
   try {
