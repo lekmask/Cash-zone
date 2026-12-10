@@ -161,3 +161,11 @@ Le CLI Supabase n'était pas disponible dans cette session ; le fichier de migra
 
 - Le workflow `.github/workflows/quality-checks.yml` inclut désormais le test Deno du contrat d'adaptateur.
 - Le workflow `.github/workflows/supabase-local-replay.yml` existant rejoue les migrations et tous les tests pgTAP sur une pile Supabase jetable ; il est déclenché sur cette branche. Aucune exécution associée aux commits préparés n'était visible dans les résultats GitHub consultés à la dernière vérification.
+
+### Renforcement des références de comptes — 10 décembre 2026
+
+La migration de préparation a été renforcée pour éviter qu'un objet marqué `sftp` ou `ftps` référence accidentellement un compte Blomp. Elle ajoute une clé unique composite `(owner_id, id, provider)` sur les comptes et des clés étrangères composites provider-aware sur les objets et l'audit. L'unicité des objets est désormais prévue par compte de stockage, avec un index partiel distinct pour les anciennes lignes Blomp qui n'ont pas de `storage_account_id`. Les nouveaux objets SFTP/FTPS doivent obligatoirement référencer un compte.
+
+Le test pgTAP est passé à 15 assertions structurelles. Ces assertions restent non exécutées tant que le replay local n'a pas été réalisé.
+
+**Statut migration : provisoire.** Le fichier SQL a été ajouté via GitHub API et non via `supabase migration new`; il doit être recréé/normalisé avec la CLI dans un environnement local avant toute fusion. Aucun déploiement ou replay distant n'a été réalisé.
