@@ -13,6 +13,7 @@ test("OCTOPUS schema is additive and uses a single canonical identity per owner"
   assert.match(migration, /unique \(owner_user_id, identity_key\)/);
   assert.match(migration, /identity_key = 'octopus_owner'/);
   assert.match(migration, /create table if not exists public\.octopus_events/);
+  assert.match(migration, /create table if not exists public\.octopus_widget_layouts/);
 });
 
 test("RLS permits owner reads and reserves writes to service role", () => {
@@ -21,6 +22,7 @@ test("RLS permits owner reads and reserves writes to service role", () => {
   assert.match(migration, /revoke all on table public\.octopus_events from public, anon, authenticated/);
   assert.match(migration, /grant all on table public\.octopus_events to service_role/);
   assert.match(migration, /grant all on table public\.octopus_conversations to service_role/);
+  assert.match(migration, /grant all on table public\.octopus_widget_layouts to service_role/);
 });
 
 test("gateway is JWT-protected and validates OWNER plus recent MFA", () => {
@@ -35,6 +37,10 @@ test("browser UI only submits OWNER messages through the gateway", () => {
   assert.match(panel, /append_user_message/);
   assert.match(panel, /get_or_create/);
   assert.match(panel, /history/);
+  assert.match(panel, /layout_get/);
+  assert.match(panel, /layout_save/);
+  assert.match(gateway, /body\.action === "layout_save"/);
+  assert.match(gateway, /body\.action === "layout_get"/);
   assert.match(panel, /action: "respond"/);
   assert.match(panel, /routeur IA gratuit autorisé/);
 });
