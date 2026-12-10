@@ -23,8 +23,9 @@ export type WeatherEvaluation = {
 };
 
 function validDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value)
-    && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 function assertUniqueDates<T extends { date: string }>(days: T[], label: string): void {
@@ -60,6 +61,17 @@ export function evaluateWeatherForecast(
     const observed = actualByDate.get(predicted.date);
     if (!observed) continue;
     matchedDays += 1;
+
+    for (const [label, value] of [
+      ["forecast minC", predicted.minC],
+      ["forecast maxC", predicted.maxC],
+      ["actual minC", observed.minC],
+      ["actual maxC", observed.maxC]
+    ] as const) {
+      if (value !== null && value !== undefined && !Number.isFinite(value)) {
+        throw new RangeError(`${label} must be finite`);
+      }
+    }
 
     if (predicted.minC !== null && predicted.minC !== undefined
         && Number.isFinite(predicted.minC)
