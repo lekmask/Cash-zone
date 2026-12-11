@@ -11,6 +11,7 @@
 
 - Changes the event key to `(transaction_id, callback_type)` so conversion and chargeback callbacks are independently idempotent.
 - Binds a new chargeback to the original conversion's user, source and amount.
+- Resolves ayeT-Studios reversal IDs prefixed with `r-` to the original conversion while retaining the provider reversal ID as its independent idempotency key.
 - Keeps FREE balances non-negative and stores any uncovered reversal in `recovery_due`.
 - Applies future rewards to the oldest outstanding chargeback debt before making the remainder spendable.
 - Backfills debt for historical chargeback rows that were stored by the old implementation, using `abs(amount) - abs(wallet_delta)`.
@@ -22,6 +23,6 @@ A chargeback that collided with the old `transaction_id` primary key was never i
 ## Release gates
 
 1. Full local Supabase migration replay and pgTAP assertions pass on a disposable database.
-2. Synthetic tests cover normal conversion, duplicate conversion, chargeback with the same transaction ID, duplicate chargeback, insufficient wallet balance, debt recovery from future rewards, wrong-user and wrong-amount rejection.
+2. Synthetic tests cover normal conversion, duplicate conversion, an `r-`-prefixed reversal ID, duplicate chargeback, insufficient wallet balance, debt recovery from future rewards, wrong-user and wrong-amount rejection.
 3. Production migration requires an explicit OWNER release approval, verified backup and provider-side reconciliation of missing historical reversals.
 4. No production migration, Edge Function deployment or wallet adjustment is part of this PR.
