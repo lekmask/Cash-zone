@@ -77,13 +77,19 @@ select extensions.ok(
 
 
 select extensions.ok(
-  position('public.is_owner()' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+  position('aal2' in lower(coalesce((select pg_get_expr(polqual, polrelid)
     from pg_policy where polname='owner_revenue_ideas_owner_read'
       and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0
-  and position('public.is_owner()' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+  and position('profiles' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+    from pg_policy where polname='owner_revenue_ideas_owner_read'
+      and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0
+  and position('aal2' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+    from pg_policy where polname='owner_agent_research_reports_owner_read'
+      and polrelid='public.owner_agent_research_reports'::regclass), ''))) > 0
+  and position('profiles' in lower(coalesce((select pg_get_expr(polqual, polrelid)
     from pg_policy where polname='owner_agent_research_reports_owner_read'
       and polrelid='public.owner_agent_research_reports'::regclass), ''))) > 0,
-  'research read policies use the shared OWNER membership and AAL2 guard'
+  'research read policies enforce OWNER profile and AAL2 without forward migration dependencies'
 );
 
 select * from extensions.finish();
