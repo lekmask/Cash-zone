@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { validateTelegramInitData } from "../_shared/telegram-init-data.ts";
 import { resolveTelegramBotToken } from "../_shared/telegram-bot-config.ts";
+import { claimTelegramInitDataReplay } from "../_shared/telegram-init-data-replay.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
@@ -171,6 +172,17 @@ Deno.serve(async request => {
       if (cleanupError) console.error("Failed to remove the unlinked Telegram user.", cleanupError);
       return jsonResponse(500, { error: "Impossible d’associer le compte Telegram." });
     }
+  }
+
+  // Claim the signed payload only after identity checks and before minting a session.
+  // Missing table/permissions fail closed; the same initData cannot mint another session.
+  const replayClaim = await claimTelegramInitDataReplay(admin, initData);
+  if (!replayClaim.ok) {
+    if (replayClaim.reason === "replay") {
+      return jsonResponse(409, { error: "Ces données Telegram ont déjà été utilisées." });
+    }
+    console.error("Telegram replay protection is unavailable.");
+    return jsonResponse(503, { error: "La protection anti-rejeu Telegram est indisponible." });
   }
 
   const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
