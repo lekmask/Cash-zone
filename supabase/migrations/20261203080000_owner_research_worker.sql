@@ -22,12 +22,11 @@ grant select on public.owner_revenue_ideas to service_role;
 create policy owner_revenue_ideas_owner_read
   on public.owner_revenue_ideas for select to authenticated
   using (owner_id = (select auth.uid())
-    and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'OWNER'));
+    and public.is_owner());
 create policy owner_revenue_ideas_owner_insert
   on public.owner_revenue_ideas for insert to authenticated
   with check (owner_id = (select auth.uid())
-    and coalesce((select auth.jwt() ->> 'aal'), '') = 'aal2'
-    and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'OWNER'));
+    and public.is_owner_aal2());
 
 create table if not exists public.owner_agent_research_reports (
   id uuid primary key default gen_random_uuid(),
@@ -50,7 +49,7 @@ grant select, insert on public.owner_agent_research_reports to service_role;
 create policy owner_agent_research_reports_owner_read
   on public.owner_agent_research_reports for select to authenticated
   using (owner_id = (select auth.uid())
-    and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'OWNER'));
+    and public.is_owner());
 
 -- Only the dedicated researcher identity can claim its own task class.
 create or replace function public.owner_agent_claim_research_task(
