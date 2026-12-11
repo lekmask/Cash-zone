@@ -77,19 +77,25 @@ select extensions.ok(
 
 
 select extensions.ok(
-  position('aal2' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+  position('current_owner_account_id' in lower(coalesce((select pg_get_expr(polqual, polrelid)
     from pg_policy where polname='owner_revenue_ideas_owner_read'
       and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0
-  and position('profiles' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+  and position('is_owner()' in lower(coalesce((select pg_get_expr(polqual, polrelid)
     from pg_policy where polname='owner_revenue_ideas_owner_read'
       and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0
-  and position('aal2' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+  and position('current_owner_account_id' in lower(coalesce((select pg_get_expr(polqual, polrelid)
     from pg_policy where polname='owner_agent_research_reports_owner_read'
       and polrelid='public.owner_agent_research_reports'::regclass), ''))) > 0
-  and position('profiles' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+  and position('is_owner()' in lower(coalesce((select pg_get_expr(polqual, polrelid)
     from pg_policy where polname='owner_agent_research_reports_owner_read'
-      and polrelid='public.owner_agent_research_reports'::regclass), ''))) > 0,
-  'research read policies enforce OWNER profile and AAL2 without forward migration dependencies'
+      and polrelid='public.owner_agent_research_reports'::regclass), ''))) > 0
+  and position('current_owner_account_id' in lower(coalesce((select pg_get_expr(polwithcheck, polrelid)
+    from pg_policy where polname='owner_revenue_ideas_owner_insert'
+      and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0
+  and position('is_owner_aal2()' in lower(coalesce((select pg_get_expr(polwithcheck, polrelid)
+    from pg_policy where polname='owner_revenue_ideas_owner_insert'
+      and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0,
+  'research policies use canonical OWNER membership resolver and AAL2 helper'
 );
 
 select * from extensions.finish();
