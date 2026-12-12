@@ -1,7 +1,7 @@
 -- pgTAP checks for the dedicated SHARED-only research worker.
 -- Executed only against the disposable local Supabase database.
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(8);
+select extensions.plan(9);
 
 select extensions.ok(
   to_regprocedure('public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)') is not null,
@@ -73,6 +73,29 @@ select extensions.ok(
     'public.owner_agent_record_research_report(uuid,uuid,text,uuid,jsonb,jsonb)'::regprocedure
   ))) > 0,
   'idempotent retries return the original report rather than NULL'
+);
+
+
+select extensions.ok(
+  position('current_owner_account_id' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+    from pg_policy where polname='owner_revenue_ideas_owner_read'
+      and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0
+  and position('is_owner()' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+    from pg_policy where polname='owner_revenue_ideas_owner_read'
+      and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0
+  and position('current_owner_account_id' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+    from pg_policy where polname='owner_agent_research_reports_owner_read'
+      and polrelid='public.owner_agent_research_reports'::regclass), ''))) > 0
+  and position('is_owner()' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+    from pg_policy where polname='owner_agent_research_reports_owner_read'
+      and polrelid='public.owner_agent_research_reports'::regclass), ''))) > 0
+  and position('current_owner_account_id' in lower(coalesce((select pg_get_expr(polwithcheck, polrelid)
+    from pg_policy where polname='owner_revenue_ideas_owner_insert'
+      and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0
+  and position('is_owner_aal2()' in lower(coalesce((select pg_get_expr(polwithcheck, polrelid)
+    from pg_policy where polname='owner_revenue_ideas_owner_insert'
+      and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0,
+  'research policies use canonical OWNER membership resolver and AAL2 helper'
 );
 
 select * from extensions.finish();
