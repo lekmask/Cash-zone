@@ -84,7 +84,7 @@ Le périmètre de référence est le document du 5 décembre 2026. Les décision
 
 | Domaine | Décision / état |
 |---|---|
-| Telegram Mini App | Produit principal ; responsive iPhone/Android. Le bot indiqué dans la décision de périmètre est `@Czfr65bot`. Une ancienne référence `@Agent_cashbot` existe : confirmer le bot exact dans BotFather avant toute bascule. |
+| Telegram Mini App | Produit principal ; responsive iPhone/Android. Bot officiel confirmé par OWNER le 12/12/2026 : `@Czfr65bot`. `@Agent_cashbot` est une ancienne référence documentaire, non canonique ; ne pas l'utiliser pour les nouveaux liens, sans supprimer ni révoquer l'ancien bot. La configuration BotFather, le jeton serveur et le test réel restent à vérifier séparément. |
 | Missions et vidéos | À garder ; récompense uniquement après validation serveur et confirmation partenaire. |
 | Portefeuilles | FREE, POKER et REWARD séparés ; grand livre traçable. Aucune modification de solde lors de l'audit. |
 | Roue | Tirage et crédit côté serveur, probabilités totalisant 100 %, protection contre le rejeu. |

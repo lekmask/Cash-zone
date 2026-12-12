@@ -112,7 +112,7 @@ Une fonction ACTIVE n'est pas la preuve que les secrets fournisseurs, comptes, q
 - Poker : adaptateur non configuré, sandbox ; argent réel désactivé. WhiteCasino reste un candidat non contracté.
 - Paiements et virements : aucun prestataire confirmé.
 - Stockage : Blomp FTP/S3 à distinguer de CENTRAL BLOMP ; comptes et tests aller-retour à confirmer.
-- Telegram : la documentation de projet cite `@Czfr65bot`, tandis qu'un besoin antérieur cite `@Agent_cashbot`. Le bot officiel et l'URL BotFather doivent être confirmés avant changement de configuration.
+- Telegram : décision OWNER du 12 décembre 2026 — bot officiel CASH ZONE confirmé : `@Czfr65bot`. `@Agent_cashbot` est conservé comme ancienne référence historique, non canonique. Aucun changement de token, webhook, BotFather, secret Supabase ou déploiement n'est effectué par cette décision ; ces éléments nécessitent une vérification distincte.
 
 ## 8. Plan de correction sans risque
 
