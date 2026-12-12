@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { validateTelegramInitData } from "../_shared/telegram-init-data.ts";
 import { hasAal2 } from "../_shared/owner-mfa.ts";
+import { resolveTelegramBotToken } from "../_shared/telegram-bot-config.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
@@ -27,8 +28,7 @@ Deno.serve(async request => {
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
-  if (!url || !anonKey || !serviceKey || !botToken) return respond(503, { error: "Configuration serveur incomplète." });
+  if (!url || !anonKey || !serviceKey) return respond(503, { error: "Configuration serveur incomplète." });
 
   const authorization = request.headers.get("Authorization") || "";
   const accessToken = authorization.replace(/^Bearer\s+/i, "");
@@ -44,18 +44,31 @@ Deno.serve(async request => {
   if (!hasAal2(accessToken)) return respond(403, { error: "Une authentification multifacteur AAL2 est requise avant d’associer Telegram." });
 
   let initData: string;
+  let requestedBotId: unknown;
   try {
     const body = await request.json();
     if (typeof body?.initData !== "string" || body.initData.length > 8192) return respond(400, { error: "Données Telegram manquantes ou invalides." });
     initData = body.initData;
+    requestedBotId = body.botId;
   } catch {
     return respond(400, { error: "Requête JSON invalide." });
   }
 
+  const botResolution = resolveTelegramBotToken(requestedBotId, {
+    TELEGRAM_BOT_TOKEN_AGENT_CASHBOT: Deno.env.get("TELEGRAM_BOT_TOKEN_AGENT_CASHBOT"),
+    TELEGRAM_BOT_TOKEN_CZFR65BOT: Deno.env.get("TELEGRAM_BOT_TOKEN_CZFR65BOT"),
+    TELEGRAM_BOT_TOKEN: Deno.env.get("TELEGRAM_BOT_TOKEN")
+  });
+  if (!botResolution.ok) {
+    if (botResolution.reason === "unknown_bot") return respond(400, { error: "Bot Telegram non autorisé." });
+    console.error("Telegram OWNER linking is missing a token for the selected bot.");
+    return respond(503, { error: "Le bot Telegram sélectionné n’est pas configuré côté serveur." });
+  }
+
   let telegramData;
-  try { telegramData = await validateTelegramInitData(initData, botToken); }
+  try { telegramData = await validateTelegramInitData(initData, botResolution.token); }
   catch (error) {
-    console.error("Telegram initData verification failed.", error);
+    console.error("Telegram initData verification failed.");
     return respond(401, { error: "Impossible de vérifier l’identité Telegram." });
   }
   if (!telegramData?.user?.id) return respond(401, { error: "Données Telegram invalides ou expirées." });
@@ -78,5 +91,5 @@ Deno.serve(async request => {
   }
   if (!ownerLink && !existing) return respond(409, { error: "Association non confirmée. Réessaie après vérification." });
 
-  return respond(200, { linked: true, telegram_id: telegramId, message: "Telegram est maintenant associé au compte OWNER existant." });
+  return respond(200, { linked: true, telegram_id: telegramId, bot_id: botResolution.botId, message: "Telegram est maintenant associé au compte OWNER existant." });
 });
