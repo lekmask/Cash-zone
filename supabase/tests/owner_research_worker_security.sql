@@ -80,13 +80,13 @@ select extensions.ok(
   position('current_owner_account_id' in lower(coalesce((select pg_get_expr(polqual, polrelid)
     from pg_policy where polname='owner_revenue_ideas_owner_read'
       and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0
-  and position('is_owner()' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+  and position('is_owner_aal2()' in lower(coalesce((select pg_get_expr(polqual, polrelid)
     from pg_policy where polname='owner_revenue_ideas_owner_read'
       and polrelid='public.owner_revenue_ideas'::regclass), ''))) > 0
   and position('current_owner_account_id' in lower(coalesce((select pg_get_expr(polqual, polrelid)
     from pg_policy where polname='owner_agent_research_reports_owner_read'
       and polrelid='public.owner_agent_research_reports'::regclass), ''))) > 0
-  and position('is_owner()' in lower(coalesce((select pg_get_expr(polqual, polrelid)
+  and position('is_owner_aal2()' in lower(coalesce((select pg_get_expr(polqual, polrelid)
     from pg_policy where polname='owner_agent_research_reports_owner_read'
       and polrelid='public.owner_agent_research_reports'::regclass), ''))) > 0
   and position('current_owner_account_id' in lower(coalesce((select pg_get_expr(polwithcheck, polrelid)
