@@ -2,6 +2,7 @@ services:
   - type: web
     name: Cash-zone
     runtime: node
+    repo: https://github.com/lekmask/Cash-zone
     plan: free
     region: frankfurt
     branch: main
