@@ -26,6 +26,11 @@ Deno.serve(async(req:Request)=>{
     if(!safeEqualHex(signature,expected))return text("INVALID_SIGNATURE",403);
     if(test==="1")return text("OK",200);
     if(test!=="0")return text("INVALID_TEST_FLAG",400);
+    // The provider HMAC currently covers only userId:transactionId:currencyAmount.
+    // status and test are unsigned, so a signed test callback could be replayed as
+    // a live credit by changing test=1 to test=0. Fail closed until an authenticated
+    // provider API confirms transaction status and test/live mode independently.
+    return text("LIVE_CALLBACK_AUTHENTICATION_UNAVAILABLE",503);
     const service=createClient(url,serviceKey,{auth:{persistSession:false}});
     const {error}=await service.rpc("apply_offerwall_gg_reward",{p_user_ref:userRef,p_transaction_id:tx,p_status:status,p_currency_amount:raw,p_offer_id:single(params,"offerId")||null,p_offer_name:single(params,"offerName")||null,p_goal_id:single(params,"goalId")||null,p_currency_name:single(params,"currencyName")||null});
     if(error){console.error("Offerwall.GG reward processing failed",error.message);return text("REWARD_PROCESSING_FAILED",500);}
