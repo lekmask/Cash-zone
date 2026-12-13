@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: Cash-zone
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
