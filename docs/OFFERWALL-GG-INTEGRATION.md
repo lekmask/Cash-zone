@@ -13,6 +13,17 @@ Le code frontend, l'Edge Function et la migration sont présents dans `main`. Au
 7. Ajouter l'origine exacte approuvée aux domaines autorisés du placement. Tester le bouton de test du fournisseur (`test=1`) : réponse 200/OK, aucun crédit.
 8. Déployer la migration et l'Edge Function uniquement après staging, puis tester avec un compte interne et rapprocher la conversion dans le tableau de bord fournisseur.
 
+## Blocage sécurité temporaire — callbacks live
+
+L'inspection de l'Edge Function a confirmé que le HMAC documenté porte uniquement sur `userId:transactionId:currencyAmount`. Les champs `status` et `test` ne sont pas inclus dans cette signature. Un callback de test signé pourrait donc être modifié de `test=1` vers `test=0`, ou son statut pourrait être changé, sans invalider le HMAC.
+
+En attendant une vérification indépendante via une API partenaire authentifiée qui confirme au minimum le statut réel, le mode test/live et l'identifiant de transaction, le code de la branche corrective répond désormais :
+- `test=1` : `OK`, sans crédit ;
+- `test=0` : `LIVE_CALLBACK_AUTHENTICATION_UNAVAILABLE` (503), sans appel RPC et sans écriture de récompense ;
+- autre valeur : rejet.
+
+Cette protection est volontairement fail-closed : les récompenses live Offerwall.GG sont temporairement indisponibles. Ne pas réactiver les crédits avant preuve d'un endpoint de confirmation fournisseur authentifié et tests d'altération des champs non signés.
+
 ## Sécurité et comptabilité
 - Connexion obligatoire ; le navigateur reçoit une référence UUID opaque émise côté serveur, pas le UUID auth de l'utilisateur.
 - HMAC-SHA256 vérifié sur la chaîne exacte `userId:transactionId:currencyAmount`, comparaison à temps constant.
