@@ -5,9 +5,11 @@ const migration=await readFile(new URL("../supabase/migrations/20261203120000_of
 const ui=await readFile(new URL("../src/OfferwallGG.jsx",import.meta.url),"utf8");
 const app=await readFile(new URL("../src/App.jsx",import.meta.url),"utf8");
 const integrationAdmin=await readFile(new URL("../supabase/functions/integration-control-agent/index.ts",import.meta.url),"utf8");
-for(const token of ["OFFERWALL_GG_SECRET_KEY","crypto.subtle.importKey","currencyAmount","INVALID_SIGNATURE","apply_offerwall_gg_reward"])assert.ok(edge.includes(token),`Missing callback safeguard: ${token}`);
+for(const token of ["OFFERWALL_GG_SECRET_KEY","crypto.subtle.importKey","currencyAmount","INVALID_SIGNATURE","LIVE_CALLBACK_AUTHENTICATION_UNAVAILABLE"])assert.ok(edge.includes(token),`Missing callback safeguard: ${token}`);
 assert.ok(edge.includes("${userRef}:${tx}:${raw}"),"HMAC must cover the exact provider-supplied values");
 assert.ok(edge.includes('if(test==="1")return text("OK",200)'),"Provider test callbacks must never credit users");
+assert.ok(edge.includes('if(test!=="0")return text("INVALID_TEST_FLAG",400)'),"Unknown test flags must be rejected");
+assert.ok(!edge.includes("apply_offerwall_gg_reward"),"Unsigned live callbacks must never reach reward-crediting RPCs");
 assert.ok(migration.includes("unique(transaction_id,event_status)"),"Credit and reversal must be idempotent independently");
 assert.ok(migration.includes("recovery_due")&&migration.includes("offerwall_gg_recovery_allocations"),"Reversal debt and its recovery allocations must be auditable");
 assert.ok(migration.includes("for update"),"Wallet and debt rows must be locked during accounting");
