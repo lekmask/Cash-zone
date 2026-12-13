@@ -12,7 +12,6 @@ Deno.test("proxy URL rejects local and reserved hosts including trailing-dot var
 });
 
 Deno.test("proxy URL accepts only credential-free HTTPS without explicit port", () => {
-  assertNotEquals(validateResearchProxyUrl("http://proxy.example/egress"), null);
   assertEquals(validateResearchProxyUrl("http://proxy.example/egress"), null);
   assertEquals(validateResearchProxyUrl("https://user:pass@proxy.example/egress"), null);
   assertEquals(validateResearchProxyUrl("https://proxy.example:8443/egress"), null);
@@ -21,6 +20,6 @@ Deno.test("proxy URL accepts only credential-free HTTPS without explicit port", 
 
 Deno.test("source URL normalizes trailing dots before approved-domain matching", () => {
   assertEquals(validateResearchSourceUrl("https://localhost./", ["localhost"]), null);
-  assertEquals(validateResearchSourceUrl("https://example.com./", ["example.com"]), null);
+  assertNotEquals(validateResearchSourceUrl("https://example.com./", ["example.com"]), null);
   assertNotEquals(validateResearchSourceUrl("https://example.com/path", ["example.com"]), null);
 });
