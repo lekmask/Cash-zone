@@ -10,7 +10,7 @@ create policy owner_revenue_ideas_owner_read
   on public.owner_revenue_ideas for select to authenticated
   using (
     owner_id = (select public.current_owner_account_id())
-    and (select public.is_owner())
+    and (select public.is_owner_aal2())
   );
 
 drop policy if exists owner_revenue_ideas_owner_insert on public.owner_revenue_ideas;
@@ -26,7 +26,7 @@ create policy owner_agent_research_reports_owner_read
   on public.owner_agent_research_reports for select to authenticated
   using (
     owner_id = (select public.current_owner_account_id())
-    and (select public.is_owner())
+    and (select public.is_owner_aal2())
   );
 
 commit;
