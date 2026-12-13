@@ -34,10 +34,13 @@ begin
       )
     order by n.nspname, c.relname, pol.polname
   loop
-    select string_agg(pg_catalog.quote_ident(r.rolname), ', ' order by r.rolname)
+    select string_agg(
+      case when roles.role_oid = 0 then 'public' else pg_catalog.quote_ident(r.rolname) end,
+      ', ' order by roles.role_oid
+    )
       into v_roles
-    from pg_catalog.unnest(v_policy.polroles) as role_oid
-    join pg_catalog.pg_roles r on r.oid = role_oid;
+    from pg_catalog.unnest(v_policy.polroles) as roles(role_oid)
+    left join pg_catalog.pg_roles r on r.oid = roles.role_oid;
 
     if v_roles is null then
       v_roles := 'public';
