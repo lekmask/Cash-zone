@@ -93,7 +93,7 @@ jobs:
               assert entry["source_ref"] == "owner-agent-domains.json"
               assert isinstance(entry.get("keywords"), list) and len(entry["keywords"]) <= 20
               assert all(isinstance(word, str) and 1 <= len(word) <= 80 for word in entry["keywords"])
-          required={"database-architecture","security-rls","queue-orchestration","github-code","ci-quality","documentation-knowledge"}
+          required={"database-architecture","security-rls","queue-orchestration","github-code","ci-quality","documentation-knowledge","assistant-chatgpt-copilot"}
           assert required.issubset(set(slugs)), "Missing mandatory governance specialist"
           assert len(entries) >= 48, "Expected at least 48 AI roles including the foreman, métier specialists and dedicated assistants"
           forbidden={"secrets.read","billing.spend","deploy.production","system.delete","network.unrestricted","memory.read.private","permissions.grant","roles.assign","tools.invoke.write","files.write"}
@@ -114,10 +114,14 @@ jobs:
           assert deputy["execution_mode"] == "CONSULTATIVE" and deputy["runtime_status"] == "CONFIGURED"
           assert all(entry["supervisor_key"] == "deputy-foreman" for entry in normal), "Classic agents must report through the deputy foreman"
           assistant_entries=[entry for entry in entries if entry.get("assistant_of")]
-          expected_parents={entry["slug"] for entry in entries if entry["slug"] not in {"deputy-foreman"} and not entry.get("assistant_of")} | {entry["slug"] for entry in normal}
+          expected_parents={entry["slug"] for entry in entries if entry["slug"] not in {"deputy-foreman"} and not entry.get("assistant_of")} | {entry["slug"] for entry in normal} | {lead["slug"]}
           assistant_map={entry["assistant_of"]: entry for entry in assistant_entries}
           assert set(assistant_map) == expected_parents, "Every métier and classic agent must have exactly one dedicated assistant"
-          assert len(assistant_entries) == 30 and len(assistant_map) == 30, "Expected 30 dedicated AI assistants"
+          assert len(assistant_entries) == 31 and len(assistant_map) == 31, "Expected 31 dedicated AI assistants"
+          copilot_assistant=next(entry for entry in assistant_entries if entry["slug"] == "assistant-chatgpt-copilot")
+          assert copilot_assistant["assistant_of"] == lead["slug"] and copilot_assistant["supervisor_key"] == "deputy-foreman"
+          assert copilot_assistant["runtime_status"] == "PLANNED" and "memory.write.own" not in copilot_assistant["permissions"]
+          assert "secrets.read" not in copilot_assistant["permissions"] and "tools.invoke.write" not in copilot_assistant["permissions"]
           assert all(entry["supervisor_key"] == "deputy-foreman" and entry["agent_type"] == "AI_SPECIALIST" and entry["execution_mode"] == "CONSULTATIVE" for entry in assistant_entries), "Assistants must report through the deputy and remain consultative"
           all_slugs=set(slugs) | set(normal_slugs)
           assert len(all_slugs) == len(slugs) + len(normal_slugs), "AI and classic agent keys must be unique"
@@ -132,7 +136,7 @@ jobs:
               assert entry["runtime_status"] in {"ACTIVE","CONFIGURED","PLANNED","DISABLED"}
               assert not (set(entry["permissions"]) & forbidden), f"Forbidden permission for {entry['slug']}"
               assert 1 <= len(entry["skills"]) <= 20
-          print(f"Validated {len(entries)} AI roles (including 30 dedicated assistants) and {len(normal)} classic agents.")
+          print(f"Validated {len(entries)} AI roles (including 31 dedicated assistants) and {len(normal)} classic agents.")
           PY
       - name: Audit npm dependency vulnerabilities
         run: npm run audit:dependencies
