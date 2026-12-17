@@ -106,7 +106,7 @@ select extensions.ok(
   'a repeated conversion callback is idempotent'
 );
 
-select public.apply_ayet_reward('ayet-test-tx-0001',(select id from ayet_chargeback_test_users where label='user-a'),
+select public.apply_ayet_reward('r-ayet-test-tx-0001',(select id from ayet_chargeback_test_users where label='user-a'),
   'offerwall','chargeback',-10,0.25,'slot-test','Test offer','{}'::jsonb);
 select extensions.ok(
   (select balance=5 from public.wallets where user_id=(select id from ayet_chargeback_test_users where label='user-a') and wallet_type='FREE'),
@@ -114,7 +114,7 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  (select (public.apply_ayet_reward('ayet-test-tx-0001',(select id from ayet_chargeback_test_users where label='user-a'),
+  (select (public.apply_ayet_reward('r-ayet-test-tx-0001',(select id from ayet_chargeback_test_users where label='user-a'),
     'offerwall','chargeback',-10,0.25,'slot-test','Test offer','{}'::jsonb)->>'duplicate')::boolean)
   and (select balance=5 from public.wallets where user_id=(select id from ayet_chargeback_test_users where label='user-a') and wallet_type='FREE'),
   'a repeated chargeback callback cannot debit twice'
@@ -124,11 +124,11 @@ select public.apply_ayet_reward('ayet-test-tx-0002',(select id from ayet_chargeb
   'rewarded_video','conversion',10,0.10,'video-test','Test video','{}'::jsonb);
 update public.wallets set balance=2, updated_at=now()
   where user_id=(select id from ayet_chargeback_test_users where label='user-a') and wallet_type='FREE';
-select public.apply_ayet_reward('ayet-test-tx-0002',(select id from ayet_chargeback_test_users where label='user-a'),
+select public.apply_ayet_reward('r-ayet-test-tx-0002',(select id from ayet_chargeback_test_users where label='user-a'),
   'rewarded_video','chargeback',-10,0.10,'video-test','Test video','{}'::jsonb);
 select extensions.ok(
   (select balance=0 from public.wallets where user_id=(select id from ayet_chargeback_test_users where label='user-a') and wallet_type='FREE')
-  and (select recovery_due=8 from public.ayet_reward_events where transaction_id='ayet-test-tx-0002' and callback_type='chargeback'),
+  and (select recovery_due=8 from public.ayet_reward_events where transaction_id='r-ayet-test-tx-0002' and callback_type='chargeback'),
   'a chargeback never overdraws FREE and records the uncovered amount as recovery debt'
 );
 
@@ -136,7 +136,7 @@ select public.apply_ayet_reward('ayet-test-tx-0003',(select id from ayet_chargeb
   'offerwall','conversion',5,0.10,'slot-test','Recovery one','{}'::jsonb);
 select extensions.ok(
   (select balance=0 from public.wallets where user_id=(select id from ayet_chargeback_test_users where label='user-a') and wallet_type='FREE')
-  and (select recovery_due=3 and recovered_amount=5 from public.ayet_reward_events where transaction_id='ayet-test-tx-0002' and callback_type='chargeback'),
+  and (select recovery_due=3 and recovered_amount=5 from public.ayet_reward_events where transaction_id='r-ayet-test-tx-0002' and callback_type='chargeback'),
   'the next reward is applied to outstanding chargeback debt before becoming spendable'
 );
 
@@ -144,20 +144,20 @@ select public.apply_ayet_reward('ayet-test-tx-0004',(select id from ayet_chargeb
   'offerwall','conversion',4,0.10,'slot-test','Recovery two','{}'::jsonb);
 select extensions.ok(
   (select balance=1 from public.wallets where user_id=(select id from ayet_chargeback_test_users where label='user-a') and wallet_type='FREE')
-  and (select recovery_due=0 and recovered_amount=8 from public.ayet_reward_events where transaction_id='ayet-test-tx-0002' and callback_type='chargeback'),
+  and (select recovery_due=0 and recovered_amount=8 from public.ayet_reward_events where transaction_id='r-ayet-test-tx-0002' and callback_type='chargeback'),
   'remaining chargeback debt is fully recovered before the surplus reward is credited'
 );
 
 select public.apply_ayet_reward('ayet-test-tx-0005',(select id from ayet_chargeback_test_users where label='user-a'),
   'offerwall','conversion',3,0.10,'slot-test','Identity test','{}'::jsonb);
 select extensions.throws_ok(
-  $query$ select public.apply_ayet_reward('ayet-test-tx-0005',(select id from ayet_chargeback_test_users where label='user-b'),
+  $query$ select public.apply_ayet_reward('r-ayet-test-tx-0005',(select id from ayet_chargeback_test_users where label='user-b'),
     'offerwall','chargeback',-3,0.10,'slot-test','Identity test','{}'::jsonb) $query$,
   'P0001','Original conversion not found for this user and source',
   'a chargeback cannot be redirected to another user'
 );
 select extensions.throws_ok(
-  $query$ select public.apply_ayet_reward('ayet-test-tx-0005',(select id from ayet_chargeback_test_users where label='user-a'),
+  $query$ select public.apply_ayet_reward('r-ayet-test-tx-0005',(select id from ayet_chargeback_test_users where label='user-a'),
     'offerwall','chargeback',-2,0.10,'slot-test','Identity test','{}'::jsonb) $query$,
   'P0001','Chargeback amount does not match original conversion',
   'a partial or inflated chargeback cannot silently alter the original conversion'

@@ -40,6 +40,7 @@ as $function$
 declare
   v_wallet public.wallets%rowtype;
   v_credit public.ayet_reward_events%rowtype;
+  v_original_transaction_id text;
   v_debt record;
   v_amount numeric(18,4);
   v_delta numeric(18,4) := 0;
@@ -93,6 +94,18 @@ begin
     raise exception 'FREE wallet not found';
   end if;
 
+  -- ayeT-Studios documents reversal IDs with an r- prefix. Keep the
+  -- provider reversal ID as the idempotency key, but resolve its original
+  -- conversion ID before validating ownership and amount.
+  v_original_transaction_id := case
+    when p_callback_type = 'chargeback' and left(p_transaction_id, 2) = 'r-'
+      then substring(p_transaction_id from 3)
+    else p_transaction_id
+  end;
+  if p_callback_type = 'chargeback' and length(v_original_transaction_id) < 8 then
+    raise exception 'Invalid original conversion transaction id';
+  end if;
+
   if p_callback_type = 'conversion' then
     v_remaining := v_amount;
     -- Recover earlier chargebacks before crediting new spendable points.
@@ -117,7 +130,7 @@ begin
     -- A chargeback must refer to the same user's original conversion and amount.
     select * into v_credit
     from public.ayet_reward_events
-    where transaction_id = p_transaction_id and callback_type = 'conversion'
+    where transaction_id = v_original_transaction_id and callback_type = 'conversion'
     for update;
     if not found or v_credit.user_id <> p_user_id or v_credit.source <> p_source then
       raise exception 'Original conversion not found for this user and source';
