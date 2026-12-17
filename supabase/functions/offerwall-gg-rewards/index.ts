@@ -1,5 +1,4 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
 const text=(body:string,status=200)=>new Response(body,{status,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
 const encoder=new TextEncoder();
 function safeEqualHex(a:string,b:string){if(!/^[a-f0-9]{64}$/i.test(a)||!/^[a-f0-9]{64}$/i.test(b)||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;}
@@ -8,8 +7,8 @@ function isUuid(value:string){return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-
 function single(params:URLSearchParams,key:string){const values=params.getAll(key);return values.length===1?values[0]:"";}
 Deno.serve(async(req:Request)=>{
   if(req.method!=="GET"&&req.method!=="POST")return text("METHOD_NOT_ALLOWED",405);
-  const secret=Deno.env.get("OFFERWALL_GG_SECRET_KEY"),url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if(!secret||!url||!serviceKey)return text("NOT_CONFIGURED",503);
+  const secret=Deno.env.get("OFFERWALL_GG_SECRET_KEY");
+  if(!secret)return text("NOT_CONFIGURED",503);
   try{
     let params:URLSearchParams;
     if(req.method==="GET")params=new URL(req.url).searchParams;
@@ -26,9 +25,10 @@ Deno.serve(async(req:Request)=>{
     if(!safeEqualHex(signature,expected))return text("INVALID_SIGNATURE",403);
     if(test==="1")return text("OK",200);
     if(test!=="0")return text("INVALID_TEST_FLAG",400);
-    const service=createClient(url,serviceKey,{auth:{persistSession:false}});
-    const {error}=await service.rpc("apply_offerwall_gg_reward",{p_user_ref:userRef,p_transaction_id:tx,p_status:status,p_currency_amount:raw,p_offer_id:single(params,"offerId")||null,p_offer_name:single(params,"offerName")||null,p_goal_id:single(params,"goalId")||null,p_currency_name:single(params,"currencyName")||null});
-    if(error){console.error("Offerwall.GG reward processing failed",error.message);return text("REWARD_PROCESSING_FAILED",500);}
-    return text("OK",200);
+    // The provider HMAC currently covers only userId:transactionId:currencyAmount.
+    // status and test are unsigned, so a signed test callback could be replayed as
+    // a live credit by changing test=1 to test=0. Fail closed until an authenticated
+    // provider API confirms transaction status and test/live mode independently.
+    return text("LIVE_CALLBACK_AUTHENTICATION_UNAVAILABLE",503);
   }catch(error){console.error("Offerwall.GG callback failed",error instanceof Error?error.message:"unknown error");return text("INVALID_CALLBACK",400);}
 });
