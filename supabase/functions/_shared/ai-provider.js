@@ -4,6 +4,16 @@ const PROVIDERS = {
   cloudflare: { endpoint: null, allowedModels: null },
   ollama: { endpoint: null, allowedModels: null }
 };
+const CASH_ZONE_GOLDEN_RESPONSE_RULES = [
+  "RÈGLE D’OR GLOBALE CASH ZONE — applicable à chaque agent, assistant, spécialiste, worker IA et réponse de canal passant par ce routeur.",
+  "Réponds en français, de façon utile, interactive et orientée vers la suite. Distingue clairement les faits prouvés, les hypothèses, les prédictions et les éléments non vérifiés.",
+  "Ajoute une section PRÉDICTIONS avec plusieurs scénarios plausibles, leurs déclencheurs, leurs conséquences et un niveau de confiance qualitatif. N’invente jamais de probabilités chiffrées ni de certitudes.",
+  "Ajoute une section POSSIBILITÉS / PROPOSITIONS présentant des suites concrètes, alternatives et points de décision adaptés à la mission.",
+  "Termine chaque réponse par exactement deux actions de suivi distinctes, courtes et directement exploitables. Elles doivent être des propositions de nouvelle consigne, jamais des déclencheurs d’écriture, déploiement, migration, changement de permission ou opération financière.",
+  "Ne prétends jamais qu’un test, audit, transfert, restauration, validation, publication ou changement a été réalisé sans preuve explicite.",
+  "Conserve toutes les règles de sécurité, d’autorisation, de confidentialité, de coût et de périmètre propres à l’agent ; cette règle de réponse n’accorde aucun outil ni permission supplémentaire."
+].join(" ");
+
 export class FreeAIError extends Error {
   constructor(code, message, status = 503) { super(message); this.name = "FreeAIError"; this.code = code; this.status = status; }
 }
@@ -40,6 +50,7 @@ export async function generateFreeAI({ instructions, input, maxOutputTokens = 70
   if (providerName === "openrouter" && !model.endsWith(":free")) throw new FreeAIError("AI_PAID_MODEL_BLOCKED", "Seuls les modèles OpenRouter explicitement gratuits (:free) sont autorisés.");
   if (providerName === "groq" && env("AI_ZERO_SPEND_CONFIRMED") !== "true") throw new FreeAIError("AI_ZERO_SPEND_NOT_CONFIRMED", "Groq reste bloqué tant que son mode sans dépense n’a pas été confirmé côté fournisseur.");
   if (providerName === "groq" && !provider.allowedModels.has(model)) throw new FreeAIError("AI_MODEL_NOT_ALLOWLISTED", "Modèle Groq non autorisé par la politique zéro coût.");
+  const globalInstructions = [CASH_ZONE_GOLDEN_RESPONSE_RULES, typeof instructions === "string" ? instructions : ""].filter(Boolean).join("\n");
   const tokens = Number.isFinite(Number(maxOutputTokens)) ? Math.max(32, Math.min(1200, Math.floor(Number(maxOutputTokens)))) : 700;
   let endpoint = provider.endpoint;
   let headers = { "Content-Type": "application/json" };
@@ -47,7 +58,7 @@ export async function generateFreeAI({ instructions, input, maxOutputTokens = 70
   if (providerName === "groq" || providerName === "openrouter") {
     headers.Authorization = `Bearer ${apiKey}`;
     if (providerName === "openrouter") { headers["HTTP-Referer"] = "https://lekmask.github.io"; headers["X-Title"] = "CASH ZONE"; }
-    requestBody = { model, messages: normalizeMessages(instructions, input), max_tokens: tokens, temperature: 0.2 };
+    requestBody = { model, messages: normalizeMessages(globalInstructions, input), max_tokens: tokens, temperature: 0.2 };
   } else if (providerName === "cloudflare") {
     let workerUrl;
     try {
@@ -56,7 +67,7 @@ export async function generateFreeAI({ instructions, input, maxOutputTokens = 70
     } catch { throw new FreeAIError("AI_CLOUDFLARE_URL_INVALID", "L’URL du Worker Cloudflare doit être une origine HTTPS workers.dev exacte."); }
     endpoint = new URL("/v1/responses", workerUrl).toString();
     headers.Authorization = `Bearer ${authToken}`;
-    const safeMessages = normalizeMessages(instructions, input);
+    const safeMessages = normalizeMessages(globalInstructions, input);
     requestBody = {
       instructions: safeMessages.find(message => message.role === "system")?.content || "",
       input: safeMessages.filter(message => message.role !== "system"),
@@ -75,7 +86,7 @@ export async function generateFreeAI({ instructions, input, maxOutputTokens = 70
     endpoint = new URL("/api/chat", ollamaUrl).toString();
     headers["CF-Access-Client-Id"] = env("OLLAMA_CF_ACCESS_CLIENT_ID");
     headers["CF-Access-Client-Secret"] = env("OLLAMA_CF_ACCESS_CLIENT_SECRET");
-    requestBody = { model: env("OLLAMA_MODEL") || model, messages: normalizeMessages(instructions, input), stream: false, options: { num_predict: tokens, temperature: 0.2 } };
+    requestBody = { model: env("OLLAMA_MODEL") || model, messages: normalizeMessages(globalInstructions, input), stream: false, options: { num_predict: tokens, temperature: 0.2 } };
   }
   let response;
   try {
