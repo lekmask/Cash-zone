@@ -60,7 +60,13 @@ Do not put the Supabase service-role key in Cloudflare. It stays inside Supabase
 
 The Worker performs one small signed HTTPS request every 15 minutes. This design does not use Workers AI. Cloudflare free-plan quotas and Supabase Edge Function quotas still apply and can change; verify the current account plan before enabling the trigger. AI calls are blocked unless the selected provider is explicitly in its free mode, but free-provider quotas and availability are not guaranteed.
 
-## Tests
+## Protocol v2 and tests
+
+The Worker and Edge Function must use the same HMAC-SHA256 v2 canonical message:
+
+`v2\\nPOST\\n/functions/v1/owner-agent-scheduler\\n<timestamp_ms>\\n<invocation_uuid>\\n<sha256(raw_body)>`
+
+The signature is unpadded base64url (32-byte digest), timestamp tolerance is 120 seconds, the invocation ID is an RFC 4122 v4 UUID, and the raw UTF-8 body is limited to 2 KiB. Requests are HTTPS-only and target the exact Edge Function path. The v1 `timestamp.requestId.body` signature is rejected.
 
 From the repository root:
 
@@ -68,5 +74,7 @@ From the repository root:
 npm run test:owner-scheduler
 npm run test:owner-scheduler-policy
 ```
+
+The suite covers HMAC v2/tampering/legacy rejection, a mocked Cron delivery, duplicate invocation IDs, concurrent claim simulation, expired lease recovery, stale-worker finalization rejection, and a rollback simulation. The concurrency/lease/rollback cases use a deterministic in-memory harness plus source-policy assertions; they do not replace integration tests against PostgreSQL RPCs in a disposable staging database.
 
 The scheduler is intentionally not deployed or enabled by this PR. A human must configure the two matching secrets and enable the server gate after review.
