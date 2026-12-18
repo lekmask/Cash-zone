@@ -22,3 +22,24 @@ assert.ok(workflow.includes('rm -f "$archive" roles.sql schema.sql data.sql mani
 assert.ok(guide.includes("Storage"), "Restore guide must state Storage objects are separate");
 assert.ok(guide.includes("0,01344 USD/heure"), "Guide must disclose Supabase branch hourly cost");
 console.log("Encrypted off-site backup policy checks passed.");
+
+const blompWorkflow = await readFile(".github/workflows/supabase-blomp-backup.yml", "utf8");
+for (const required of [
+  'cron: "47 3 * * *"',
+  "github.ref == 'refs/heads/main'",
+  "vars.BLOMP_BACKUP_ENABLED == 'true'",
+  "age --recipient",
+  "aws s3 cp",
+  "BLOMP_BACKUP_SECRET_ACCESS_KEY",
+  "BLOMP_S3_ENDPOINT",
+  "force-path-style"
+]) {
+  if (required === "force-path-style") {
+    assert.ok(blompWorkflow.includes("addressing_style path"), "Blomp backup must use path-style S3 addressing");
+  } else {
+    assert.ok(blompWorkflow.includes(required), `Blomp backup workflow missing: ${required}`);
+  }
+}
+assert.ok(!/pull_request:/m.test(blompWorkflow), "Blomp backup must never run on untrusted pull requests");
+assert.ok(!/echo[^\\n]*(?:\\$CZ_BACKUP_DATABASE_URL|\\$\\{CZ_BACKUP_DATABASE_URL\\}|\\$BLOMP_BACKUP_SECRET_ACCESS_KEY|\\$\\{BLOMP_BACKUP_SECRET_ACCESS_KEY\\})|set -x/m.test(blompWorkflow), "Blomp backup secrets must never be printed or traced");
+assert.ok(blompWorkflow.includes('rm -f "$archive" roles.sql schema.sql data.sql manifest.txt'), "Plaintext Blomp backup dumps must be removed after encryption");
