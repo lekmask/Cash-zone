@@ -3,7 +3,7 @@
 -- These assertions intentionally preserve backend-only tables without public policies.
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(11);
+select extensions.plan(14);
 
 select extensions.ok(
   not exists (
@@ -16,32 +16,8 @@ select extensions.ok(
       'private_chat_usage',
       'telegram_accounts'
     ]) expected(table_name)
-    where not exists (
-      select 1
-      from pg_class c
-      join pg_namespace n on n.oid=c.relnamespace
-      where n.nspname='public'
-        and c.relname=expected.table_name
-        and c.relkind='r'
-        and c.relrowsecurity
-    )
-  ),
-  'all six backend-only tables exist with RLS enabled'
-);
-
-select extensions.ok(
-  not exists (
-    select 1
-    from unnest(array[
-      'ayet_reward_events',
-      'integration_admin_audit',
-      'integration_admin_operations',
-      'prediction_agent_usage',
-      'private_chat_usage',
-      'telegram_accounts'
-    ]) expected(table_name)
-    join pg_class c on c.relname=expected.table_name
-    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name
     join pg_policy pol on pol.polrelid=c.oid
   ),
   'backend-only tables do not receive accidental client policies'
@@ -58,8 +34,8 @@ select extensions.ok(
       'private_chat_usage',
       'telegram_accounts'
     ]) expected(table_name)
-    join pg_class c on c.relname=expected.table_name
-    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name
     where has_table_privilege('authenticated',c.oid,'SELECT')
        or has_table_privilege('authenticated',c.oid,'INSERT')
        or has_table_privilege('authenticated',c.oid,'UPDATE')
@@ -83,8 +59,8 @@ select extensions.ok(
       'private_chat_usage',
       'telegram_accounts'
     ]) expected(table_name)
-    join pg_class c on c.relname=expected.table_name
-    join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name
     where not has_table_privilege('service_role',c.oid,'SELECT')
        or not has_table_privilege('service_role',c.oid,'INSERT')
        or not has_table_privilege('service_role',c.oid,'UPDATE')
@@ -185,6 +161,137 @@ select extensions.ok(
        or not has_function_privilege('service_role',to_regprocedure(signature),'EXECUTE')
   ),
   'server-only reward and commission RPCs remain restricted to service_role'
+);
+
+select extensions.diag(
+  'backend-only tables missing from public: ' || coalesce((
+    select string_agg(expected.table_name, ', ' order by expected.table_name)
+    from unnest(array[
+      'ai_agent_assistant_links','ai_agent_permission_grants','ai_agent_registry',
+      'ai_memory_audit','ai_memory_records','ai_permission_audit','ai_permission_catalog',
+      'ayet_reward_events','integration_admin_audit','integration_admin_operations',
+      'memory_storage_accounts','memory_storage_accounts_audit','memory_storage_audit',
+      'memory_storage_objects','memory_storage_routes','memory_storage_settings',
+      'owner_account_members','owner_agent_resource_locks','owner_agent_specialists',
+      'owner_architecture_config_revisions','owner_architecture_configs',
+      'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
+      'private_chat_usage','telegram_accounts','user_assistant_usage'
+    ]) expected(table_name)
+    left join pg_namespace n on n.nspname='public'
+    left join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name
+    where c.oid is null or n.oid is null
+  ), 'none')
+);
+select extensions.diag(
+  'backend-only tables with RLS disabled or wrong relkind: ' || coalesce((
+    select string_agg(expected.table_name || ':' || coalesce(c.relkind::text,'missing') || ':rls=' || coalesce(c.relrowsecurity::text,'missing'), ', ' order by expected.table_name)
+    from unnest(array[
+      'ai_agent_assistant_links','ai_agent_permission_grants','ai_agent_registry',
+      'ai_memory_audit','ai_memory_records','ai_permission_audit','ai_permission_catalog',
+      'ayet_reward_events','integration_admin_audit','integration_admin_operations',
+      'memory_storage_accounts','memory_storage_accounts_audit','memory_storage_audit',
+      'memory_storage_objects','memory_storage_routes','memory_storage_settings',
+      'owner_account_members','owner_agent_resource_locks','owner_agent_specialists',
+      'owner_architecture_config_revisions','owner_architecture_configs',
+      'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
+      'private_chat_usage','telegram_accounts','user_assistant_usage'
+    ]) expected(table_name)
+    left join pg_namespace n on n.nspname='public'
+    left join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name
+    where c.oid is not null and (n.oid is null or c.relkind<>'r' or not c.relrowsecurity)
+  ), 'none')
+);
+
+
+select extensions.ok(
+  not exists (
+    select 1
+    from unnest(array[
+      'ai_agent_assistant_links','ai_agent_permission_grants','ai_agent_registry',
+      'ai_memory_audit','ai_memory_records','ai_permission_audit','ai_permission_catalog',
+      'ayet_reward_events','integration_admin_audit','integration_admin_operations',
+      'memory_storage_accounts','memory_storage_accounts_audit','memory_storage_audit',
+      'memory_storage_objects','memory_storage_routes','memory_storage_settings',
+      'owner_account_members','owner_agent_resource_locks','owner_agent_specialists',
+      'owner_architecture_config_revisions','owner_architecture_configs',
+      'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
+      'private_chat_usage','telegram_accounts','user_assistant_usage'
+    ]) expected(table_name)
+    left join pg_namespace n on n.nspname='public'
+    left join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name and c.relkind='r'
+    where c.oid is null or n.oid is null or not c.relrowsecurity
+  ),
+  'all 27 backend-only tables exist in public with RLS enabled'
+);
+
+select extensions.ok(
+  not exists (
+    select 1
+    from unnest(array[
+      'ai_agent_assistant_links','ai_agent_permission_grants','ai_agent_registry',
+      'ai_memory_audit','ai_memory_records','ai_permission_audit','ai_permission_catalog',
+      'ayet_reward_events','integration_admin_audit','integration_admin_operations',
+      'memory_storage_accounts','memory_storage_accounts_audit','memory_storage_audit',
+      'memory_storage_objects','memory_storage_routes','memory_storage_settings',
+      'owner_account_members','owner_agent_resource_locks','owner_agent_specialists',
+      'owner_architecture_config_revisions','owner_architecture_configs',
+      'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
+      'private_chat_usage','telegram_accounts','user_assistant_usage'
+    ]) expected(table_name)
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name and c.relkind='r'
+    join pg_policy pol on pol.polrelid=c.oid
+  ),
+  'the 27 backend-only tables have no client RLS policies'
+);
+
+select extensions.ok(
+  not exists (
+    select 1
+    from unnest(array[
+      'ai_agent_assistant_links','ai_agent_permission_grants','ai_agent_registry',
+      'ai_memory_audit','ai_memory_records','ai_permission_audit','ai_permission_catalog',
+      'ayet_reward_events','integration_admin_audit','integration_admin_operations',
+      'memory_storage_accounts','memory_storage_accounts_audit','memory_storage_audit',
+      'memory_storage_objects','memory_storage_routes','memory_storage_settings',
+      'owner_account_members','owner_agent_resource_locks','owner_agent_specialists',
+      'owner_architecture_config_revisions','owner_architecture_configs',
+      'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
+      'private_chat_usage','telegram_accounts','user_assistant_usage'
+    ]) expected(table_name)
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name and c.relkind='r'
+    where has_table_privilege('anon',c.oid,'SELECT')
+       or has_table_privilege('anon',c.oid,'INSERT')
+       or has_table_privilege('anon',c.oid,'UPDATE')
+       or has_table_privilege('anon',c.oid,'DELETE')
+       or has_table_privilege('authenticated',c.oid,'SELECT')
+       or has_table_privilege('authenticated',c.oid,'INSERT')
+       or has_table_privilege('authenticated',c.oid,'UPDATE')
+       or has_table_privilege('authenticated',c.oid,'DELETE')
+  ),
+  'anon and authenticated have no direct DML or SELECT grants on the 27 tables'
+);
+
+select extensions.ok(
+  not exists (
+    select 1
+    from unnest(array[
+      'ai_agent_assistant_links','ai_agent_permission_grants','ai_agent_registry',
+      'ai_memory_audit','ai_memory_records','ai_permission_audit','ai_permission_catalog',
+      'ayet_reward_events','integration_admin_audit','integration_admin_operations',
+      'memory_storage_accounts','memory_storage_accounts_audit','memory_storage_audit',
+      'memory_storage_objects','memory_storage_routes','memory_storage_settings',
+      'owner_account_members','owner_agent_resource_locks','owner_agent_specialists',
+      'owner_architecture_config_revisions','owner_architecture_configs',
+      'owner_architecture_snapshots','owner_telegram_links','prediction_agent_usage',
+      'private_chat_usage','telegram_accounts','user_assistant_usage'
+    ]) expected(table_name)
+    join pg_namespace n on n.nspname='public'
+    join pg_class c on c.relnamespace=n.oid and c.relname=expected.table_name and c.relkind='r'
+    where not has_table_privilege('service_role',c.oid,'SELECT')
+  ),
+  'service_role retains SELECT access to all 27 backend-only tables'
 );
 
 select * from extensions.finish();
