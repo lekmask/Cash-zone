@@ -120,10 +120,13 @@
 .om-dashboard-card>svg:last-child{flex:0 0 auto;color:var(--om-green)}
 @media(max-width:760px){.om-dashboard-hub{padding:14px}.om-dashboard-hub-heading{flex-direction:column}.om-dashboard-hub-heading h2{font-size:19px}.om-dashboard-grid{grid-template-columns:1fr}}
 
-.om-chat-quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.18)}
-.om-chat-quick-actions button{min-height:34px;border:1px solid rgba(245,197,66,.35);border-radius:9px;padding:6px 9px;background:rgba(245,197,66,.08);color:#f5d77b;font:inherit;font-size:10px;font-weight:750;cursor:pointer}
-.om-chat-quick-actions button:disabled{opacity:.5;cursor:wait}
-@media(max-width:620px){.om-chat-quick-actions{grid-template-columns:1fr}.om-chat-quick-actions button{width:100%;text-align:left}}
+.om-chat-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(148,163,184,.22)}
+.om-chat-quick-actions button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:48px;border:1px solid rgba(180,245,107,.58);border-radius:11px;padding:10px 12px;background:linear-gradient(135deg,rgba(180,245,107,.17),rgba(180,245,107,.07));color:#d9ffad;font:inherit;font-size:12px;font-weight:800;line-height:1.35;text-align:center;overflow-wrap:anywhere;white-space:normal;cursor:pointer;touch-action:manipulation;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+.om-chat-quick-actions button:nth-child(2){border-color:rgba(245,197,66,.62);background:linear-gradient(135deg,rgba(245,197,66,.19),rgba(245,197,66,.07));color:#ffe49a}
+.om-chat-quick-actions button:hover{transform:translateY(-1px);filter:brightness(1.12)}
+.om-chat-quick-actions button:focus-visible{outline:3px solid rgba(180,245,107,.72);outline-offset:3px}
+.om-chat-quick-actions button:disabled{opacity:.5;cursor:wait;transform:none}
+@media(max-width:620px){.om-chat-quick-actions{grid-template-columns:minmax(0,1fr);gap:8px}.om-chat-quick-actions button{width:100%;min-height:50px;padding:12px 14px;font-size:13px;text-align:center}}
 
 
 /* OWNER Studio — information architecture and touch-first layout. */

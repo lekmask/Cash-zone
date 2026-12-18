@@ -6,6 +6,7 @@ import {
   Search, Sparkles, Terminal, Workflow, X
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import { parseForemanMessage } from "./foreman-message.js";
 import "./owner-studio.css";
 import "./cash-zone-experience-refresh.css";
 
@@ -28,6 +29,7 @@ const NAV = [
 ];
 
 const OWNER_SECTIONS = new Set(["Vue générale", "Tableaux de bord", "Équipes IA", "Contremaître", "Tâches", "Services", "Sécurité", "Assistant OWNER"]);
+
 const OWNER_DASHBOARDS = [
   { id: "business", label: "Console métier", description: "Missions, membres, portefeuilles, retraits et bonus OWNER", page: "Espace OWNER", icon: LayoutDashboard },
   { id: "manager", label: "Manager avancé", description: "Vue générale du poste de pilotage et des équipes", section: "Vue générale", icon: Crown },
@@ -819,16 +821,17 @@ export default function OwnerStudio() {
               <div className="om-chat-quick-actions">
                 <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")} disabled={!chatConversationId||chatBusy}>Continuer</button>
                 <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")} disabled={!chatConversationId||chatBusy}>Appliquer la solution</button>
-                <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")} disabled={!chatConversationId||chatBusy}>Autre solution</button>
               </div>
             </div>}
-            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}
-              {item.role==="assistant"&&index===chat.length-1&&!chatBusy&&<div className="om-chat-quick-actions">
-                <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")}>Continuer</button>
-                <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")}>Appliquer la solution</button>
-                <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")}>Autre solution</button>
-              </div>}
-            </article>)}
+            {chat.map((item,index)=>{
+              const parsed = item.role === "assistant" ? parseForemanMessage(item.text) : { text: item.text, actions: [] };
+              const actions = parsed.actions.length ? parsed.actions : item.role === "assistant" ? FOREMAN_FALLBACK_ACTIONS : [];
+              return <article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{parsed.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}
+                {item.role==="assistant"&&<div className="om-chat-quick-actions">
+                  {actions.slice(0,2).map((action,actionIndex)=><button type="button" key={action.number||actionIndex} disabled={chatBusy} onClick={()=>sendToAgent(null,action.prompt)}>{action.label}</button>)}
+                </div>}
+              </article>;
+            })}
             {chatBusy&&<p className="om-muted">Les équipes analysent en parallèle et consolident leurs rapports…</p>}
           </div>
           {chatError&&<p className="om-error" role="alert">{chatError}</p>}
