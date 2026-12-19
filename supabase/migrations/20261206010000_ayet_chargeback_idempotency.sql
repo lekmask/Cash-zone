@@ -101,10 +101,6 @@ begin
       then substring(p_transaction_id from 3)
     else p_transaction_id
   end;
-  if p_callback_type = 'chargeback' and length(v_original_transaction_id) < 8 then
-    raise exception 'Invalid original conversion transaction id';
-  end if;
-
   if p_callback_type = 'conversion' then
     v_remaining := v_amount;
     -- Recover earlier chargebacks before crediting new spendable points.
