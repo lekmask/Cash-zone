@@ -136,7 +136,7 @@ select public.apply_ayet_reward('ayet-test-tx-0003',(select id from ayet_chargeb
   'offerwall','conversion',5,0.10,'slot-test','Recovery one','{}'::jsonb);
 select extensions.ok(
   (select balance=0 from public.wallets where user_id=(select id from ayet_chargeback_test_users where label='user-a') and wallet_type='FREE')
-  and (select recovery_due=3 and recovered_amount=5 from public.ayet_reward_events where transaction_id='ayet-test-tx-0002' and callback_type='chargeback'),
+  and (select recovery_due=3 and recovered_amount=5 from public.ayet_reward_events where transaction_id='r-ayet-test-tx-0002' and callback_type='chargeback'),
   'the next reward is applied to outstanding chargeback debt before becoming spendable'
 );
 
@@ -144,7 +144,7 @@ select public.apply_ayet_reward('ayet-test-tx-0004',(select id from ayet_chargeb
   'offerwall','conversion',4,0.10,'slot-test','Recovery two','{}'::jsonb);
 select extensions.ok(
   (select balance=1 from public.wallets where user_id=(select id from ayet_chargeback_test_users where label='user-a') and wallet_type='FREE')
-  and (select recovery_due=0 and recovered_amount=8 from public.ayet_reward_events where transaction_id='ayet-test-tx-0002' and callback_type='chargeback'),
+  and (select recovery_due=0 and recovered_amount=8 from public.ayet_reward_events where transaction_id='r-ayet-test-tx-0002' and callback_type='chargeback'),
   'remaining chargeback debt is fully recovered before the surplus reward is credited'
 );
 
