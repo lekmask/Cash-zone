@@ -57,6 +57,11 @@ L'advisor rapporte 30 tables avec RLS activée et aucune politique. Un contrôle
 
 Lecture des seules métadonnées Supabase : `memory_storage_accounts` = 0, `memory_storage_routes` = 0 et `memory_storage_objects` = 0. Aucun compte de stockage Blomp, routage de namespace ou objet mémoire n'est actuellement enregistré dans ce projet. La connexion FTP/SFTP/Blomp et la synchronisation des deux iPhone ne sont donc pas démontrées. Aucun secret Vault n'a été lu et aucune connexion ou écriture n'a été tentée.
 
+
+## Agents et scheduler — état réel
+
+Le registre contient 4 agents `ACTIVE` (CI runner, PR reviewer, release validator, security sentinel), tous avec des profils de permissions en lecture seule. Il contient également 50 agents `CONFIGURED`, 1 `PLANNED` désactivé et 2 `PLANNED` activés. La table des tâches contient 1 tâche `REQUESTED`, mais `owner_agent_runtime_runs` est vide et `owner_agent_scheduler_runs` contient 0 exécution. Le statut `ACTIVE` du registre ne prouve donc pas qu'un worker autonome traite réellement les tâches. Le scheduler et le dispatcher effectifs restent à démontrer.
+
 ## Critères de clôture
 
 1. Replay local complet des migrations sur une base jetable.
