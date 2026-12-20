@@ -15,6 +15,11 @@ Dans le schéma `public` :
 
 Les 35 signalées par Advisor ne représentent donc pas toutes les fonctions SECURITY DEFINER, mais celles accessibles au rôle authenticated.
 
+Dernier contrôle Supabase Security Advisor :
+- aucun finding critique ;
+- deux familles d'avertissements : protection contre les mots de passe compromis désactivée, et 35 fonctions SECURITY DEFINER exécutables par authenticated.
+La seconde famille correspond aux RPC recensées ici ; elle ne prouve pas à elle seule une faille d'autorisation. La protection des mots de passe compromis reste un réglage Auth à traiter séparément, sans changement de configuration effectué pendant cet audit.
+
 ## Les 16 RPC ciblées AAL2
 
 Les 16 signatures de `20261204170000_owner_rpc_require_aal2.sql` existent en production. 14 sont exécutables par authenticated ; `approve_mission` et `record_referral_commission` ne le sont pas.
