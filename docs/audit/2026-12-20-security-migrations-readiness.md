@@ -52,6 +52,11 @@ L'advisor rapporte 30 tables avec RLS activée et aucune politique. Un contrôle
 - Les search_path des fonctions SECURITY DEFINER sont globalement explicités ; certaines utilisent le search_path vide, d'autres `pg_catalog, public, auth, pg_temp`.
 - Aucun changement de solde, retrait, migration distante ou déploiement de production n'a été effectué.
 
+
+## Memory Cloud / Blomp — état réel
+
+Lecture des seules métadonnées Supabase : `memory_storage_accounts` = 0, `memory_storage_routes` = 0 et `memory_storage_objects` = 0. Aucun compte de stockage Blomp, routage de namespace ou objet mémoire n'est actuellement enregistré dans ce projet. La connexion FTP/SFTP/Blomp et la synchronisation des deux iPhone ne sont donc pas démontrées. Aucun secret Vault n'a été lu et aucune connexion ou écriture n'a été tentée.
+
 ## Critères de clôture
 
 1. Replay local complet des migrations sur une base jetable.
