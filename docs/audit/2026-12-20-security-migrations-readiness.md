@@ -55,7 +55,7 @@ L'advisor rapporte 30 tables avec RLS activée et aucune politique. Un contrôle
 
 ## Memory Cloud / Blomp — état réel
 
-Lecture des seules métadonnées Supabase : `memory_storage_accounts` = 0, `memory_storage_routes` = 0 et `memory_storage_objects` = 0. Aucun compte de stockage Blomp, routage de namespace ou objet mémoire n'est actuellement enregistré dans ce projet. La connexion FTP/SFTP/Blomp et la synchronisation des deux iPhone ne sont donc pas démontrées. Aucun secret Vault n'a été lu et aucune connexion ou écriture n'a été tentée.
+Lecture des seules métadonnées Supabase : `memory_storage_accounts` = 0, `memory_storage_routes` = 0 et `memory_storage_objects` = 0. Aucun compte de stockage Blomp, routage de namespace ou objet mémoire n'est actuellement enregistré dans ce projet. `memory_storage_settings` contient également 0 ligne et aucun round-trip n'est daté ; les écritures mémoire et IA ne sont donc pas activées. La connexion FTP/SFTP/Blomp et la synchronisation des deux iPhone ne sont pas démontrées. Aucun secret Vault n'a été lu et aucune connexion ou écriture n'a été tentée.
 
 
 ## Agents et scheduler — état réel
