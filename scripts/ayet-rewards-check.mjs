@@ -34,6 +34,9 @@ for (const token of [
   "recovery_due = greatest(0, abs(amount) - abs(wallet_delta))",
   "recovered_amount",
   "Original conversion not found",
+  "left(p_transaction_id, 2) = 'r-'",
+  "substring(p_transaction_id from 3)",
+  "where transaction_id = v_original_transaction_id",
   "v_credit.user_id <> p_user_id",
   "least(v_wallet.balance, abs(v_amount))",
 ]) assert.ok(chargebackMigration.includes(token), `Missing AYET chargeback safeguard: ${token}`);
