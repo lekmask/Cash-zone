@@ -124,6 +124,9 @@ export default function OwnerStudio() {
   const [chatConversationId, setChatConversationId] = useState(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatPrompt, setChatPrompt] = useState("");
+  const [chatResponseStyle, setChatResponseStyle] = useState("balanced");
+  const [chatPromptMode, setChatPromptMode] = useState("general");
+  const [chatThreadDepth, setChatThreadDepth] = useState("recent");
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
   const [notice, setNotice] = useState("");
@@ -477,6 +480,16 @@ export default function OwnerStudio() {
 
 
 
+  const prepareTaskFromChat = (assistantText) => {
+    const prompt = String(assistantText || "").trim().slice(0, 5000);
+    if (!prompt) return;
+    setTaskTitle("Suite du fil Contremaître");
+    setTaskPrompt(prompt);
+    setTaskCategory("GENERAL");
+    setSection("Tâches");
+    setNotice("Brouillon de tâche préparé depuis le fil. Vérifie-le puis confirme son envoi.");
+  };
+
   const sendToAgent = async (event, suggestedText = null) => {
     event?.preventDefault?.();
     const message = String(suggestedText ?? chatPrompt).trim();
@@ -497,7 +510,12 @@ export default function OwnerStudio() {
           message,
           trigger_source: "owner_action",
           conversation_id: chatConversationId,
-          request_id: requestId
+          request_id: requestId,
+          chat_settings: {
+            responseStyle: chatResponseStyle,
+            promptMode: chatPromptMode,
+            threadDepth: chatThreadDepth
+          }
         }
       });
       if (error) {
@@ -516,14 +534,17 @@ export default function OwnerStudio() {
         .order("created_at", { ascending: true })
         .limit(100);
       if (historyError) throw historyError;
-      setChat((rows || []).map(row => ({
+      const refreshedChat = (rows || []).map(row => ({
         id: row.id,
         request_id: row.request_id,
         role: row.role,
         text: row.content,
         created_at: row.created_at,
-        ...(row.role === "assistant" && row.request_id === requestId ? { hierarchy: data?.hierarchy } : {})
-      })));
+        ...(row.role === "assistant" && row.request_id === requestId
+          ? { hierarchy: data?.hierarchy, archive_status: data?.archive_status || "pending" }
+          : {})
+      }));
+      setChat(refreshedChat);
     } catch (error) {
       setChat(previous);
       setChatPrompt(message);
@@ -814,6 +835,23 @@ export default function OwnerStudio() {
         <div className="om-section-intro"><div><span className="om-eyebrow">AI COMMAND DESK</span><h2>Parler au contremaître</h2><p>Une demande est distribuée aux cinq responsables et aux dix sous-agents, puis consolidée par le contremaître si la fonction serveur est activée.</p></div></div>
         <section className="om-panel om-chat">
           <div className="om-chat-head"><span><Bot size={20}/></span><div><b>Contremaître OWNER</b><small>5 équipes · 10 sous-agents · consultation parallèle</small></div><span className="om-pill pending">Lecture seule</span></div>
+          <div className="om-chat-settings" aria-label="Paramètres du chat OWNER">
+            <label>Réponse
+              <select value={chatResponseStyle} onChange={event=>setChatResponseStyle(event.target.value)} disabled={chatBusy}>
+                <option value="concise">Synthétique</option><option value="balanced">Équilibrée</option><option value="detailed">Détaillée</option>
+              </select>
+            </label>
+            <label>Prompt
+              <select value={chatPromptMode} onChange={event=>setChatPromptMode(event.target.value)} disabled={chatBusy}>
+                <option value="general">Général</option><option value="audit">Audit / preuves</option><option value="implementation">Plan d’exécution</option>
+              </select>
+            </label>
+            <label>Fil
+              <select value={chatThreadDepth} onChange={event=>setChatThreadDepth(event.target.value)} disabled={chatBusy}>
+                <option value="recent">10 derniers messages</option><option value="extended">30 derniers messages</option>
+              </select>
+            </label>
+          </div>
           <div className="om-chat-body">{chatLoading&&<p className="om-muted">Chargement de la discussion synchronisée…</p>}
             {chat.length===0&&!chatLoading&&<div className="om-chat-empty"><Sparkles size={25}/><b>Quelle mission doit-on organiser ?</b><p>Demande un audit, une correction proposée, un plan de test ou une revue d'architecture.</p>
               <div className="om-chat-quick-actions">
@@ -822,11 +860,11 @@ export default function OwnerStudio() {
                 <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")} disabled={!chatConversationId||chatBusy}>Autre solution</button>
               </div>
             </div>}
-            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}
+            {chat.map((item,index)=><article className={item.role} key={item.id||index}><small>{item.role==="user"?"OWNER":"CONTREMAÎTRE"}</small><p>{item.text}</p>{item.hierarchy&&<small>{item.hierarchy.completedSubagents}/{item.hierarchy.totalSubagents} sous-agents ont répondu</small>}{item.archive_status&&<small>Archive Blomp : {item.archive_status==="archived"?"archivée": "en attente de validation du stockage"}</small>}
               {item.role==="assistant"&&index===chat.length-1&&!chatBusy&&<div className="om-chat-quick-actions">
                 <button type="button" onClick={()=>sendToAgent(null,"Continuons sur le sujet actuel. Développe la suite de ta réponse.")}>Continuer</button>
                 <button type="button" onClick={()=>sendToAgent(null,"Prépare l’application de la solution proposée. Explique les étapes et demande une validation OWNER explicite avant toute action sensible ou irréversible.")}>Appliquer la solution</button>
-                <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")}>Autre solution</button>
+                <button type="button" onClick={()=>sendToAgent(null,"Propose-moi une autre solution, avec ses avantages et ses limites.")}>Autre solution</button><button type="button" onClick={()=>prepareTaskFromChat(item.text)}>Préparer une tâche</button>
               </div>}
             </article>)}
             {chatBusy&&<p className="om-muted">Les équipes analysent en parallèle et consolident leurs rapports…</p>}
