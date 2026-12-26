@@ -1,4 +1,5 @@
-const MODEL = "@cf/zai-org/glm-4.7-flash";
+// Open-weight Qwen3.8-27B (Apache-2.0 weights); inference is hosted by Cloudflare Workers AI.
+const MODEL = "@cf/qwen/qwen3.8-27b";
 const ALLOWED_ORIGINS = new Set([
   "https://lekmask.github.io",
   "https://cash-zone.krs93bangbang.workers.dev"
