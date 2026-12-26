@@ -976,6 +976,8 @@ export default function App() {
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState("");
   const sessionRef = useRef(null);
+  const withdrawalInFlightRef = useRef(false);
+  const [withdrawalBusy, setWithdrawalBusy] = useState(false);
   const [missionCompletions, setMissionCompletions] = useState([]);
   const [missionFilter, setMissionFilter] = useState("all");
   const [missionBusyId, setMissionBusyId] = useState(null);
@@ -2032,6 +2034,8 @@ export default function App() {
       setAuthOpen(true);
       return;
     }
+    if (withdrawalInFlightRef.current) return;
+
     const amount = Number(new FormData(event.currentTarget).get("amount"));
     if (!Number.isFinite(amount) || amount <= 0) {
       setNotice("Saisis un montant de retrait supérieur à zéro.");
@@ -2041,20 +2045,30 @@ export default function App() {
       setNotice("Retrait indisponible : Supabase n’est pas configuré.");
       return;
     }
-    const { error } = await callRpc("request_withdrawal", { p_amount: amount });
-    if (error) {
-      setNotice(formatBackendError(error));
-      return;
+
+    withdrawalInFlightRef.current = true;
+    setWithdrawalBusy(true);
+    try {
+      const { error } = await callRpc("request_withdrawal", { p_amount: amount });
+      if (error) {
+        setNotice(formatBackendError(error));
+        return;
+      }
+      setNotice("Demande de retrait enregistrée.");
+      await refreshBalances(session.user.id);
+      const { data, error: historyError } = await runSupabase(supabase
+        .from("withdrawals")
+        .select("*")
+        .eq("user_id", session.user.id)
+        .order("created_at", { ascending: false }));
+      if (historyError) setNotice(formatBackendError(historyError));
+      else setWithdrawals(data || []);
+    } catch (requestError) {
+      setNotice(formatBackendError(requestError));
+    } finally {
+      withdrawalInFlightRef.current = false;
+      setWithdrawalBusy(false);
     }
-    setNotice("Demande de retrait enregistrée.");
-    await refreshBalances(session.user.id);
-    const { data, error: historyError } = await runSupabase(supabase
-      .from("withdrawals")
-      .select("*")
-      .eq("user_id", session.user.id)
-      .order("created_at", { ascending: false }));
-    if (historyError) setNotice(formatBackendError(historyError));
-    else setWithdrawals(data || []);
   };
 
   const copyReferralLink = async () => {
@@ -3006,7 +3020,7 @@ export default function App() {
                 <>
                   <form onSubmit={requestWithdrawal} className="inline-form">
                     <input name="amount" type="number" min="0.000001" step="0.000001" placeholder={`Montant en ${COMPLIANCE_CONFIG.withdrawalCurrency}`} required />
-                    <button>Demander</button>
+                    <button type="submit" disabled={withdrawalBusy}>{withdrawalBusy ? "Envoi…" : "Demander"}</button>
                   </form>
                   <div className="transaction-list">
                     {withdrawals.map(withdrawal => (
