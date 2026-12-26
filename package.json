@@ -20,7 +20,7 @@
     "test:cloudflare-ai": "node --test cloudflare/cash-zone-ai-free/index.test.mjs",
     "test:free-ai": "node --test supabase/functions/_shared/ai-provider.test.mjs",
     "test:ai-policy": "node scripts/ai-provider-policy-check.mjs",
-    "test:owner-scheduler": "node --test cloudflare/cash-zone-owner-scheduler/signature.test.mjs",
+    "test:owner-scheduler": "node --test cloudflare/cash-zone-owner-scheduler/signature.test.mjs cloudflare/cash-zone-owner-scheduler/scheduler.integration.test.mjs",
     "test:owner-scheduler-policy": "node scripts/owner-scheduler-policy-check.mjs",
     "test:backup-policy": "node scripts/backup-policy-check.mjs",
     "test:owner-task-categories": "node --test scripts/owner-task-category-compatibility.test.mjs",
