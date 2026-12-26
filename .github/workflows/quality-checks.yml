@@ -117,7 +117,7 @@ jobs:
           expected_parents={entry["slug"] for entry in entries if entry["slug"] not in {"deputy-foreman"} and not entry.get("assistant_of")} | {entry["slug"] for entry in normal}
           assistant_map={entry["assistant_of"]: entry for entry in assistant_entries}
           assert set(assistant_map) == expected_parents, "Every métier and classic agent must have exactly one dedicated assistant"
-          assert len(assistant_entries) == 30 and len(assistant_map) == 30, "Expected 30 dedicated AI assistants"
+          assert len(assistant_entries) == 31 and len(assistant_map) == 31, "Expected 31 dedicated AI assistants"
           assert all(entry["supervisor_key"] == "deputy-foreman" and entry["agent_type"] == "AI_SPECIALIST" and entry["execution_mode"] == "CONSULTATIVE" for entry in assistant_entries), "Assistants must report through the deputy and remain consultative"
           all_slugs=set(slugs) | set(normal_slugs)
           assert len(all_slugs) == len(slugs) + len(normal_slugs), "AI and classic agent keys must be unique"

@@ -13,18 +13,19 @@
 - **OWNER ROOT** : autorité humaine finale.
 - **Contremaître CASH ZONE** (`owner-control-agent`) : Directeur général IA et chef de projet ; il reçoit les demandes OWNER, priorise les travaux et coordonne les spécialistes.
 - **Contremaître adjoint CASH ZONE** (`deputy-foreman`) : Directeur des opérations IA adjoint ; il seconde le Contremaître principal et lui rend compte directement.
-- **20 spécialistes IA métier** : chacun est assisté par un adjoint IA dédié et rend compte au Contremaître adjoint.
+- **24 spécialistes IA métier** : chacun est assisté par un adjoint IA dédié et rend compte au Contremaître adjoint.
 - **7 agents classiques** : chacun dispose également d’un adjoint IA dédié ; leurs rapports passent par le Contremaître adjoint.
 - **27 adjoints IA métier** : un pour chacun des 20 spécialistes IA et des 7 agents classiques ; chacun est lié explicitement à son agent principal (`assistant_of`) et superviseur direct `deputy-foreman`.
 - **Circuit de rapport** : agent principal et adjoint IA (second avis indépendant en parallèle) → Contremaître adjoint → Contremaître CASH ZONE → OWNER ROOT. Un adjoint ne prétend pas avoir relu le rapport du principal si ce contenu ne lui a pas été transmis.
 
 ## Répertoire des métiers
 
-Le manifeste contient désormais 57 rôles déclarés : 1 Contremaître principal, 1 Contremaître adjoint, 21 spécialistes IA métier (dont le Cartographe transversal), 7 agents classiques et 27 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Le manifeste relie chaque adjoint à son agent principal via `assistant_of`. La migration `20261203062651_ai_agent_assistant_links.sql` persiste ce lien dans `public.ai_agent_assistant_links` pendant la synchronisation OWNER/AAL2 ; leur `supervisor_key` pointe vers `deputy-foreman`.
+Le manifeste contient désormais 64 rôles déclarés : 1 Contremaître principal, 1 Contremaître adjoint, 24 spécialistes IA métier (dont le Cartographe transversal et l’Agent de stratégie), 7 agents classiques et 31 adjoints IA dédiés. Les adjoints IA sont des rôles configurés, pas des processus autonomes déjà déployés. Le manifeste relie chaque adjoint à son agent principal via `assistant_of`. La migration `20261203062651_ai_agent_assistant_links.sql` persiste ce lien dans `public.ai_agent_assistant_links` pendant la synchronisation OWNER/AAL2 ; leur `supervisor_key` pointe vers `deputy-foreman`.
 
 | Type | Nom métier | Spécialité | État du runtime | Mode |
 |---|---|---|---|---|
 | IA | **Architecture plateforme** | Directeur technique de plateforme | CONFIGURED | Consultatif, lecture seule |
+| IA | **Agent de stratégie CASH ZONE** | Stratégie produit, technique, priorisation, risques et feuille de route | CONFIGURED | Consultatif, lecture seule |
 | IA | **Cartographe et auditeur du système CASH ZONE** | Inventaire transversal serveur, dépôt, dépendances, PR, CI et prestataires | CONFIGURED | Consultatif, lecture seule |
 | IA | **Architecture PostgreSQL** | Architecte bases de données | CONFIGURED | Consultatif, lecture seule |
 | IA | **Sécurité Supabase et RLS** | Responsable sécurité applicative | CONFIGURED | Consultatif, lecture seule |
