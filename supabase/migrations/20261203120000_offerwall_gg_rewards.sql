@@ -10,7 +10,7 @@ revoke all on public.offerwall_gg_user_refs from public, anon, authenticated;
 grant all on public.offerwall_gg_user_refs to service_role;
 
 create or replace function public.get_offerwall_gg_user_ref()
-returns uuid language plpgsql security definer set search_path = pg_catalog, public, auth as $function$
+returns uuid language plpgsql security definer set search_path = pg_catalog, public, auth, pg_temp as $function$
 declare v_ref uuid;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
@@ -60,7 +60,7 @@ create or replace function public.apply_offerwall_gg_reward(
   p_user_ref uuid, p_transaction_id text, p_status text, p_currency_amount numeric,
   p_offer_id text default null, p_offer_name text default null, p_goal_id text default null,
   p_currency_name text default null
-) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, auth as $function$
+) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, auth, pg_temp as $function$
 declare
   v_user_id uuid; v_wallet public.wallets%rowtype; v_credit public.offerwall_gg_reward_events%rowtype;
   v_debt record; v_event_id uuid; v_inserted integer;
