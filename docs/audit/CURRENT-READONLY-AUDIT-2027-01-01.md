@@ -94,3 +94,7 @@ Tout changement ultérieur doit être isolé, testé sur une base jetable, revu,
 - Son diff applicatif est limité à deux clauses `search_path` dans la migration Offerwall.GG, ajoutant `pg_temp` en dernier. La correction est pertinente, mais les checks réussis sur ce head ne prouvent pas qu'elle est intégrable directement à `main`.
 - Décision : ne pas merger #429 telle quelle. Rebaser/reconstruire la correction sur le `main` courant dans une PR dédiée, préserver l'immuabilité des migrations déjà appliquées, rejouer toutes les migrations et assertions sur Supabase jetable, puis vérifier l'état distant avant toute migration de production.
 - Aucun changement de schéma distant, aucune migration, aucun portefeuille, solde ou transaction modifié pendant cette vérification.
+
+## Correction Offerwall reconstruite sur main — PR #433
+
+La correction des deux clauses `search_path` a été reconstruite dans la PR [#433](https://github.com/lekmask/Cash-zone/pull/433), créée depuis le SHA `c7960697fda7fe648ba5754012c3e5181410fa8a` de `main`. Elle ajoute uniquement `pg_temp` en dernier dans les deux fonctions SECURITY DEFINER de la migration Offerwall non encore présente dans l'historique Supabase distant. PR en brouillon ; CI du head exact en attente. La PR #429 reste non fusionnée et ne doit pas être utilisée comme voie d'intégration.
