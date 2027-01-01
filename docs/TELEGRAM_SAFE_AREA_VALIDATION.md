@@ -12,9 +12,17 @@ Le thème CSS utilise désormais la valeur la plus grande entre les variables Te
 - Le build et les smoke tests doivent rester verts sur la PR.
 - Aucun changement d'authentification, de bot, de session, de portefeuille ou de données n'est inclus.
 
+## Décision OWNER — bots officiels
+
+Depuis le 9 décembre 2026, OWNER confirme les deux bots CASH ZONE avec des rôles distincts :
+- @Agent_cashbot : bot principal pour les nouveaux accès ;
+- @Czfr65bot : bot de compatibilité pour préserver les parcours existants.
+
+La recette visuelle ci-dessous doit être répétée depuis chacun des deux bots. Cette décision ne signifie pas que le backend prend déjà en charge les deux tokens : le routage multi-bot reste un prérequis technique séparé.
+
 ## Recette manuelle encore requise
 
-- iPhone SE : ouverture depuis `@Czfr65bot`, barre de statut, encoche/zone supérieure, barre de navigation inférieure et clavier.
+- iPhone SE : ouverture depuis @Agent_cashbot puis @Czfr65bot, barre de statut, encoche/zone supérieure, barre de navigation inférieure et clavier.
 - iPhone 13 : mêmes contrôles, y compris rotation et retour depuis une page secondaire.
 - Telegram Android : vérification des insets haut/bas et du clavier.
 - Navigateur Safari/Chrome classique : confirmer que `env(safe-area-inset-*)` reste le fallback.
