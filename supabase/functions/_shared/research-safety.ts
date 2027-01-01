@@ -25,9 +25,11 @@ export function validateResearchProxyUrl(raw: unknown): URL | null {
   let url: URL;
   try { url = new URL(raw); } catch { return null; }
   if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
-  const host = url.hostname.toLowerCase().replace(/\\.$/, "");
+  // Normalize a DNS root dot before checking local/reserved host suffixes.
+  // URL.hostname may preserve a trailing dot, which must not bypass these checks.
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
   if (!host || IP_LITERAL.test(host) || host === "localhost" || host.endsWith(".localhost")
-      || host.endsWith(".local") || host.endsWith(".internal")) return null;
+      || host.endsWith(".local") || host.endsWith(".internal") || host === "metadata.google.internal") return null;
   url.hash = "";
   return url;
 }
