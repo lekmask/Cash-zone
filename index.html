@@ -8,6 +8,17 @@
     <meta name="offerwall-verification" content="ow-9078b1d51e8f75a0b906" />
     <title>CASH ZONE</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>
+      // Explicit OCTOPUS hand-off only: never forward CASH ZONE Telegram identity or initData.
+      (function () {
+        try {
+          var startParam = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.start_param;
+          if (startParam === "octopus") {
+            window.location.replace("https://octopus-os-backup.pages.dev/?source=telegram");
+          }
+        } catch (_) { /* Keep CASH ZONE available if Telegram context cannot be read. */ }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -111,3 +111,14 @@ Les étapes suivantes nécessitent une action dans les comptes du propriétaire 
 - Les points simulés, points gratuits et soldes ayant une valeur monétaire doivent être distingués.
 - Les retraits, jeux d'argent et poker réel restent désactivés tant que prestataires, contrats et autorisations applicables ne sont pas vérifiés.
 - La Mini App, le Web et les apps natives ne doivent pas contourner les règles de conformité en changeant simplement de plateforme.
+
+
+## Accès séparé vers OCTOPUS depuis le bot CASH ZONE
+
+Le lien de lancement réservé à OCTOPUS est `https://t.me/Czfr65bot?startapp=octopus`. Le Mini App CASH ZONE reconnaît uniquement le paramètre signé `start_param === "octopus"` puis redirige vers `https://octopus-os-backup.pages.dev/?source=telegram`.
+
+- Le lien standard `?startapp` continue d'ouvrir CASH ZONE.
+- Le transfert OCTOPUS ne transmet aucun `initData`, identifiant Telegram, jeton, session Supabase, profil, portefeuille ou autre donnée CASH ZONE.
+- OCTOPUS initialise uniquement le SDK Telegram pour son affichage mobile ; son authentification propriétaire OCTOPUS reste indépendante et obligatoire.
+- Aucun menu global BotFather n'est remplacé : les deux accès restent distincts.
+- Le test réel dans Telegram iOS/Android est requis après publication. Si le bot ne transmet pas `start_param`, ne pas contourner l'authentification ; vérifier le lien `startapp` et le Mini App principal configuré dans BotFather.
