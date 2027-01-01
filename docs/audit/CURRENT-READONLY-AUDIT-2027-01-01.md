@@ -98,3 +98,14 @@ Tout changement ultérieur doit être isolé, testé sur une base jetable, revu,
 ## Correction Offerwall reconstruite sur main — PR #433
 
 La correction des deux clauses `search_path` a été reconstruite dans la PR [#433](https://github.com/lekmask/Cash-zone/pull/433), créée depuis le SHA `c7960697fda7fe648ba5754012c3e5181410fa8a` de `main`. Elle ajoute uniquement `pg_temp` en dernier dans les deux fonctions SECURITY DEFINER de la migration Offerwall non encore présente dans l'historique Supabase distant. PR en brouillon ; CI du head exact en attente. La PR #429 reste non fusionnée et ne doit pas être utilisée comme voie d'intégration.
+
+## Inventaire SECURITY DEFINER — agrégat SQL distant relu (2027-01-01)
+
+Un contrôle agrégé en lecture seule de `pg_proc` affine l'alerte Supabase :
+- 57 fonctions `SECURITY DEFINER` dans le schéma `public`.
+- 0 exécutable par le rôle `anon`.
+- 35 exécutables par `authenticated` (c'est le nombre correspondant à l'alerte de l'advisor, pas le total des fonctions).
+- 0 fonction sans paramètre `search_path` fixé ; 13 utilisent explicitement un `search_path=""`, les autres un chemin explicitement configuré.
+- Un `search_path` vide n'est pas assimilé à une vulnérabilité : il réduit la surface de résolution implicite, mais chaque corps doit être vérifié pour confirmer que les objets sont qualifiés et que les contrôles d'identité/portée sont corrects.
+
+La revue fonction par fonction reste nécessaire pour les 35 fonctions exécutables par `authenticated`, notamment les opérations OWNER, messagerie, quota, poker, conversion et retraits. Aucun appel RPC métier n'a été exécuté.
