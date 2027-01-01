@@ -93,3 +93,16 @@ Deno.test("rejects malformed user JSON even when the payload is correctly signed
   const result = await validateTelegramInitData(initData, BOT_TOKEN, NOW);
   if (result !== null) throw new Error("Malformed signed user JSON must be rejected");
 });
+
+
+Deno.test("rejects initData signed by bot A when bot B is selected", async () => {
+  const botAToken = "111111:agent-cashbot-test-token";
+  const botBToken = "222222:czfr65bot-test-token";
+  const initDataFromBotA = await signedInitData(baseFields(), botAToken);
+
+  const acceptedByA = await validateTelegramInitData(initDataFromBotA, botAToken, NOW);
+  if (!acceptedByA) throw new Error("Bot A must accept initData signed with its own token");
+
+  const rejectedByB = await validateTelegramInitData(initDataFromBotA, botBToken, NOW);
+  if (rejectedByB !== null) throw new Error("Bot B must reject initData signed by bot A");
+});

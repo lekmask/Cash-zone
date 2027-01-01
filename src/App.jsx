@@ -43,6 +43,7 @@ import {
   Workflow
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./supabase";
+import { resolveTelegramBotId } from "./telegram-bot-id.js";
 import { COMPLIANCE_CONFIG } from "./compliance";
 import { pokerProviderConfig, createPokerSession } from "./pokerProvider";
 const MemoryCloud = lazy(() => import("./MemoryCloud.jsx"));
@@ -256,10 +257,19 @@ const getLaunchReferralCode = () => {
   return telegramReferral?.[1] || null;
 };
 
+const getTelegramBotId = () => resolveTelegramBotId(window.location.search);
+
 const getReferralUrl = referralCode => {
   const telegram = window.Telegram?.WebApp;
   if (telegram?.initData && telegram?.initDataUnsafe?.user?.id) {
-    return `https://t.me/Czfr65bot?startapp=ref_${encodeURIComponent(referralCode)}`;
+    let botId;
+    try {
+      botId = getTelegramBotId();
+    } catch {
+      return null;
+    }
+    const botUsername = botId === "agent_cashbot" ? "Agent_cashbot" : "Czfr65bot";
+    return `https://t.me/${botUsername}?startapp=ref_${encodeURIComponent(referralCode)}`;
   }
 
   const referralUrl = new URL(window.location.href);
@@ -284,7 +294,9 @@ function IntegrationAccessAgent() {
     { name: "OLLAMA_CF_ACCESS_CLIENT_SECRET", label: "Cloudflare Access Client Secret pour Ollama" },
     { name: "OWNER_AGENT_ENABLED", label: "Activation agent OWNER" },
     { name: "OWNER_AGENT_ALLOWED_ORIGINS", label: "Origines autorisées agent OWNER" },
-    { name: "TELEGRAM_BOT_TOKEN", label: "Jeton Telegram" },
+    { name: "TELEGRAM_BOT_TOKEN", label: "Jeton Telegram historique (compatibilité Czfr65bot)" },
+    { name: "TELEGRAM_BOT_TOKEN_CZFR65BOT", label: "Jeton serveur du bot @Czfr65bot" },
+    { name: "TELEGRAM_BOT_TOKEN_AGENT_CASHBOT", label: "Jeton serveur du bot @Agent_cashbot" },
     { name: "AYET_PUBLISHER_API_KEY", label: "Clé partenaire AYET" },
     { name: "OFFERWALL_GG_SECRET_KEY", label: "Clé secrète Offerwall.GG" },
     { name: "AI_BLOMP_ACCESS_KEY_ID", label: "Blomp — identifiant de clé S3" },
@@ -1280,7 +1292,7 @@ export default function App() {
         if (telegramInitData) {
           const { data: telegramAuth, error: telegramAuthError } = await supabase.functions.invoke(
             "telegram-auth",
-            { body: { initData: telegramInitData } }
+            { body: { initData: telegramInitData, botId: getTelegramBotId() } }
           );
           if (telegramAuthError) throw telegramAuthError;
           if (!telegramAuth?.token_hash || !telegramAuth?.email) {
@@ -2063,6 +2075,10 @@ export default function App() {
       return;
     }
     const referralUrl = getReferralUrl(profile.referral_code);
+    if (!referralUrl) {
+      setNotice("Identifiant de bot Telegram invalide : le lien de parrainage n’est pas disponible.");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(referralUrl);
       setNotice("Lien de parrainage copié.");
