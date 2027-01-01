@@ -109,3 +109,10 @@ Un contrôle agrégé en lecture seule de `pg_proc` affine l'alerte Supabase :
 - Un `search_path` vide n'est pas assimilé à une vulnérabilité : il réduit la surface de résolution implicite, mais chaque corps doit être vérifié pour confirmer que les objets sont qualifiés et que les contrôles d'identité/portée sont corrects.
 
 La revue fonction par fonction reste nécessaire pour les 35 fonctions exécutables par `authenticated`, notamment les opérations OWNER, messagerie, quota, poker, conversion et retraits. Aucun appel RPC métier n'a été exécuté.
+
+### Chaîne de privilèges complémentaire
+
+- `public.is_privileged()` délègue à `public.is_owner()` ; la fonction `set_user_jurisdiction(uuid,text)` vérifiée appelle `is_privileged()` avant toute mise à jour. Elle hérite donc de la garde OWNER/AAL2 portée par `is_owner()` dans la définition live inspectée.
+- Les RPC de messagerie et d'assistant vérifiées (`cashzone_ensure_mailbox`, `cashzone_mark_message_read`, `cashzone_send_message`, `get_or_create_assistant_conversation`) référencent l'identité authentifiée ; elles restent à examiner sur leur filtrage exact par propriétaire/conversation, mais le seul fait qu'elles soient SECURITY DEFINER ne justifie pas un retrait global d'EXECUTE.
+- Les RPC de quota vérifiées (`consume_prediction_agent_quota`, `consume_user_assistant_quota`) sont liées à `auth.uid()` ; vérifier leurs compteurs, limites et atomicité dans les corps complets avant toute évolution.
+- Les RPC de poker, conversion, roue, achat de carte et retrait utilisent des verrous de ligne sur les chemins inspectés ; aucun de ces RPC n'a été exécuté.
