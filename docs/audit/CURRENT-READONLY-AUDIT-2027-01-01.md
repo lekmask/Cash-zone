@@ -134,3 +134,13 @@ Le dernier advisor remonte 15 tables de `blump_private` avec RLS activé et sans
 
 ### Après fusion
 Le build Workers de CASH ZONE sur le commit main est réussi. Les contrôles Supabase Preview du commit main sont encore en cours ; aucun déploiement ou migration de production n'a été lancé.
+
+### Résultat CI Supabase Preview après fusion
+
+Le contrôle GitHub App `Supabase Preview` sur les commits `main` après fusion (#434 et #435) échoue avec le message : `Remote migration versions not found in local migrations directory.`
+
+Distinction importante :
+- Sur le projet de production CASH ZONE connecté au contrôle SQL, les 68 versions distantes ont toutes un fichier local correspondant ; 6 fichiers locaux ne sont pas encore appliqués à distance.
+- Le check Supabase Preview pointe vers un projet de preview séparé. La connexion disponible n'autorise pas la lecture de ce projet de preview, donc ses versions divergentes ne peuvent pas être identifiées dans cette session.
+- Ne pas utiliser `migration repair`, ne pas supprimer/renommer des fichiers et ne pas appliquer de migration pour contourner ce check. Il faut d'abord obtenir l'inventaire exact des versions de ce projet preview, puis réconcilier la branche et rejouer le plan.
+- Le build, les validations, le smoke test et le scan de secrets du dépôt principal sont réussis. L'échec Preview reste ouvert et ne constitue pas une preuve d'échec de la base de production.
