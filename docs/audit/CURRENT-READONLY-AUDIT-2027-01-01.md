@@ -116,3 +116,21 @@ La revue fonction par fonction reste nécessaire pour les 35 fonctions exécutab
 - Les RPC de messagerie et d'assistant vérifiées (`cashzone_ensure_mailbox`, `cashzone_mark_message_read`, `cashzone_send_message`, `get_or_create_assistant_conversation`) référencent l'identité authentifiée ; elles restent à examiner sur leur filtrage exact par propriétaire/conversation, mais le seul fait qu'elles soient SECURITY DEFINER ne justifie pas un retrait global d'EXECUTE.
 - Les RPC de quota vérifiées (`consume_prediction_agent_quota`, `consume_user_assistant_quota`) sont liées à `auth.uid()` ; vérifier leurs compteurs, limites et atomicité dans les corps complets avant toute évolution.
 - Les RPC de poker, conversion, roue, achat de carte et retrait utilisent des verrous de ligne sur les chemins inspectés ; aucun de ces RPC n'a été exécuté.
+
+## Mise à jour après fusion — 1er janvier 2027
+
+### PR #434 intégrée
+La PR [#434](https://github.com/lekmask/Cash-zone/pull/434) est fusionnée dans `main` (commit `893ac9f5dada076c53dfe040d2f7746a1b7cc127`). Elle ne modifie que deux clauses `search_path` dans le fichier de migration Offerwall.GG.
+
+### Important — migration distante toujours non appliquée
+Le fichier de migration `20261203120000_offerwall_gg_rewards.sql` contient bien plus que les deux clauses corrigées : création de trois tables Offerwall, fonctions d'identité et de callback, et logique de crédit/révocation FREE. Le fichier porte lui-même une note demandant de ne pas l'appliquer en production avant réconciliation de l'historique et restauration staging vérifiée.
+- La migration `20261203120000` est toujours absente de l'historique distant observé.
+- Le rejeu complet sur Supabase jetable est réussi.
+- **Aucune application à la base de production n'est autorisée par cette fusion.** Avant application, réconcilier la chronologie, vérifier l'état des objets déjà présents et exécuter une restauration staging complète. Vérifier également l'intégration callback/provider et l'idempotence.
+- Aucun portefeuille, solde, retrait ou événement financier n'a été modifié pendant cette session.
+
+### CENTRAL BLUMP — précision sur les alertes RLS
+Le dernier advisor remonte 15 tables de `blump_private` avec RLS activé et sans policy. Le contrôle direct des privilèges SQL confirme que, sur ces 15 tables, `anon` et `authenticated` ont chacun zéro privilège SELECT/INSERT/UPDATE/DELETE. Cela soutient l'hypothèse d'un schéma interne fermé ; ne pas ajouter de policies par réflexe. Les 5 fonctions SECURITY DEFINER visibles aux utilisateurs authentifiés restent à examiner individuellement.
+
+### Après fusion
+Le build Workers de CASH ZONE sur le commit main est réussi. Les contrôles Supabase Preview du commit main sont encore en cours ; aucun déploiement ou migration de production n'a été lancé.
