@@ -86,3 +86,11 @@ Plusieurs PR ont des branches de base empilées, des validations partielles ou d
 - Aucun déplacement de données CASH ZONE vers OCTOPUS ou CENTRAL BLUMP.
 
 Tout changement ultérieur doit être isolé, testé sur une base jetable, revu, livré en PR et accompagné d'un plan de rollback.
+
+## Vérification d'ascendance complémentaire — PR #429 (2027-01-01)
+
+- La PR #429 est ouverte et son head a les contrôles historiques rapportés au vert, mais elle cible actuellement `recovery/ayet-r-prefix-main-20261219`, pas `main`.
+- Comparaison actuelle : la branche de base est divergente de `main` (6 commits en avance, 3 en retard ; merge-base `6e68d9477d0630de3b600d863731e6099233b34d`).
+- Son diff applicatif est limité à deux clauses `search_path` dans la migration Offerwall.GG, ajoutant `pg_temp` en dernier. La correction est pertinente, mais les checks réussis sur ce head ne prouvent pas qu'elle est intégrable directement à `main`.
+- Décision : ne pas merger #429 telle quelle. Rebaser/reconstruire la correction sur le `main` courant dans une PR dédiée, préserver l'immuabilité des migrations déjà appliquées, rejouer toutes les migrations et assertions sur Supabase jetable, puis vérifier l'état distant avant toute migration de production.
+- Aucun changement de schéma distant, aucune migration, aucun portefeuille, solde ou transaction modifié pendant cette vérification.
